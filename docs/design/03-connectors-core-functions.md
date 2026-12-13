@@ -1,6 +1,6 @@
 # Design pack 2: Connectors and core functions
 
-Status: **Draft, awaiting approval**
+Status: **Approved, 13 December 2026**
 
 Builds on: [02-platform-core.md](02-platform-core.md) (approved 13 December 2026). Editable copy: https://claude.ai/artifact/GTz4wKsuLrjuvFSS6b2Xkd
 
@@ -92,9 +92,21 @@ change(ctx, {
 
 A test fails the build if any package other than the change route sends a non-GET request.
 
+### Risk levels for changes
+
+Each kind of change has a risk level in its manifest. The level sets how many items one change may cover and when approval is needed. An organisation can make the levels stricter, never looser. A change in a production environment needs approval at Medium and High.
+
+| Level | Examples | Items per change | Approval |
+|---|---|---|---|
+| Low | Add or remove people from a security role; turn a cloud flow or business rule on | Up to 200 | No |
+| Medium | Turn a plug-in step or classic workflow off; set a non-secret environment variable; change a custom role's privileges | Up to 25 | In production |
+| High | Grant high-risk privileges; change a secret | One at a time | Always |
+
+In this phase the console doesn't change secret values at all; if it ever does, that change is High.
+
 ### Sign-in to each client tenant
 
-- **Hosted:** the partner's multi-tenant app registration, consented once in each client tenant by the client's admin, with the permissions from the connector manifests. Delegated reads use the signed-in person's own token (on-behalf-of), so people only see what their own account can see. Scheduled jobs use the app's own permissions, read-only.
+- **Hosted:** either the partner's multi-tenant app, consented once in each client tenant by the client's admin, or the client's own app registration, with its certificate or secret in the organisation's Key Vault. The Connection page offers both. Either way, the permissions come from the connector manifests. Delegated reads use the signed-in person's own token (on-behalf-of), so people only see what their own account can see. Scheduled jobs use the app's own permissions, read-only.
 - **Local:** the built-in sign-in from `signin.ts` (device code or browser). Azure CLI and PowerShell remain as local options only.
 - Client secrets and certificates live in the organisation's Key Vault (pack 1). The console never shows them back.
 - Admin › Clients › Connection shows each connector's state: connected, needs consent, missing permission, with the exact permission to grant.
@@ -179,6 +191,7 @@ Each one has a sample made from demo data before sign-off.
 13. Licences reads Graph only through the Graph connector.
 14. The existing tests for capacity, licences, role builder, components, Dataverse, BC, SharePoint and Azure pass after the move; environment variables gets new tests.
 15. Demo mode answers every connector, and no request leaves for a real host.
+16. Each change is held to its risk level's item limit and approval rule, and a production environment raises the approval as set out above.
 
 ## 8. Moving the data
 
@@ -189,23 +202,23 @@ Each one has a sample made from demo data before sign-off.
 
 ## 9. Risks and open questions
 
-1. **Client consent.** Hosted needs each client's admin to consent to the partner's app. Is that acceptable for all clients, or do some need a per-client app registration with a secret? (Both can be supported; the second is more set-up.)
-2. **Approvals for role changes.** Proposed: high-risk privileges and any change in a production environment need approval. Agree?
-3. **Bulk component changes.** Proposed limit: 50 items per change, with a preview. Agree?
-4. **Power Platform admin API** for capacity needs the Power Platform administrator role or a registered management app. Which will clients give?
-5. **Risk:** moving 12 writing files onto one route touches every change feature at once. Mitigated by moving the five core functions first and the rest with their modules.
+1. **Client sign-in. Decided 13 Dec 2026:** both. A client can consent to the partner's app, or use its own app registration with a certificate or secret in the organisation's Key Vault.
+2. **Approvals for role changes. Decided 13 Dec 2026:** high-risk privileges and any role change in production need approval.
+3. **Bulk changes. Decided 13 Dec 2026:** limits follow the risk of the change, not one fixed number (see Risk levels for changes). Low risk, such as adding people to a role, allows large batches; high risk, such as a secret change, is one at a time with approval.
+4. **Capacity access. Open:** the Power Platform admin API needs the Power Platform administrator role or a registered management app. Settled per client at onboarding; the connection check shows which one is set up.
+5. **Risk:** moving 12 writing files onto one route touches every change feature. Mitigated by moving the five core functions first, and the rest with their modules.
 
 ## 10. Size estimate
 
-About 2 weeks for the connectors and core functions, after the platform core:
+About 2.5 weeks (13 days) for the connectors and core functions, after the platform core: half a week more than pack 1 planned, for the second sign-in route and the risk levels.
 
 | Piece | Estimate |
 |---|---|
 | Connector contract, shared errors, host and method guard tests | 1 day |
 | Dataverse, Graph, Power Automate, Azure, Application Insights readers | 2 days |
 | Business Central and SharePoint readers (add-on gated) | 1 day |
-| Sign-in per client tenant, token cache, connection check and page | 2 days |
-| Change route wiring and preview dialog | 1 day |
+| Sign-in per client tenant (both routes), token cache, connection check and page | 3 days |
+| Change route wiring, risk levels and preview dialog | 2 days |
 | Capacity and licences | 1 day |
 | Role builder (with snapshots and undo) | 1.5 days |
 | Environment variables (with new tests) and components | 1 day |
