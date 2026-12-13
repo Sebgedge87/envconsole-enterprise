@@ -208,7 +208,7 @@ A sample of each is made from demo data before approval of the build.
 
 **Decided, 13 December 2026:**
 
-1. **Plans:** priced per client, two plans (Essentials and Professional) plus add-ons. Essentials is a core selection from each module, with all of Monitoring & alerts. *The split is still to be worked through: see the proposal in part 11.*
+1. **Plans:** priced per client, two plans (Essentials and Professional) plus add-ons. Essentials is a core selection from each module, with all of Monitoring & alerts. Business Central, SharePoint and Assistant & MCP are add-ons. *The split is still to be worked through: see the proposal in part 11.*
 2. **Regions:** UK South, with UK West as the paired region.
 3. **Client contacts:** yes, controlled by role (Client reader or Client viewer).
 4. **Hosting:** one hosted site per partner.
@@ -251,6 +251,13 @@ Status: **Proposal, to agree.** Each line is a feature with its own entitlement.
 | Change & release | Daily changes, release wave impact | Monthly audit, environment compare, data model drift, baselines, deployment readiness |
 | Usage & value | Sign-ins per month, licence summary | Licences to reclaim, page performance, improvements, Value delivered |
 | Reports & documents | Health report, monthly client summary | Service report, client branding on reports, scheduled delivery, client digest |
-| Assistant & MCP | | Add-on for either plan |
 
-Business Central and SharePoint checks follow the same split inside each module.
+**Add-ons**, bought per client on top of either plan:
+
+| Add-on | What it adds |
+|---|---|
+| Business Central | BC environments, health checks, job queue and update monitoring, BC page performance and sign-ins, BC sections in the monthly audit and reports |
+| SharePoint | SharePoint sites, storage, sharing links and guests, permissions checks, site usage, SharePoint sections in reports |
+| Assistant & MCP | The assistant panel and the MCP connector for Claude and Copilot Studio |
+
+Without the Business Central or SharePoint add-on, a client is Dataverse and Power Platform only. Each add-on follows the client's plan: with Essentials it adds the Essentials features for BC or SharePoint, with Professional it adds the Professional ones.
