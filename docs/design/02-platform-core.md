@@ -1,8 +1,8 @@
 # Design pack 1: Platform core
 
-Status: **Draft, awaiting approval** (updated 13 December 2026 with your answers to the open questions)
+Status: **Approved, 13 December 2026**
 
-Judged against: [01-design-direction.md](01-design-direction.md). No code moves until this pack is approved.
+Judged against: [01-design-direction.md](01-design-direction.md).
 
 The platform core is everything every module relies on: who the organisation and its clients are, who is signed in and what they may do, which modules are switched on, where data is kept, the audit trail, background jobs, the web server, documents, and the shell. Modules add pages, checks and reports on top. The core adds no client-facing features of its own.
 
@@ -260,4 +260,23 @@ Status: **Proposal, to agree.** Each line is a feature with its own entitlement.
 | SharePoint | SharePoint sites, storage, sharing links and guests, permissions checks, site usage, SharePoint sections in reports |
 | Assistant & MCP | The assistant panel and the MCP connector for Claude and Copilot Studio |
 
-Without the Business Central or SharePoint add-on, a client is Dataverse and Power Platform only. Each add-on follows the client's plan: with Essentials it adds the Essentials features for BC or SharePoint, with Professional it adds the Professional ones.
+Without the Business Central or SharePoint add-on, a client is Dataverse and Power Platform only. Each add-on has an Essentials version and a Professional version, and follows the client's plan: with Essentials it adds the Essentials features for BC or SharePoint, with Professional it adds the Professional ones.
+
+## 12. Initial phase: core functions
+
+Some existing functions are core to every client and come across in the initial phase with only minor changes, alongside the platform core. All are in Essentials.
+
+| Function | Today | What changes |
+|---|---|---|
+| Capacity | `src/core/capacity.ts`, Capacity page | Tenant-aware reads and storage; new page in the shell |
+| Licences | `src/core/licences.ts`, Licences page | Same; licence summary in Essentials, licences to reclaim stays Professional |
+| Role builder | `src/core/rolebuilder.ts`, Role builder page | Adding privileges to a role becomes a guarded change (reason, permission, audit) |
+| Environment variables | `src/core/configdata.ts` | Secret values are never shown or stored; changes go through the guarded route |
+| Components (flows, workflows, business rules, plug-in steps) | `src/core/components.ts`, Flows & plugins page | Turning a component on or off becomes a guarded change |
+| Health check | `src/core/health*.ts` (about 3,300 lines) | Core, in the initial phase, but **reviewed first in its own design pack**: checks, scoring and the report |
+
+These functions need the Dataverse connector, so the connectors pack comes next and covers it first.
+
+**Order of packs from here:** 2. Connectors and core functions · 3. Health check review · then Monitoring & alerts, Change & release, Usage & value, Reports & documents, Assistant & MCP.
+
+**Phase 1 estimate**, updated: platform core about 7–9 weeks, plus about 2 weeks for the Dataverse connector and the core functions. The health check is sized in its own pack.

@@ -8,9 +8,11 @@ A new, modular build of Env Console: many organisations, clients and modules swi
 |---|---|
 | [Enterprise app review](docs/design/00-enterprise-review.md) | Approved, 13 December 2026 |
 | [Design direction](docs/design/01-design-direction.md) | Approved, 13 December 2026 |
-| [Design pack 1: Platform core](docs/design/02-platform-core.md) | Draft, awaiting approval |
+| [Design pack 1: Platform core](docs/design/02-platform-core.md) | Approved, 13 December 2026 |
+| Design pack 2: Connectors and core functions | Next |
+| Design pack 3: Health check review | After pack 2 |
 
-Order of packs: platform core, connectors, Health & governance, Monitoring & alerts, Change & release, Usage & value, Reports & documents, Assistant & MCP.
+Order of packs: platform core, connectors and core functions (capacity, licences, role builder, environment variables, components), health check review, then Health & governance, Monitoring & alerts, Change & release, Usage & value, Reports & documents, Assistant & MCP.
 
 Rules carried over from the current console:
 
