@@ -260,7 +260,7 @@ Status: **Proposal, to agree.** Each line is a feature with its own entitlement.
 | SharePoint | SharePoint sites, storage, sharing links and guests, permissions checks, site usage, SharePoint sections in reports |
 | Assistant & MCP | The assistant panel and the MCP connector for Claude and Copilot Studio |
 
-Without the Business Central or SharePoint add-on, a client is Dataverse and Power Platform only. Each add-on has an Essentials version and a Professional version, and follows the client's plan: with Essentials it adds the Essentials features for BC or SharePoint, with Professional it adds the Professional ones.
+Without the Business Central or SharePoint add-on, a client is Dataverse and Power Platform only. Azure is a fourth add-on (decided in design pack 3, 14 December 2026): the client's Azure resources and Azure Advisor as their own health check section and score. Each add-on has an Essentials version and a Professional version, and follows the client's plan: with Essentials it adds the Essentials features for BC or SharePoint, with Professional it adds the Professional ones.
 
 ## 12. Initial phase: core functions
 
