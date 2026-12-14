@@ -1,65 +1,19 @@
 /**
- * The core functions' pages (pack 2b): Capacity, Licences, Flows & plug-ins, Environment variables,
+ * The core functions' pages (pack 2b): Capacity, Licences, Flows & plug-ins, Connections & variables (in sidebyside.tsx),
  * the Role builder, and Admin › Approvals. Reads come straight from the client's systems through the
  * API; every change goes through the change route, so a page shows "applied" or "waiting for approval".
  */
-import { Button, Checkbox, Field, Input, MessageBar, MessageBarBody, Table, TableBody, TableCell, TableHeader, TableHeaderCell, TableRow, Textarea } from "@fluentui/react-components";
+import { Button, Field, Input, MessageBar, MessageBarBody, Table, TableBody, TableCell, TableHeader, TableHeaderCell, TableRow } from "@fluentui/react-components";
 import { ArrowDownload20Regular, ArrowUndo20Regular } from "@fluentui/react-icons";
-import { useEffect, useMemo, useState, type ReactNode } from "react";
-import { api, download, remember, remembered } from "./api.js";
+import { useMemo, useState, type ReactNode } from "react";
+import { api, download, remembered } from "./api.js";
 import { Head, NeedClient, State, useAction, useData, type PageProps } from "./pages.js";
 import { Choice } from "./choice.js";
-import { DataTable, LineChart, Section, useEnvironment, type Column } from "./kit.js";
+import { DataTable, LineChart, Reason, Section, useChange, useEnvironment, type Column } from "./kit.js";
+import { Components, Variables } from "./sidebyside.js";
 
 const num = (n: number) => n.toLocaleString();
 const when = (iso: string) => new Date(iso).toLocaleString(undefined, { day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" });
-
-type ChangeAnswer = { status: "applied"; results: { item: string; ok: boolean; error?: string }[] } | { status: "approval-needed"; approval: { id: string; summary: string } } | { status: "nothing-to-change" };
-
-/** Sends a change, and keeps it so it can be sent again with its approval once someone approves it. */
-function useChange(path: string, done: () => void) {
-  const [answer, setAnswer] = useState<ChangeAnswer & { why?: string[] }>();
-  const [last, setLast] = useState<Record<string, unknown>>();
-  const { run, note, busy } = useAction();
-  const send = (body: Record<string, unknown>) =>
-    run(async () => {
-      setLast(body);
-      const a = await api<ChangeAnswer & { why?: string[] }>(path, { method: "POST", body });
-      setAnswer(a);
-      if (a.status === "applied") done();
-    }, "Sent.");
-  const outcome =
-    answer?.status === "applied" ? (
-      <MessageBar intent={answer.results.every((r) => r.ok) ? "success" : "warning"} className="note">
-        <MessageBarBody>
-          {answer.results.every((r) => r.ok) ? `Done: ${answer.results.length} change(s) made and logged.` : `Some didn't work: ${answer.results.filter((r) => !r.ok).map((r) => `${r.item}: ${r.error}`).join("; ")}`}
-        </MessageBarBody>
-      </MessageBar>
-    ) : answer?.status === "approval-needed" ? (
-      <MessageBar intent="info" className="note">
-        <MessageBarBody>
-          This needs someone else's approval first (Approvals in the menu). Nothing has changed yet.
-          {answer.why?.length ? ` Why: ${answer.why.join(" ")}` : ""}{" "}
-          <Button size="small" disabled={busy} onClick={() => last && send({ ...last, approvalId: answer.approval.id })}>
-            Make the change now it's approved
-          </Button>
-        </MessageBarBody>
-      </MessageBar>
-    ) : answer?.status === "nothing-to-change" ? (
-      <p className="empty">Nothing to change: the environment already matches.</p>
-    ) : (
-      note
-    );
-  return { send, outcome: answer ? outcome : note, busy };
-}
-
-function Reason({ value, onChange, production }: { value: string; onChange: (v: string) => void; production?: boolean }) {
-  return (
-    <Field label="Reason" hint={production ? "Needed in production, and kept in the audit log." : "Kept in the audit log."}>
-      <Input value={value} onChange={(_, d) => onChange(d.value)} maxLength={500} />
-    </Field>
-  );
-}
 
 // ---------------------------------------------------------------- Capacity
 
@@ -297,136 +251,6 @@ function Licences({ me, client }: PageProps) {
   );
 }
 
-// ---------------------------------------------------------------- Flows & plug-ins
-
-const KIND_NAMES: Record<string, string> = { flow: "Cloud flows", workflow: "Classic workflows", rule: "Business rules", plugin: "Plug-in steps" };
-
-function Components({ me, client }: PageProps) {
-  const { env, picker, loading, error } = useEnvironment(client);
-  const [kind, setKind] = useState("flow");
-  const list = useData<{ items: { id: string; name: string; on: boolean; target: string; solution?: string }[] }>(env ? `/api/components/list?environment=${env.id}&kind=${kind}` : null);
-  const [picked, setPicked] = useState<Set<string>>(new Set());
-  const [reason, setReason] = useState("");
-  const change = useChange("/api/components/state", list.again);
-  useEffect(() => setPicked(new Set()), [env?.id, kind]);
-  if (!client) return <NeedClient me={me} />;
-  const items = list.data?.items ?? [];
-  const send = (on: boolean) => change.send({ environment: env!.id, kind, on, items: items.filter((i) => picked.has(i.id)).map((i) => ({ id: i.id, name: i.name })), ...(reason ? { reason } : {}) });
-  return (
-    <section>
-      <Head crumb="Dataverse & Power Platform" title="Flows & plug-ins" lede="Your own flows, workflows, business rules and plug-in steps, and whether each is on. Turning them on or off is logged; in production it needs a reason and someone else's approval." />
-      <State loading={loading} error={error} empty={!env && "This client has no Dataverse environments yet."}>
-        {picker}
-        <div className="seg" role="group" aria-label="Show">
-          {Object.entries(KIND_NAMES).map(([k, v]) => (
-            <Button key={k} size="small" appearance={kind === k ? "primary" : "subtle"} aria-pressed={kind === k} onClick={() => setKind(k)}>
-              {v}
-            </Button>
-          ))}
-        </div>
-        <State loading={list.loading} error={list.error} empty={list.data && !items.length && `No ${KIND_NAMES[kind]?.toLowerCase()} of your own here.`}>
-          <DataTable
-            rows={items}
-            label={KIND_NAMES[kind] ?? "Components"}
-            rowKey={(i) => i.id}
-            initialSort={{ key: "name" }}
-            toolbar={<span className="dt-count">{items.filter((i) => i.on).length} on, {items.filter((i) => !i.on).length} off</span>}
-            columns={[
-              { key: "pick", label: "Choose", value: (i) => (picked.has(i.id) ? 1 : 0), width: "64px", render: (i) => <Checkbox aria-label={`Choose ${i.name}`} checked={picked.has(i.id)} onChange={(_, d) => setPicked((s) => { const n = new Set(s); if (d.checked) n.add(i.id); else n.delete(i.id); return n; })} /> },
-              { key: "name", label: "Name", head: true, value: (i) => i.name },
-              { key: "on", label: "State", value: (i) => (i.on ? "On" : "Off"), render: (i) => (<><span className={`dot ${i.on ? "good" : "grey"}`} aria-hidden="true" />{i.on ? "On" : "Off"}</>), width: "90px" },
-              { key: "target", label: "Runs on", value: (i) => i.target },
-              { key: "solution", label: "Solution", value: (i) => i.solution ?? "" }
-            ]}
-          />
-          <div className="stack-form">
-            <Reason value={reason} onChange={setReason} production={env?.production} />
-            <div className="row-form">
-              <Button appearance="primary" disabled={!picked.size || change.busy} onClick={() => send(true)}>
-                Turn on ({picked.size})
-              </Button>
-              <Button disabled={!picked.size || change.busy} onClick={() => send(false)}>
-                Turn off ({picked.size})
-              </Button>
-            </div>
-            {change.outcome}
-          </div>
-        </State>
-      </State>
-    </section>
-  );
-}
-
-// ---------------------------------------------------------------- Environment variables
-
-function Variables({ me, client }: PageProps) {
-  const { env, picker, loading, error } = useEnvironment(client);
-  const vars = useData<{ variables: { definitionId: string; schemaName: string; displayName: string; type: string; secret: boolean; defaultValue?: string; currentValue?: string; missing: boolean }[] }>(env ? `/api/variables/list?environment=${env.id}` : null);
-  const refs = useData<{ connections: { id: string; displayName: string; connector: string; connected: boolean }[] }>(env ? `/api/variables/connections?environment=${env.id}` : null);
-  const [editing, setEditing] = useState<{ schemaName: string; value: string } | null>(null);
-  const [reason, setReason] = useState("");
-  const change = useChange("/api/variables/set", vars.again);
-  if (!client) return <NeedClient me={me} />;
-  const list = vars.data?.variables ?? [];
-  return (
-    <section>
-      <Head crumb="Dataverse & Power Platform" title="Environment variables" lede="Each variable's value in this environment, and which are missing. Secrets show by name only: their values stay in Azure Key Vault." />
-      <State loading={loading} error={error} empty={!env && "This client has no Dataverse environments yet."}>
-        {picker}
-        <State loading={vars.loading} error={vars.error} empty={vars.data && !list.length && "No environment variables here."}>
-          <Section title="Variables" sub={`${list.filter((v) => v.missing).length} missing a value here.`} flush>
-            <DataTable
-              rows={list}
-              label="Environment variables"
-              rowKey={(v) => v.definitionId}
-              initialSort={{ key: "name" }}
-              columns={[
-                { key: "name", label: "Variable", head: true, value: (v) => v.displayName, render: (v) => (<>{v.displayName}{v.missing ? <span className="chip warn">Missing</span> : null}</>) },
-                { key: "schema", label: "Schema name", mono: true, value: (v) => v.schemaName },
-                { key: "type", label: "Type", value: (v) => v.type },
-                { key: "value", label: "Value here", mono: true, value: (v) => (v.secret ? "In Key Vault" : (v.currentValue ?? "")) },
-                { key: "default", label: "Default", mono: true, value: (v) => (v.secret ? "" : (v.defaultValue ?? "")) },
-                { key: "set", label: "Set", value: () => "", width: "80px", render: (v) => (!v.secret ? <Button size="small" appearance="subtle" onClick={() => setEditing({ schemaName: v.schemaName, value: v.currentValue ?? v.defaultValue ?? "" })}>Set</Button> : null) }
-              ]}
-            />
-          </Section>
-          {editing && (
-            <div className="stack-form">
-              <h2 className="h2">Set {editing.schemaName}</h2>
-              <Field label="Value">
-                <Textarea value={editing.value} onChange={(_, d) => setEditing({ ...editing, value: d.value })} resize="vertical" />
-              </Field>
-              <Reason value={reason} onChange={setReason} production={env?.production} />
-              <div className="row-form">
-                <Button appearance="primary" disabled={change.busy} onClick={() => change.send({ environment: env!.id, items: [editing], ...(reason ? { reason } : {}) })}>
-                  Set the value
-                </Button>
-                <Button onClick={() => setEditing(null)}>Cancel</Button>
-              </div>
-            </div>
-          )}
-          {change.outcome}
-        </State>
-        <Section title="Connection references" sub="Which connections flows here use. One with no connection stops its flows running." flush>
-        <State loading={refs.loading} error={refs.error} empty={refs.data && !refs.data.connections.length && "No connection references here."}>
-          <DataTable
-            rows={refs.data?.connections ?? []}
-            label="Connection references"
-            rowKey={(c) => c.id}
-            initialSort={{ key: "connected" }}
-            columns={[
-              { key: "name", label: "Connection reference", head: true, value: (c) => c.displayName },
-              { key: "connector", label: "Connector", mono: true, value: (c) => c.connector },
-              { key: "connected", label: "Connection", value: (c) => (c.connected ? "Connected" : "None"), render: (c) => (<><span className={`dot ${c.connected ? "good" : "red"}`} aria-hidden="true" />{c.connected ? "Connected" : "No connection"}</>) }
-            ]}
-          />
-        </State>
-        </Section>
-      </State>
-    </section>
-  );
-}
-
 // ---------------------------------------------------------------- Role builder
 
 const LEVELS = ["None", "User", "Business unit", "Parent: child business units", "Organisation"];
@@ -650,14 +474,65 @@ function RoleBuilder({ me, client }: PageProps) {
 
 // ---------------------------------------------------------------- Admin › Approvals
 
+interface ApprovalRow {
+  id: string;
+  kind: string;
+  summary: string;
+  reason?: string;
+  requestedBy: string;
+  requester?: { name?: string };
+  requestedAt: string;
+  status: string;
+  decidedBy?: string;
+  decidedAt?: string;
+  note?: string;
+  batch?: boolean;
+  parts?: { environmentId: string; environmentName?: string; items: unknown[]; status?: string; results?: { item: string; ok: boolean; error?: string }[]; error?: string }[];
+}
+const STATUS_WORDS: Record<string, string> = { pending: "Waiting", approved: "Approved", rejected: "Turned down", used: "Used", cancelled: "Cancelled", applied: "Applied", failed: "Failed" };
+const STATUS_DOT: Record<string, string> = { pending: "amber", approved: "good", applied: "good", failed: "red", rejected: "grey", cancelled: "grey", used: "grey" };
+
+/** One line per environment of a request, with how it went once carried out. */
+function Parts({ a }: { a: ApprovalRow }) {
+  if (!a.parts?.length || (a.parts.length === 1 && !a.parts[0]!.status)) return null;
+  return (
+    <ul className="plain-list parts">
+      {a.parts.map((p) => {
+        const failed = p.results?.filter((r) => !r.ok) ?? [];
+        return (
+          <li key={p.environmentId}>
+            <strong>{p.environmentName ?? p.environmentId}</strong>: {p.items.length} item{p.items.length === 1 ? "" : "s"}
+            {p.status && (
+              <>
+                {" "}
+                <span className={`dot ${p.status === "applied" ? "good" : "red"}`} aria-hidden="true" />
+                {p.status === "applied" ? "Applied" : "Failed"}
+                {p.error ? `: ${p.error}` : failed.length ? `: ${failed.slice(0, 3).map((r) => `${r.item}: ${r.error}`).join("; ")}${failed.length > 3 ? ` and ${failed.length - 3} more` : ""}` : ""}
+              </>
+            )}
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
+
 function Approvals({ me, client }: PageProps) {
-  const { data, loading, error, again } = useData<{ id: string; summary: string; reason?: string; requestedBy: string; requestedAt: string; status: string; decidedBy?: string }[]>(client ? "/api/admin/approvals" : null);
+  const { data, loading, error, again } = useData<ApprovalRow[]>(client ? "/api/admin/approvals" : null);
   const { run, note, busy } = useAction();
+  const [notes, setNotes] = useState<Record<string, string>>({});
   if (!client) return <NeedClient me={me} />;
-  const decide = (id: string, approve: boolean) => run(async () => (await api("/api/admin/approvals/decide", { method: "POST", body: { id, approve } }), again()), approve ? "Approved. The person who asked can now make the change." : "Turned down.");
+  const decide = (id: string, approve: boolean) =>
+    run(async () => {
+      const a = await api<ApprovalRow>("/api/admin/approvals/decide", { method: "POST", body: { id, approve, ...(notes[id] ? { note: notes[id] } : {}) } });
+      again();
+      dispatchEvent(new Event("ece-approvals"));
+      if (a.status === "failed") throw new Error("Approved, but carrying it out failed: see the lines under the change.");
+    }, approve ? "Approved." : "Turned down.");
+  const cancel = (id: string) => run(async () => (await api("/api/admin/approvals/cancel", { method: "POST", body: { id } }), again(), dispatchEvent(new Event("ece-approvals"))), "Cancelled.");
   return (
     <section>
-      <Head crumb="Home" title="Approvals" lede="Changes waiting for someone else's go-ahead: role changes and medium-risk changes in production, and high-risk changes anywhere. Approvals last 24 hours and work once." />
+      <Head crumb="Home" title="Approvals" lede="Changes waiting for someone else's go-ahead: role changes and medium-risk changes in production, high-risk changes anywhere, and every change across several environments or a whole environment at once. Flows, plug-ins and variables are carried out as soon as they're approved; other changes can be made once, within 24 hours." />
       {note}
       <State loading={loading} error={error} empty={data && !data.length && "Nothing has been asked for."}>
         <DataTable
@@ -666,25 +541,46 @@ function Approvals({ me, client }: PageProps) {
           rowKey={(a) => a.id}
           initialSort={{ key: "asked", desc: true }}
           columns={[
-            { key: "change", label: "Change", head: true, value: (a) => a.summary, render: (a) => (<>{a.summary}{a.reason ? <div className="tile-sub">Reason: {a.reason}</div> : null}</>) },
-            { key: "by", label: "Asked by", value: (a) => a.requestedBy },
-            { key: "asked", label: "Asked", width: "180px", value: (a) => a.requestedAt, render: (a) => when(a.requestedAt) },
-            { key: "status", label: "Status", value: (a) => a.status, render: (a) => (<><span className={`dot ${a.status === "pending" ? "amber" : a.status === "approved" ? "good" : "grey"}`} aria-hidden="true" />{a.status}{a.decidedBy ? ` by ${a.decidedBy}` : ""}</>) },
+            {
+              key: "change",
+              label: "Change",
+              head: true,
+              value: (a) => a.summary,
+              render: (a) => (
+                <>
+                  {a.summary}
+                  {a.batch && <span className="chip">Batch</span>}
+                  {a.reason ? <div className="tile-sub">Reason: {a.reason}</div> : null}
+                  {a.note ? <div className="tile-sub">Approver's note: {a.note}</div> : null}
+                  <Parts a={a} />
+                </>
+              )
+            },
+            { key: "by", label: "Asked by", value: (a) => a.requester?.name ?? a.requestedBy },
+            { key: "asked", label: "Asked", width: "170px", value: (a) => a.requestedAt, render: (a) => when(a.requestedAt) },
+            { key: "status", label: "Status", value: (a) => STATUS_WORDS[a.status] ?? a.status, render: (a) => (<><span className={`dot ${STATUS_DOT[a.status] ?? "grey"}`} aria-hidden="true" />{STATUS_WORDS[a.status] ?? a.status}{a.decidedBy ? <div className="tile-sub">by {a.decidedBy}{a.decidedAt ? `, ${when(a.decidedAt)}` : ""}</div> : null}</>) },
             {
               key: "decide",
               label: "Decide",
               value: () => "",
               render: (a) =>
-                a.status === "pending" && a.requestedBy !== me.principal.id ? (
-                  <>
-                    <Button size="small" appearance="primary" disabled={busy} onClick={() => decide(a.id, true)}>
-                      Approve
-                    </Button>{" "}
-                    <Button size="small" disabled={busy} onClick={() => decide(a.id, false)}>
-                      Turn down
-                    </Button>
-                  </>
-                ) : null
+                a.status !== "pending" ? null : a.requestedBy === me.principal.id ? (
+                  <Button size="small" disabled={busy} onClick={() => cancel(a.id)}>
+                    Cancel my request
+                  </Button>
+                ) : (
+                  <div className="decide">
+                    <Input size="small" placeholder="Note (optional)" aria-label={`Note for ${a.summary}`} value={notes[a.id] ?? ""} onChange={(_, d) => setNotes({ ...notes, [a.id]: d.value })} maxLength={500} />
+                    <div>
+                      <Button size="small" appearance="primary" disabled={busy} onClick={() => decide(a.id, true)}>
+                        Approve
+                      </Button>{" "}
+                      <Button size="small" disabled={busy} onClick={() => decide(a.id, false)}>
+                        Turn down
+                      </Button>
+                    </div>
+                  </div>
+                )
             }
           ]}
         />

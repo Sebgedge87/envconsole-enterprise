@@ -1,0 +1,436 @@
+/**
+ * Flows & plug-ins and Connections & variables: every Dataverse environment side by side, as in the
+ * current console. A change in one environment follows the usual rules; a change in two or more, or
+ * a whole environment at once, always waits for someone else's approval and is carried out as soon
+ * as it's approved.
+ */
+import { Button, Checkbox, Field, Switch, Textarea } from "@fluentui/react-components";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { api } from "./api.js";
+import { EnvMatrix, EnvNotices, EnvPills, Reason, Section, useChange, type MatrixEnv } from "./kit.js";
+import { Head, NeedClient, State, useAction, useData, type PageProps } from "./pages.js";
+
+const day = (iso?: string) => (iso ? new Date(iso).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" }) : "");
+const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
+
+// ---------------------------------------------------------------- Flows & plug-ins
+
+interface Item {
+  id: string;
+  kind: string;
+  name: string;
+  on: boolean;
+  target: string;
+  custom: boolean;
+  solution?: string;
+  owner?: string;
+  ownerDisabled?: boolean;
+  modifiedBy?: string;
+  modifiedOn?: string;
+  runsAs?: string;
+  failures7d?: number;
+}
+interface AllComponents {
+  environments: MatrixEnv[];
+  results: Record<string, Item[]>;
+  errors: Record<string, string>;
+  notes: Record<string, string>;
+}
+interface Row {
+  key: string;
+  name: string;
+  target: string;
+  solution: string;
+  custom: boolean;
+  first: Item;
+  cells: Record<string, Item>;
+}
+interface BulkItem {
+  kind: string;
+  id: string;
+  name: string;
+}
+interface SwitchOff {
+  at: string;
+  by: string;
+  reason?: string;
+  items: BulkItem[];
+}
+
+const KIND_NAMES: Record<string, string> = { flow: "Cloud flows", workflow: "Classic workflows", rule: "Business rules", plugin: "Plug-in steps" };
+const KIND_ONE: Record<string, string> = { flow: "Cloud flow", workflow: "Classic workflow", rule: "Business rule", plugin: "Plug-in step" };
+
+/** One row per component (the same id across environments), with each environment's copy. */
+function toRows(d: AllComponents | undefined): Row[] {
+  const rows = new Map<string, Row>();
+  for (const e of d?.environments ?? []) {
+    for (const i of d?.results[e.id] ?? []) {
+      const key = i.id.toLowerCase();
+      const r = rows.get(key) ?? { key, name: i.name, target: i.target, solution: i.solution ?? "", custom: i.custom, first: i, cells: {} };
+      r.cells[e.id] = i;
+      rows.set(key, r);
+    }
+  }
+  return [...rows.values()];
+}
+
+/** The line under a component's name: owner (and whether their account is off), or runs as; who changed it last. */
+function about(r: Row): ReactNode {
+  const i = r.first;
+  const who = i.kind === "plugin" ? `Runs as ${i.runsAs ?? "the calling user"}` : i.owner ? `Owner ${i.owner}` : "";
+  const changed = i.modifiedBy || i.modifiedOn ? `changed${i.modifiedBy ? ` by ${i.modifiedBy}` : ""}${i.modifiedOn ? ` ${day(i.modifiedOn)}` : ""}` : "";
+  const off = Object.values(r.cells).some((c) => c.ownerDisabled);
+  return (
+    <div className="tile-sub">
+      {[who, changed].filter(Boolean).join(" · ")}
+      {off && <span className="chip warn">Owner's account is off</span>}
+      {!r.custom && <span className="chip">Microsoft / system</span>}
+    </div>
+  );
+}
+
+/** Flows & plug-ins: on or off in every environment, side by side. */
+export function Components({ me, client }: PageProps) {
+  const [kind, setKind] = useState("flow");
+  const [system, setSystem] = useState(false);
+  const [onlyDiff, setOnlyDiff] = useState(false);
+  const data = useData<AllComponents>(client ? `/api/components/all?kind=${kind}${system ? "&system=1" : ""}` : null);
+  const [picked, setPicked] = useState<Set<string>>(new Set());
+  const [targets, setTargets] = useState<Set<string>>(new Set());
+  const [reason, setReason] = useState("");
+  const change = useChange("/api/components/state", data.again, { appliesOnApproval: true });
+  useEffect(() => setPicked(new Set()), [kind, system, client]);
+  const envs = data.data?.environments ?? [];
+  const rows = useMemo(() => toRows(data.data), [data.data]);
+  const differs = (r: Row) => new Set(envs.filter((e) => !data.data?.errors[e.id]).map((e) => (r.cells[e.id] ? String(r.cells[e.id]!.on) : "-"))).size > 1;
+  const shown = onlyDiff ? rows.filter(differs) : rows;
+  if (!client) return <NeedClient me={me} />;
+  const chosen = shown.filter((r) => picked.has(r.key));
+  const send = (list: Row[], envIds: string[], on: boolean) => {
+    const changes = envIds.map((id) => ({ environment: id, items: list.filter((r) => r.cells[id] && r.cells[id]!.on !== on).map((r) => ({ id: r.cells[id]!.id, name: r.name })) })).filter((c) => c.items.length);
+    if (!changes.length) return change.send({ kind, on, changes: [], ...(reason ? { reason } : {}) });
+    return change.send({ kind, on, changes, ...(reason ? { reason } : {}) });
+  };
+  const onCount = (e: MatrixEnv) => rows.filter((r) => r.cells[e.id]?.on).length;
+  return (
+    <section>
+      <Head crumb="Dataverse & Power Platform" title="Flows & plug-ins" lede="Every environment side by side: your own cloud flows, classic workflows, business rules and plug-in steps, whether each is on, who owns it and how often it failed this week. A change in one environment follows the usual rules; in two or more, or a whole environment at once, it waits for someone else's approval and is carried out once approved." />
+      <div className="seg" role="group" aria-label="Show">
+        {Object.entries(KIND_NAMES).map(([k, v]) => (
+          <Button key={k} size="small" appearance={kind === k ? "primary" : "subtle"} aria-pressed={kind === k} onClick={() => setKind(k)}>
+            {v}
+          </Button>
+        ))}
+      </div>
+      <State loading={data.loading} error={data.error} empty={data.data && !envs.length && "This client has no Dataverse environments yet."}>
+        <EnvNotices envs={envs} errors={data.data?.errors} notes={data.data?.notes} />
+        <Section title={KIND_NAMES[kind] ?? "Components"} sub="Rows marked Differs are on in some environments and off in others. — means it isn't in that environment." flush>
+          <EnvMatrix
+            rows={shown}
+            envs={envs}
+            label={KIND_NAMES[kind] ?? "Components"}
+            rowKey={(r) => r.key}
+            picked={picked}
+            onPick={setPicked}
+            differs={differs}
+            headSub={(e) => (data.data?.errors[e.id] ? "Couldn't read" : `${onCount(e)} on`)}
+            empty={`No ${KIND_NAMES[kind]?.toLowerCase()}${system ? "" : " of your own"} here.`}
+            toolbar={
+              <>
+                <Checkbox label="Only where environments differ" checked={onlyDiff} onChange={(_, d) => setOnlyDiff(!!d.checked)} />
+                <Checkbox label="Show Microsoft and system items" checked={system} onChange={(_, d) => setSystem(!!d.checked)} />
+              </>
+            }
+            columns={[
+              { key: "name", label: "Name", value: (r) => `${r.name} ${r.first.owner ?? ""}`, render: (r) => (<>{r.name}{about(r)}</>) },
+              { key: "target", label: kind === "plugin" ? "Table · message · stage" : "Table", value: (r) => r.target },
+              { key: "solution", label: "Solution", value: (r) => r.solution }
+            ]}
+            cell={(r, e) => {
+              const c = r.cells[e.id];
+              if (data.data?.errors[e.id]) return <span className="tile-sub">Not read</span>;
+              if (!c) return <span className="tile-sub" aria-label="Not in this environment">—</span>;
+              return (
+                <div className="cell-state">
+                  <Switch checked={c.on} disabled={change.busy} aria-label={`${c.on ? "Turn off" : "Turn on"} ${r.name} in ${e.name}`} onChange={() => send([r], [e.id], !c.on)} />
+                  {c.failures7d ? <span className="chip warn" title="Failed runs in the last 7 days">{plural(c.failures7d, "failure")}</span> : null}
+                </div>
+              );
+            }}
+          />
+        </Section>
+        {chosen.length > 0 && (
+          <Section title={`${chosen.length} selected`} sub="Choose the environments to change. Two or more wait for someone else's approval.">
+            <EnvPills envs={envs.filter((e) => !data.data?.errors[e.id])} chosen={targets} onChange={setTargets} />
+            <div className="row-form">
+              <Button appearance="primary" disabled={!targets.size || change.busy} onClick={() => send(chosen, [...targets], true)}>
+                Turn on
+              </Button>
+              <Button disabled={!targets.size || change.busy} onClick={() => send(chosen, [...targets], false)}>
+                Turn off
+              </Button>
+              <Button appearance="subtle" onClick={() => setPicked(new Set())}>
+                Clear
+              </Button>
+            </div>
+          </Section>
+        )}
+        <div className="stack-form">
+          <Reason value={reason} onChange={setReason} production={envs.some((e) => e.production || e.reasonRequired)} />
+          {change.outcome}
+        </div>
+        <WholeEnvironment envs={envs.filter((e) => !data.data?.errors[e.id])} reason={reason} done={data.again} />
+      </State>
+    </section>
+  );
+}
+
+/** Turn everything off, everything on, or back on what was turned off, in one environment. Always waits for approval. */
+function WholeEnvironment({ envs, reason, done }: { envs: MatrixEnv[]; reason: string; done: () => void }) {
+  const last = useData<Record<string, SwitchOff | null>>("/api/components/switched-off");
+  const [plan, setPlan] = useState<{ env: MatrixEnv; mode: "off" | "on" | "restore"; items: BulkItem[]; last?: SwitchOff; alreadyOn?: number; gone?: number } | null>(null);
+  const { run, note, busy } = useAction();
+  const verb = (m: string) => (m === "off" ? "Turn everything off" : m === "on" ? "Turn everything on" : "Turn back on");
+  const look = (env: MatrixEnv, mode: "off" | "on" | "restore") =>
+    run(async () => setPlan({ env, mode, ...(await api<{ items: BulkItem[]; last?: SwitchOff; alreadyOn?: number; gone?: number }>(`/api/components/bulk/plan?environment=${env.id}&mode=${mode}`)) }), "Checked.");
+  const ask = () =>
+    plan &&
+    run(async () => {
+      await api("/api/components/bulk", { method: "POST", body: { environment: plan.env.id, mode: plan.mode, ...(reason ? { reason } : {}) } });
+      setPlan(null);
+      last.again();
+      done();
+    }, "Asked for approval. Once someone else approves it on Approvals, it's carried out straight away.");
+  const by: Record<string, number> = {};
+  for (const i of plan?.items ?? []) by[i.kind] = (by[i.kind] ?? 0) + 1;
+  return (
+    <Section title="Whole environment" sub="All your own cloud flows, classic workflows, business rules and plug-in steps in one environment at once (not Microsoft's). Always needs a reason and someone else's approval. What's turned off is remembered, so Turn back on turns on just those, not things that were already off.">
+      <ul className="whole-list">
+        {envs.map((e) => {
+          const l = last.data?.[e.id];
+          return (
+            <li key={e.id}>
+              <div>
+                <strong>{e.name}</strong>
+                {e.production && <span className="prod-dot" title="Production" aria-label="(production)" />}
+                {l && <div className="tile-sub">{plural(l.items.length, "item")} turned off {day(l.at)} by {l.by}{l.reason ? ` (${l.reason})` : ""}</div>}
+              </div>
+              <div className="row-form">
+                <Button size="small" disabled={busy} onClick={() => look(e, "off")}>Turn everything off…</Button>
+                <Button size="small" disabled={busy || !l} onClick={() => look(e, "restore")}>{l ? `Turn back on (${l.items.length})…` : "Turn back on…"}</Button>
+                <Button size="small" disabled={busy} onClick={() => look(e, "on")}>Turn everything on…</Button>
+              </div>
+            </li>
+          );
+        })}
+      </ul>
+      {plan && (
+        <div className="confirm" role="region" aria-label={`${verb(plan.mode)} in ${plan.env.name}`}>
+          {!plan.items.length ? (
+            <p>Nothing to change in {plan.env.name}{plan.mode === "restore" ? `: ${plan.alreadyOn ?? 0} already back on${plan.gone ? `, ${plan.gone} no longer there` : ""}.` : `: everything is already ${plan.mode}.`}</p>
+          ) : (
+            <>
+              <h3 className="h3">
+                {verb(plan.mode)} in {plan.env.name}: {Object.entries(by).map(([k, n]) => `${n} ${(KIND_NAMES[k] ?? k).toLowerCase()}`).join(", ")}
+              </h3>
+              {plan.mode === "restore" && plan.last && <p className="tile-sub">Turned off on {day(plan.last.at)} by {plan.last.by}. {plan.alreadyOn ? `${plan.alreadyOn} already back on. ` : ""}{plan.gone ? `${plan.gone} no longer there.` : ""}</p>}
+              {plan.mode === "on" && <p className="tile-sub">This includes any that were off on purpose. To turn on only what Turn everything off turned off, use Turn back on.</p>}
+              <details>
+                <summary>{plural(plan.items.length, "item")}</summary>
+                <ul className="plain-list">
+                  {plan.items.map((i) => (
+                    <li key={`${i.kind}${i.id}`}>
+                      {KIND_ONE[i.kind]}: {i.name}
+                    </li>
+                  ))}
+                </ul>
+              </details>
+              {!reason && <p className="tile-sub">Give a reason above first.</p>}
+              <div className="row-form">
+                <Button appearance="primary" disabled={busy || !reason} onClick={ask}>
+                  Ask for approval
+                </Button>
+                <Button onClick={() => setPlan(null)}>Cancel</Button>
+              </div>
+            </>
+          )}
+        </div>
+      )}
+      {note}
+    </Section>
+  );
+}
+
+// ---------------------------------------------------------------- Connections & variables
+
+interface Var {
+  definitionId: string;
+  schemaName: string;
+  displayName: string;
+  type: string;
+  secret: boolean;
+  defaultValue?: string;
+  currentValue?: string;
+  effective?: string;
+  missing: boolean;
+}
+interface Ref {
+  id: string;
+  logicalName: string;
+  displayName: string;
+  connector: string;
+  connected: boolean;
+  owner?: string;
+  ownerDisabled?: boolean;
+}
+interface AllVariables {
+  environments: MatrixEnv[];
+  variables: Record<string, Var[]>;
+  connections: Record<string, Ref[]>;
+  usedBy: Record<string, { refs: Record<string, string[]>; vars: Record<string, string[]> }>;
+  errors: Record<string, string>;
+  notes: Record<string, string>;
+}
+
+/** The flows using something, across environments, without repeats. */
+const flowsUsing = (d: AllVariables, pick: (u: AllVariables["usedBy"][string]) => string[] | undefined) => [...new Set(Object.values(d.usedBy).flatMap((u) => pick(u) ?? []))].sort();
+
+function UsedBy({ flows }: { flows: string[] }) {
+  if (!flows.length) return <div className="tile-sub">Not used by any cloud flow</div>;
+  return (
+    <details className="used-by">
+      <summary className="tile-sub">Used by {plural(flows.length, "flow")}</summary>
+      <ul className="plain-list">
+        {flows.map((f) => (
+          <li key={f}>{f}</li>
+        ))}
+      </ul>
+    </details>
+  );
+}
+
+/** Connections & variables: values and connections in every environment, side by side. */
+export function Variables({ me, client }: PageProps) {
+  const data = useData<AllVariables>(client ? "/api/variables/all" : null);
+  const [onlyProblems, setOnlyProblems] = useState(false);
+  const [editing, setEditing] = useState<{ schemaName: string; value: string; envs: Set<string> } | null>(null);
+  const [reason, setReason] = useState("");
+  const change = useChange("/api/variables/set", data.again, { appliesOnApproval: true });
+  const d = data.data;
+  const envs = d?.environments ?? [];
+  const readable = envs.filter((e) => !d?.errors[e.id]);
+  const varRows = useMemo(() => {
+    const m = new Map<string, { key: string; name: string; schema: string; type: string; secret: boolean; cells: Record<string, Var> }>();
+    for (const e of readable) for (const v of d?.variables[e.id] ?? []) {
+      const r = m.get(v.schemaName) ?? { key: v.schemaName, name: v.displayName, schema: v.schemaName, type: v.type, secret: v.secret, cells: {} };
+      r.cells[e.id] = v;
+      m.set(v.schemaName, r);
+    }
+    return [...m.values()];
+  }, [d]);
+  const refRows = useMemo(() => {
+    const m = new Map<string, { key: string; name: string; logical: string; connector: string; cells: Record<string, Ref> }>();
+    for (const e of readable) for (const c of d?.connections[e.id] ?? []) {
+      const k = c.logicalName.toLowerCase();
+      const r = m.get(k) ?? { key: k, name: c.displayName, logical: c.logicalName, connector: c.connector, cells: {} };
+      r.cells[e.id] = c;
+      m.set(k, r);
+    }
+    return [...m.values()];
+  }, [d]);
+  if (!client) return <NeedClient me={me} />;
+  const varProblem = (r: (typeof varRows)[number]) => readable.some((e) => !r.cells[e.id] || r.cells[e.id]!.missing);
+  const varDiffers = (r: (typeof varRows)[number]) => !r.secret && new Set(readable.map((e) => r.cells[e.id]?.effective ?? "\u0000")).size > 1;
+  const refProblem = (r: (typeof refRows)[number]) => readable.some((e) => !r.cells[e.id] || !r.cells[e.id]!.connected);
+  const shownVars = onlyProblems ? varRows.filter(varProblem) : varRows;
+  const shownRefs = onlyProblems ? refRows.filter(refProblem) : refRows;
+  const toggle = <Checkbox label="Only problems" checked={onlyProblems} onChange={(_, x) => setOnlyProblems(!!x.checked)} />;
+  return (
+    <section>
+      <Head crumb="Dataverse & Power Platform" title="Connections & variables" lede="Every environment side by side: each environment variable's value, which connection references have a connection, who owns them, and which flows use each. Secrets show by name only: their values stay in Azure Key Vault. Setting a value in two or more environments waits for someone else's approval." />
+      <State loading={data.loading} error={data.error} empty={d && !envs.length && "This client has no Dataverse environments yet."}>
+        <EnvNotices envs={envs} errors={d?.errors} notes={d?.notes} />
+        <Section title="Environment variables" sub="Cells that differ between environments are marked. “default” means no value is set here, so the default is used." flush>
+          <EnvMatrix
+            rows={shownVars}
+            envs={readable}
+            label="Environment variables"
+            rowKey={(r) => r.key}
+            differs={varDiffers}
+            toolbar={toggle}
+            empty="No environment variables here."
+            headSub={(e) => {
+              const n = (d?.variables[e.id] ?? []).filter((v) => v.missing).length;
+              return n ? `${n} without a value` : "All have a value";
+            }}
+            columns={[
+              { key: "name", label: "Variable", value: (r) => `${r.name} ${r.schema}`, render: (r) => (<>{r.name}<div className="tile-sub mono">{r.schema} · {r.type}</div><UsedBy flows={d ? flowsUsing(d, (u) => u.vars[r.schema]) : []} /></>) }
+            ]}
+            cell={(r, e) => {
+              const v = r.cells[e.id];
+              if (!v) return <span className="chip warn">Not here</span>;
+              if (v.secret) return <span className="tile-sub">Secret (Key Vault)</span>;
+              return (
+                <div className="cell-value">
+                  {v.missing ? <span className="chip warn">No value</span> : <span className="mono clip" title={v.effective}>{v.effective}</span>}
+                  {!v.missing && v.currentValue === undefined && <span className="chip">default</span>}
+                  <Button size="small" appearance="subtle" aria-label={`Set ${r.schema} in ${e.name}`} onClick={() => setEditing({ schemaName: r.schema, value: v.currentValue ?? v.defaultValue ?? "", envs: new Set([e.id]) })}>
+                    Edit
+                  </Button>
+                </div>
+              );
+            }}
+          />
+        </Section>
+        {editing && (
+          <Section title={`Set ${editing.schemaName}`} sub="Choose the environments. Two or more wait for someone else's approval.">
+            <div className="stack-form">
+              <EnvPills envs={readable.filter((e) => varRows.find((r) => r.schema === editing.schemaName)?.cells[e.id])} chosen={editing.envs} onChange={(n) => setEditing({ ...editing, envs: n })} />
+              <Field label="Value">
+                <Textarea value={editing.value} onChange={(_, x) => setEditing({ ...editing, value: x.value })} resize="vertical" />
+              </Field>
+              <Reason value={reason} onChange={setReason} production={readable.some((e) => editing.envs.has(e.id) && (e.production || e.reasonRequired))} />
+              <div className="row-form">
+                <Button appearance="primary" disabled={change.busy || !editing.envs.size} onClick={() => change.send({ changes: [...editing.envs].map((id) => ({ environment: id, items: [{ schemaName: editing.schemaName, value: editing.value }] })), ...(reason ? { reason } : {}) })}>
+                  {editing.envs.size > 1 ? "Ask for approval" : "Set the value"}
+                </Button>
+                <Button onClick={() => setEditing(null)}>Cancel</Button>
+              </div>
+            </div>
+          </Section>
+        )}
+        {change.outcome}
+        <Section title="Connection references" sub="Which connections flows use. One with no connection stops its flows running." flush>
+          <EnvMatrix
+            rows={shownRefs}
+            envs={readable}
+            label="Connection references"
+            rowKey={(r) => r.key}
+            differs={(r) => new Set(readable.map((e) => (r.cells[e.id] ? String(r.cells[e.id]!.connected) : "-"))).size > 1}
+            toolbar={toggle}
+            empty="No connection references here."
+            headSub={(e) => {
+              const n = (d?.connections[e.id] ?? []).filter((c) => !c.connected).length;
+              return n ? `${n} not connected` : "All connected";
+            }}
+            columns={[
+              { key: "name", label: "Connection reference", value: (r) => `${r.name} ${r.logical}`, render: (r) => (<>{r.name}<div className="tile-sub mono">{r.logical}</div><UsedBy flows={d ? flowsUsing(d, (u) => u.refs[r.key]) : []} /></>) },
+              { key: "connector", label: "Connector", mono: true, value: (r) => r.connector }
+            ]}
+            cell={(r, e) => {
+              const c = r.cells[e.id];
+              if (!c) return <span className="chip warn">Not here</span>;
+              return (
+                <div>
+                  <span className={`dot ${c.connected ? "good" : "red"}`} aria-hidden="true" />
+                  {c.connected ? "Connected" : "No connection"}
+                  {c.owner && <div className="tile-sub">Owner {c.owner}{c.ownerDisabled && <span className="chip warn">Account off</span>}</div>}
+                </div>
+              );
+            }}
+          />
+        </Section>
+      </State>
+    </section>
+  );
+}

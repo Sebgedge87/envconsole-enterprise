@@ -7,7 +7,7 @@ import { Button, FluentProvider, MessageBar, MessageBarBody, OverlayDrawer, Draw
 import { Pin20Regular, Search20Regular, ArrowLeft20Regular, Settings20Regular, Apps20Regular, Checkmark20Regular, DataUsage20Regular, Key20Regular, Flow20Regular, Braces20Regular, PersonLock20Regular, Building20Regular, Dismiss20Regular, History20Regular, Home20Regular, Navigation20Regular, PaintBrush20Regular, People20Regular, Receipt20Regular, ShieldPerson20Regular, Document20Regular } from "@fluentui/react-icons";
 import { StrictMode, useCallback, useEffect, useMemo, useState, type ReactElement } from "react";
 import { createRoot } from "react-dom/client";
-import { api, remember, remembered, setClient, type Me, type MenuPage } from "./api.js";
+import { api, currentClientId, remember, remembered, setClient, type Me, type MenuPage } from "./api.js";
 import { PAGES, Home } from "./pages.js";
 import { Choice } from "./choice.js";
 import { MODULE_PAGES } from "./modules.js";
@@ -96,13 +96,42 @@ function ClientSwitcher({ me, value, onChange }: { me: Me; value: string; onChan
 const isSettings = (p: MenuPage) => p.group === "Admin" && p.route !== "#/admin/approvals";
 const inSettingsArea = (hash: string) => hash === "#/admin" || (hash.startsWith("#/admin/") && hash.split("?")[0] !== "#/admin/approvals");
 
+/** How many requests wait for a decision for the chosen client, read again when the page changes or an approval is decided. */
+function useWaiting(show: boolean, hash: string): number {
+  const [n, setN] = useState(0);
+  const client = currentClientId();
+  const [tick, setTick] = useState(0);
+  useEffect(() => {
+    const on = () => setTick((t) => t + 1);
+    addEventListener("ece-approvals", on);
+    return () => removeEventListener("ece-approvals", on);
+  }, []);
+  useEffect(() => {
+    if (!show || !client) return setN(0);
+    let live = true;
+    api<{ waiting: number }>("/api/admin/approvals/waiting")
+      .then((r) => live && setN(r.waiting))
+      .catch(() => live && setN(0));
+    return () => {
+      live = false;
+    };
+  }, [show, client, hash, tick]);
+  return n;
+}
+
 function Menu({ pages, hash, settings, onPick }: { pages: MenuPage[]; hash: string; settings: boolean; onPick?: () => void }) {
   const route = hash.split("?")[0];
   const prefs = usePrefs();
+  const waiting = useWaiting(pages.some((p) => p.route === "#/admin/approvals"), hash);
   const item = (r: string, title: string, icon: ReactElement) => (
     <a key={r} href={r} className={`nav-item${route === r ? " on" : ""}`} aria-current={route === r ? "page" : undefined} onClick={onPick}>
       {icon}
       <span>{title}</span>
+      {r === "#/admin/approvals" && waiting > 0 && (
+        <span className="nav-count" aria-label={`${waiting} waiting`}>
+          {waiting}
+        </span>
+      )}
     </a>
   );
   if (settings)

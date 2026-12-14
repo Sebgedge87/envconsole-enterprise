@@ -1,0 +1,58 @@
+# Env Console Enterprise: user guide
+
+Written page by page as each page is built. Examples use made-up names (Example Manufacturing Ltd, Sam Example).
+
+## Flows & plug-ins
+Menu: Dataverse & Power Platform › Flows & plug-ins.
+
+Every Dataverse environment of the chosen client, side by side. Pick what to show with the pills: Cloud flows, Classic workflows, Business rules or Plug-in steps. Only your own are shown; tick **Show Microsoft and system items** to see Microsoft's as well.
+
+Each row is one item, and each environment has a column with a switch showing whether it's on there.
+- **—** means the item isn't in that environment.
+- **Differs** marks a row that is on in some environments and off in others. Tick **Only where environments differ** to see just those.
+- The line under the name says who owns it, or for a plug-in step, whose account it runs as. It also says who changed it last and when.
+- **Owner's account is off** means the owner's account has been turned off, so the flow may stop working.
+- **N failures** counts the failed runs in the last 7 days. Cloud flows, classic workflows and asynchronous plug-in steps have counts. Synchronous plug-in steps and business rules leave no run history, so they have none. If an environment's run history can't be read, a note above the table says why.
+- The column head says how many are on.
+- If an environment can't be read, its error shows at the top and the other environments still show.
+
+**Changing one environment.** Click a switch. In production, or for a riskier change, you need a reason and someone else's approval. Otherwise the change is made straight away.
+
+**Changing several.** Tick rows (or **Select all shown**), then choose the environments with the pills and click **Turn on** or **Turn off**. Only the items that aren't already in that state are sent. A change in two or more environments always waits for someone else's approval, even when none of them is production.
+
+**Whole environment.** **Turn everything off…** turns off all your own flows, workflows, business rules and plug-in steps in one environment. **Turn everything on…** turns them all on. **Turn back on…** turns on exactly what Turn everything off turned off, and nothing that was already off before. You see the list first. Each of these always needs a reason and someone else's approval.
+
+Once a request is approved it's carried out straight away, as the person who asked, and the result shows on Approvals. Every change is in the audit log, with who asked and who approved.
+
+## Connections & variables
+Menu: Dataverse & Power Platform › Connections & variables.
+
+**Environment variables.** Each variable's value in each environment.
+- A value marked **default** means no value is set in that environment, so the default is used.
+- **No value** means there's no value and no default.
+- **Not here** means the variable isn't in that environment.
+- **Differs** marks a variable whose value isn't the same everywhere.
+- The column head says how many have no value.
+- A secret shows as **Secret (Key Vault)**: its value stays in Azure Key Vault and isn't read or set here.
+- **Used by N flows** lists the cloud flows that name the variable. Up to 500 flows are checked per environment; a note says when there are more.
+
+To set a value, click **Edit** in a cell, choose the environments, enter the value and a reason, and click **Set the value**. Setting a value in production needs approval. Setting it in two or more environments always waits for approval, and the button says **Ask for approval**.
+
+**Connection references.** Whether each one has a connection in each environment, who owns it (and whether their account is off), and which flows use it. A reference with no connection stops its flows running. The column head says how many aren't connected.
+
+Tick **Only problems** to see just missing values, references with no connection, and items missing from an environment.
+
+## Approvals
+Menu: Approvals, with a count of requests waiting for a decision.
+
+A request is needed for:
+- role changes;
+- medium-risk changes in production;
+- high-risk changes anywhere;
+- every change in two or more environments (a batch);
+- every whole-environment change.
+
+- **To approve or turn down:** add a note if you like, then click **Approve** or **Turn down**. You can't decide your own request.
+- **Flows, plug-ins and variables** are carried out as soon as they're approved. Each environment shows **Applied**, or **Failed** with what went wrong. After a failure, the person can ask again.
+- **Other changes** (for example role changes) are made by the person who asked, once, within 24 hours of approval.
+- **The person who asked** can click **Cancel my request** while it's still waiting.
