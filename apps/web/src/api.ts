@@ -31,9 +31,14 @@ export interface Me {
 
 let currentClient: string | null = null;
 
-/** Sets the client sent with every request. */
+/** Sets the client sent with every request. Call it before the pages for that client render. */
 export function setClient(id: string | null): void {
   currentClient = id;
+}
+
+/** The client sent with requests now (pages read their data again when it changes). */
+export function currentClientId(): string | null {
+  return currentClient;
 }
 
 /** An error the API answered with, carrying its plain message. */

@@ -121,7 +121,11 @@ function App() {
   const narrow = useNarrow();
   const [me, setMe] = useState<Me | null>(null);
   const [error, setError] = useState<string>("");
-  const [client, setClientState] = useState<string>(() => remembered("ece.client") ?? "");
+  const [client, setClientState] = useState<string>(() => {
+    const c = remembered("ece.client") ?? "";
+    setClient(c || null);
+    return c;
+  });
   const [drawer, setDrawer] = useState(false);
 
   const load = useCallback(async (c: string) => {
@@ -144,6 +148,8 @@ function App() {
   }, [client, load]);
 
   const pick = (id: string) => {
+    // The header must be right before the pages for the new client render and fetch their data.
+    setClient(id || null);
     remember("ece.client", id);
     if (id) {
       let recent: string[] = [];

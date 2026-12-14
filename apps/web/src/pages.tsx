@@ -2,7 +2,7 @@
 import { Button, Checkbox, Field, Input, MessageBar, MessageBarBody, Radio, RadioGroup, Select, Spinner, Switch, Table, TableBody, TableCell, TableHeader, TableHeaderCell, TableRow, Textarea } from "@fluentui/react-components";
 import { Add20Regular, ArrowDownload20Regular, CheckmarkCircle20Regular, Delete20Regular } from "@fluentui/react-icons";
 import { useCallback, useEffect, useState, type FormEvent, type ReactNode } from "react";
-import { api, contrastWithWhite, download, type Branding, type Me } from "./api.js";
+import { api, contrastWithWhite, currentClientId, download, type Branding, type Me } from "./api.js";
 
 /** What every page gets. */
 export interface PageProps {
@@ -17,6 +17,8 @@ export function useData<T>(path: string | null): { data: T | undefined; error: s
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(true);
   const [n, setN] = useState(0);
+  // Read again when the chosen client changes, even if the address doesn't name it.
+  const client = currentClientId();
   useEffect(() => {
     if (!path) {
       setLoading(false);
@@ -31,7 +33,7 @@ export function useData<T>(path: string | null): { data: T | undefined; error: s
     return () => {
       live = false;
     };
-  }, [path, n]);
+  }, [path, n, client]);
   return { data, error, loading, again: useCallback(() => setN((x) => x + 1), []) };
 }
 
@@ -262,7 +264,7 @@ const STATE_DOT: Record<string, string> = { connected: "good", "needs-consent": 
 const STATE_WORD: Record<string, string> = { connected: "Connected", "needs-consent": "Needs consent", "missing-permission": "Missing permission", "sign-in-failed": "Sign-in failed", unavailable: "Not answering", off: "Off" };
 
 function ConnectionSection({ client }: { client: string }) {
-  const info = useData<ConnectionInfo>(`/api/admin/connection?c=${encodeURIComponent(client)}`);
+  const info = useData<ConnectionInfo>("/api/admin/connection");
   const a = useAction();
   const [f, setF] = useState({ tenantId: "", route: "partner-app", appClientId: "", credentialName: "", credentialKind: "certificate" });
   useEffect(() => {
@@ -360,7 +362,7 @@ interface SignInStatus {
 
 /** Local mode: the person's own sign-in to this client's tenant (hidden where the console doesn't offer it). */
 function YourSignIn({ client }: { client: string }) {
-  const st = useData<SignInStatus>(`/api/signin/status?c=${encodeURIComponent(client)}`);
+  const st = useData<SignInStatus>("/api/signin/status");
   const a = useAction();
   const [app, setApp] = useState("");
   const [waiting, setWaiting] = useState(false);
