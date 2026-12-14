@@ -155,7 +155,7 @@ export function Home({ me, client, pick, detail }: { me: Me; client: string; pic
   const caption = selected ? "Saved results for this client. Open a tile to review its source."
     : "See what needs attention today. Open a client for its environments or choose a count to review the details.";
   return <section>
-    <Head crumb="Home" title={selected?.name ?? "All clients"} lede={caption} />
+    <Head crumb={detail ? "Overview" : "Home"} title={selected?.name ?? "All clients"} lede={caption} />
     <State error={error} loading={loading}>
       {!rows.length && <div className="callout">
         <strong>No clients available.</strong>
@@ -191,7 +191,7 @@ export function Home({ me, client, pick, detail }: { me: Me; client: string; pic
         ]} />
         <DataTable viewOwner={me} label="Client overview" rows={shown} empty="No clients match this filter." rowKey={(c) => c.id} columns={[
           { key: "name", label: "Client", head: true, value: (c) => c.name, render: (c) =>
-            <><Button appearance="transparent" onClick={() => open(c.id, "#/?client")}>{c.name} →</Button>{c.isTest && <span className="chip">Test</span>}</> },
+            <><Button appearance="transparent" onClick={() => open(c.id, "#/overview")}>{c.name} →</Button>{c.isTest && <span className="chip">Test</span>}</> },
           { key: "waiting", label: "Approvals waiting", numeric: true, value: (c) => c.waiting ?? -1, render: (c) =>
             c.waiting == null ? "—" : <Button appearance="subtle" aria-label={`Approvals for ${c.name}: ${c.waiting}`} onClick={() => open(c.id, "#/admin/approvals")}>{c.waiting}</Button> },
           { key: "health", label: "Partial health findings", numeric: true, value: (c) => findings(c) ?? -1, render: (c) =>

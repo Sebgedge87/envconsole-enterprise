@@ -26,7 +26,7 @@ export const VARIABLES_MANIFEST: ModuleManifest = {
     { id: "variables.read", name: "See environment variables", description: "See environment variables and connection references." },
     { id: "variables.change", name: "Set environment variables", description: "Set a variable's value, through the change route." }
   ],
-  features: [{ id: F, name: "Connections & variables", plan: "essentials", useCases: ["configdata"] }],
+  features: [{ id: F, name: "Connections & variables", plan: "essentials", useCases: ["config"] }],
   routes: [
     { method: "GET", path: "/api/variables/list", permission: "variables.read", feature: F },
     { method: "GET", path: "/api/variables/connections", permission: "variables.read", feature: F },
@@ -37,7 +37,7 @@ export const VARIABLES_MANIFEST: ModuleManifest = {
   jobs: [],
   reports: [],
   mcpTools: [],
-  useCases: ["configdata"]
+  useCases: ["config"]
 };
 
 /** Environment variable type codes and their names. */

@@ -10,6 +10,7 @@
   "scripts": {
     "build": "tsc -p tsconfig.json && tsc -p tsconfig.web.json && node scripts/build-web.mjs",
     "typecheck": "tsc --noEmit -p tsconfig.json && tsc -p tsconfig.web.json",
+    "parity": "npm run build --silent && node scripts/parity.mjs",
     "test": "npm run build && node --test \"dist/test/**/*.test.js\"",
     "local": "npm run build && node dist/apps/local/main.js"
   },

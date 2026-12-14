@@ -3,6 +3,8 @@
 Written page by page as each page is built. Examples use made-up names (Example Manufacturing Ltd, Sam Example).
 
 ## Home and Overview
+**Home** opens all clients. **Overview** opens the selected client, or all clients if none is selected. Use **Your settings → Menu** to choose which work pages appear. Ctrl+K also finds authorised pages you have hidden. Administration and personal settings remain in the header.
+
 Home lists the clients you can see. Choose a tile to filter the list, a client name to see its environments or a count to open the relevant page. **All clients** takes you back. **Refresh** reloads saved information without contacting client systems.
 
 - **Approvals waiting** counts pending requests. The chart shows requests raised over seven days, including those already decided. Use the left and right arrow keys to read points.

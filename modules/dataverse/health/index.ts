@@ -23,14 +23,14 @@ export const HEALTH_MANIFEST: ModuleManifest = {
     { id: "health.read", name: "Read health", description: "Read saved health checks." },
     { id: "health.run", name: "Run health", description: "Run or stop a health check." }
   ],
-  features: [{ id: feature, name: "Health check", plan: "essentials", useCases: ["health", "healthtrend"] }],
+  features: [{ id: feature, name: "Health check", plan: "essentials", useCases: ["health"] }],
   routes: [
     { method: "GET", path: "/api/health/history", permission: "health.read", feature },
     { method: "POST", path: "/api/health/run", permission: "health.run", changesClientSystem: false, feature },
     { method: "POST", path: "/api/health/stop", permission: "health.run", changesClientSystem: false, feature }
   ],
   pages: [{ route: "#/health", title: "Health check", group: "Dataverse & Power Platform", permission: "health.read", feature }],
-  jobs: [], reports: [], mcpTools: [], useCases: ["health", "healthtrend"]
+  jobs: [], reports: [], mcpTools: [], useCases: ["health"]
 };
 
 interface Run {

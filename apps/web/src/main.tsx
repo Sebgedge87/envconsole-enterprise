@@ -23,6 +23,7 @@ const ICONS: Record<string, ReactElement> = {
   "#/admin/audit": <History20Regular />,
   "#/admin/billing": <Receipt20Regular />,
   "#/admin/approvals": <Checkmark20Regular />,
+  "#/overview": <Apps20Regular />,
   "#/health": <HeartPulse20Regular />,
   "#/capacity": <DataUsage20Regular />,
   "#/licences": <Key20Regular />,
@@ -38,7 +39,7 @@ function useHash(): string {
     addEventListener("hashchange", on);
     return () => removeEventListener("hashchange", on);
   }, []);
-  return hash;
+  return hash === "#/?client" ? "#/overview" : hash;
 }
 
 const fontFamilyBase = '"Segoe UI Variable", "Segoe UI", Inter, system-ui, sans-serif';
@@ -269,7 +270,7 @@ function App() {
         </a>
         <ClientSwitcher me={me} value={client} onChange={(id) => {
           pick(id);
-          if (hash === "#/" || hash === "#/?client") location.hash = id ? "#/?client" : "#/";
+          if (hash === "#/" || hash === "#/overview") location.hash = id ? "#/overview" : "#/";
         }} />
         <button type="button" className="searchbtn" onClick={() => setGoTo(true)} aria-haspopup="dialog" aria-keyshortcuts="Control+K /" aria-label="Go to a page, client or environment (Ctrl+K)">
           <Search20Regular aria-hidden="true" />
@@ -308,7 +309,7 @@ function App() {
               <MessageBarBody>{error}</MessageBarBody>
             </MessageBar>
           )}
-          {hash === "#/" || hash === "#/?client" ? <Home key={client} me={me} client={client} pick={pick} detail={hash === "#/?client"} /> : hash === "#/me" ? <YourSettings me={me} /> : Page ? <Page key={client} me={me} client={client} reload={() => load(client)} /> : <NotHere />}
+          {hash === "#/" || hash === "#/overview" ? <Home key={client} me={me} client={client} pick={pick} detail={hash === "#/overview"} /> : hash === "#/me" ? <YourSettings me={me} /> : Page ? <Page key={client} me={me} client={client} reload={() => load(client)} /> : <NotHere />}
         </main>
       </div>
       </div>

@@ -122,7 +122,8 @@ Each step: plan it, agree anything new with the owner, build it, add tests, upda
    - documents for buyers (security, data handling, SLA).
 
 ## Retiring the old console
-Add a parity test (pack 1, criterion 12). It reads the original's use cases (`src/core/usecases.ts`, `USE_CASES`) and lists any not yet covered by a module manifest's use-case ids. The old console is retired only when that list is empty and the owner signs it off.
+Run `npm run parity -- ../EnvironmentConsole` against a read-only checkout after building. Add `--strict` to fail while gaps remain. See [PARITY.md](PARITY.md) for the 4ea6fbb comparison. The work menu now has Overview, and Ctrl+K includes authorised pages hidden from the menu.
+The parity test (pack 1, criterion 12) reads the original's use cases (`src/core/usecases.ts`, `USE_CASES`) and lists any not yet covered by a module manifest's use-case ids. The old console is retired only when that list is empty and the owner signs it off.
 
 ## Libraries (decided 14 Dec 2026)
 The rule: move a library from the current console only if it is worth it, and use a better option where there is one. Each library goes in only with the page or report that first needs it, pinned to an exact version.

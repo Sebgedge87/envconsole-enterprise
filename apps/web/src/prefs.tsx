@@ -109,7 +109,10 @@ export function YourSettings({ me }: { me: Me }) {
   const p = usePrefs();
   const pages = me.menu.filter((x) => !(x.group === "Admin" && x.route !== "#/admin/approvals"));
   const groups = new Map<string, MenuPage[]>();
-  for (const x of pages) groups.set(x.group ?? "", [...(groups.get(x.group ?? "") ?? []), x]);
+  for (const x of pages) {
+    const group = x.route === "#/admin/approvals" ? "" : x.group ?? "";
+    groups.set(group, [...(groups.get(group) ?? []), x]);
+  }
   const title = (r: string) => me.menu.find((x) => x.route === r)?.title ?? r;
   const hide = (r: string, off: boolean) => setPref("hidden", off ? [...p.hidden, r] : p.hidden.filter((x) => x !== r));
   return (
@@ -210,10 +213,11 @@ export function GoTo({ me, client, onClient, open, setOpen }: { me: Me; client: 
   const hits = useMemo<Hit[]>(() => {
     const go = (r: string) => () => (location.hash = r);
     const title = (r: string) => me.menu.find((x) => x.route === r)?.title;
-    const pages = me.menu.filter((x) => !p.hidden.includes(x.route));
+    const pages = me.menu;
     const out: Hit[] = [];
     const text = q.trim().toLowerCase();
     if (!text) for (const r of p.recent) if (title(r)) out.push({ key: `recent:${r}`, name: title(r)!, area: "Recent", run: go(r) });
+    out.push({ key: "page:#/", name: "Home", area: "All clients", run: go("#/") });
     for (const x of pages) out.push({ key: `page:${x.route}`, name: x.title, area: x.group === "Admin" && x.route !== "#/admin/approvals" ? "Settings" : (x.group ?? "Pages"), run: go(x.route) });
     out.push({ key: "page:#/me", name: "Your settings", area: "You", run: go("#/me") });
     for (const c of me.clients) if (c.id !== client) out.push({ key: `client:${c.id}`, name: c.name, area: "Clients", run: () => onClient(c.id) });

@@ -92,7 +92,7 @@ describe("web server", () => {
     assert.ok(!me.menu.some((p) => p.route === "#/demo"), "a Professional feature is hidden on Essentials");
     assert.equal(me.branding.productName, "Env Console");
     const vic = (await (await call("/api/me", "vic")).json()) as { menu: { route: string }[] };
-    assert.deepEqual(vic.menu.map((p) => p.route), ["#/admin/approvals"], "a viewer only sees Approvals among admin pages");
+    assert.deepEqual(vic.menu.map((p) => p.route), ["#/overview", "#/admin/approvals"], "a viewer sees Overview and Approvals without administration controls");
     const cam = (await (await call("/api/me", "cam")).json()) as { clients: { id: string }[] };
     assert.deepEqual(cam.clients.map((c) => c.id), ["acme"]);
   });
