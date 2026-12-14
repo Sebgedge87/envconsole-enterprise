@@ -275,3 +275,7 @@ a.person:hover, a.person.on { outline: 2px solid var(--link); outline-offset: 1p
 .pills + .dt, .tiles.cards + .card { margin-top: 14px; }
 .dt-table[style] :is(th, td, .dt-sort, .fui-Button) { white-space: normal; overflow-wrap: anywhere; }
 .tile-order input[type=range] { width: 105px; }
+.health-rating { white-space: nowrap; display: inline-flex; align-items: center; }
+.health-pick { display: flex; flex-direction: column; }
+.health-pick > :first-child label { font-weight: 600; }
+.health-pick > :not(:first-child) { margin-left: 22px; }

@@ -7,18 +7,18 @@ class IncompleteList extends Error {}
 type Outcome = Pick<Finding, "rating" | "detail">;
 export interface Source {
   ids: string[];
-  read(reader: Reader): Promise<Finding[]>;
+  read(reader: Reader, selected: Set<string>): Promise<Finding[]>;
 }
 
 /** Associate each result with its catalogue entry. A failed read never clears an earlier finding. */
-export function source(ids: string[], permission: string, read: (reader: Reader) => Promise<Outcome[]>): Source {
+export function source(ids: string[], permission: string, read: (reader: Reader, selected: Set<string>) => Promise<Outcome[]>): Source {
   const checks = ids.map((id) => {
     const check = catalogue.find((c) => c.id === id);
     if (!check) throw new Error("Unknown health check " + id);
     return check;
   });
-  return { ids, async read(reader) {
-    const result = await read(reader).catch((error) => error instanceof IncompleteList
+  return { ids, async read(reader, selected) {
+    const result = await read(reader, selected).catch((error) => error instanceof IncompleteList
       ? checks.map(() => unavailable(error.message)) : []);
     return checks.map(({ id, name }, i) => ({
       id, title: name, ...(result[i] ?? unavailable("Check read access to " + permission + " and try again."))

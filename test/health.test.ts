@@ -269,3 +269,22 @@ it("keeps unavailable telemetry separate from clean results", async (t) => {
   assert.equal(rating(20), "green");
   assert.ok(!ms.sent.some((r) => r.url.includes("/plugintracelogs?")));
 });
+
+it("runs only selected sources and prevents partial reviews from replacing overview results", async (t) => {
+  const ms = fakeMicrosoft([["GET", /.*/, 200, { value: [] }]]);
+  const s = await moduleServer([health], ms);
+  t.after(s.close);
+  const choose = (checks: string[]) => s.call(path, "con", { method: "POST", body: { checks } });
+  assert.equal((await s.call(history, "con")).json.available.length, 24);
+  assert.equal((await choose([])).status, 400);
+  assert.equal((await choose(["unknown"])).status, 400);
+  assert.equal(ms.sent.length, 0);
+  const run = (await choose(["security.system-admins"])).json;
+  assert.equal(run.subset, true);
+  assert.equal(run.findings.length, 1);
+  assert.equal(run.coverage.ran, 1);
+  assert.equal(ms.sent.length, 1);
+  assert.match(ms.sent[0]!.url, /systemusers/);
+  const envs = (await s.call("/api/me?overview=1", "vic")).json[0].environments;
+  assert.equal(envs.find((e: { id: string }) => e.id === "dev").health, undefined);
+});

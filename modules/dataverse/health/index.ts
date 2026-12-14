@@ -40,13 +40,14 @@ interface Run {
   checks: { id: string; version: number }[];
   version: number;
   incomplete: boolean;
+  subset: boolean;
   findings: Finding[];
   model: typeof defaultModel;
   coverage: ReturnType<typeof scoreChecks>;
 }
 
 const limiter = new RunLimiter();
-const active = new Map<string, { id: string; stop: boolean; done: number }>();
+const active = new Map<string, { id: string; stop: boolean; done: number; steps: number }>();
 
 async function scope(c: RouteCall) {
   const env = await c.environment(c.query.get("environment"));
@@ -57,12 +58,27 @@ async function scope(c: RouteCall) {
   return { env, collection, key, history };
 }
 
+const groups = [
+  { id: deprecated.id, sources: deprecated.probes.map((p) => p.id) },
+  ...workflowChecks.map(({ id }) => ({ id, sources: [id] })),
+  ...sources.flatMap((source) => source.ids.map((id) => ({ id, sources: [id] })))
+];
+
+function options(c: RouteCall) {
+  const pro = effectivePlan(c.entitled.org) === "professional";
+  const eligible = catalogue.filter((check) => pro || check.plan === "essentials");
+  const available = eligible.filter((check) => groups.some((g) => g.id === check.id));
+  return { eligible, available };
+}
+
 /** Read history and run one job per environment, stopping between reads. */
 export const HEALTH_HANDLERS: Record<string, RouteHandler> = {
   "GET /api/health/history": async (c) => {
     const { key, history } = await scope(c);
     const runs = await history();
-    return { runs, active: active.get(key), steps: deprecated.probes.length + 1 + sources.length, canRun: can(c.ctx, c.access, "health.run") };
+    const { eligible, available } = options(c);
+    const job = active.get(key);
+    return { runs, active: job, available, total: eligible.length, steps: job?.steps ?? deprecated.probes.length + 1 + sources.length, canRun: can(c.ctx, c.access, "health.run") };
   },
   "POST /api/health/stop": async (c) => {
     const { key } = await scope(c);
@@ -74,21 +90,30 @@ export const HEALTH_HANDLERS: Record<string, RouteHandler> = {
   "POST /api/health/run": async (c) => {
     const { env, key, history, collection } = await scope(c);
     if (active.has(key)) throw new HttpError(409, "This environment is already being checked.");
+    const { eligible, available } = options(c);
+    const requested = (c.body as { checks?: unknown } | undefined)?.checks;
+    const ids = requested === undefined ? available.map((check) => check.id) : requested;
+    if (!Array.isArray(ids) || !ids.length || ids.some((id) => !available.some((check) => check.id === id)))
+      throw new HttpError(400, "Choose at least one available check.");
+    const selected = new Set<string>(ids);
+    const retired = selected.has(deprecated.id) ? deprecated.probes : [];
+    const workflows = workflowChecks.some((check) => selected.has(check.id));
+    const reads = sources.filter((s) => s.ids.some((id) => selected.has(id)));
     limiter.take(c.ctx.orgId, c.ctx.principal.id, false);
-    const job = { id: randomUUID(), stop: false, done: 0 };
+    const job = { id: randomUUID(), stop: false, done: 0, steps: retired.length + Number(workflows) + reads.length };
     active.set(key, job);
     try {
       const previous = (await history()).filter((r) => !r.incomplete);
       const reader = dataverseReader(env.address, (await c.systems()).use(DATAVERSE));
       const findings: Finding[] = [];
       const steps = [
-        ...deprecated.probes.map((probe) => async () => [await inspect(reader, probe)]),
-        () => workflowFindings(reader),
-        ...sources.map((source) => () => source.read(reader))
+        ...retired.map((probe) => async () => [await inspect(reader, probe)]),
+        ...(workflows ? [() => workflowFindings(reader)] : []),
+        ...reads.map((source) => () => source.read(reader, selected))
       ];
       for (const read of steps) {
         if (job.stop) break;
-        findings.push(...await read());
+        findings.push(...(await read()).filter((f) => selected.has(f.id) || retired.some((p) => p.id === f.id)));
         job.done++;
       }
       const historyRows = previous.flatMap((r) => r.findings);
@@ -98,14 +123,7 @@ export const HEALTH_HANDLERS: Record<string, RouteHandler> = {
         if (f.rating === "amber" || f.rating === "red") f.change = open ? "Still open" : "New";
         if (f.rating === "green" && open) f.change = "Fixed";
       }
-      const pro = effectivePlan(c.entitled.org) === "professional";
-      const eligible = catalogue.filter((check) => pro || check.plan === "essentials");
-      const groups = [
-        { id: deprecated.id, sources: deprecated.probes.map((p) => p.id) },
-        ...workflowChecks.map(({ id }) => ({ id, sources: [id] })),
-        ...sources.flatMap((source) => source.ids.map((id) => ({ id, sources: [id] })))
-      ];
-      const results = groups.map(({ id, sources }) => {
+      const results = groups.filter((g) => selected.has(g.id)).map(({ id, sources }) => {
         const check = eligible.find((item) => item.id === id)!;
         const ratings = sources.map((key) => findings.find((f) => f.id === key)?.rating);
         const rating = job.stop || ratings.some((r) => !r || r === "not-run") ? "not-run"
@@ -114,7 +132,7 @@ export const HEALTH_HANDLERS: Record<string, RouteHandler> = {
       });
       const run: Run = {
         id: job.id, at: new Date().toISOString(), product: "dataverse", checks: results,
-        version: 4, incomplete: job.stop, model: defaultModel, findings,
+        version: 5, subset: selected.size < available.length, incomplete: job.stop, model: defaultModel, findings,
         coverage: scoreChecks(results, eligible.length)
       };
       // Reverse time keys keep the most recent records first on every storage backend.

@@ -17,11 +17,12 @@ const steps = source(["design.plugin-steps-without-filtering-attributes", "desig
   });
 
 const tracing = source(["security.plugin-trace-log-level", "processes.plugin-errors", "processes.slow-synchronous-plugins"],
-  "organisation settings and plug-in traces", async (reader) => {
+  "organisation settings and plug-in traces", async (reader, selected) => {
     const settings = await reader.get<{ value: { plugintracelogsetting: number }[] }>("organizations?$select=plugintracelogsetting");
     const level = settings.value[0]?.plugintracelogsetting;
     if (level == null || ![0, 1, 2].includes(level)) throw new Error("Missing setting");
     const setting = result(`Tracing is set to ${["Off", "Exceptions", "All"][level]}.`, "Use Exceptions outside troubleshooting.", level === 2);
+    if (!selected.has("processes.plugin-errors") && !selected.has("processes.slow-synchronous-plugins")) return [setting];
     if (!level) {
       const off = unavailable("Plug-in tracing is off. No trace history can be assessed.");
       return [setting, off, off];

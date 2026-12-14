@@ -86,7 +86,9 @@ Carry-over step 2 is every environment side by side:
 
 - **Pack 3, Dataverse version 4.** 24 of 67 checks implemented, including all seven in Failed and long-running processes. The 21 additions cover c0–c5, c9–c15, c18, c20, c21, c26, c40, c43, c53 and c58. The grouped sources in `access.ts`, `flows.ts` and `operations.ts` share reads for related results. Only summaries persist. Checks with missing data are excluded from coverage. Compare against a real test tenant before release, especially permissions and data volumes.
 
-Tests: 145 pass.
+- **Health check selection, version 5.** The run dialog lists available checks by area. The server validates the selection and skips unrelated reads. Selected runs are available in history. Overview keeps the last complete all-check run. Earlier results retain their original check counts. Results show area filters and a breakdown of findings versus checks.
+
+Tests: 146 pass.
 
 ## Next steps, in order
 Each step: plan it, agree anything new with the owner, build it, add tests, update `docs/USER-GUIDE.md` and this file, then commit.

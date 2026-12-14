@@ -97,7 +97,11 @@ Under **Your settings**, choose a colour palette independently of System, Light 
 
 ## Dataverse health check
 
-Under **Dataverse & Power Platform**, open **Health check** and choose an environment. **Run health check** reads Dataverse without changing it. It checks customer dialog definitions (including inactive ones), cases using Responsible Contact and visible solutions for six retired or deprecated products. These are Fundraising and Engagement, Voice of the Customer, Project Service Automation, outbound marketing, Social Engagement and Unified Service Desk. It checks for visible matches only. A green result is limited to what the signed-in account can read.
+Under **Dataverse & Power Platform**, open **Health check** and choose an environment. Choose **Run health check** to see the checks available for this build and plan. All are selected initially. Choose **None** to start over, tick an area or individual checks, or use **Find a check**. While searching, the area checkbox applies to matching checks only. Choose **Run** to read Dataverse without changing it.
+
+Filter results by area above the findings table. The count above the run button shows how much of the plan is available. Each saved run shows how many of its selected checks could run. A targeted run appears in **Recent runs** and leaves the last full review on Overview.
+
+The retired features check covers customer dialog definitions (including inactive ones), cases using Responsible Contact and visible solutions for six retired or deprecated products. These are Fundraising and Engagement, Voice of the Customer, Project Service Automation, outbound marketing, Social Engagement and Unified Service Desk. It checks for visible matches only. A green result is limited to what the signed-in account can read.
 
 The two workflow checks count active customer workflows, excluding Microsoft solutions. Background workflows turn red at 25 and real-time workflows at 10. Lower positive counts are amber. Review the migration advice before changing any workflow.
 

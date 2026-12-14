@@ -8,6 +8,7 @@ import type { TenantContext } from "../tenancy/context.js";
 interface SavedHealth {
   at: string;
   incomplete: boolean;
+  subset?: boolean;
   findings: { rating: string }[];
 }
 
@@ -45,7 +46,7 @@ export async function overview(base: TenantContext, clients: { id: string; name:
       for (const env of await directory.environments(client.id)) {
         const dv = env.kind === "dataverse";
         const last = health && dv ? (await store.listRecords<SavedHealth>(`${root}/health/dataverse/${env.id}`, 30))
-          .find((r) => !r.data.incomplete)?.data : undefined;
+          .find((r) => !r.data.incomplete && !r.data.subset)?.data : undefined;
         environments.push({
           id: env.id, name: env.name, kind: env.kind, production: env.production,
           health: last && {
