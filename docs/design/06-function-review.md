@@ -86,3 +86,12 @@ Each line becomes part of that function's spec.
 | 34 | Expiring & broken | **Keep** | The list with dates and reminders; the health checks only rate expiry. Add the owner of each item and which flows or integrations stop if it expires. |
 | 35 | Scheduled monitoring | **Drop as a page** | Becomes a Schedules section in Settings: what runs when, last run, next run. The phase 1 job scheduler runs them. |
 | 36 | Azure | **Merge** | The resource list becomes the Azure health check's inventory; Key Vault expiry goes to Expiring & broken; firing alerts go to Alerts. |
+
+## Area 5: Overview (decided 14 Dec 2026)
+
+| # | Function | Decision | Notes for the spec, with the information check |
+|---|---|---|---|
+| 37 | Overview | **Keep, at two levels** (new design choice, agreed) | First screen: all my clients, showing which need me today (red findings, new failures, alerts, approvals waiting). Then one client's overview. Every tile links to the page behind it. Arranging tiles carries over. |
+| 38 | Alerts | **Keep**; the page carries over now, full detail in pack 4 | Add who has acknowledged an alert, rules per client, and where it posts (Teams or email) per client. |
+| 39 | Manage environments | **Done elsewhere** | Admin › Clients (environments, production switch, rename) and Sign in with Microsoft. |
+| 40 | Area overviews | **Drop as pages** | Each page's one-line description goes into Ctrl+K and the menu tooltips. |
