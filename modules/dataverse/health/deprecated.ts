@@ -53,16 +53,21 @@ async function rows<T>(reader: Source, path: string) {
   return records;
 }
 
+export interface Publisher { uniquename?: string; friendlyname?: string; customizationprefix?: string }
+
+/** Identify first-party publishers consistently across the process and solution checks. */
+export function microsoftPublisher(p?: Publisher): boolean {
+  return MS_PUBLISHERS.has(p?.uniquename?.toLowerCase() ?? "") || MS_PREFIXES.has(p?.customizationprefix?.toLowerCase() ?? "") ||
+    /^microsoft\b/i.test(p?.friendlyname ?? "");
+}
+
 /** Exclude processes belonging to Microsoft publishers from customer checks. */
 export async function customerProcesses<T extends { solutionid?: string } = { solutionid?: string; mode?: number }>(reader: Source, path: string) {
   const processes = await rows<T>(reader, path);
   if (!processes.some((d) => d.solutionid)) return processes;
-  const solutions = await rows<{ solutionid: string; publisherid?: {
-    uniquename?: string; friendlyname?: string; customizationprefix?: string
-  } }>(reader, "solutions?$select=solutionid&$expand=publisherid($select=uniquename,friendlyname,customizationprefix)");
-  const microsoft = new Set(solutions.filter(({ publisherid: p }) =>
-    MS_PUBLISHERS.has(p?.uniquename?.toLowerCase() ?? "") || MS_PREFIXES.has(p?.customizationprefix?.toLowerCase() ?? "") ||
-    /^microsoft\b/i.test(p?.friendlyname ?? "")).map((s) => s.solutionid.toLowerCase()));
+  const solutions = await rows<{ solutionid: string; publisherid?: Publisher }>(reader,
+    "solutions?$select=solutionid&$expand=publisherid($select=uniquename,friendlyname,customizationprefix)");
+  const microsoft = new Set(solutions.filter((s) => microsoftPublisher(s.publisherid)).map((s) => s.solutionid.toLowerCase()));
   return processes.filter((d) => !d.solutionid || !microsoft.has(d.solutionid.toLowerCase()));
 }
 

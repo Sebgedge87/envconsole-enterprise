@@ -114,13 +114,15 @@ The results show red findings first, then amber findings, checks that could not 
 | Cloud flows | Active flows with disabled or personal owners. For matching customer runs over seven days, a failure rate above 2% is amber and above 10% is red. Volume reaches amber at 500 runs per flow. Duration reaches amber at a five-minute average or a single 30-minute run. |
 | Plug-ins | Update steps without filters, synchronous reads, trace settings, recorded errors and slow synchronous runs over seven days |
 | Mail and imports | Server-side synchronisation failures and approvals, plus completed solution imports below 100% in the last 30 days |
+| Storage and performance | Large tables, failed or pending alternate key indexes, duplicate detection rules, recurring bulk deletion failures, Quick Find settings and slow view patterns |
+| Configuration | Default publisher prefixes and missing non-secret variable values, excluding Microsoft items |
 
 **Not run** can mean permissions are missing, a list exceeded the read limit, tracing is off or no relevant history exists. Read the reason in the row. Counts reflect the signed-in account’s visibility. The console saves summaries without account names, IDs or raw trace messages.
 
 - **Stop** takes effect between reads. A stopped run is saved as incomplete and excluded from comparisons.
 - **Recent runs** lets you reopen the last 30 runs. A previous red or amber finding becomes **Fixed** only after a successful read finds no matches. A failed read leaves its previous state unresolved.
 
-Anyone with health read access can see history. Running and stopping require health run access. The three retired feature results count as one check. Up to 24 checks can currently run. No platform score appears until at least half the checks in the plan have run.
+Anyone with health read access can see history. Running and stopping require health run access. The three retired feature results count as one check. Up to 31 checks can currently run. No platform score appears until at least half the checks in the plan have run.
 
 ### Health trends
 Choose an environment and open **Trend** inside **Health check**. Switch between red findings, amber findings and scores. The table shows coverage and the worst measured rating in each area. A dash means no reading. Check coverage when comparing reviews, particularly after an upgrade.

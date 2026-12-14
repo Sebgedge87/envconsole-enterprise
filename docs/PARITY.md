@@ -76,7 +76,7 @@ Do not retire the original console until all gaps are closed and the owner signs
 | Overview | Overview | `overview` | Keep · #35 Overview (all clients, then one client) (Shared) | admin · Missing alerts, reachability, changes, release and usage tiles, and failure history charts. |
 | Overview | Manage environments | `environments` | Elsewhere · Admin → Clients | admin |
 | Monitoring | Health trends | `healthtrend` | Merged · #12 Dataverse health check (Dataverse & Power Platform) | health · Trend tab uses saved runs. Historical imports and real-tenant verification remain. |
-| Reviews | Health check | `health` | Keep · #12 Dataverse health check (Dataverse & Power Platform) | health · 24 of 67 checks implemented. Multi-environment runs, full evidence, scores and report exports remain. |
+| Reviews | Health check | `health` | Keep · #12 Dataverse health check (Dataverse & Power Platform) | health · 31 of 67 checks implemented. Multi-environment runs, full evidence, Professional score coverage and report exports remain. |
 | Solutions | Connections & variables | `config` | Keep · #2 Connections & variables (Dataverse & Power Platform) | variables |
 | Data & automation | Flows & plugins on/off | `components` | Keep · #1 Flows & plug-ins (Dataverse & Power Platform) | components |
 | Security & users | Role builder | `rolebuilder` | Keep · #17 Role builder (Dataverse & Power Platform) | roles |

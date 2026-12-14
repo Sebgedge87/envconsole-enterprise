@@ -1,0 +1,24 @@
+import { list, result, source } from "./source.js";
+import { microsoftPublisher, type Publisher } from "./deprecated.js";
+
+const publisher = source(["configuration.default-publisher"], "solutions and publishers", async (reader) => {
+  const rows = await list<{ uniquename: string; publisherid?: Publisher }>(reader,
+    "solutions?$select=uniquename&$expand=publisherid($select=uniquename,friendlyname,customizationprefix)&$filter=isvisible eq true");
+  const custom = rows.filter((s) => !["Default", "Active", "Basic"].includes(s.uniquename) && !microsoftPublisher(s.publisherid));
+  if (custom.some((s) => !s.publisherid?.customizationprefix)) throw new Error("Missing prefix");
+  const count = custom.filter((s) => /^(new|cr[0-9a-f]{3})$/.test(s.publisherid!.customizationprefix!)).length;
+  return [result(`${count} solutions use default publisher prefixes.`, "Use a dedicated publisher for new work.", count > 0)];
+});
+
+const msPrefix = /^(msdyn|mscrm|msdynce|msfp|adx|mspp|msa|cc|msevtmgt|mspcat|msdynmkt|mserp|msft|msdyncrm|appcommon|ribbon)_/i;
+const variables = source(["configuration.environment-variables"], "environment variable definitions and values", async (reader) => {
+  const rows = await list<{ schemaname: string; type: number; defaultvalue?: string;
+    environmentvariabledefinition_environmentvariablevalue: { value?: string }[] }>(reader,
+    "environmentvariabledefinitions?$select=schemaname,type,defaultvalue&$filter=type ne 100000005&$expand=environmentvariabledefinition_environmentvariablevalue($select=value)");
+  const count = rows.filter((r) => r.type !== 100000005 && !msPrefix.test(r.schemaname) &&
+    !r.defaultvalue && !r.environmentvariabledefinition_environmentvariablevalue[0]?.value).length;
+  return [result(`${count} non-secret variables have no current or default value.`,
+    "Review missing values in Connections & variables before deployment.", count > 0)];
+});
+
+export const configurationSources = [publisher, variables];

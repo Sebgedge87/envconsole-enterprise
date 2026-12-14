@@ -32,6 +32,7 @@ it("runs only for authorised clients, stores no raw evidence and never calls a d
   const ms = fakeMicrosoft([
     ["GET", /workflows.*mode/, 200, { value: [] }],
     ["GET", /workflows.*category eq 1/, 200, { value: rows }],
+    ["GET", /solutions.*publisherid/, 403, {}],
     ["GET", /solutions/, 200, { value: [] }],
     ["GET", /incidents/, 403, { error: { message: "private-failure" } }]
   ]);
@@ -199,7 +200,7 @@ it("rates customer workflows at both thresholds and preserves open findings acro
   assert.ok(ms.sent.every((r) => r.method === "GET"));
 });
 
-it("rates all 24 implemented checks, excluding platform activity and retaining only summaries", async (t) => {
+it("rates all 31 implemented checks, excluding platform activity and retaining only summaries", async (t) => {
   const admin = { _roletemplateid_value: "627090FF-40A3-4053-8790-584EDC5BE201" };
   const roles = { systemuserroles_association: [admin, {}, {}, {}, {}] };
   const privateId = "private-sample";
@@ -210,13 +211,21 @@ it("rates all 24 implemented checks, excluding platform activity and retaining o
     ["GET", /systemusers|usersettingscollection/, 200, { value: [{ systemuserid: privateId }] }],
     ["GET", /teams\?/, 200, { value: [{ teamtype: 2, teamroles_association: [admin] }] }],
     ["GET", /RetrieveTotalRecordCount/, 200, { EntityRecordCountCollection: {
-      Keys: ["principalobjectaccess", "asyncoperation"], Values: [1000000, 1000000]
+      Keys: ["principalobjectaccess", "asyncoperation", "incident"], Values: [1000000, 1000000, 2000000]
     } }],
     ["GET", /sdkmessageprocessingsteps/, 200, { value: [
       ...Array(9).fill({ sdkmessageid: { name: "Update" } }),
       { sdkmessageid: { name: "Update" }, plugintypeid: { typename: "Microsoft.Test" } },
       { sdkmessageid: { name: "RetrieveMultiple" }, mode: 0 }
     ] }],
+    ["GET", /organizations.*quickfind/, 200, { value: [{ quickfindrecordlimitenabled: false }] }],
+    ["GET", /solutions.*uniquename.*publisherid/, 200, { value: [{ uniquename: "private-sample", publisherid: { customizationprefix: "new" } }] }],
+    ["GET", /environmentvariabledefinitions/, 200, { value: [
+      { schemaname: "msdyn_example", type: 1 }, { schemaname: "private-sample", type: 100000005 },
+      { schemaname: "ex_a", defaultvalue: "private-sample", type: 1 }
+    ] }],
+    ["GET", /EntityDefinitions/, 200, { value: [{ Keys: [{ EntityKeyIndexStatus: "Failed" }] }] }],
+    ["GET", /userqueries/, 200, { value: [{ fetchxml: '<condition operator="like" value="%private-sample"/>' }] }],
     ["GET", /organizations/, 200, { value: [{ plugintracelogsetting: 2 }] }],
     ["GET", /plugintracelogs/, 200, { value: [
       ...Array(49).fill({ exceptiondetails: privateId, mode: 0, performanceexecutionduration: 60000 }),
@@ -241,16 +250,28 @@ it("rates all 24 implemented checks, excluding platform activity and retaining o
   const s = await moduleServer([health], ms);
   t.after(s.close);
   const run = (await s.call(path, "con", post)).json;
-  assert.deepEqual(run.coverage, { ran: 24, total: 67, score: null });
+  assert.deepEqual(run.coverage, { ran: 31, total: 67, score: null });
   const ratings = new Map(run.checks.map((c: CheckResult) => [c.id, c.rating]));
   for (const [rating, keys] of Object.entries({
-    red: [0, 2, 5, 13, 15, 26, 40, 53],
-    amber: [1, 3, 4, 9, 10, 11, 12, 14, 18, 20, 21, 43, 58],
-    green: [6, 7, 28]
+    red: [0, 2, 5, 13, 15, 26, 37, 39, 40, 53],
+    amber: [1, 3, 4, 9, 10, 11, 12, 14, 18, 20, 21, 23, 36, 42, 43, 57, 58],
+    green: [6, 7, 24, 28]
   })) for (const key of keys) assert.equal(ratings.get(legacyIds.get("c" + key)), rating, "c" + key);
   assert.doesNotMatch(JSON.stringify((await s.call(history, "vic")).json), /private-sample/);
   assert.ok(ms.sent.every((r) => r.method === "GET"));
   assert.equal(ms.sent.filter((r) => r.url.includes("flowruns?")).length, 1);
+  await s.store.putState("plan", JSON.stringify({ plan: "essentials" }));
+  const select = async (n: number) => (await s.call(path, "con", { method: "POST",
+    body: { checks: run.checks.slice(0, n).map((c: CheckResult) => c.id) } })).json;
+  assert.deepEqual((await select(28)).coverage, { ran: 28, total: 58, score: null });
+  const scored = await select(29);
+  assert.equal(scored.coverage.ran, 29);
+  assert.equal(typeof scored.coverage.score, "number");
+  assert.ok(scored.coverage.score <= 69);
+  const points = (await s.call("/api/health/trend?environment=dev", "vic")).json.points;
+  assert.equal(points.length, 1);
+  assert.equal(points[0].score, null);
+  assert.equal(points[0].total, 67);
 });
 
 it("keeps unavailable telemetry separate from clean results", async (t) => {
@@ -275,7 +296,7 @@ it("runs only selected sources and prevents partial reviews from replacing overv
   const s = await moduleServer([health], ms);
   t.after(s.close);
   const choose = (checks: string[]) => s.call(path, "con", { method: "POST", body: { checks } });
-  assert.equal((await s.call(history, "con")).json.available.length, 24);
+  assert.equal((await s.call(history, "con")).json.available.length, 31);
   assert.equal((await choose([])).status, 400);
   assert.equal((await choose(["unknown"])).status, 400);
   assert.equal(ms.sent.length, 0);

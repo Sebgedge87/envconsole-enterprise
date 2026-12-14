@@ -12,10 +12,13 @@ import { can } from "../../../platform/identity/permissions.js";
 import { deprecated, inspect, type Finding } from "./deprecated.js";
 
 import { accessSources } from "./access.js";
+import { performanceSources } from "./performance.js";
+import { configurationSources } from "./configuration.js";
+import { storageSources } from "./storage.js";
 import { operationSources } from "./operations.js";
 import { flowSources } from "./flows.js";
 
-const sources = [...accessSources, ...operationSources, ...flowSources];
+const sources = [...accessSources, ...operationSources, ...flowSources, ...configurationSources, ...storageSources, ...performanceSources];
 const feature = "health-check";
 /** Dataverse health is available on both plans. Run and Stop only affect console jobs. */
 export const HEALTH_MANIFEST: ModuleManifest = {
@@ -138,7 +141,7 @@ export const HEALTH_HANDLERS: Record<string, RouteHandler> = {
       });
       const run: Run = {
         id: job.id, at: new Date().toISOString(), product: "dataverse", checks: results,
-        version: 5, subset: selected.size < available.length, incomplete: job.stop, model: defaultModel, findings,
+        version: 6, subset: selected.size < available.length, incomplete: job.stop, model: defaultModel, findings,
         coverage: scoreChecks(results, eligible.length)
       };
       // Reverse time keys keep the most recent records first on every storage backend.

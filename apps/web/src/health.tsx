@@ -29,7 +29,7 @@ const rank = { red: 0, amber: 1, "not-run": 2, green: 3 };
 
 interface Check { id: string; area: string; name: string }
 const labels: Record<string, string> = {
-  processes: "Processes", security: "Security and access", design: "Process design", configuration: "ALM and configuration"
+  storage: "Data and storage", processes: "Processes", security: "Security and access", design: "Process design", configuration: "ALM and configuration"
 };
 function CheckPicker({ available, name, close, run }: {
   available: Check[]; name: string; close: () => void; run: (ids: string[]) => void;
@@ -198,7 +198,7 @@ export function Health({ me, client }: PageProps) {
   return (
     <section>
       <Head crumb="Dataverse & Power Platform" title="Health check"
-        lede="Review access, automation, plug-ins, mailboxes and solution imports. Checks are read-only and cover part of the Dataverse catalogue." />
+        lede="Review access, automation, storage, performance, mailboxes and configuration. Checks are read-only and cover part of the Dataverse catalogue." />
       <State loading={loading} error={error} empty={!env && "No Dataverse environments yet."}>
         {picker}
         <div className="row-form">
