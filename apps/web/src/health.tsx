@@ -1,7 +1,7 @@
 import { ActionDialog, useReview } from "./dialog.js";
 import { Button, Checkbox, Input } from "@fluentui/react-components";
 import { useEffect, useRef, useState } from "react";
-import { api, currentClientId } from "./api.js";
+import { download, api, currentClientId } from "./api.js";
 import { DataTable, EnvMatrix, type Env, LineChart, Section, useEnvironment } from "./kit.js";
 import { Head, NeedClient, State, useAction, useData, type PageProps } from "./pages.js";
 
@@ -173,6 +173,7 @@ function Results({ id, name, envs, client }: { id: string; name: string; envs: E
   const [selected, select] = useState("");
   const [picking, showPicker] = useState(false);
   const start = useAction();
+  const word = useAction();
   const review = useReview();
   const stop = useAction();
   const job = data?.active;
@@ -237,9 +238,11 @@ function Results({ id, name, envs, client }: { id: string; name: string; envs: E
       {!!reviews.length && <Comparison reviews={reviews} />}
       {start.note}
       {stop.note}
+      {word.note}
       <State loading={loading && !data} error={error} empty={!result && "No saved checks for this environment."}>
         {result && <Findings key={result.id} result={result} available={data?.available ?? []} />}
         <Section title="Recent runs" sub="The last 30 runs for this environment.">
+          {result && <Button disabled={word.busy} onClick={() => void word.run(() => download("/api/health/word" + query + "&run=" + encodeURIComponent(result.id), "health.docx"), "Word report downloaded.")}>Download selected run as Word</Button>}
           <DataTable label="Recent runs" rows={data?.runs ?? []} rowKey={(r) => r.id} columns={[
             { key: "date", label: "Date", head: true, value: (r) => r.at, render: (r) => date(r.at) },
             { key: "coverage", label: "Checks run", value: (r) => r.incomplete ? "Stopped" : `${r.coverage.ran} of ${r.checks?.length ?? 1}${r.subset ? " selected" : ""}` },

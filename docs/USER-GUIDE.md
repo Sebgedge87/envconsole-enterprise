@@ -99,6 +99,8 @@ Under **Your settings**, choose a colour palette independently of System, Light 
 
 Under **Dataverse & Power Platform**, open **Health check** and choose an environment. Choose **Run health check** to see the checks available for this build and plan. All are selected initially. Choose **None** to start over, tick an area or individual checks, or use **Find a check**. While searching, the area checkbox applies to matching checks only. Choose **Run** to read Dataverse without changing it.
 
+Under **Recent runs**, choose **Show**, then **Download selected run as Word**. The report uses the saved findings and score without reading Dataverse again. Stopped and partial runs are labelled. The chart counts rated findings only.
+
 **Environments** starts with the current environment. Select several or choose **All environments** to run the same checks in each, one at a time. Search narrows the buttons and preserves your selection. Review the names before choosing **Run**. Keep this page open until the last environment finishes. Each review counts towards the hourly run limit.
 
 **Stop** lets you stop the active review and skip the rest. Before progress is available you can skip the remaining environments while the current one finishes. A failed request is shown separately and the next environment can still run.

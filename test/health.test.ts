@@ -45,6 +45,17 @@ it("runs only for authorised clients, stores no raw evidence and never calls a d
   assert.equal((await overview())[0].health, undefined);
   const run = async () => (await s.call(path, "con", post)).json;
   const first = await run();
+  const requests = ms.sent.length;
+  const report = "/api/health/word?environment=dev&run=" + first.id;
+  const doc = await s.call(report, "vic");
+  assert.equal(doc.status, 200);
+  assert.equal(doc.bytes.readUInt32LE(0), 0x04034b50);
+  assert.ok(doc.bytes.includes("PNG"));
+  assert.ok(doc.bytes.includes("Saved score: unavailable"));
+  assert.ok(doc.bytes.includes("Not run"));
+  assert.ok(!doc.bytes.includes("private-record"));
+  assert.equal((await s.call(report + "x", "vic")).status, 404);
+  assert.equal(ms.sent.length, requests);
   assert.equal(first.checks[0].id, "process-design.deprecated-microsoft-products");
   assert.deepEqual(first.coverage, { total: 67, ran: 2, score: null });
   assert.equal(first.findings[0].change, "New");
