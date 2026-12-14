@@ -61,7 +61,7 @@ Score: each area starts at 100, loses 15 per red and 5 per amber; areas are weig
 
 1. **A check catalogue with stable IDs.** Each check is an entry with a lasting ID such as `security.system-admins`, its area, what it reads, how it's rated, its recommendation, effort, plan tag and version. A one-off map turns `c0`…`c68` into the new IDs, so overrides and history carry over.
 2. **One file per check, grouped by area,** in the Health & governance module. The run loop knows nothing about single checks.
-3. **One health check, one report, products as areas.** Dataverse areas always; Business Central, SharePoint and Azure as their own sections when the client has those add-ons. Each product gets its own score, and the report shows them side by side.
+3. **One health check, one report, products as areas.** Dataverse areas always; Business Central and SharePoint as their own sections when the client has those add-ons; Azure as its own section whenever the client has Azure resources connected. Each product gets its own score, and the report shows them side by side.
 4. **Partial scores say so.** A run with checks that couldn't run shows "Score from 58 of 69 checks", and each not-run check says what permission it needs.
 5. **Score model per organisation, saved with each run,** so a change to the model never rewrites old scores.
 6. **Runs as a job:** queued, one environment per job, progress shown live, cancellable, read-only by construction (pack 2 readers).
@@ -70,7 +70,7 @@ Score: each area starts at 100, loses 15 per red and 5 per amber; areas are weig
 Two further changes, decided 14 Dec 2026:
 
 - **Retired features stay detectable.** The Dialogs and Deprecated Responsible Contact checks fold into the existing "Deprecated Microsoft products" check, which reports them (and any other retired feature still in use) as amber with a migration recommendation. Older systems still get told; the list drops to 67 checks.
-- **Azure becomes its own section,** like Business Central and SharePoint: the checks in today's `azure.ts` (resources behind webhooks, Service Bus, Key Vault expiry, storage, Logic Apps, Azure Advisor), with its own score. It runs only when the client has a subscription connected and the Azure add-on.
+- **Azure becomes its own section,** like Business Central and SharePoint: the checks in today's `azure.ts` (resources behind webhooks, Service Bus, Key Vault expiry, storage, Logic Apps, Azure Advisor), with its own score. It's included in Essentials and Professional, and runs whenever the client has an Azure subscription connected.
 
 ## 4. Approach detail
 
@@ -104,7 +104,7 @@ interface CheckDef {
 |---|---|
 | All Dataverse areas except Power Pages; score; trend; what changed since last run; Word and HTML report | Power Pages area; Solution Checker results; risk register export; Power BI export; scheduled delivery of the client report |
 
-Business Central, SharePoint and Azure sections follow the client's add-ons, at the client's plan level (pack 1, part 11).
+Business Central and SharePoint sections follow the client's add-ons, at the client's plan level (pack 1, part 11). The Azure section is in both plans, whenever the client has Azure resources connected.
 
 ### Score
 
@@ -159,7 +159,7 @@ The Word report keeps today's sections (summary with score and charts, each area
 5. A check that couldn't run is shown as not run, with the permission it needs, and never counts as green.
 6. The score says how many checks it's based on; below half, no score is shown.
 7. Each run stores the score model it used; changing the model doesn't change old scores.
-8. Business Central, SharePoint and Azure sections run only for clients with those add-ons; Power Pages only on Professional. Each product has its own score; there is no combined number.
+8. Business Central and SharePoint sections run only for clients with those add-ons; the Azure section runs on both plans whenever an Azure subscription is connected; Power Pages only on Professional. Each product has its own score; there is no combined number.
 9. No finding stores a secret's value.
 10. A client contact sees only published reports for their client, and never internal evidence.
 11. New, fixed and still-open findings come from comparing finding records between runs.
@@ -184,7 +184,7 @@ The Word report keeps today's sections (summary with score and charts, each area
 3. **Scores. Decided 14 Dec 2026:** one per product, side by side, no combined number.
 4. **Word layout. Decided 14 Dec 2026:** neutral layout with the organisation's branding, keeping today's sections.
 5. **Real-tenant check. Decided 14 Dec 2026:** yes, as part of testing (criterion 18).
-6. **Azure. Decided 14 Dec 2026:** its own section and score, like Business Central and SharePoint. This makes Azure a fourth add-on in pack 1's plan split.
+6. **Azure. Decided 14 Dec 2026:** its own section and score, like Business Central and SharePoint. It's included in Essentials and Professional whenever the client has Azure resources connected, not sold as an add-on.
 7. **Risk:** the real-tenant run may show checks rating differently from stand-in data; time for fixes is in the estimate.
 
 ## 10. Size estimate
@@ -199,7 +199,7 @@ About 4.5 weeks (23 days), after packs 1 and 2:
 | Finding records and run comparison | 2 days |
 | Score model per organisation, versioned, partial scores, rule sets scored | 1 day |
 | Business Central and SharePoint sections (add-on gated) | 2 days |
-| Azure section from `azure.ts` (add-on gated) | 2 days |
+| Azure section from `azure.ts` (runs when a subscription is connected) | 2 days |
 | Reports: Word, HTML, Excel, risk register, Power BI, catalogue | 3 days |
 | Pages: health check, progress, finding, trend, score admin, client view | 3 days |
 | Moving the data | 1 day |
