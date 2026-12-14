@@ -133,7 +133,7 @@ In this phase the console doesn't change secret values at all; if it ever does, 
 | Environment variables | definitions, values, connection references | set a value (never a secret) | `config.read`, `config.change` | Essentials |
 | Components | flows, classic workflows, business rules, plug-in steps | turn on or off | `components.read`, `components.change` | Essentials |
 
-- **Capacity:** one reading per environment per day, as now, in the client's store partition. Daily job.
+- **Capacity:** one reading per environment per day, as now, in the client's store partition. Daily job. Read-only regardless of the role: the reader only sends GET to the capacity endpoints.
 - **Role builder:** roles described in Excel or JSON, compared with an environment, then built. Snapshots before every change (from `rolechanges.ts`) stay, so undo still works. Granting high-risk miscellaneous privileges (`HIGH_RISK_MISC`) needs approval. Protected roles (System Administrator, System Customizer) can't be changed.
 - **Environment variables:** secret-type variables (type 100000005) are listed by name only; the value is never read, shown or stored. Setting a value is a guarded change.
 - **Components:** turning a flow, workflow, business rule or plug-in step on or off is a guarded change; bulk changes show a preview first.
@@ -192,6 +192,7 @@ Each one has a sample made from demo data before sign-off.
 14. The existing tests for capacity, licences, role builder, components, Dataverse, BC, SharePoint and Azure pass after the move; environment variables gets new tests.
 15. Demo mode answers every connector, and no request leaves for a real host.
 16. Each change is held to its risk level's item limit and approval rule, and a production environment raises the approval as set out above.
+17. The capacity reader sends only GET requests to the capacity endpoints, whatever role the signed-in account holds; a test with an admin-role stand-in shows no other request is sent. A person without the role sees which role to ask for.
 
 ## 8. Moving the data
 
@@ -205,7 +206,7 @@ Each one has a sample made from demo data before sign-off.
 1. **Client sign-in. Decided 13 Dec 2026:** both. A client can consent to the partner's app, or use its own app registration with a certificate or secret in the organisation's Key Vault.
 2. **Approvals for role changes. Decided 13 Dec 2026:** high-risk privileges and any role change in production need approval.
 3. **Bulk changes. Decided 13 Dec 2026:** limits follow the risk of the change, not one fixed number (see Risk levels for changes). Low risk, such as adding people to a role, allows large batches; high risk, such as a secret change, is one at a time with approval.
-4. **Capacity access. Open:** the Power Platform admin API needs the Power Platform administrator role or a registered management app. Settled per client at onboarding; the connection check shows which one is set up.
+4. **Capacity access. Decided 14 Dec 2026:** the capacity reading needs the role Microsoft requires (Power Platform or Dynamics 365 administrator, held by the person or the app). The console only reads with it: the capacity reader sends GET requests only, to the capacity endpoints only, so nothing can be changed even though the role would allow it. Without the role, the Capacity page names the role needed.
 5. **Risk:** moving 12 writing files onto one route touches every change feature. Mitigated by moving the five core functions first, and the rest with their modules.
 
 ## 10. Size estimate
