@@ -25,18 +25,53 @@ for (const m of [ADMIN_MANIFEST, ...CORE_MODULES.map(m => m.manifest)]) {
     owners.set(id, [...(owners.get(id) ?? []), m.id]);
   }
 }
+// Stable original IDs in the numbering of the signed-off function review, not USE_CASES array order.
+const reviewIds = `components config plugins handover powerpages datamodel drift cascade
+solutions appsfeatures envcompare compare checker dependencies readiness baselines layers discovery changes
+health risks checklist monthly service digest releasewave runs recordruns jobs healthtrend usage improvements value expiring monitoring azure
+overview alerts environments area security rolebuilder usersettings audit auditexplorer useractivity governance licences capacity
+bc bchealth bcusers bccompare sp spaccess sphealth reports activity approvals access cli help settings register assistant messagecenter mcp demo pagetest`.split(/\s+/);
+const decision = readFileSync(new URL("../docs/design/06-function-review.md", import.meta.url), "utf8");
+const destination = new Map();
+const outcomes = new Map();
+const review = decision.split("| New # | Function | Platform | From original # |");
+if (review.length !== 2) throw Error("Review table missing");
+for (const [, action, numbers] of review[0].matchAll(/^\| (Keep \(some reshaped\)|Merged into another function|Folded into a health check \(open any time\)|Done elsewhere already|Dropped as a page) \| \d+ \| ([\d, ]+)\|/gm)) {
+  for (const n of numbers.trim().split(", ")) outcomes.set(reviewIds[+n - 1], action.split(" ")[0]);
+}
+for (const [, num, name, platform, from] of review[1].matchAll(/^\| (\d+) \| ([^|]+) \| ([^|]+) \| ([\d, ]+) \|/gm)) {
+  for (const n of from.split(", ")) {
+    const id = reviewIds[+n - 1];
+    destination.set(id, [...(destination.get(id) ?? []), `#${num} ${name} (${platform})`]);
+  }
+}
+const exceptions = {
+  monitoring: "Schedules under Settings", area: "Page descriptions", cli: "Local CLI only", register: "Retire old address",
+  environments: "Admin → Clients", activity: "Admin → Audit log", access: "Audit log, sign-ins filter still needed",
+  settings: "Your settings and Admin, schedules and scoring still needed"
+};
+function fit(id) {
+  const action = outcomes.get(id);
+  const target = destination.get(id)?.join(", ") ?? exceptions[id];
+  if (!action || !target) throw Error("Missing review decision for " + id);
+  return `${action === "Dropped" ? "Drop page" : action === "Done" ? "Elsewhere" : action} · ${target}`;
+}
+if (reviewIds.some(id => !ids.has(id)) || outcomes.size !== reviewIds.length) throw Error("Function review and original ID list differ");
+
 const gaps = cases.filter(c => !owners.has(c.id));
 const partial = new Map([
+  ["healthtrend", "Trend tab uses saved runs. Historical imports and real-tenant verification remain."],
   ["overview", "Missing alerts, reachability, changes, release and usage tiles, and failure history charts."],
   ["health", "24 of 67 checks implemented. Multi-environment runs, full evidence, scores and report exports remain."],
   ["licences", "Counts and planning available. Reclaim and downgrade analysis still outstanding."]
 ]);
 console.log("# Original console comparison\n");
 console.log(`Compared ${cases.length} original use cases with enterprise module manifests. ${gaps.length} have no declared owner. A manifest match alone does not prove functional parity.\n`);
+console.log("See the [function review](design/06-function-review.md) for each decision. An unmapped use case may be merged, covered elsewhere, or deliberately dropped. Keep those decisions visible until reviewed. Additional functions 49–54 and gaps F–H are listed separately in the review.\n");
 console.log("Do not retire the original console until all gaps are closed and the owner signs off. The use-case inventory and the 54-function design review group features differently.\n");
 for (const [heading, rows] of [["Unmapped use cases", gaps], ["Declared in Enterprise", cases.filter(c => owners.has(c.id))]]) {
-  console.log("## " + heading + "\n\n| Area | Original feature | ID | Module or review note |\n|---|---|---|---|");
-  for (const c of rows) console.log(`| ${c.area} | ${c.title} | \`${c.id}\` | ${owners.get(c.id)?.join(", ") ?? "Unmapped"} ${partial.get(c.id) ?? ""} |`);
+  console.log("## " + heading + "\n\n| Area | Original feature | ID | Agreed destination | Module or review note |\n|---|---|---|---|---|");
+  for (const c of rows) console.log(`| ${c.area} | ${c.title} | \`${c.id}\` | ${fit(c.id)} | ${[owners.get(c.id)?.join(", ") ?? "Unmapped", partial.get(c.id)].filter(Boolean).join(" · ")} |`);
   if (rows === gaps) console.log();
 }
 if (process.argv.includes("--strict") && (gaps.length || partial.size)) process.exitCode = 1;

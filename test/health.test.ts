@@ -288,3 +288,34 @@ it("runs only selected sources and prevents partial reviews from replacing overv
   const envs = (await s.call("/api/me?overview=1", "vic")).json[0].environments;
   assert.equal(envs.find((e: { id: string }) => e.id === "dev").health, undefined);
 });
+
+it("compares stored ratings only, excluding stopped, targeted and unreadable runs", async () => {
+  const { healthTrend } = await import("../modules/dataverse/health/trend.js");
+  const point = (id: string, ratings: CheckResult["rating"][]) => ({
+    id, at: id, incomplete: false, coverage: { ran: ratings.length, total: 58, score: null },
+    findings: ratings.map((rating, i) => ({ id: "f" + i, title: "Feature " + i, rating }))
+  });
+  const latest = point("latest", ["red", "green", "not-run", "amber", "green"]);
+  const prior = point("prior", ["amber", "red", "red", "not-run"]);
+  const trend = healthTrend([
+    { ...latest, incomplete: true }, { ...latest, subset: true }, point("empty", []),
+    latest, { ...prior, coverage: { ran: 45, total: 58, score: 73 } }
+  ]);
+  assert.deepEqual(trend.points.map((p) => p.score), [null, 73]);
+  assert.deepEqual(trend.changes.map((c) => [c.id, c.change]), [
+    ["f0", "Worse"], ["f3", "Not checked before"], ["f1", "Better"]
+  ]);
+});
+
+it("allows viewers to read their environment trend without contacting Dataverse", async (t) => {
+  const ms = fakeMicrosoft([["GET", /.*/, 200, { value: [] }]]);
+  const s = await moduleServer([health], ms);
+  t.after(s.close);
+  await s.call(path, "con", post);
+  const before = ms.sent.length;
+  const read = async (env: string) => s.call("/api/health/trend?environment=" + env, "vic");
+  assert.equal((await read("dev")).json.points.length, 1);
+  assert.equal((await read("prod")).json.points.length, 0);
+  assert.equal((await read("missing")).status, 404);
+  assert.equal(ms.sent.length, before);
+});

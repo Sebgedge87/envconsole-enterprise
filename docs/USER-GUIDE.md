@@ -121,3 +121,8 @@ The results show red findings first, then amber findings, checks that could not 
 - **Recent runs** lets you reopen the last 30 runs. A previous red or amber finding becomes **Fixed** only after a successful read finds no matches. A failed read leaves its previous state unresolved.
 
 Anyone with health read access can see history. Running and stopping require health run access. The three retired feature results count as one check. Up to 24 checks can currently run. No platform score appears until at least half the checks in the plan have run.
+
+### Health trends
+Choose an environment and open **Trend** inside **Health check**. Switch between red findings, amber findings and scores. The table shows coverage and the worst measured rating in each area. A dash means no reading. Check coverage when comparing reviews, particularly after an upgrade.
+
+**What changed** compares the two latest eligible reviews by finding ID. A red or amber finding without a previous reading says **Not checked before**. A missing current reading cannot count as an improvement. The trend uses the last 100 saved runs and excludes stopped, targeted and wholly unreadable reviews. Opening Trend reads saved data only.

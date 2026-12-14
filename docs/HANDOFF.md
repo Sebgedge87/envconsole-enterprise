@@ -88,7 +88,9 @@ Carry-over step 2 is every environment side by side:
 
 - **Health check selection, version 5.** The run dialog lists available checks by area. The server validates the selection and skips unrelated reads. Selected runs are available in history. Overview keeps the last complete all-check run. Earlier results retain their original check counts. Results show area filters and a breakdown of findings versus checks.
 
-Tests: 146 pass.
+- **Health trends** now sit inside Health check. The last 100 runs supply the saved ratings, coverage and score. Stopped, targeted and wholly unreadable runs do not move the trend. The parity report maps original IDs to the agreed destinations from the function review.
+
+Tests: 148 pass.
 
 ## Next steps, in order
 Each step: plan it, agree anything new with the owner, build it, add tests, update `docs/USER-GUIDE.md` and this file, then commit.

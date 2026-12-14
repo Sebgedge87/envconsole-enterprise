@@ -1,3 +1,4 @@
+import { healthTrend } from "./trend.js";
 import { catalogue } from "./catalogue.js";
 import { workflowFindings, workflowChecks } from "./workflow.js";
 import { randomUUID } from "node:crypto";
@@ -23,14 +24,15 @@ export const HEALTH_MANIFEST: ModuleManifest = {
     { id: "health.read", name: "Read health", description: "Read saved health checks." },
     { id: "health.run", name: "Run health", description: "Run or stop a health check." }
   ],
-  features: [{ id: feature, name: "Health check", plan: "essentials", useCases: ["health"] }],
+  features: [{ id: feature, name: "Health check", plan: "essentials", useCases: ["health", "healthtrend"] }],
   routes: [
+    { method: "GET", path: "/api/health/trend", permission: "health.read", feature },
     { method: "GET", path: "/api/health/history", permission: "health.read", feature },
     { method: "POST", path: "/api/health/run", permission: "health.run", changesClientSystem: false, feature },
     { method: "POST", path: "/api/health/stop", permission: "health.run", changesClientSystem: false, feature }
   ],
   pages: [{ route: "#/health", title: "Health check", group: "Dataverse & Power Platform", permission: "health.read", feature }],
-  jobs: [], reports: [], mcpTools: [], useCases: ["health"]
+  jobs: [], reports: [], mcpTools: [], useCases: ["health", "healthtrend"]
 };
 
 interface Run {
@@ -54,7 +56,7 @@ async function scope(c: RouteCall) {
   if (env.kind !== "dataverse" || !c.ctx.clientId) throw new HttpError(400, "Choose a Dataverse environment.");
   const collection = `client/${c.ctx.clientId}/health/dataverse/${env.id}`;
   const key = JSON.stringify([c.ctx.orgId, collection]);
-  const history = async () => (await c.store.listRecords<Run>(collection, 30)).map((r) => r.data);
+  const history = async (limit = 30) => (await c.store.listRecords<Run>(collection, limit)).map((r) => r.data);
   return { env, collection, key, history };
 }
 
@@ -73,6 +75,10 @@ function options(c: RouteCall) {
 
 /** Read history and run one job per environment, stopping between reads. */
 export const HEALTH_HANDLERS: Record<string, RouteHandler> = {
+  "GET /api/health/trend": async (c) => {
+    const { history } = await scope(c);
+    return healthTrend(await history(100));
+  },
   "GET /api/health/history": async (c) => {
     const { key, history } = await scope(c);
     const runs = await history();

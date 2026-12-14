@@ -2,7 +2,7 @@ import { ActionDialog, useReview } from "./dialog.js";
 import { Button, Checkbox, Input } from "@fluentui/react-components";
 import { useEffect, useState } from "react";
 import { api } from "./api.js";
-import { DataTable, Section, useEnvironment } from "./kit.js";
+import { DataTable, LineChart, Section, useEnvironment } from "./kit.js";
 import { Head, NeedClient, State, useAction, useData, type PageProps } from "./pages.js";
 
 interface Result {
@@ -148,8 +148,51 @@ function Results({ id, name }: { id: string; name: string }) {
   );
 }
 
+interface Trend {
+  points: { id: string; at: string; score: number | null; ran: number; total: number; red: number; amber: number; areas: Record<string, number> }[];
+  changes: { id: string; title: string; from?: keyof typeof ratings; to: keyof typeof ratings; change: string }[];
+}
+const number = (v: number) => v.toLocaleString("en-GB");
+function Trends({ id }: { id: string }) {
+  const { data, loading, error, again } = useData<Trend>("/api/health/trend?environment=" + encodeURIComponent(id));
+  const [metric, choose] = useState<"red" | "amber" | "score">("red");
+  const points = data?.points ?? [];
+  const values = [...points].reverse().flatMap((p) => {
+    const v = p[metric];
+    return v === null ? [] : [{ at: date(p.at), v }];
+  });
+  const areas = [...new Set(points.flatMap((p) => Object.keys(p.areas)))];
+  return <State loading={loading} error={error} empty={!points.length && "Run all available checks to start a trend."}>
+    <Section title="Health trends" actions={<Button onClick={again}>Refresh</Button>}
+      sub="All-check reviews from the last 100 runs. Stopped, targeted and entirely unreadable runs are excluded. Compare coverage before interpreting a change.">
+      <div className="pills">{(["red", "amber", "score"] as const).map((m) =>
+        <Button key={m} size="small" aria-pressed={metric === m} appearance={metric === m ? "primary" : "secondary"}
+          onClick={() => choose(m)}>{m === "score" ? "Score" : ratings[m] + " findings"}</Button>)}</div>
+      {metric === "score" && !values.length ? <p>No saved review reached the minimum coverage for a score.</p>
+        : <LineChart key={metric} label={metric + " over time"} points={values} format={number} integer />}
+      <DataTable label="Health over time" rows={points} rowKey={(p) => p.id} columns={[
+        { key: "at", label: "Reviewed", head: true, value: (p) => p.at, render: (p) => date(p.at) },
+        { key: "ran", label: "Coverage", value: (p) => p.ran, render: (p) => p.ran + " of " + p.total },
+        { key: "red", label: "Red", numeric: true, value: (p) => p.red },
+        { key: "amber", label: "Amber", numeric: true, value: (p) => p.amber },
+        { key: "score", label: "Score", numeric: true, value: (p) => p.score ?? "—" },
+        ...areas.map((a) => ({ key: a, label: labels[a] ?? a, value: (p: Trend["points"][number]) => ["Green", "Amber", "Red"][p.areas[a] ?? -1] ?? "—" }))
+      ]} />
+    </Section>
+    {points[0] && points[1] && <Section title="What changed" sub={date(points[1].at) + " → " + date(points[0].at)}>
+      <DataTable label="Rating changes" rows={data?.changes ?? []} rowKey={(f) => f.id} empty="No rating changes among comparable findings." columns={[
+        { key: "title", label: "Finding", head: true, value: (f) => f.title },
+        { key: "from", label: "Previous", value: (f) => f.from ? ratings[f.from] : "—" },
+        { key: "to", label: "Latest", value: (f) => ratings[f.to] },
+        { key: "change", label: "Change", value: (f) => f.change }
+      ]} />
+    </Section>}
+  </State>;
+}
+
 /** Read-only Dataverse health findings and previous runs for the selected client. */
 export function Health({ me, client }: PageProps) {
+  const [trend, setTrend] = useState(false);
   const { env, picker, loading, error } = useEnvironment(client);
   if (!client) return <NeedClient me={me} />;
   return (
@@ -158,7 +201,11 @@ export function Health({ me, client }: PageProps) {
         lede="Review access, automation, plug-ins, mailboxes and solution imports. Checks are read-only and cover part of the Dataverse catalogue." />
       <State loading={loading} error={error} empty={!env && "No Dataverse environments yet."}>
         {picker}
-        {env && <Results key={JSON.stringify([client, env.id])} id={env.id} name={env.name} />}
+        <div className="row-form">
+          <Button appearance={trend ? "secondary" : "primary"} aria-pressed={!trend} onClick={() => setTrend(false)}>Checks</Button>
+          <Button appearance={trend ? "primary" : "secondary"} aria-pressed={trend} onClick={() => setTrend(true)}>Trend</Button>
+        </div>
+        {env && (trend ? <Trends key={env.id} id={env.id} /> : <Results key={JSON.stringify([client, env.id])} id={env.id} name={env.name} />)}
       </State>
     </section>
   );
