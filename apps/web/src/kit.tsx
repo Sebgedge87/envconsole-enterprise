@@ -23,7 +23,7 @@ export interface Env {
  * Picks one of the client's Dataverse environments, remembered per client in this browser. Shown as a
  * row of buttons (as in the current console); a drop-down when there are many.
  */
-export function useEnvironment(client: string): { env: Env | undefined; picker: ReactNode; loading: boolean; error: string } {
+export function useEnvironment(client: string): { env: Env | undefined; list: Env[]; picker: ReactNode; loading: boolean; error: string } {
   const { data, loading, error } = useData<Env[]>(client ? "/api/admin/environments" : null);
   const list = useMemo(() => (data ?? []).filter((e) => e.kind === "dataverse").sort((a, b) => a.name.localeCompare(b.name)), [data]);
   const key = `ece.env.${client}`;
@@ -60,7 +60,7 @@ export function useEnvironment(client: string): { env: Env | undefined; picker: 
       {options}
     </details>
   );
-  return { env, picker, loading, error };
+  return { env, list, picker, loading, error };
 }
 
 /** A titled section on a light surface, with an optional line under the title and actions on the right. */

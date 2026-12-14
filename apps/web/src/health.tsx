@@ -1,8 +1,8 @@
 import { ActionDialog, useReview } from "./dialog.js";
 import { Button, Checkbox, Input } from "@fluentui/react-components";
-import { useEffect, useState } from "react";
-import { api } from "./api.js";
-import { DataTable, LineChart, Section, useEnvironment } from "./kit.js";
+import { useEffect, useRef, useState } from "react";
+import { api, currentClientId } from "./api.js";
+import { DataTable, EnvMatrix, type Env, LineChart, Section, useEnvironment } from "./kit.js";
 import { Head, NeedClient, State, useAction, useData, type PageProps } from "./pages.js";
 
 interface Result {
@@ -18,7 +18,7 @@ interface History {
   runs: Result[];
   available: Check[];
   total: number;
-  active?: { id: string; done: number; stop: boolean };
+  active?: { id: string; token?: string; done: number; stop: boolean };
   steps: number;
   canRun: boolean;
 }
@@ -31,9 +31,12 @@ interface Check { id: string; area: string; name: string }
 const labels: Record<string, string> = {
   storage: "Data and storage", processes: "Processes", security: "Security and access", design: "Process design", configuration: "ALM and configuration"
 };
-function CheckPicker({ available, name, close, run }: {
-  available: Check[]; name: string; close: () => void; run: (ids: string[]) => void;
+function CheckPicker({ available, envs, current, close, run }: {
+  available: Check[]; envs: Env[]; current: string; close: () => void; run: (ids: string[], targets: Env[]) => void;
 }) {
+  const [targets, setTargets] = useState([current]);
+  const [filter, searchEnvs] = useState("");
+  const chosen = envs.filter((e) => targets.includes(e.id));
   const all = available.map((c) => c.id);
   const [picked, pick] = useState(all);
   const [search, searchFor] = useState("");
@@ -41,9 +44,25 @@ function CheckPicker({ available, name, close, run }: {
   const visible = available.filter((c) => (c.name + " " + labels[c.area]).toLowerCase().includes(search.trim().toLowerCase()));
   const toggle = (ids: string[]) => pick(ids.every((id) => picked.includes(id))
     ? picked.filter((id) => !ids.includes(id)) : [...new Set([...picked, ...ids])]);
-  return <ActionDialog title="Run health check" close={close} actions={<Button appearance="primary" disabled={!picked.length}
-    onClick={() => run(picked)}>Run</Button>}>
-    <div>Read-only review of <strong>{name}</strong>. Related checks can share a read. Only selected results will be saved.</div>
+  return <ActionDialog title="Run health check" close={close} actions={<Button appearance="primary" disabled={!picked.length || !chosen.length}
+    onClick={() => run(picked, chosen)}>Run</Button>}>
+    <div>Read-only review. Environments run one at a time. Only selected results will be saved.</div>
+    <details open className="env-picker">
+      <summary>Environments · {chosen.length} of {envs.length}</summary>
+      <div className="pills">
+        <Button size="small" onClick={() => setTargets(envs.map((e) => e.id))}>All environments</Button>
+        <Button size="small" onClick={() => setTargets([])}>Clear environments</Button>
+      </div>
+      <Input type="search" aria-label="Find an environment" placeholder="Find an environment" value={filter} onChange={(_, d) => searchEnvs(d.value)} />
+      <div className="env-buttons" role="group" aria-label="Environments to check">
+        {envs.map((e, i) => e.name.toLowerCase().includes(filter.trim().toLowerCase()) &&
+          <Button key={e.id} aria-pressed={targets.includes(e.id)} appearance={targets.includes(e.id) ? "primary" : "secondary"}
+            onClick={() => setTargets(targets.includes(e.id) ? targets.filter((v) => v !== e.id) : [...targets, e.id])}>
+            <span className="dot" style={{ backgroundColor: 'var(--env' + (i % 6 + 1) + ')' }} />{e.name}{e.production && " (production)"}
+          </Button>)}
+      </div>
+    </details>
+    <div className="small">Selected environments · {chosen.map((e) => e.name).join(", ") || "None"}</div>
     <div className="pills">
       <Button size="small" onClick={() => pick(all)}>All</Button>
       <Button size="small" onClick={() => pick([])}>None</Button>
@@ -88,7 +107,67 @@ function Findings({ result, available }: { result: Result; available: Check[] })
   </Section>;
 }
 
-function Results({ id, name }: { id: string; name: string }) {
+interface ReviewRow { env: Env; result?: Result; error?: string }
+interface Progress { env: Env; token: string; index: number; total: number }
+
+function ProgressDialog({ progress, cancel }: { progress: Progress; cancel: () => void }) {
+  const { env, token, index, total } = progress;
+  const query = "?environment=" + encodeURIComponent(env.id);
+  const { data, again, error } = useData<Pick<History, "active" | "steps">>("/api/health/history" + query + "&progress=1");
+  const [confirm, ask] = useState(false);
+  const stop = useAction();
+  const job = data?.active?.token === token ? data.active : undefined;
+  useEffect(() => {
+    const timer = setInterval(again, 1000);
+    return () => clearInterval(timer);
+  }, [again]);
+  return <ActionDialog title={confirm ? "Stop health check" : "Checking environments"} close={() => ask(false)} busy={!confirm || stop.busy}
+    actions={confirm ? <Button disabled={stop.busy || job?.stop} onClick={() => {
+      cancel();
+      if (!job) { ask(false); return; }
+      void stop.run(async () => {
+        await api("/api/health/stop" + query + "&id=" + job.id, { method: "POST", body: {} });
+        again();
+      }, "Stop requested.");
+    }}>{job ? "Stop now" : "Skip remaining"}</Button> : <Button disabled={job?.stop} onClick={() => ask(true)}>Stop</Button>}>
+    <p aria-live="polite">{env.name} · Environment {index} of {total}</p>
+    {job && <p>{job.stop ? "Stopping" : "Running"} · {job.done} of {data?.steps} sources read</p>}
+    {error && <p role="alert">{error}</p>}
+    {confirm && <p>{job ? "Save this review as incomplete and skip any remaining environments?" : "Let the current review finish and skip the remaining environments?"}</p>}
+    {stop.note}
+  </ActionDialog>;
+}
+
+function Comparison({ reviews }: { reviews: ReviewRow[] }) {
+  const [onlyDifferences, filter] = useState(false);
+  const complete = reviews.filter((r) => r.result && !r.result.incomplete);
+  const findings = new Map(complete.flatMap(({ result }) => result!.findings.map((f) => [f.id, f] as const)));
+  const lookup = (id: string, env: string) => complete.find((r) => r.env.id === env)?.result?.findings.find((f) => f.id === id);
+  const differs = (f: Result["findings"][number]) => new Set(complete.map(({ env }) => lookup(f.id, env.id)?.rating)).size > 1;
+  return <Section title="Environment comparison" sub="Results from this selection. Open an environment’s recent runs to see its saved review.">
+    {reviews.filter((r) => !r.result || r.result.incomplete).map(({ env, error, result }) =>
+      <p key={env.id} role="status">{env.name} · {error ?? (result ? "Stopped" : "Skipped")}</p>)}
+    {!!complete.length && <EnvMatrix label="Health comparison" envs={complete.map((r) => r.env)}
+      rows={[...findings.values()].filter((f) => !onlyDifferences || differs(f))} rowKey={(f) => f.id}
+      columns={[{ key: "name", label: "Feature", value: (f) => f.title }]} differs={differs}
+      toolbar={<Checkbox label="Only different ratings" checked={onlyDifferences} onChange={(_, d) => filter(!!d.checked)} />}
+      empty="No matching findings."
+      headSub={(env) => {
+        const c = complete.find((r) => r.env.id === env.id)!.result!.coverage;
+        return `${c.ran} of ${c.total} checks · ${c.score === null ? "No score" : "Score " + c.score}`;
+      }}
+      cell={(f, env) => {
+        const reading = lookup(f.id, env.id);
+        return reading ? <details><summary>{ratings[reading.rating]}</summary>{reading.detail}</details> : "—";
+      }} />}
+  </Section>;
+}
+
+function Results({ id, name, envs, client }: { id: string; name: string; envs: Env[]; client: string }) {
+  const [progress, update] = useState<Progress>();
+  const [reviews, show] = useState<ReviewRow[]>([]);
+  const cancelled = useRef(false);
+  useEffect(() => () => { cancelled.current = true; }, []);
   const query = "?environment=" + encodeURIComponent(id);
   const { data, error, loading, again } = useData<History>("/api/health/history" + query);
   const [selected, select] = useState("");
@@ -99,19 +178,45 @@ function Results({ id, name }: { id: string; name: string }) {
   const job = data?.active;
   const running = start.busy || !!job;
   useEffect(() => {
-    if (!running) return;
+    if (!running || progress) return;
     const timer = setInterval(again, 1000);
     return () => clearInterval(timer);
-  }, [running, again]);
+  }, [running, again, progress]);
   const result = data?.runs.find((r) => r.id === selected) ?? data?.runs[0];
   return (
     <>
       {review.dialog}
+      {progress && <ProgressDialog key={progress.token} progress={progress} cancel={() => { cancelled.current = true; }} />}
       {data && <p className="muted">{data.available.length} of {data.total} checks available in this build.</p>}
       <div className="row-form">
         {data?.canRun && <Button appearance="primary" disabled={running} onClick={() => showPicker(true)}>Run health check</Button>}
-        {data?.canRun && picking && <CheckPicker available={data.available} name={name} close={() => showPicker(false)} run={(checks) => {
+        {data?.canRun && picking && <CheckPicker available={data.available} current={id} envs={envs} close={() => showPicker(false)} run={(checks, targets) => {
           showPicker(false);
+          show([]);
+          if (targets.length > 1 || targets[0]?.id !== id) {
+            cancelled.current = false;
+            stop.clear();
+            start.clear();
+            void (async () => {
+              const rows: ReviewRow[] = targets.map((env) => ({ env }));
+              for (const [index, row] of rows.entries()) {
+                if (cancelled.current || currentClientId() !== client) break;
+                const token = Array.from(crypto.getRandomValues(new Uint8Array(18)), (b) => b.toString(16).padStart(2, "0")).join("");
+                update({ env: row.env, token, index: index + 1, total: rows.length });
+                try {
+                  row.result = await api<Result>("/api/health/run?environment=" + encodeURIComponent(row.env.id), { method: "POST", body: { checks, token } });
+                  if (row.result.incomplete) break;
+                } catch (e) {
+                  row.error = (e as Error).message;
+                }
+              }
+              show(rows);
+              update(undefined);
+              if (rows.some((r) => r.env.id === id && r.result)) select("");
+              again();
+            })();
+            return;
+          }
           void start.run(async () => {
             stop.clear();
             select("");
@@ -129,6 +234,7 @@ function Results({ id, name }: { id: string; name: string }) {
         }, "Stop requested.") })}>Stop</Button>}
         <Button onClick={again}>Refresh</Button>
       </div>
+      {!!reviews.length && <Comparison reviews={reviews} />}
       {start.note}
       {stop.note}
       <State loading={loading && !data} error={error} empty={!result && "No saved checks for this environment."}>
@@ -193,7 +299,7 @@ function Trends({ id }: { id: string }) {
 /** Read-only Dataverse health findings and previous runs for the selected client. */
 export function Health({ me, client }: PageProps) {
   const [trend, setTrend] = useState(false);
-  const { env, picker, loading, error } = useEnvironment(client);
+  const { env, list, picker, loading, error } = useEnvironment(client);
   if (!client) return <NeedClient me={me} />;
   return (
     <section>
@@ -205,7 +311,7 @@ export function Health({ me, client }: PageProps) {
           <Button appearance={trend ? "secondary" : "primary"} aria-pressed={!trend} onClick={() => setTrend(false)}>Checks</Button>
           <Button appearance={trend ? "primary" : "secondary"} aria-pressed={trend} onClick={() => setTrend(true)}>Trend</Button>
         </div>
-        {env && (trend ? <Trends key={env.id} id={env.id} /> : <Results key={JSON.stringify([client, env.id])} id={env.id} name={env.name} />)}
+        {env && (trend ? <Trends key={env.id} id={env.id} /> : <Results key={JSON.stringify([client, env.id])} id={env.id} name={env.name} envs={list} client={client} />)}
       </State>
     </section>
   );

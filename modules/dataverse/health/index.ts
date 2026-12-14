@@ -85,7 +85,7 @@ export const HEALTH_HANDLERS: Record<string, RouteHandler> = {
   },
   "GET /api/health/history": async (c) => {
     const { key, history } = await scope(c);
-    const runs = await history();
+    const runs = c.query.get("progress") === "1" ? [] : await history();
     const { eligible, available } = options(c);
     const job = active.get(key);
     return { runs, active: job, available, total: eligible.length, steps: job?.steps ?? deprecated.probes.length + 1 + sources.length, canRun: can(c.ctx, c.access, "health.run") };
@@ -110,7 +110,9 @@ export const HEALTH_HANDLERS: Record<string, RouteHandler> = {
     const workflows = workflowChecks.some((check) => selected.has(check.id));
     const reads = sources.filter((s) => s.ids.some((id) => selected.has(id)));
     limiter.take(c.ctx.orgId, c.ctx.principal.id, false);
-    const job = { id: randomUUID(), stop: false, done: 0, steps: retired.length + Number(workflows) + reads.length };
+    // Match browser progress to this request without letting callers choose the saved ID.
+    const token = (c.body as { token?: unknown } | undefined)?.token;
+    const job = { id: randomUUID(), token: typeof token === "string" && /^[a-f0-9-]{36}$/i.test(token) ? token : undefined, stop: false, done: 0, steps: retired.length + Number(workflows) + reads.length };
     active.set(key, job);
     try {
       const previous = (await history()).filter((r) => !r.incomplete);

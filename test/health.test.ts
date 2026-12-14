@@ -75,10 +75,14 @@ it("stops between reads and excludes incomplete runs from comparisons", async (t
     return ms.fetch(...args);
   } });
   t.after(s.close);
-  const pending = s.call(path, "con", post);
+  const token = "a".repeat(36);
+  const pending = s.call(path, "con", { method: "POST", body: { token } });
   await started;
   try {
-    const job = (await s.call(history)).json.active;
+    const job = (await s.call(history + "&progress=1")).json.active;
+    assert.equal(job.token, token);
+    assert.notEqual(job.id, token);
+    assert.equal((await s.call(history.replace("dev", "prod"))).json.active, undefined);
     assert.equal((await s.call(path, "con", post)).status, 409);
     const stop = "/api/health/stop?environment=dev&id=" + job.id;
     assert.equal((await s.call(stop, "vic", post)).status, 403);
@@ -87,6 +91,8 @@ it("stops between reads and excludes incomplete runs from comparisons", async (t
     release();
   }
   assert.equal((await pending).json.incomplete, true);
+  assert.deepEqual((await s.call(history + "&progress=1")).json.runs, []);
+  assert.ok(!JSON.stringify((await s.call(history)).json.runs).includes(token));
   assert.equal(ms.sent.length, 1);
   const next = (await s.call(path, "con", post)).json;
   assert.equal(next.findings[0].change, "New");

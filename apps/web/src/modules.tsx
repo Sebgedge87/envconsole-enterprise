@@ -327,8 +327,8 @@ interface Plan {
 }
 
 function RoleBuilder({ me, client }: PageProps) {
-  const { env, picker, loading, error } = useEnvironment(client);
-  return <RoleEditor key={JSON.stringify([client, env?.id])} {...{ me, client, env, picker, loading, error }} />;
+  const selection = useEnvironment(client);
+  return <RoleEditor key={JSON.stringify([client, selection.env?.id])} me={me} client={client} {...selection} />;
 }
 
 function RoleEditor({ me, client, env, picker, loading, error }: Pick<PageProps, "me" | "client"> & ReturnType<typeof useEnvironment>) {

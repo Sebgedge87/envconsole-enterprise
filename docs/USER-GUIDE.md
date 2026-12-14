@@ -99,6 +99,12 @@ Under **Your settings**, choose a colour palette independently of System, Light 
 
 Under **Dataverse & Power Platform**, open **Health check** and choose an environment. Choose **Run health check** to see the checks available for this build and plan. All are selected initially. Choose **None** to start over, tick an area or individual checks, or use **Find a check**. While searching, the area checkbox applies to matching checks only. Choose **Run** to read Dataverse without changing it.
 
+**Environments** starts with the current environment. Select several or choose **All environments** to run the same checks in each, one at a time. Search narrows the buttons and preserves your selection. Review the names before choosing **Run**. Keep this page open until the last environment finishes. Each review counts towards the hourly run limit.
+
+**Stop** lets you stop the active review and skip the rest. Before progress is available you can skip the remaining environments while the current one finishes. A failed request is shown separately and the next environment can still run.
+
+**Environment comparison** shows the completed results side by side. Select a rating to see the details or choose **Only different ratings**. This comparison lasts until you run again or leave the current view. Each saved review remains in its own environment’s history.
+
 Filter results by area above the findings table. The count above the run button shows how much of the plan is available. Each saved run shows how many of its selected checks could run. A targeted run appears in **Recent runs** and leaves the last full review on Overview.
 
 The retired features check covers customer dialog definitions (including inactive ones), cases using Responsible Contact and visible solutions for six retired or deprecated products. These are Fundraising and Engagement, Voice of the Customer, Project Service Automation, outbound marketing, Social Engagement and Unified Service Desk. It checks for visible matches only. A green result is limited to what the signed-in account can read.

@@ -62,7 +62,7 @@ const gaps = cases.filter(c => !owners.has(c.id));
 const partial = new Map([
   ["healthtrend", "Trend tab uses saved runs. Historical imports and real-tenant verification remain."],
   ["overview", "Missing alerts, reachability, changes, release and usage tiles, and failure history charts."],
-  ["health", "35 of 67 checks implemented. Multi-environment runs, full evidence and report exports remain."],
+  ["health", "35 of 67 checks implemented. Multi-environment runs and comparisons available. Full evidence and report exports remain."],
   ["licences", "Counts and planning available. Reclaim and downgrade analysis still outstanding."]
 ]);
 console.log("# Original console comparison\n");

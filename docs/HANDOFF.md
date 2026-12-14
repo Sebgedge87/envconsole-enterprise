@@ -94,6 +94,8 @@ Carry-over step 2 is every environment side by side:
 
 - **Version 7** adds c31, c52, c55 and c56 from the original health and healthmore sources. 35 of 67 checks are available. Professional can now score with 34 successful checks. The form and table samples share custom table metadata within one run. Verify request volumes and visibility on a test tenant.
 
+- **Multi-environment health reviews** use the original sequential selection flow with per-environment progress, Stop, saved runs and a comparison matrix. The browser coordinates the requests. Closing the page abandons pending environments. This is still awaiting the shared job queue.
+
 Tests: 149 pass.
 
 ## Next steps, in order
