@@ -11,6 +11,7 @@ import { Head, NeedClient, State, useAction, useData, type PageProps } from "./p
 import { Choice } from "./choice.js";
 import { EnvMatrix, type MatrixEnv, DataTable, LineChart, Reason, Section, useChange, useEnvironment, type Column } from "./kit.js";
 import { Components, Variables } from "./sidebyside.js";
+import { Health } from "./health.js";
 
 const num = (n: number) => n.toLocaleString();
 const when = (iso: string) => new Date(iso).toLocaleString(undefined, { day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" });
@@ -661,6 +662,7 @@ function Approvals({ me, client }: PageProps) {
 
 /** The pages this file adds, by route. */
 export const MODULE_PAGES: Record<string, { component: (p: PageProps) => ReactNode }> = {
+  "#/health": { component: Health },
   "#/capacity": { component: Capacity },
   "#/licences": { component: Licences },
   "#/components": { component: Components },

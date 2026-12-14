@@ -3,6 +3,7 @@
  * platform folder (modules/dataverse, modules/tenant, later business-central, sharepoint, azure and
  * shared), and the menu groups by platform (docs/design/06-function-review.md).
  */
+import { HEALTH_HANDLERS, HEALTH_MANIFEST } from "../modules/dataverse/health/index.js";
 import { CAPACITY_HANDLERS, CAPACITY_MANIFEST } from "../modules/dataverse/capacity/index.js";
 import { COMPONENTS_HANDLERS, COMPONENTS_MANIFEST, COMPONENTS_RUNNER } from "../modules/dataverse/components/index.js";
 import { LICENCES_HANDLERS, LICENCES_MANIFEST } from "../modules/tenant/licences/index.js";
@@ -27,6 +28,7 @@ export function runnersOf(modules: LoadedModule[]): Record<string, ChangeRunner>
 /** The core functions from pack 2. */
 export const CORE_MODULES: LoadedModule[] = [
   // Dataverse & Power Platform
+  { manifest: HEALTH_MANIFEST, handlers: HEALTH_HANDLERS },
   { manifest: COMPONENTS_MANIFEST, handlers: COMPONENTS_HANDLERS, runners: { "components.": COMPONENTS_RUNNER } },
   { manifest: VARIABLES_MANIFEST, handlers: VARIABLES_HANDLERS, runners: { "variables.": VARIABLES_RUNNER } },
   { manifest: ROLES_MANIFEST, handlers: ROLES_HANDLERS, runners: { "roles.": ROLES_RUNNER } },

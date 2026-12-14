@@ -1,6 +1,6 @@
 # Hand-off: where the build is and what comes next
 
-Updated 14 December 2026. Branch `claude/phase1-skeleton` (main is at b48ee2f and stays there until the owner moves it).
+Updated 14 December 2026. Branch `claude/phase1-skeleton` (main moved to de44aaf at the owner’s request).
 
 ## What this is
 Env Console Enterprise is the modular, multi-organisation rebuild of Env Console. A partner (organisation) looks after client tenants. For each client it reads Dataverse / Power Platform, Business Central, SharePoint, Azure and Microsoft 365, checks their health, and makes guarded changes.
@@ -72,13 +72,16 @@ Carry-over step 2 is every environment side by side:
 
 - **Console usability:** successful local sign-in closes its tab where allowed. Environment lists support search and collapse. Personal palettes, organisation tint and alternating table rows work in both themes.
 
-Tests: 134 pass.
+- **Pack 3, first Dataverse check:** `modules/dataverse/health` reads active dialogs and cases with Responsible Contact as two parts of the deprecated products check. The page supports on-demand runs, Stop between reads, saved history and comparisons. `platform/health/score.ts` implements weighted areas, coverage and the security cap. Each run saves the default model. Coverage uses the planned 67 checks on Professional or 58 on Essentials. No overall score is available yet.
+
+Tests: 138 pass.
 
 ## Next steps, in order
 Each step: plan it, agree anything new with the owner, build it, add tests, update `docs/USER-GUIDE.md` and this file, then commit.
 
 3. **Pack 3, a health check per platform** (`04-health-check-review.md`).
-   - Start with Dataverse: give each check a stable id and map it to the original's c0–c68; port the checks area by area from the current console's `src/core/health*.ts`.
+   - Obtain the original console’s `src/core/health*.ts`, tests and fixtures. Verify the retired-feature queries and area against that source before mapping c0–c68 to stable IDs. Do not infer legacy positions from the design table.
+   - Continue porting the other checks, including other deprecated products. The first run currently runs within a request, with progress and cancellation held in the server process. Add the shared queue, events, organisation model editor, full trends and reports as described in pack 3.
    - Run it as a job, keep findings records, and give each platform its own score.
    - Gap G (Advisor and Managed Environments recommendations) is one of its areas.
    - Areas folded into the health check can still be opened and run on their own at any time.

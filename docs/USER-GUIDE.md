@@ -77,3 +77,14 @@ In **Clients**, search discovered environments by tenant, name or address. Click
 
 ## Appearance
 Under **Your settings**, choose a colour palette independently of System, Light or Dark. Choose **Organisation** to follow the shared branding again. Personal colours stay in this browser. Tables have alternating row backgrounds.
+
+## Dataverse health check
+
+Under **Dataverse & Power Platform**, open **Health check** and choose an environment. **Run health check** reads Dataverse without changing it. It currently covers two signs of retired Microsoft features, active dialogs and cases using the Responsible Contact field. It checks for visible matches only. A green result is limited to what the signed-in account can read.
+
+- **Amber** means a matching record was found. Review the migration advice.
+- **Not run** means a source could not be checked. Check the connection and read permissions.
+- **Stop** takes effect between reads. A stopped run is saved as incomplete and excluded from comparisons.
+- **Recent runs** lets you reopen the last 30 runs. A previous amber finding becomes **Fixed** only after a successful read finds no matches. A failed read leaves its previous state unresolved.
+
+Anyone with health read access can see history. Running and stopping require health run access. Both sources belong to one check. No platform score appears until at least half the checks in the plan have run.

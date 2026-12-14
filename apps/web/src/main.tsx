@@ -4,7 +4,7 @@
  * Fluent UI React v9 for controls; the soft shell look from design direction 01.
  */
 import { Button, FluentProvider, MessageBar, MessageBarBody, OverlayDrawer, DrawerBody, DrawerHeader, DrawerHeaderTitle, Spinner, webDarkTheme, webLightTheme, Tooltip } from "@fluentui/react-components";
-import { Pin20Regular, Search20Regular, ArrowLeft20Regular, Settings20Regular, Apps20Regular, Checkmark20Regular, DataUsage20Regular, Key20Regular, Flow20Regular, Braces20Regular, PersonLock20Regular, Building20Regular, Dismiss20Regular, History20Regular, Home20Regular, Navigation20Regular, PaintBrush20Regular, People20Regular, Receipt20Regular, ShieldPerson20Regular, Document20Regular } from "@fluentui/react-icons";
+import { HeartPulse20Regular, Pin20Regular, Search20Regular, ArrowLeft20Regular, Settings20Regular, Apps20Regular, Checkmark20Regular, DataUsage20Regular, Key20Regular, Flow20Regular, Braces20Regular, PersonLock20Regular, Building20Regular, Dismiss20Regular, History20Regular, Home20Regular, Navigation20Regular, PaintBrush20Regular, People20Regular, Receipt20Regular, ShieldPerson20Regular, Document20Regular } from "@fluentui/react-icons";
 import { StrictMode, useCallback, useEffect, useMemo, useState, type ReactElement } from "react";
 import { createRoot } from "react-dom/client";
 import { api, currentClientId, remember, remembered, setClient, type Me, type MenuPage } from "./api.js";
@@ -22,6 +22,7 @@ const ICONS: Record<string, ReactElement> = {
   "#/admin/audit": <History20Regular />,
   "#/admin/billing": <Receipt20Regular />,
   "#/admin/approvals": <Checkmark20Regular />,
+  "#/health": <HeartPulse20Regular />,
   "#/capacity": <DataUsage20Regular />,
   "#/licences": <Key20Regular />,
   "#/components": <Flow20Regular />,
