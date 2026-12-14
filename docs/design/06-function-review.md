@@ -71,3 +71,18 @@ Each line becomes part of that function's spec.
 | 24 | Service report (client) | **one client report and one technical report** | Drops the separate client summary and customer success messages. Add "What we did this month" and "What we recommend". |
 | 25 | Weekly digest | **Keep**; Message Center merges into it | Show which of your clients each item affects. |
 | 26 | Release wave impact | **Keep** | Add a rough effort to test each feature that turns on by itself. |
+
+## Area 4: Monitoring (decided 14 Dec 2026)
+
+| # | Function | Decision | Notes for the spec, with the information check |
+|---|---|---|---|
+| 27 | Run history | **Keep** | The "what keeps failing" page the support view uses. Group failures by error (the same error across many runs is one problem); first and last seen; the flow's owner; whether it's still failing. |
+| 28 | Flow runs for a record | **Keep, as a tab of Run history** ("for a record") | Plug-in trace logs and system jobs on the page, not only in the assistant. A pasted record link works. |
+| 29 | Background jobs | **Keep** | Clearing jobs is a change: reason, approval rule, log entry, through the change route. Counts before and after. |
+| 30 | Health trends | **Merge into each platform's health check**, as its Trend tab | Pack 3 already has the Trend screen per platform. |
+| 31 | Usage & performance | **Keep**, one source picker as in the original | Say plainly what's missing for each source (for example Application Insights not connected). |
+| 32 | Improvements | **Merge into Value delivered (#33)** | The internal view shows the working and inputs; the client report hides them. |
+| 33 | Value delivered | **Keep**, the one value page, and a section of the client report (#24) | Every figure shows its inputs and is labelled "estimate". Includes the work we did, from the monthly record (#23). |
+| 34 | Expiring & broken | **Keep** | The list with dates and reminders; the health checks only rate expiry. Add the owner of each item and which flows or integrations stop if it expires. |
+| 35 | Scheduled monitoring | **Drop as a page** | Becomes a Schedules section in Settings: what runs when, last run, next run. The phase 1 job scheduler runs them. |
+| 36 | Azure | **Merge** | The resource list becomes the Azure health check's inventory; Key Vault expiry goes to Expiring & broken; firing alerts go to Alerts. |
