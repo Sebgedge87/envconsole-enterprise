@@ -79,17 +79,33 @@ Each step: plan it, agree anything new with the owner, build it, add tests, upda
      - Everyone can cancel their own waiting request.
      - The waiting count stays on the menu entry.
    - **Done when:** a viewer sees the list and can cancel their own request but can't decide one; a test covers it.
-2. **Carry-over step 3** (`05-carry-over.md`, answers B, D and E):
+2. **Overview** (function #37, agreed in `06-function-review.md`).
+   - **First screen:** all my clients, with what needs me today: red findings, new failures, alerts and approvals waiting. Then one client's overview. Every tile links to the page behind it.
+   - **Tile arranging** (carry-over 1.10) comes with it: move and resize, kept per person.
+   - **ECharts first:** move ECharts in the same step (see Libraries below).
+   - **Data:** it reads only what is already stored or read by existing modules. Until the health check exists, those tiles say "Not checked yet".
+3. **Carry-over step 3** (`05-carry-over.md`, answers B, D and E):
    - **Licences:** carry over the current console's page in full. Licence costs stay in the browser (answer B).
    - **Role builder:** break-glass always needs approval (D). Add a runner for role changes, so they're applied on approval like flows. Then drop the "use it yourself within 24 hours" path once no change kind needs it.
    - **Capacity:** add an Excel export, using `platform/documents`.
-3. **Pack 3, a health check per platform** (`04-health-check-review.md`).
+4. **Pack 3, a health check per platform** (`04-health-check-review.md`).
    - Start with Dataverse: give each check a stable id and map it to the original's c0–c68; port the checks area by area from the current console's `src/core/health*.ts`.
    - Run it as a job, keep findings records, and give each platform its own score.
    - Gap G (Advisor and Managed Environments recommendations) is one of its areas.
    - Areas folded into the health check can still be opened and run on their own at any time.
-4. **Hosted sign-in with Entra** (pack 1).
-5. **The remaining functions from the list of 54**, platform by platform. That includes gaps A–F (functions 49–54). Plan each one with the owner first.
+5. **Hosted sign-in with Entra** (pack 1).
+6. **The remaining functions from the list of 54**, platform by platform. That includes gaps A–F (functions 49–54). Plan each one with the owner first.
+
+## Libraries (decided 14 Dec 2026)
+The rule: move a library from the current console only if it is worth it, and use a better option where there is one. Each library goes in only with the page or report that first needs it, pinned to an exact version.
+
+| In the current console | Decision | Why |
+|---|---|---|
+| ECharts 6.1.0 (charts) | **Move.** Add `apps/web/src/charts.tsx`, loading only the chart types used (`echarts/core`). `LineChart` in `kit.tsx` becomes a wrapper round it. | It is already agreed in the design direction. It gives tooltips, zoom, dark mode and readings, and it can make SVG for reports. |
+| Tabulator 6.3.1 (tables) | **Don't move.** Keep `DataTable`. When a table needs column resizing, moving or saved views, build them with **TanStack Table** (headless, React) under `DataTable`. | Tabulator draws its own HTML outside React and Fluent. TanStack fits the stack and keeps the Fluent look. |
+| Cytoscape 3.30.4 (diagrams) | **Replace with React Flow (`@xyflow/react`)** when the first diagram page arrives (data model, dependencies). | It is React-native and takes Fluent tokens. Nothing needs it yet. |
+| Own Word builder (`src/core/docx.ts`) | **Port** to `platform/documents/docx.ts`, next to `xlsx.ts` and `zip.ts`. No new library. | It is our own tested code (carry-over rule). |
+| resvg-js 2.6.2 (chart SVG to PNG for Word) | **Move with the Word builder**, together with `src/core/reportcharts.ts`. | Word reports need PNG charts. It runs on Windows and Azure. |
 
 ## Proposed, not yet agreed: vulnerability scanner (owner's idea, 14 Dec 2026)
 The owner wants a scanner that checks client environments against Microsoft's Security Update Guide (https://msrc.microsoft.com/update-guide/vulnerability).
