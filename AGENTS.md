@@ -32,7 +32,7 @@ Read `docs/HANDOFF.md` first: it says what's done, how the code fits together, a
 - **Never commit** the internal brand guidelines PDF, secrets, or real client data.
 
 ## How to work
-- **Carry over what works.** The current console is the repo Sebgedge87/EnvironmentConsole (`src/core`, `public/pages`). Port its logic rather than rewriting it.
+- **Carry over what works.** The current console is the repo Sebgedge87/EnvironmentConsole (`src/core`, `public/pages`). Port its logic rather than rewriting it. You need read access to that repo; never push to it. If you can't open it, ask the owner.
 - **Agree new things first.** Anything new, or different from the original, is planned with its impact and agreed with the owner before it's built. Ask; don't build ahead.
 - **Keep the docs up to date.** After each step, update `docs/USER-GUIDE.md` (page by page) and the status in `docs/HANDOFF.md`.
 - **Don't:**

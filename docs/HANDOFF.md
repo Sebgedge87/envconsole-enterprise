@@ -19,6 +19,9 @@ The design is in `docs/design/`:
 
 **The function list is the source of truth for scope:** 54 functions, grouped by platform, at the end of `06-function-review.md`.
 
+## Before you start: access to the current console
+Porting depends on reading the current console. Give this workspace read access to the repo **Sebgedge87/EnvironmentConsole** (`src/core`, `public/pages`, `test`). Never push to it. If you can't open it, stop and ask the owner rather than rewriting from the design docs.
+
 ## How the code fits together
 - **Request path** (`platform/http/server.ts`):
   - It authenticates the request and builds the tenancy context (organisation, and the client from the `x-client` header).
@@ -92,8 +95,32 @@ Each step: plan it, agree anything new with the owner, build it, add tests, upda
    - Run it as a job, keep findings records, and give each platform its own score.
    - Gap G (Advisor and Managed Environments recommendations) is one of its areas.
    - Areas folded into the health check can still be opened and run on their own at any time.
-2. **Hosted sign-in with Entra** (pack 1).
+2. **Hosted sign-in with Entra** (pack 1). In the same step, local secrets move to DPAPI: the local sign-in key is still a plain file in `.data/keys`. Port `src/core/secure.ts` from the current console.
 3. **The remaining functions from the list of 54**, platform by platform. That includes gaps A–F (functions 49–54). Plan each one with the owner first.
+4. **Carry-over items, as their pages arrive** (`05-carry-over.md`):
+   - 1.5: page groups with tabs;
+   - 1.7: a help link on every page;
+   - 1.8: a Refresh button on every page that reads live;
+   - 1.9: environment colours on badges everywhere;
+   - 3.6: a link to Licences to reclaim;
+   - 5.7: a link to the handover page.
+5. **Design packs 4–8, each written and approved by the owner before its module is built**, in this order:
+   1. Monitoring & alerts (next);
+   2. Change & release;
+   3. Usage & value;
+   4. Reports & documents;
+   5. Assistant & MCP.
+   - Each pack has the ten parts used in packs 1–3 (`02-platform-core.md`), and its status changes to "Approved" with the date.
+6. **Moving a current install (phase 7):** finish `pcx migrate`. A file store or Azure tables install becomes one organisation, with its environments grouped into clients by project (pack 1, part 8).
+7. **Enterprise operations (phase 8):**
+   - Bicep for UK South, with UK West as the pair;
+   - backups and a tested restore;
+   - Application Insights and alerts for the console itself;
+   - a security review and a pen-test checklist;
+   - documents for buyers (security, data handling, SLA).
+
+## Retiring the old console
+Add a parity test (pack 1, criterion 12). It reads the original's use cases (`src/core/usecases.ts`, `USE_CASES`) and lists any not yet covered by a module manifest's use-case ids. The old console is retired only when that list is empty and the owner signs it off.
 
 ## Libraries (decided 14 Dec 2026)
 The rule: move a library from the current console only if it is worth it, and use a better option where there is one. Each library goes in only with the page or report that first needs it, pinned to an exact version.
@@ -122,6 +149,9 @@ It would become a new function on the list of 54, probably shared across platfor
 
 ## Open questions for the owner
 - **Local mode has one person.** A batch or whole-environment change asked for there can never be approved, because the requester can't approve their own request. Options: let them self-approve with a warning and a log entry, or allow these changes on the hosted site only. Undecided.
+- **Plan split:** the split between Essentials and Professional (pack 1, part 11) is still a proposal to agree.
+- **SLA targets:** to be set before phase 8.
+- **Synapse Link and data export status (gap H):** marked "later".
 
 ## How to check work
 - Run `npm test`.
