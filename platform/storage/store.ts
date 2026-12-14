@@ -70,6 +70,20 @@ export class OrgStore {
     return out;
   }
 
+  /**
+   * Updates a record with a conditional write: reads it, runs `update`, and writes only if nobody else
+   * wrote in between, retrying a few times. `update` may throw to refuse. Returns the record written.
+   */
+  async mutateRecord<T>(collection: string, id: string, update: (previous: T | undefined) => T, attempts = 20): Promise<T> {
+    const k = this.recordKey(collection, id);
+    for (let i = 0; i < attempts; i++) {
+      const cur = await this.backend.get(this.orgId, k);
+      const next = update(cur ? (JSON.parse(cur.value) as T) : undefined);
+      if (await this.backend.put(this.orgId, k, JSON.stringify(next), cur ? cur.etag : null)) return next;
+    }
+    throw new ConflictError(`Too many writers on ${collection}/${id}; try again.`);
+  }
+
   /** Removes a record (no error when it isn't there). */
   async deleteRecord(collection: string, id: string): Promise<void> {
     await this.backend.delete(this.orgId, this.recordKey(collection, id));

@@ -45,7 +45,7 @@ export interface PageDef {
 /** A background job. */
 export interface JobDef {
   id: string;
-  schedule: string;
+  schedule: "hourly" | "daily" | "monthly";
   permission: string;
   feature: string;
 }
