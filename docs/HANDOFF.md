@@ -76,16 +76,18 @@ Carry-over step 2 is every environment side by side:
 
 - **Action dialogs:** variable editing now opens from Actions, scoped to editable environments and the selected client. Changes, approval decisions and administration use dialogs.
 
-- **Overview (#37 and 1.10)** opens on all accessible clients with a per-client view, moveable and resizable tiles, pending approvals and recent request history. Home reads stored data only. The cloud flow read saves failure counts for today (UTC) and seven days. Full health remains "Not checked yet" until more checks are ported. Connect Alerts when its source exists.
+- **Overview (#37 and 1.10)** opens on all accessible clients with a per-client view, moveable and resizable tiles, pending approvals and recent request history. Home reads stored data only. The cloud flow read saves failure counts for today (UTC) and seven days. Home shows known red findings with partial coverage. Without confirmed reds it still says "Not checked yet". Connect Alerts when its source exists.
 - **Display** uses the design font stack across Fluent and charts, lighter unselected buttons and consistent gaps below actions. Overview and Licences support named column layouts stored per person in this browser.
 
-Tests: 141 pass.
+- **Pack 3 catalogue and workflow checks.** `modules/dataverse/health/catalogue.ts` maps c0–c68 from EnvironmentConsole 4ea6fbb to 67 permanent IDs, including the three aliases for retired features. The nine Power Pages entries require Professional. Three checks run so far. Version 3 runs save each check ID, version, area and rating. Classic background and real-time workflows share a read and exclude Microsoft publishers.
+
+Tests: 143 pass.
 
 ## Next steps, in order
 Each step: plan it, agree anything new with the owner, build it, add tests, update `docs/USER-GUIDE.md` and this file, then commit.
 
 1. **Pack 3, a health check per platform** (`04-health-check-review.md`).
-   - Complete the stable ID catalogue from the original source. The merged check covers c8, c28 and c38, verified against CHECK_NAMES and AREA_OF in src/core/health.ts. Verify remaining positions against the source and fixtures.
+   - Use the catalogue IDs as the remaining checks are ported. Add per-check read paths, rating criteria and recommendations alongside their implementations. The legacy ID lookup is ready for history and override imports.
    - Continue porting the remaining checks. The first run currently runs within a request, with progress and cancellation held in the server process. Add the shared queue, events, organisation model editor, full trends and reports as described in pack 3.
    - Run it as a job, keep findings records, and give each platform its own score.
    - Gap G (Advisor and Managed Environments recommendations) is one of its areas.

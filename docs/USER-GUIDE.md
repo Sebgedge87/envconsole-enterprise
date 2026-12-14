@@ -7,7 +7,7 @@ Home lists the clients you can see. Choose a tile to filter the list, a client n
 
 - **Approvals waiting** counts pending requests. The chart shows requests raised over seven days, including those already decided. Use the left and right arrow keys to read points.
 - **New flow failures** counts failed cloud flows started since midnight UTC, up to the last reading. Open **Flows & plug-ins** to update it. The environment table shows seven days of failures.
-- **Red findings** stays at **Not checked yet** while health coverage is partial. The table shows red and amber findings from the available retired feature checks. Alerts have no data source yet.
+- **Red findings** shows confirmed red findings. With no confirmed reds it shows **Not checked yet** while coverage is partial. The table includes red and amber findings for retired features and classic workflows. Alerts have no data source yet.
 
 Use **Arrange tiles** to change the order and choose **Wide** for a two-column tile where space allows. Save each layout separately for Home and the client view.
 
@@ -97,9 +97,12 @@ Under **Your settings**, choose a colour palette independently of System, Light 
 
 Under **Dataverse & Power Platform**, open **Health check** and choose an environment. **Run health check** reads Dataverse without changing it. It checks customer dialog definitions (including inactive ones), cases using Responsible Contact and visible solutions for six retired or deprecated products. These are Fundraising and Engagement, Voice of the Customer, Project Service Automation, outbound marketing, Social Engagement and Unified Service Desk. It checks for visible matches only. A green result is limited to what the signed-in account can read.
 
-- **Amber** means a matching record was found. Review the migration advice.
+The two workflow checks count active customer workflows, excluding Microsoft solutions. Background workflows turn red at 25 and real-time workflows at 10. Lower positive counts are amber. Review the migration advice before changing any workflow.
+
+- **Red** means a workflow count reached its threshold.
+- **Amber** means a retired feature was found or a workflow count is below its red threshold but above zero.
 - **Not run** means a source could not be checked. Check the connection and read permissions.
 - **Stop** takes effect between reads. A stopped run is saved as incomplete and excluded from comparisons.
-- **Recent runs** lets you reopen the last 30 runs. A previous amber finding becomes **Fixed** only after a successful read finds no matches. A failed read leaves its previous state unresolved.
+- **Recent runs** lets you reopen the last 30 runs. A previous red or amber finding becomes **Fixed** only after a successful read finds no matches. A failed read leaves its previous state unresolved.
 
 Anyone with health read access can see history. Running and stopping require health run access. Both sources belong to one check. No platform score appears until at least half the checks in the plan have run.

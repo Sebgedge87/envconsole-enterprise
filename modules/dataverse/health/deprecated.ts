@@ -29,7 +29,7 @@ export const deprecated = {
 export interface Finding {
   id: string;
   title: string;
-  rating: "amber" | "green" | "not-run";
+  rating: "red" | "amber" | "green" | "not-run";
   detail: string;
   change?: "New" | "Still open" | "Fixed";
 }
@@ -53,16 +53,17 @@ async function rows<T>(reader: Source, path: string) {
   return records;
 }
 
-async function hasDialogs(reader: Source, path: string) {
-  const dialogs = await rows<{ solutionid?: string }>(reader, path);
-  if (!dialogs.length || dialogs.some((d) => !d.solutionid)) return !!dialogs.length;
+/** Exclude processes belonging to Microsoft publishers from customer checks. */
+export async function customerProcesses(reader: Source, path: string) {
+  const processes = await rows<{ solutionid?: string; mode?: number }>(reader, path);
+  if (!processes.some((d) => d.solutionid)) return processes;
   const solutions = await rows<{ solutionid: string; publisherid?: {
     uniquename?: string; friendlyname?: string; customizationprefix?: string
   } }>(reader, "solutions?$select=solutionid&$expand=publisherid($select=uniquename,friendlyname,customizationprefix)");
   const microsoft = new Set(solutions.filter(({ publisherid: p }) =>
     MS_PUBLISHERS.has(p?.uniquename?.toLowerCase() ?? "") || MS_PREFIXES.has(p?.customizationprefix?.toLowerCase() ?? "") ||
     /^microsoft\b/i.test(p?.friendlyname ?? "")).map((s) => s.solutionid.toLowerCase()));
-  return dialogs.some((d) => !microsoft.has(d.solutionid!.toLowerCase()));
+  return processes.filter((d) => !d.solutionid || !microsoft.has(d.solutionid.toLowerCase()));
 }
 
 /** Retain only fixed product descriptions and recommendations, never tenant solution names. */
@@ -71,7 +72,7 @@ export async function inspect(reader: Source, probe: typeof deprecated.probes[nu
   const clear: Finding = { id, title, rating: "green", detail: "No matching records visible to this account." };
   const found: Finding = { id, title, rating: "amber", detail: probe.recommendation };
   try {
-    if (id === "dialogs") return await hasDialogs(reader, probe.path) ? found : clear;
+    if (id === "dialogs") return (await customerProcesses(reader, probe.path)).length ? found : clear;
     if (id === "deprecated-products") {
       const solutions = await rows<{ uniquename: string; friendlyname?: string }>(reader, probe.path);
       const hits = new Set<string>();

@@ -10,7 +10,7 @@ interface Result {
   at: string;
   incomplete: boolean;
   coverage: { ran: number; total: number; score: number | null };
-  findings: { id: string; title: string; rating: "amber" | "green" | "not-run"; change?: string; detail: string }[];
+  findings: { id: string; title: string; rating: "red" | "amber" | "green" | "not-run"; change?: string; detail: string }[];
 }
 interface History {
   runs: Result[];
@@ -20,7 +20,7 @@ interface History {
 }
 
 const date = (iso: string) => new Date(iso).toLocaleString("en-GB");
-const ratings = { amber: "Amber", green: "Green", "not-run": "Not run" };
+const ratings = { red: "Red", amber: "Amber", green: "Green", "not-run": "Not run" };
 
 function Results({ id, name }: { id: string; name: string }) {
   const query = "?environment=" + encodeURIComponent(id);
@@ -41,7 +41,7 @@ function Results({ id, name }: { id: string; name: string }) {
     <>
       {review.dialog}
       <div className="row-form">
-        {data?.canRun && <Button appearance="primary" disabled={running} onClick={() => review.open({ title: "Run health check", detail: `Check dialog definitions, cases and installed solutions in ${name}? No records will be changed.`, action: "Run", submit: async () => { void start.run(async () => {
+        {data?.canRun && <Button appearance="primary" disabled={running} onClick={() => review.open({ title: "Run health check", detail: `Check workflows, dialog definitions, cases and installed solutions in ${name}? No records will be changed.`, action: "Run", submit: async () => { void start.run(async () => {
           stop.clear();
           select("");
           try {
@@ -61,13 +61,13 @@ function Results({ id, name }: { id: string; name: string }) {
       {stop.note}
       <State loading={loading && !data} error={error} empty={!result && "No saved checks for this environment."}>
         {result && (
-          <Section title="Deprecated Microsoft products" sub={date(result.at)}>
+          <Section title="Health findings" sub={date(result.at)}>
             <p>{result.incomplete ? "Stopped. This incomplete run is excluded from comparisons." :
               `${result.coverage.ran} of ${result.coverage.total} checks ran. ${result.coverage.score === null ? "Not enough checks ran for a score." : "Score: " + result.coverage.score}`}</p>
             <DataTable label="Findings" rows={result.findings} rowKey={(f) => f.id} columns={[
               { key: "title", label: "Feature", head: true, value: (f) => f.title },
               { key: "rating", label: "Rating", value: (f) => ratings[f.rating], render: (f) =>
-                <><span className={`dot ${f.rating === "green" ? "good" : f.rating === "amber" ? "amber" : "grey"}`} />{ratings[f.rating]}</> },
+                <><span className={`dot ${f.rating === "green" ? "good" : f.rating === "not-run" ? "grey" : f.rating}`} />{ratings[f.rating]}</> },
               { key: "change", label: "Change", value: (f) => result.incomplete ? "—" : f.change ?? "—" },
               { key: "detail", label: "What to do", value: (f) => f.detail }
             ]} />
@@ -77,6 +77,7 @@ function Results({ id, name }: { id: string; name: string }) {
           <DataTable label="Recent runs" rows={data?.runs ?? []} rowKey={(r) => r.id} columns={[
             { key: "date", label: "Date", head: true, value: (r) => r.at, render: (r) => date(r.at) },
             { key: "coverage", label: "Checks run", value: (r) => r.incomplete ? "Stopped" : `${r.coverage.ran} of ${r.coverage.total}` },
+            { key: "red", label: "Red findings", numeric: true, value: (r) => r.findings.filter((f) => f.rating === "red").length },
             { key: "amber", label: "Amber findings", numeric: true, value: (r) => r.findings.filter((f) => f.rating === "amber").length },
             { key: "show", label: "Findings", value: () => "", render: (r) =>
               <Button size="small" aria-pressed={r.id === result?.id} onClick={() => select(r.id)}>{r.id === result?.id ? "Showing" : "Show"}</Button> }
@@ -94,7 +95,7 @@ export function Health({ me, client }: PageProps) {
   return (
     <section>
       <Head crumb="Dataverse & Power Platform" title="Health check"
-        lede="Partial coverage. This first check looks for retired products, dialog definitions and cases using Responsible Contact. It reads visible records without changing them." />
+        lede="This partial check reads classic background and real-time workflows, retired products, dialog definitions and cases using Responsible Contact. It makes no changes." />
       <State loading={loading} error={error} empty={!env && "No Dataverse environments yet."}>
         {picker}
         {env && <Results key={JSON.stringify([client, env.id])} id={env.id} name={env.name} />}

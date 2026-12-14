@@ -32,6 +32,7 @@ const platform: Record<string, string> = {
 const stamp = (at: string) => new Date(at).toLocaleString("en-GB", { dateStyle: "medium", timeStyle: "short" });
 const total = (values: (number | null | undefined)[]) =>
   values.some((v) => v != null) ? values.reduce<number>((n, v) => n + (v ?? 0), 0) : undefined;
+const reds = (c: ClientSummary) => total(c.environments.map((e) => e.health?.red));
 const findings = (c: ClientSummary) => total(c.environments.map((e) => e.health && e.health.red + e.health.amber));
 const failures = (c: ClientSummary) => total(c.environments.map((e) => e.newFailures));
 const priority = (c: ClientSummary) => (c.waiting ?? 0) + (findings(c) ?? 0) + (failures(c) ?? 0);
@@ -65,7 +66,7 @@ function OverviewTiles({ selected, rows, me, filter }: {
       sub: selected ? "Open approvals" : "Clients awaiting decisions", route: "#/admin/approvals" },
     { label: "New flow failures", count: total(sources.map((e) => e.newFailures)) ?? "Not read",
       sub: `Today (UTC) · ${read} of ${sources.length} environments read`, route: "#/components" },
-    { label: "Red findings", count: "Not checked yet", sub: "Dataverse · partial checks only", route: "#/health" },
+    { label: "Red findings", count: total(clients.map(reds)) || "Not checked yet", sub: "Dataverse · partial checks only", route: "#/health" },
     ...(selected ? [{ label: "Environments", count: selected.environments.length,
       sub: `${selected.environments.filter((e) => e.production).length} production`, route: "#/admin/clients" }]
       : [{ label: "My clients", count: rows.length, sub: "Show every client", route: "all" }])
@@ -143,7 +144,7 @@ export function Home({ me, client, pick, detail }: { me: Me; client: string; pic
   const selected = detail ? data?.find((c) => c.id === client) : undefined;
   const rows = [...(data ?? [])].sort((a, b) => priority(b) - priority(a) || a.name.localeCompare(b.name));
   const shown = rows.filter((c) => filter === "#/admin/approvals" ? !!c.waiting : filter === "#/components" ? !!failures(c)
-    : filter === "#/health" ? c.routes.includes(filter) : true);
+    : filter === "#/health" ? !!reds(c) : true);
   const open = (id: string, route: string, env?: string) => {
     if (env) remember("ece.env." + id, env);
     pick(id);
@@ -164,7 +165,7 @@ export function Home({ me, client, pick, detail }: { me: Me; client: string; pic
       {selected ? <>
         <div className="row-form"><Button onClick={() => open("", "#/")}>← All clients</Button>{refresh}</div>
 
-        <Section title="Environments" sub={`Health checks cover retired features only. ${selected.flowReadAt ? "Cloud flows last read " + stamp(selected.flowReadAt) : "Open Flows & plug-ins to read cloud flows."}`}>
+        <Section title="Environments" sub={`Health checks cover retired features and classic workflows. ${selected.flowReadAt ? "Cloud flows last read " + stamp(selected.flowReadAt) : "Open Flows & plug-ins to read cloud flows."}`}>
           {kinds.length > 1 && <Choice label="Platform" value={kind} onChange={setKind}
             options={[{ value: "", label: "All platforms" }, ...kinds.map((k) => ({ value: k, label: platform[k] ?? k }))]} />}
           <DataTable viewOwner={me} label="Environment overview" rows={selected.environments.filter((e) => !kind || e.kind === kind)}
@@ -186,7 +187,7 @@ export function Home({ me, client, pick, detail }: { me: Me; client: string; pic
         sub="Saved data only. Open Flows & plug-ins to refresh failed runs. New failures are cloud flows started since midnight UTC.">
         <Choice label="Clients to show" value={filter} onChange={setFilter} options={[
           { value: "all", label: "All clients" }, { value: "#/admin/approvals", label: "Waiting approvals" },
-          { value: "#/components", label: "New failures" }, { value: "#/health", label: "Health access" }
+          { value: "#/components", label: "New failures" }, { value: "#/health", label: "Red findings" }
         ]} />
         <DataTable viewOwner={me} label="Client overview" rows={shown} empty="No clients match this filter." rowKey={(c) => c.id} columns={[
           { key: "name", label: "Client", head: true, value: (c) => c.name, render: (c) =>

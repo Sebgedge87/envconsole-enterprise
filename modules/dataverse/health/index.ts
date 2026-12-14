@@ -1,3 +1,5 @@
+import { catalogue } from "./catalogue.js";
+import { workflowFindings, workflowChecks } from "./workflow.js";
 import { randomUUID } from "node:crypto";
 import { dataverseReader, DATAVERSE } from "../../../connectors/dataverse/index.js";
 import { effectivePlan } from "../../../platform/entitlements/entitlements.js";
@@ -30,7 +32,7 @@ interface Run {
   id: string;
   at: string;
   product: "dataverse";
-  checkId: string;
+  checks: { id: string; version: number }[];
   version: number;
   incomplete: boolean;
   findings: Finding[];
@@ -55,7 +57,7 @@ export const HEALTH_HANDLERS: Record<string, RouteHandler> = {
   "GET /api/health/history": async (c) => {
     const { key, history } = await scope(c);
     const runs = await history();
-    return { runs, active: active.get(key), steps: deprecated.probes.length, canRun: can(c.ctx, c.access, "health.run") };
+    return { runs, active: active.get(key), steps: deprecated.probes.length + 1, canRun: can(c.ctx, c.access, "health.run") };
   },
   "POST /api/health/stop": async (c) => {
     const { key } = await scope(c);
@@ -74,23 +76,39 @@ export const HEALTH_HANDLERS: Record<string, RouteHandler> = {
       const previous = (await history()).filter((r) => !r.incomplete);
       const reader = dataverseReader(env.address, (await c.systems()).use(DATAVERSE));
       const findings: Finding[] = [];
-      for (const probe of deprecated.probes) {
+      const steps = [
+        ...deprecated.probes.map((probe) => async () => [await inspect(reader, probe)]),
+        () => workflowFindings(reader)
+      ];
+      for (const read of steps) {
         if (job.stop) break;
-        const f = await inspect(reader, probe);
-        const old = previous.flatMap((r) => r.findings).find((x) => x.id === f.id && x.rating !== "not-run");
-        if (f.rating === "amber") f.change = old?.rating === "amber" ? "Still open" : "New";
-        if (f.rating === "green" && old?.rating === "amber") f.change = "Fixed";
-        findings.push(f);
+        findings.push(...await read());
         job.done++;
       }
-      // Pack 3 combines two legacy checks into one existing check. Power Pages has nine Pro-only checks.
-      const total = effectivePlan(c.entitled.org) === "professional" ? 67 : 58;
-      const rating = job.stop || findings.some((f) => f.rating === "not-run") ? "not-run"
-        : findings.some((f) => f.rating === "amber") ? "amber" : "green";
+      const historyRows = previous.flatMap((r) => r.findings);
+      for (const f of findings) {
+        const old = historyRows.find((x) => x.id === f.id && x.rating !== "not-run");
+        const open = old?.rating === "amber" || old?.rating === "red";
+        if (f.rating === "amber" || f.rating === "red") f.change = open ? "Still open" : "New";
+        if (f.rating === "green" && open) f.change = "Fixed";
+      }
+      const pro = effectivePlan(c.entitled.org) === "professional";
+      const eligible = catalogue.filter((check) => pro || check.plan === "essentials");
+      const groups = [
+        { id: deprecated.id, sources: deprecated.probes.map((p) => p.id) },
+        ...workflowChecks.map(({ id }) => ({ id, sources: [id] }))
+      ];
+      const results = groups.map(({ id, sources }) => {
+        const check = eligible.find((item) => item.id === id)!;
+        const ratings = sources.map((key) => findings.find((f) => f.id === key)?.rating);
+        const rating = job.stop || ratings.some((r) => !r || r === "not-run") ? "not-run"
+          : ratings.includes("red") ? "red" : ratings.includes("amber") ? "amber" : "green";
+        return { id, area: check.area, version: check.version, rating } as const;
+      });
       const run: Run = {
-        id: job.id, at: new Date().toISOString(), product: "dataverse", checkId: deprecated.id,
-        version: deprecated.version, incomplete: job.stop, model: defaultModel, findings,
-        coverage: scoreChecks([{ id: deprecated.id, area: deprecated.area, rating }], total)
+        id: job.id, at: new Date().toISOString(), product: "dataverse", checks: results,
+        version: 3, incomplete: job.stop, model: defaultModel, findings,
+        coverage: scoreChecks(results, eligible.length)
       };
       // Reverse time keys keep the most recent records first on every storage backend.
       await c.store.putRecord(collection, `${9999999999999 - Date.parse(run.at)}-${run.id}`, run);

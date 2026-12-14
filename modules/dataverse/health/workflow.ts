@@ -1,0 +1,21 @@
+import type { Reader } from "../../../platform/connect/contract.js";
+import { catalogue } from "./catalogue.js";
+import { customerProcesses, type Finding } from "./deprecated.js";
+
+export const workflowChecks = [
+  { id: "design.classic-workflows", mode: 0, red: 25, advice: "Plan a move to cloud flows, starting with the busiest workflows." },
+  { id: "design.realtime-workflows", mode: 1, red: 10, advice: "Review delays during saves. Consider business rules or Power Fx for simple logic and plug-ins for transactional work." }
+] as const;
+
+/** Read both modes together once per run. Keep only counts in the saved findings. */
+export async function workflowFindings(reader: Reader): Promise<Finding[]> {
+  const processes = await customerProcesses(reader,
+    "workflows?$select=mode,solutionid&$filter=type eq 1 and category eq 0 and statecode eq 1").catch(() => undefined);
+  return workflowChecks.map(({ id, mode, red, advice }) => {
+    const title = catalogue.find((check) => check.id === id)!.name;
+    if (!processes) return { id, title, rating: "not-run", detail: "Could not check workflows. Check read access to processes, solutions and publishers." };
+    const count = processes.filter((p) => (p.mode ?? 0) === mode).length;
+    return { id, title, rating: count >= red ? "red" : count ? "amber" : "green",
+      detail: count ? `${count} switched on. Red at ${red} or more. ${advice}` : "No matching workflows switched on." };
+  });
+}
