@@ -55,7 +55,8 @@ export interface Reader {
   all<T>(path: string, max?: number): Promise<T[]>;
 }
 
-type FetchLike = (url: string, init: { method: string; headers: Record<string, string>; signal?: AbortSignal }) => Promise<Response>;
+/** The fetch a reader or writer uses (injected in tests). */
+export type FetchLike = (url: string, init: { method: string; headers: Record<string, string>; signal?: AbortSignal }) => Promise<Response>;
 
 /** What a reader needs. */
 export interface ReaderOptions {

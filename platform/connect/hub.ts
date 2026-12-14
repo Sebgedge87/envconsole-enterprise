@@ -5,7 +5,7 @@
 import type { ClientEntitlement } from "../entitlements/entitlements.js";
 import type { TenantContext } from "../tenancy/context.js";
 import { requireClient } from "../tenancy/context.js";
-import { ConnectorError, type ConnectorId, type ConnectorManifest, type TokenSource } from "./contract.js";
+import { ConnectorError, type ConnectorId, type ConnectorManifest, type FetchLike, type ReaderOptions, type TokenSource } from "./contract.js";
 import type { Connection } from "./connections.js";
 import type { TokenCache, TokenProvider } from "./tokens.js";
 
@@ -18,7 +18,8 @@ export class ConnectorHub {
     private readonly entitlement: ClientEntitlement,
     private readonly connection: Connection | undefined,
     private readonly cache: TokenCache,
-    private readonly provider: TokenProvider
+    private readonly provider: TokenProvider,
+    private readonly fetchImpl?: FetchLike
   ) {
     requireClient(ctx);
   }
@@ -28,6 +29,16 @@ export class ConnectorHub {
     if (m.addOn && !this.entitlement.addOns.includes(m.addOn)) throw new ConnectorError("refused", `${m.name} needs the ${m.addOn === "business-central" ? "Business Central" : "SharePoint"} add-on for this client.`, m.id);
     if (!this.connection) throw new ConnectorError("sign-in", "This client isn't connected yet.", m.id, undefined, "Set up the connection in Admin › Clients › Connection.");
     return this.cache.source(this.ctx, { id: this.connection.clientId, tenantId: this.connection.tenantId }, this.provider);
+  }
+
+  /** What a connector's reader needs (tokens, the read counter, and the fetch), after the same checks as tokens(). */
+  use(m: ConnectorManifest, signal?: AbortSignal): Omit<ReaderOptions, "base"> {
+    return { tokens: this.tokens(m), onRead: this.onRead, ...(this.fetchImpl ? { fetch: this.fetchImpl } : {}), ...(signal ? { signal } : {}) };
+  }
+
+  /** The client's tenant, for links and messages. */
+  tenantId(): string | undefined {
+    return this.connection?.tenantId;
   }
 
   /** Counts a read (pass as a reader's onRead). */

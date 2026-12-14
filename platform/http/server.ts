@@ -10,7 +10,11 @@ import { createServer, type IncomingMessage, type Server, type ServerResponse } 
 import { readFile } from "node:fs/promises";
 import { extname, join, normalize, sep } from "node:path";
 import { writeAudit } from "../audit/audit.js";
-import { ChangeRefused } from "../changes/changes.js";
+import { ChangeRefused, runChange, type ChangeKind, type ChangeResult, type Risk, type Writer as ChangeWriter } from "../changes/changes.js";
+import { ConnectorError } from "../connect/contract.js";
+import type { ConnectorHub } from "../connect/hub.js";
+import type { Environment } from "../directory/directory.js";
+import type { ClientEntitlement } from "../entitlements/entitlements.js";
 import { ApprovalError } from "../changes/approvals.js";
 import { EnvironmentBusyError } from "../changes/lock.js";
 import { Directory, DirectoryError } from "../directory/directory.js";
@@ -40,6 +44,12 @@ export interface RouteCall {
   entitled: Entitled;
   query: URLSearchParams;
   body: unknown;
+  /** The client's systems (connectors), for this request. Fails when the client isn't connected. */
+  systems: () => Promise<ConnectorHub>;
+  /** One of the client's environments; 404 when it isn't theirs. */
+  environment: (id: string | null | undefined) => Promise<Environment>;
+  /** Runs a change through the guarded change route, with permissions, approvals and audit. */
+  change: <I>(kind: ChangeKind<I>, req: { environmentId: string; items: I[]; reason?: string; approvalId?: string }, writer: ChangeWriter<I>) => Promise<ChangeResult>;
 }
 
 /** A handler's answer: JSON by default, or a file with its type. */
@@ -59,6 +69,8 @@ export interface ServerOptions {
   staticDir?: string;
   /** Hosted adds HSTS. */
   hosted?: boolean;
+  /** Builds the connector hub for a client (sign-in and tokens). Without it, client systems can't be reached. */
+  connect?: (ctx: TenantContext, store: OrgStore, entitlement: ClientEntitlement) => Promise<ConnectorHub>;
   /** Where unexpected errors are logged with their reference id. */
   log?: (ref: string, error: unknown) => void;
 }
@@ -152,7 +164,34 @@ export function createApiServer(o: ServerOptions): Server {
       throw new HttpError(403, decision.reason ?? "Not allowed.");
     }
     const handler = o.handlers[`${req.method} ${url.pathname}`] as RouteHandler;
-    const answer = await handler({ ctx, store, directory, access, entitled, query: url.searchParams, body: await readBody(req) });
+    const needClient = () => {
+      if (!clientId) throw new HttpError(400, "Choose a client first.");
+      return clientId;
+    };
+    const environment = async (id: string | null | undefined) => {
+      const env = id ? (await directory.environments(needClient())).find((e) => e.id === id) : undefined;
+      if (!env) throw new HttpError(404, "That environment isn't one of this client's.");
+      return env;
+    };
+    const answer = await handler({
+      ctx,
+      store,
+      directory,
+      access,
+      entitled,
+      query: url.searchParams,
+      body: await readBody(req),
+      environment,
+      systems: async () => {
+        if (!o.connect) throw new HttpError(503, "Client systems can't be reached from here yet: sign-in isn't set up.");
+        return o.connect(ctx, store, entitled.client);
+      },
+      change: async (kind, r, writer) => {
+        const env = await environment(r.environmentId);
+        const overrides = JSON.parse((await store.getState("risk-overrides")) ?? "{}") as Record<string, Risk>;
+        return runChange({ store, access, featureOn: true, riskOverrides: overrides, ...(o.events ? { events: o.events } : {}) }, ctx, kind, { target: { id: env.id, name: env.name, production: env.production, ...(env.reasonRequired ? { reasonRequired: true } : {}) }, items: r.items, ...(r.reason ? { reason: r.reason } : {}), ...(r.approvalId ? { approvalId: r.approvalId } : {}) }, writer);
+      }
+    });
     if (answer && typeof answer === "object" && "file" in answer && "type" in answer) {
       const f = answer as { file: string | Buffer; type: string; name?: string; status?: number };
       return send(res, f.status ?? 200, f.file, f.type, f.name ? { "content-disposition": `attachment; filename="${f.name.replace(/[^A-Za-z0-9._ -]/g, "_")}"` } : {});
@@ -184,8 +223,9 @@ export function createApiServer(o: ServerOptions): Server {
         : e instanceof DirectoryError || e instanceof TenancyError || e instanceof ApprovalError ? 400
         : e instanceof EnvironmentBusyError ? 409
         : e instanceof RunLimitError ? 429
+        : e instanceof ConnectorError ? (e.kind === "refused" || e.kind === "bad-request" ? 400 : e.kind === "not-found" ? 404 : e.kind === "busy" ? 429 : 502)
         : 0;
-      if (known) return send(res, known, { error: (e as Error).message });
+      if (known) return send(res, known, { error: (e as Error).message, ...(e instanceof ConnectorError && e.fix ? { fix: e.fix } : {}) });
       const ref = randomUUID().slice(0, 8);
       log(ref, e);
       send(res, 500, { error: `Something went wrong. Reference ${ref}.` });
