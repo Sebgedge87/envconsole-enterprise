@@ -165,7 +165,7 @@ export function Home({ me, client, pick, detail }: { me: Me; client: string; pic
       {selected ? <>
         <div className="row-form"><Button onClick={() => open("", "#/")}>← All clients</Button>{refresh}</div>
 
-        <Section title="Environments" sub={`Health checks cover retired features and classic workflows. ${selected.flowReadAt ? "Cloud flows last read " + stamp(selected.flowReadAt) : "Open Flows & plug-ins to read cloud flows."}`}>
+        <Section title="Environments" sub={`Health checks cover part of the Dataverse catalogue. ${selected.flowReadAt ? "Cloud flows last read " + stamp(selected.flowReadAt) : "Open Flows & plug-ins to read cloud flows."}`}>
           {kinds.length > 1 && <Choice label="Platform" value={kind} onChange={setKind}
             options={[{ value: "", label: "All platforms" }, ...kinds.map((k) => ({ value: k, label: platform[k] ?? k }))]} />}
           <DataTable viewOwner={me} label="Environment overview" rows={selected.environments.filter((e) => !kind || e.kind === kind)}

@@ -21,6 +21,7 @@ interface History {
 
 const date = (iso: string) => new Date(iso).toLocaleString("en-GB");
 const ratings = { red: "Red", amber: "Amber", green: "Green", "not-run": "Not run" };
+const rank = { red: 0, amber: 1, "not-run": 2, green: 3 };
 
 function Results({ id, name }: { id: string; name: string }) {
   const query = "?environment=" + encodeURIComponent(id);
@@ -41,7 +42,7 @@ function Results({ id, name }: { id: string; name: string }) {
     <>
       {review.dialog}
       <div className="row-form">
-        {data?.canRun && <Button appearance="primary" disabled={running} onClick={() => review.open({ title: "Run health check", detail: `Check workflows, dialog definitions, cases and installed solutions in ${name}? No records will be changed.`, action: "Run", submit: async () => { void start.run(async () => {
+        {data?.canRun && <Button appearance="primary" disabled={running} onClick={() => review.open({ title: "Run health check", detail: `Read processes, access assignments, mailbox status, plug-in traces, solutions and retired features in ${name}? No records will be changed.`, action: "Run", submit: async () => { void start.run(async () => {
           stop.clear();
           select("");
           try {
@@ -64,7 +65,7 @@ function Results({ id, name }: { id: string; name: string }) {
           <Section title="Health findings" sub={date(result.at)}>
             <p>{result.incomplete ? "Stopped. This incomplete run is excluded from comparisons." :
               `${result.coverage.ran} of ${result.coverage.total} checks ran. ${result.coverage.score === null ? "Not enough checks ran for a score." : "Score: " + result.coverage.score}`}</p>
-            <DataTable label="Findings" rows={result.findings} rowKey={(f) => f.id} columns={[
+            <DataTable label="Findings" rows={[...result.findings].sort((a, b) => rank[a.rating] - rank[b.rating])} rowKey={(f) => f.id} columns={[
               { key: "title", label: "Feature", head: true, value: (f) => f.title },
               { key: "rating", label: "Rating", value: (f) => ratings[f.rating], render: (f) =>
                 <><span className={`dot ${f.rating === "green" ? "good" : f.rating === "not-run" ? "grey" : f.rating}`} />{ratings[f.rating]}</> },
@@ -95,7 +96,7 @@ export function Health({ me, client }: PageProps) {
   return (
     <section>
       <Head crumb="Dataverse & Power Platform" title="Health check"
-        lede="This partial check reads classic background and real-time workflows, retired products, dialog definitions and cases using Responsible Contact. It makes no changes." />
+        lede="Review access, automation, plug-ins, mailboxes and solution imports. Checks are read-only and cover part of the Dataverse catalogue." />
       <State loading={loading} error={error} empty={!env && "No Dataverse environments yet."}>
         {picker}
         {env && <Results key={JSON.stringify([client, env.id])} id={env.id} name={env.name} />}

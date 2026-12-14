@@ -82,9 +82,11 @@ Carry-over step 2 is every environment side by side:
 - **Overview (#37 and 1.10)** opens on all accessible clients with a per-client view, moveable and resizable tiles, pending approvals and recent request history. Home reads stored data only. The cloud flow read saves failure counts for today (UTC) and seven days. Home shows known red findings with partial coverage. Without confirmed reds it still says "Not checked yet". Connect Alerts when its source exists.
 - **Display** uses the design font stack across Fluent and charts, lighter unselected buttons and consistent gaps below actions. Overview and Licences support named column layouts stored per person in this browser.
 
-- **Pack 3 catalogue and workflow checks.** `modules/dataverse/health/catalogue.ts` maps c0–c68 from EnvironmentConsole 4ea6fbb to 67 permanent IDs, including the three aliases for retired features. The nine Power Pages entries require Professional. Three checks run so far. Version 3 runs save each check ID, version, area and rating. Classic background and real-time workflows share a read and exclude Microsoft publishers.
+- **Pack 3 catalogue and workflow checks.** `modules/dataverse/health/catalogue.ts` maps c0–c68 from EnvironmentConsole 4ea6fbb to 67 permanent IDs, including the three aliases for retired features. The nine Power Pages entries require Professional. From version 3, runs save each check ID, version, area and rating. Classic background and real-time workflows share a read and exclude Microsoft publishers.
 
-Tests: 143 pass.
+- **Pack 3, Dataverse version 4.** 24 of 67 checks implemented, including all seven in Failed and long-running processes. The 21 additions cover c0–c5, c9–c15, c18, c20, c21, c26, c40, c43, c53 and c58. The grouped sources in `access.ts`, `flows.ts` and `operations.ts` share reads for related results. Only summaries persist. Checks with missing data are excluded from coverage. Compare against a real test tenant before release, especially permissions and data volumes.
+
+Tests: 145 pass.
 
 ## Next steps, in order
 Each step: plan it, agree anything new with the owner, build it, add tests, update `docs/USER-GUIDE.md` and this file, then commit.

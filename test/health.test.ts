@@ -31,7 +31,7 @@ it("runs only for authorised clients, stores no raw evidence and never calls a d
   // Only the dialog probe should see this record.
   const ms = fakeMicrosoft([
     ["GET", /workflows.*mode/, 200, { value: [] }],
-    ["GET", /workflows/, 200, { value: rows }],
+    ["GET", /workflows.*category eq 1/, 200, { value: rows }],
     ["GET", /solutions/, 200, { value: [] }],
     ["GET", /incidents/, 403, { error: { message: "private-failure" } }]
   ]);
@@ -49,7 +49,7 @@ it("runs only for authorised clients, stores no raw evidence and never calls a d
   assert.equal(first.findings[0].change, "New");
   const savedHealth = (await overview()).find((e: { id: string }) => e.id === "dev").health;
   assert.equal(savedHealth.amber, 1);
-  assert.equal(savedHealth.missed, 1);
+  assert.equal(savedHealth.missed, first.findings.filter((f: CheckResult) => f.rating === "not-run").length);
   assert.equal(first.findings[1].rating, "not-run");
   assert.equal((await run()).findings[0].change, "Still open");
   rows.length = 0;
@@ -89,7 +89,8 @@ it("stops between reads and excludes incomplete runs from comparisons", async (t
   assert.equal(ms.sent.length, 1);
   const next = (await s.call(path, "con", post)).json;
   assert.equal(next.findings[0].change, "New");
-  assert.deepEqual(next.coverage, { total: 67, ran: 3, score: null });
+  assert.equal(next.coverage.ran, next.checks.filter((c: CheckResult) => c.rating !== "not-run").length);
+  assert.equal(next.coverage.score, null);
 });
 
 it("does not close an earlier finding when the next read fails", async (t) => {
@@ -175,19 +176,19 @@ it("rates customer workflows at both thresholds and preserves open findings acro
   t.after(s.close);
   const run = async () => (await s.call(path, "con", post)).json;
   const first = await run();
-  assert.deepEqual(first.findings.slice(3).map((f: CheckResult) => f.rating), ["amber", "amber"]);
+  assert.deepEqual(first.findings.slice(3, 5).map((f: CheckResult) => f.rating), ["amber", "amber"]);
   assert.doesNotMatch(JSON.stringify(first), /private/);
   const calls = ms.sent.filter((r) => r.url.includes("workflows") && r.url.includes("mode"));
   assert.equal(calls.length, 1);
   assert.match(decodeURIComponent(calls[0]!.url), /type eq 1 and category eq 0 and statecode eq 1/);
   rows.push({}, { mode: 1 });
   const red = await run();
-  assert.deepEqual(red.findings.slice(3).map((f: CheckResult) => f.rating), ["red", "red"]);
+  assert.deepEqual(red.findings.slice(3, 5).map((f: CheckResult) => f.rating), ["red", "red"]);
   assert.equal(red.findings[3].change, "Still open");
   assert.equal((await s.call("/api/me?overview=1", "vic")).json[0].environments.find((e: { id: string }) => e.id === "dev").health.red, 2);
   denied = true;
   const failed = await run();
-  assert.equal(failed.coverage.ran, 1);
+  assert.equal(failed.coverage.ran, first.coverage.ran - 2);
   assert.equal(failed.findings[3].rating, "not-run");
   assert.equal(failed.findings[3].change, undefined);
   denied = false;
@@ -196,4 +197,75 @@ it("rates customer workflows at both thresholds and preserves open findings acro
   assert.equal(clear.findings[3].change, "Fixed");
   assert.equal(clear.findings[4].change, "Fixed");
   assert.ok(ms.sent.every((r) => r.method === "GET"));
+});
+
+it("rates all 24 implemented checks, excluding platform activity and retaining only summaries", async (t) => {
+  const admin = { _roletemplateid_value: "627090FF-40A3-4053-8790-584EDC5BE201" };
+  const roles = { systemuserroles_association: [admin, {}, {}, {}, {}] };
+  const privateId = "private-sample";
+  const flow = { workflowid: privateId, owninguser: { isdisabled: true } };
+  const ms = fakeMicrosoft([
+    ["GET", /systemusers.*isdisabled eq true/, 200, { value: [{ systemuserid: privateId }] }],
+    ["GET", /systemusers.*expand/, 200, { value: [...Array(4).fill(roles), { ...roles, applicationid: privateId }] }],
+    ["GET", /systemusers|usersettingscollection/, 200, { value: [{ systemuserid: privateId }] }],
+    ["GET", /teams\?/, 200, { value: [{ teamtype: 2, teamroles_association: [admin] }] }],
+    ["GET", /RetrieveTotalRecordCount/, 200, { EntityRecordCountCollection: {
+      Keys: ["principalobjectaccess", "asyncoperation"], Values: [1000000, 1000000]
+    } }],
+    ["GET", /sdkmessageprocessingsteps/, 200, { value: [
+      ...Array(9).fill({ sdkmessageid: { name: "Update" } }),
+      { sdkmessageid: { name: "Update" }, plugintypeid: { typename: "Microsoft.Test" } },
+      { sdkmessageid: { name: "RetrieveMultiple" }, mode: 0 }
+    ] }],
+    ["GET", /organizations/, 200, { value: [{ plugintracelogsetting: 2 }] }],
+    ["GET", /plugintracelogs/, 200, { value: [
+      ...Array(49).fill({ exceptiondetails: privateId, mode: 0, performanceexecutionduration: 60000 }),
+      { typename: "Mscrm.Test", exceptiondetails: privateId }
+    ] }],
+    ["GET", /importjobs/, 200, { value: Array(2).fill({ solutionname: privateId, completedon: "today", progress: 90 }) }],
+    ["GET", /mailboxes/, 200, { value: Array(10).fill({ incomingemaildeliverymethod: 2, incomingemailstatus: 2 }) }],
+    ["GET", /asyncoperations/, 200, { value: [
+      ...Array(20).fill({ operationtype: 2, statuscode: 31 }),
+      ...Array(19).fill({ operationtype: 2, statecode: 1 }),
+      { operationtype: 2, statecode: 0, createdon: new Date().toISOString() },
+      { operationtype: 999, statecode: 1 }
+    ] }],
+    ["GET", /workflows.*category eq 5/, 200, { value: [flow, { workflowid: "ms", solutionid: "ms" }] }],
+    ["GET", /solutions.*publisherid/, 200, { value: [{ solutionid: "ms", publisherid: { customizationprefix: "msdyn" } }] }],
+    ["GET", /flowruns/, 200, { value: [
+      ...Array.from({ length: 500 }, (_, i) => ({ status: i < 50 ? "Failed" : "Succeeded", duration: 300000, _workflow_value: privateId })),
+      { _workflow_value: "ms", status: "Failed" }
+    ] }],
+    ["GET", /.*/, 200, { value: [] }]
+  ]);
+  const s = await moduleServer([health], ms);
+  t.after(s.close);
+  const run = (await s.call(path, "con", post)).json;
+  assert.deepEqual(run.coverage, { ran: 24, total: 67, score: null });
+  const ratings = new Map(run.checks.map((c: CheckResult) => [c.id, c.rating]));
+  for (const [rating, keys] of Object.entries({
+    red: [0, 2, 5, 13, 15, 26, 40, 53],
+    amber: [1, 3, 4, 9, 10, 11, 12, 14, 18, 20, 21, 43, 58],
+    green: [6, 7, 28]
+  })) for (const key of keys) assert.equal(ratings.get(legacyIds.get("c" + key)), rating, "c" + key);
+  assert.doesNotMatch(JSON.stringify((await s.call(history, "vic")).json), /private-sample/);
+  assert.ok(ms.sent.every((r) => r.method === "GET"));
+  assert.equal(ms.sent.filter((r) => r.url.includes("flowruns?")).length, 1);
+});
+
+it("keeps unavailable telemetry separate from clean results", async (t) => {
+  const ms = fakeMicrosoft([
+    ["GET", /organizations/, 200, { value: [{ plugintracelogsetting: 0 }] }],
+    ["GET", /flowruns/, 403, { error: "private" }],
+    ["GET", /RetrieveTotalRecordCount/, 200, { EntityRecordCountCollection: { Keys: ["asyncoperation"], Values: [0] } }],
+    ["GET", /.*/, 200, { value: [] }]
+  ]);
+  const s = await moduleServer([health], ms);
+  t.after(s.close);
+  const run = (await s.call(path, "con", post)).json;
+  const rating = (i: number) => run.checks.find((c: CheckResult) => c.id === legacyIds.get("c" + i)).rating;
+  for (const i of [3, 4, 5, 9, 10, 21, 53]) assert.equal(rating(i), "not-run");
+  assert.equal(rating(2), "green");
+  assert.equal(rating(20), "green");
+  assert.ok(!ms.sent.some((r) => r.url.includes("/plugintracelogs?")));
 });

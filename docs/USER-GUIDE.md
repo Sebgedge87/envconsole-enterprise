@@ -7,7 +7,7 @@ Home lists the clients you can see. Choose a tile to filter the list, a client n
 
 - **Approvals waiting** counts pending requests. The chart shows requests raised over seven days, including those already decided. Use the left and right arrow keys to read points.
 - **New flow failures** counts failed cloud flows started since midnight UTC, up to the last reading. Open **Flows & plug-ins** to update it. The environment table shows seven days of failures.
-- **Red findings** shows confirmed red findings. With no confirmed reds it shows **Not checked yet** while coverage is partial. The table includes red and amber findings for retired features and classic workflows. Alerts have no data source yet.
+- **Red findings** shows confirmed red findings. With no confirmed reds it shows **Not checked yet** while coverage is partial. The table includes red and amber findings from the latest completed Dataverse checks. Alerts have no data source yet.
 
 Use **Arrange tiles** to change the order and choose **Wide** for a two-column tile where space allows. Save each layout separately for Home and the client view.
 
@@ -99,10 +99,19 @@ Under **Dataverse & Power Platform**, open **Health check** and choose an enviro
 
 The two workflow checks count active customer workflows, excluding Microsoft solutions. Background workflows turn red at 25 and real-time workflows at 10. Lower positive counts are amber. Review the migration advice before changing any workflow.
 
-- **Red** means a workflow count reached its threshold.
-- **Amber** means a retired feature was found or a workflow count is below its red threshold but above zero.
-- **Not run** means a source could not be checked. Check the connection and read permissions.
+The results show red findings first, then amber findings, checks that could not run and green results. The table includes these groups.
+
+| Group | What to look for |
+|---|---|
+| Access | Administrator roles held by people, applications and teams, people with five or more roles, sharing volume, mail delegation and disabled accounts with licences |
+| System jobs | Failures and suspended, waiting or long-running jobs created in the last 30 days. Each turns red at 20. The separate job history count covers all retained jobs. |
+| Cloud flows | Active flows with disabled or personal owners. For matching customer runs over seven days, a failure rate above 2% is amber and above 10% is red. Volume reaches amber at 500 runs per flow. Duration reaches amber at a five-minute average or a single 30-minute run. |
+| Plug-ins | Update steps without filters, synchronous reads, trace settings, recorded errors and slow synchronous runs over seven days |
+| Mail and imports | Server-side synchronisation failures and approvals, plus completed solution imports below 100% in the last 30 days |
+
+**Not run** can mean permissions are missing, a list exceeded the read limit, tracing is off or no relevant history exists. Read the reason in the row. Counts reflect the signed-in account’s visibility. The console saves summaries without account names, IDs or raw trace messages.
+
 - **Stop** takes effect between reads. A stopped run is saved as incomplete and excluded from comparisons.
 - **Recent runs** lets you reopen the last 30 runs. A previous red or amber finding becomes **Fixed** only after a successful read finds no matches. A failed read leaves its previous state unresolved.
 
-Anyone with health read access can see history. Running and stopping require health run access. Both sources belong to one check. No platform score appears until at least half the checks in the plan have run.
+Anyone with health read access can see history. Running and stopping require health run access. The three retired feature results count as one check. Up to 24 checks can currently run. No platform score appears until at least half the checks in the plan have run.

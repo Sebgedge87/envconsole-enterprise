@@ -54,8 +54,8 @@ async function rows<T>(reader: Source, path: string) {
 }
 
 /** Exclude processes belonging to Microsoft publishers from customer checks. */
-export async function customerProcesses(reader: Source, path: string) {
-  const processes = await rows<{ solutionid?: string; mode?: number }>(reader, path);
+export async function customerProcesses<T extends { solutionid?: string } = { solutionid?: string; mode?: number }>(reader: Source, path: string) {
+  const processes = await rows<T>(reader, path);
   if (!processes.some((d) => d.solutionid)) return processes;
   const solutions = await rows<{ solutionid: string; publisherid?: {
     uniquename?: string; friendlyname?: string; customizationprefix?: string

@@ -10,6 +10,11 @@ import type { ModuleManifest } from "../../../platform/kernel/manifest.js";
 import { can } from "../../../platform/identity/permissions.js";
 import { deprecated, inspect, type Finding } from "./deprecated.js";
 
+import { accessSources } from "./access.js";
+import { operationSources } from "./operations.js";
+import { flowSources } from "./flows.js";
+
+const sources = [...accessSources, ...operationSources, ...flowSources];
 const feature = "health-check";
 /** Dataverse health is available on both plans. Run and Stop only affect console jobs. */
 export const HEALTH_MANIFEST: ModuleManifest = {
@@ -57,7 +62,7 @@ export const HEALTH_HANDLERS: Record<string, RouteHandler> = {
   "GET /api/health/history": async (c) => {
     const { key, history } = await scope(c);
     const runs = await history();
-    return { runs, active: active.get(key), steps: deprecated.probes.length + 1, canRun: can(c.ctx, c.access, "health.run") };
+    return { runs, active: active.get(key), steps: deprecated.probes.length + 1 + sources.length, canRun: can(c.ctx, c.access, "health.run") };
   },
   "POST /api/health/stop": async (c) => {
     const { key } = await scope(c);
@@ -78,7 +83,8 @@ export const HEALTH_HANDLERS: Record<string, RouteHandler> = {
       const findings: Finding[] = [];
       const steps = [
         ...deprecated.probes.map((probe) => async () => [await inspect(reader, probe)]),
-        () => workflowFindings(reader)
+        () => workflowFindings(reader),
+        ...sources.map((source) => () => source.read(reader))
       ];
       for (const read of steps) {
         if (job.stop) break;
@@ -96,7 +102,8 @@ export const HEALTH_HANDLERS: Record<string, RouteHandler> = {
       const eligible = catalogue.filter((check) => pro || check.plan === "essentials");
       const groups = [
         { id: deprecated.id, sources: deprecated.probes.map((p) => p.id) },
-        ...workflowChecks.map(({ id }) => ({ id, sources: [id] }))
+        ...workflowChecks.map(({ id }) => ({ id, sources: [id] })),
+        ...sources.flatMap((source) => source.ids.map((id) => ({ id, sources: [id] })))
       ];
       const results = groups.map(({ id, sources }) => {
         const check = eligible.find((item) => item.id === id)!;
@@ -107,7 +114,7 @@ export const HEALTH_HANDLERS: Record<string, RouteHandler> = {
       });
       const run: Run = {
         id: job.id, at: new Date().toISOString(), product: "dataverse", checks: results,
-        version: 3, incomplete: job.stop, model: defaultModel, findings,
+        version: 4, incomplete: job.stop, model: defaultModel, findings,
         coverage: scoreChecks(results, eligible.length)
       };
       // Reverse time keys keep the most recent records first on every storage backend.
