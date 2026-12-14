@@ -40,3 +40,34 @@ Decisions: **Keep** (its own page), **Merge into X** (its job moves into another
 
 ## Second question for every function: does it make sense, and does it give the right information? (user, 14 Dec 2026)
 Each function is also checked for what it shows, whether that is the right information for the people who use it, and what's missing or is noise. Areas 1 and 2 are checked below; later areas are checked as they're reviewed.
+
+### Information check, areas 1 and 2: agreed changes (14 Dec 2026)
+Each line becomes part of that function's spec.
+
+| # | Function | What it must also show |
+|---|---|---|
+| 1 | Flows & plug-ins | The owner, and whether the owner's account is turned off. Who last changed it, and when. Failures in the last 7 days, linked to Run history. |
+| 2 | Connections & variables | The owner. Which flows use each connection reference or variable. |
+| 3 | Plug-in & integration checks | All 7 checks carried into the health check by name: plug-in errors, slow synchronous plug-ins, steps with no filtering attributes, plug-ins on Retrieve, secrets in step settings, secrets in variables, custom APIs anyone can call. |
+| 4 | Connection handover | Start from the person leaving, and show everything they own: connections, flows outside solutions, shared apps. Show whether their account is already turned off. |
+| 6 | Data model | An Excel data dictionary: columns, type, required, maximum length. The draw.io hand-off comes later. |
+| 9 | Solutions | Last updated, and managed or unmanaged, per environment. |
+| 10 | Apps & features | Whether each is used (sign-ins), and whether licences cover it. |
+| 11 | Environment compare | Differences that would break a deployment marked apart from cosmetic ones. Excel export. |
+| 13 | Solution checker | A fix link for each rule. Results grouped by solution. |
+| 15 | Deployment readiness | A ready / not ready verdict. |
+| 17 | Unmanaged layers | Who changed it directly, and what changed (before and after). |
+| 18, 19 | Support view, What changed | One incident timeline that links a change to the failures that started after it. |
+| 5, 8, 14 | Power Pages, Delete & update check, Dependency impact | No change. |
+
+## Area 3: Reviews (in review)
+
+| # | Function | Decision | Notes for the spec |
+|---|---|---|---|
+| 20 | Health check | **Keep, separate per platform** (user, 14 Dec 2026) | Dataverse / Power Platform, Business Central and SharePoint each keep their own health check, score and report, because they are distinct platforms. Missing today: effort to fix each finding (for quoting); whether each finding is new, still open or fixed since the last run; client wording kept apart from internal notes. |
+| 21 | Risk & tech debt register | Proposed: **Keep**, linked to health check findings | Add an owner, a due date and a status (open, in hand, closed). Show the FAIR inputs, labelled as estimates and editable. |
+| 22 | Build checklist | Proposed: the practice's **own rule set inside the health check** | Fixes go through the change route (reason, approval). |
+| 23 | Monthly audits | Proposed: **Keep as the monthly record** behind the reports | Add the change from last month on each figure, and what we did for the client this month. |
+| 24 | Service report (client) | Proposed: **one client report and one technical report** | Drops the separate client summary and customer success messages. Add "What we did this month" and "What we recommend". |
+| 25 | Weekly digest | Proposed: **Keep**; Message Center merges into it | Show which of your clients each item affects. |
+| 26 | Release wave impact | Proposed: **Keep** | Add a rough effort to test each feature that turns on by itself. |
