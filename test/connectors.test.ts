@@ -100,7 +100,7 @@ describe("connector readers", () => {
 describe("no writes outside the change route", () => {
   const root = resolve(dirname(fileURLToPath(import.meta.url)), "..", "..");
   // Sign-in to Entra ID and the console's own storage aren't client systems; the writer is the change route.
-  const allowed = new Set(["platform/changes/writer.ts", "platform/connect/tokens.ts", "platform/storage/azuretable.ts"]);
+  const allowed = new Set(["platform/changes/writer.ts", "platform/connect/tokens.ts", "platform/connect/delegated.ts", "platform/storage/azuretable.ts"]);
   const walk = async (dir: string): Promise<string[]> => {
     const out: string[] = [];
     for (const e of await readdir(join(root, dir), { withFileTypes: true }).catch(() => [])) {

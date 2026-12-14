@@ -65,6 +65,11 @@ export interface ServerOptions {
   handlers: Record<string, RouteHandler>;
   authenticate: Authenticator;
   events?: EventBus;
+  /**
+   * Pages outside /api/ that an app answers itself (local mode's sign-in callback): return true when
+   * the request was answered. Called before the web shell's files.
+   */
+  outside?: (req: IncomingMessage, res: ServerResponse, url: URL) => Promise<boolean>;
   /** Folder of the web shell's files, served for everything outside /api/. */
   staticDir?: string;
   /** Hosted adds HSTS. */
@@ -222,7 +227,7 @@ export function createApiServer(o: ServerOptions): Server {
 
   return createServer((req, res) => {
     const url = new URL(req.url ?? "/", "http://localhost");
-    const work = url.pathname.startsWith("/api/") ? api(req, res, url) : files(res, url);
+    const work = url.pathname.startsWith("/api/") ? api(req, res, url) : (async () => ((await o.outside?.(req, res, url)) ? undefined : files(res, url)))();
     work.catch((e: unknown) => {
       const known =
         e instanceof HttpError ? e.status

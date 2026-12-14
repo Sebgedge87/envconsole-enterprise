@@ -16,7 +16,11 @@ import { FileBackend } from "../../platform/storage/filebackend.js";
 import { OrgStore, type Backend } from "../../platform/storage/store.js";
 import { systemContext, type Principal } from "../../platform/tenancy/context.js";
 import { resolve } from "node:path";
+import { randomBytes } from "node:crypto";
 import { fileURLToPath } from "node:url";
+import { aesProtector } from "../../platform/connect/delegated.js";
+import type { FetchLike } from "../../platform/connect/contract.js";
+import { localKey, localSignIn } from "./signin.js";
 
 /** The organisation id used in local mode. */
 export const LOCAL_ORG = "local";
@@ -32,8 +36,12 @@ export interface LocalOptions {
   staticDir?: string;
   /** The modules to load besides admin (default: the core functions). */
   modules?: { manifest: ModuleManifest; handlers: Record<string, RouteHandler> }[];
-  /** How client systems are reached (sign-in); without it the module pages say sign-in isn't set up. */
+  /** How client systems are reached. Default: the person's own sign-in to each client (see signin.ts). */
   connect?: ServerOptions["connect"];
+  /** The key that encrypts saved sign-ins (default: a key file in the data folder; a passed-in backend without a data folder gets a key for this run only). */
+  signInKey?: Buffer;
+  /** Stand-in for Microsoft's sign-in and reads (tests). */
+  signInFetch?: Parameters<typeof localSignIn>[0]["fetch"];
   log?: (ref: string, error: unknown) => void;
 }
 
@@ -51,10 +59,11 @@ export async function startLocal(o: LocalOptions): Promise<{ server: Server; url
   // The built web shell is in dist/web (from dist/apps/local/main.js: up to dist, then web).
   const staticDir = o.staticDir ?? resolve(fileURLToPath(import.meta.url), "../../../web");
   await ensureLocalAdmin(backend);
-  const modules = [{ manifest: ADMIN_MANIFEST, handlers: ADMIN_HANDLERS }, ...(o.modules ?? CORE_MODULES)];
+  let port = o.port ?? 4850;
+  const signIn = localSignIn({ backend, orgId: LOCAL_ORG, principal: LOCAL_PRINCIPAL, protector: aesProtector(o.signInKey ?? (o.backend && !o.dataDir ? randomBytes(32) : localKey(o.dataDir ?? ".data"))), port: () => port, ...(o.signInFetch ? { fetch: o.signInFetch, readFetch: o.signInFetch as unknown as FetchLike } : {}) });
+  const modules = [{ manifest: ADMIN_MANIFEST, handlers: ADMIN_HANDLERS }, signIn.module, ...(o.modules ?? CORE_MODULES)];
   const registry = new ModuleRegistry(modules.map((m) => m.manifest));
   const events = new EventBus((e) => console.error("Event handler failed:", e));
-  let port = o.port ?? 4850;
   const server = createApiServer({
     backend,
     registry,
@@ -62,7 +71,12 @@ export async function startLocal(o: LocalOptions): Promise<{ server: Server; url
     events,
     staticDir,
     ...(o.log ? { log: o.log } : {}),
-    ...(o.connect ? { connect: o.connect } : {}),
+    connect: o.connect ?? signIn.connect,
+    outside: async (req, res, url) => {
+      const host = req.headers.host ?? "";
+      if (host !== `127.0.0.1:${port}` && host !== `localhost:${port}`) return false;
+      return signIn.outside(req, res, url);
+    },
     authenticate: async (req) => {
       const host = req.headers.host ?? "";
       if (host !== `127.0.0.1:${port}` && host !== `localhost:${port}`) return undefined;

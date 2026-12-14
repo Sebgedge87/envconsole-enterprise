@@ -343,6 +343,89 @@ function ConnectionSection({ client }: { client: string }) {
           <p className="empty">Not checked yet. The daily connection check fills this in.</p>
         )}
       </State>
+      <YourSignIn client={client} />
+    </>
+  );
+}
+
+interface SignInStatus {
+  connected: boolean;
+  app: string | null;
+  appSource: "client" | "organisation";
+  signedIn: boolean;
+  account?: string | null;
+  at?: string;
+  stale?: boolean;
+}
+
+/** Local mode: the person's own sign-in to this client's tenant (hidden where the console doesn't offer it). */
+function YourSignIn({ client }: { client: string }) {
+  const st = useData<SignInStatus>(`/api/signin/status?c=${encodeURIComponent(client)}`);
+  const a = useAction();
+  const [app, setApp] = useState("");
+  const [waiting, setWaiting] = useState(false);
+  const again = st.again;
+  // While the Microsoft tab is open, look every two seconds for the sign-in to land (for up to five minutes).
+  useEffect(() => {
+    if (!waiting) return;
+    const t = setInterval(again, 2000);
+    const stop = setTimeout(() => setWaiting(false), 300_000);
+    return () => (clearInterval(t), clearTimeout(stop));
+  }, [waiting, again]);
+  useEffect(() => {
+    if (waiting && st.data?.signedIn) setWaiting(false);
+  }, [waiting, st.data]);
+  if (/nothing here/i.test(st.error)) return null;
+  const start = () =>
+    a.run(async () => {
+      const r = await api<{ url: string }>("/api/signin/start", { method: "POST", body: {} });
+      window.open(r.url, "_blank", "noopener");
+      setWaiting(true);
+    }, "A Microsoft sign-in has opened in a new tab. Come back here when it says you're signed in.");
+  const saveApp = async () => {
+    if (await a.run(() => api("/api/signin/app", { method: "PUT", body: { appClientId: app.trim() } }), "Sign-in app saved.")) st.again();
+  };
+  const d = st.data;
+  return (
+    <>
+      <h2 className="h2">Your sign-in to this client</h2>
+      <p className="lede">On this PC the console reads the client's systems with your own account, so you see only what you can see in their tenant. Nothing is changed by signing in; your sign-in is kept encrypted on this PC.</p>
+      {a.note}
+      <State loading={st.loading} error={st.error}>
+        {d && !d.connected && <p className="empty">Save the client's tenant above first.</p>}
+        {d?.connected && !d.app && (
+          <div className="stack-form">
+            <p className="lede">Set the app to sign in with: your organisation's app registration, set up as a public client with the redirect address http://localhost (Mobile and desktop applications) and "Allow public client flows" turned on.</p>
+            <div className="row-form">
+              <Field label="Sign-in app (client) id">
+                <Input value={app} onChange={(_, v) => setApp(v.value)} placeholder="00000000-0000-0000-0000-000000000000" />
+              </Field>
+              <Button disabled={a.busy || !/^[0-9a-f-]{36}$/i.test(app.trim())} onClick={saveApp}>
+                Save sign-in app
+              </Button>
+            </div>
+          </div>
+        )}
+        {d?.connected && d.app && (
+          <div className="stack-form">
+            <p>
+              <span className={`dot ${d.signedIn && !d.stale ? "good" : "grey"}`} aria-hidden="true" />
+              {d.signedIn ? (d.stale ? "The client's tenant changed since you signed in: sign in again." : `Signed in${d.account ? ` as ${d.account}` : ""}${d.at ? ` on ${new Date(d.at).toLocaleDateString()}` : ""}.`) : waiting ? "Waiting for the sign-in to finish in the other tab…" : "Not signed in to this client."}
+            </p>
+            <div className="row-form">
+              <Button appearance={d.signedIn ? "secondary" : "primary"} disabled={a.busy} onClick={start}>
+                {d.signedIn ? "Sign in again" : "Sign in to this client"}
+              </Button>
+              {d.signedIn && (
+                <Button appearance="subtle" disabled={a.busy} onClick={async () => (await a.run(() => api("/api/signin/sign-out", { method: "POST", body: {} }), "Signed out of this client.")) && st.again()}>
+                  Sign out
+                </Button>
+              )}
+            </div>
+            <p className="lede">Signs in with {d.appSource === "client" ? "the client's own app" : "your organisation's sign-in app"} ({d.app}).</p>
+          </div>
+        )}
+      </State>
     </>
   );
 }

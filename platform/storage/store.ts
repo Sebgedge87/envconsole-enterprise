@@ -101,6 +101,12 @@ export class OrgStore {
     await this.backend.put(this.orgId, `state/${key}`, value);
   }
 
+  /** Removes a piece of state (no error when it isn't there). */
+  async deleteState(key: string): Promise<void> {
+    assertPath(key, "state key");
+    await this.backend.delete(this.orgId, `state/${key}`);
+  }
+
   /**
    * Updates state with a conditional write: reads it, runs `update`, and writes only if nobody else
    * wrote in between, retrying a few times. Returns the value written.
