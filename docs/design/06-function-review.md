@@ -106,3 +106,14 @@ Each line becomes part of that function's spec.
 | 44 | Audit | **Fold into the Dataverse health check, and open any time** (user) | The auditing view can be opened whenever it's needed, reading live, without running a full health check (it runs just the auditing checks). Turning auditing on stays a change, from the finding. |
 | 45 | Audit explorer | **Keep** | Search by record (paste a link); before and after values side by side. Feeds the support view's "who changed it". |
 | 46 | User activity | **Merge with Licences (#48)** into one Licences & activity page | As the original's page group already does. |
+
+## Rule for every function folded into a health check (agreed 14 Dec 2026)
+Each health check area can be opened and run on its own at any time, reading live, without a full run. The full run stays for the report. This applies to #3 Plug-in & integration checks, #5 Power Pages, #13 Solution checker and #44 Audit, and to any later function folded in. Pack 3's run engine already works area by area.
+
+## Area 7: Tenant (decided 14 Dec 2026)
+
+| # | Function | Decision | Notes for the spec, with the information check |
+|---|---|---|---|
+| 47 | Tenant environments & DLP | **Keep** | Environments the console isn't watching (shadow or trial), with "add this environment"; each environment's owner and when it was last used; connectors a DLP policy blocks against those flows actually use. |
+| 48 | Licences | **Keep, as Licences & activity** (already ported) | User activity (#46) merged in: licences against real use by month. Licence costs stay in the browser (answer B). |
+| 49 | Capacity | **Keep** (already ported) | Optional price per GB, so the storage that could be cleaned up shows in money; a "runs out in about N months" estimate at the current growth. Both labelled as estimates. |
