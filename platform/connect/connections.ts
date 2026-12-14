@@ -15,7 +15,8 @@ import { appProvider, type AppCredential, type TokenProvider } from "./tokens.js
 export interface Connection {
   clientId: string;
   tenantId: string;
-  route: "partner-app" | "own-app";
+  /** partner-app or own-app (hosted, app sign-in), or user: the person's own sign-in on this PC (local mode). */
+  route: "partner-app" | "own-app" | "user";
   /** The client's own app registration (own-app only). */
   appClientId?: string;
   /** The Key Vault secret holding its secret or certificate (own-app only). */
@@ -59,7 +60,7 @@ export function getConnection(store: OrgStore, clientId: string): Promise<Connec
 /** Saves a client's connection (audited). Only the names of secrets are stored, never values. */
 export async function saveConnection(store: OrgStore, ctx: TenantContext, c: Connection, events?: EventBus): Promise<void> {
   if (!TENANT.test(c.tenantId)) throw new ConnectionError("The tenant id should be a GUID or a domain such as contoso.onmicrosoft.com.");
-  if (c.route !== "partner-app" && c.route !== "own-app") throw new ConnectionError("Choose the partner app or the client's own app.");
+  if (c.route !== "partner-app" && c.route !== "own-app" && c.route !== "user") throw new ConnectionError("Choose the partner app, the client's own app, or your own sign-in.");
   if (c.route === "own-app") {
     if (!c.appClientId || !/^[0-9a-f-]{36}$/i.test(c.appClientId)) throw new ConnectionError("The client's app id should be a GUID.");
     if (!c.credentialName || !SECRET_NAME.test(c.credentialName)) throw new ConnectionError("Name the Key Vault secret that holds the app's secret or certificate.");

@@ -38,7 +38,7 @@ export function useData<T>(path: string | null): { data: T | undefined; error: s
 }
 
 /** Runs a change and shows how it went. */
-export function useAction(): { run: (f: () => Promise<unknown>, done?: string) => Promise<boolean>; note: ReactNode; busy: boolean } {
+export function useAction(): { run: (f: () => Promise<unknown>, done?: string) => Promise<boolean>; note: ReactNode; busy: boolean; clear: () => void } {
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
   const [busy, setBusy] = useState(false);
   const run = async (f: () => Promise<unknown>, done = "Saved.") => {
@@ -59,7 +59,8 @@ export function useAction(): { run: (f: () => Promise<unknown>, done?: string) =
       <MessageBarBody>{msg.text}</MessageBarBody>
     </MessageBar>
   ) : null;
-  return { run, note, busy };
+  const clear = useCallback(() => setMsg(null), []);
+  return { run, note, busy, clear };
 }
 
 export function Head({ title, lede, crumb = "Admin" }: { title: string; lede: string; crumb?: string }) {
@@ -101,6 +102,16 @@ export function Home({ me, client }: { me: Me; client: string }) {
   return (
     <section>
       <Head crumb="Home" title={c ? c.name : `Welcome, ${me.principal.name ?? me.principal.id}`} lede={c ? "What's set up for this client." : "Choose a client at the top, or set up your organisation from the menu."} />
+      {!me.clients.length && me.menu.some((p) => p.route === "#/admin/clients") && (
+        <div className="callout">
+          <div>
+            <strong>No clients yet.</strong> Sign in with Microsoft and the console finds the tenants and environments you can reach, ready to add as clients.
+          </div>
+          <a className="callout-link" href="#/admin/clients">
+            Find your clients
+          </a>
+        </div>
+      )}
       <div className="tiles">
         <div className="tile">
           <div className="tile-label">Plan</div>
@@ -165,6 +176,7 @@ function Clients({ me, client, reload }: PageProps) {
   return (
     <section>
       <Head title="Clients" lede="The organisations you look after, and their environments." />
+      <FindClients reload={reload} onAdded={() => (list.again(), envs.again())} />
       {a.note}
       <form className="row-form" onSubmit={add}>
         <Field label="Client name" required>
@@ -255,7 +267,7 @@ function Clients({ me, client, reload }: PageProps) {
 }
 
 interface ConnectionInfo {
-  connection: { tenantId: string; route: "partner-app" | "own-app"; appClientId?: string; credentialName?: string; credentialKind?: "secret" | "certificate" } | null;
+  connection: { tenantId: string; route: "partner-app" | "own-app" | "user"; appClientId?: string; credentialName?: string; credentialKind?: "secret" | "certificate" } | null;
   status: { checkedAt: string; states: { connector: string; state: string; message?: string; fix?: string }[] } | null;
   consentUrl: string | null;
 }
@@ -290,6 +302,7 @@ function ConnectionSection({ client }: { client: string }) {
             <RadioGroup value={f.route} onChange={(_, d) => setF({ ...f, route: d.value })}>
               <Radio value="partner-app" label="Our app (the client's admin consents once)" />
               <Radio value="own-app" label="The client's own app registration" />
+              <Radio value="user" label="Your own sign-in on this PC (local mode)" />
             </RadioGroup>
           </Field>
           {f.route === "own-app" && (
@@ -351,23 +364,19 @@ function ConnectionSection({ client }: { client: string }) {
 }
 
 interface SignInStatus {
-  connected: boolean;
-  app: string | null;
-  appSource: "client" | "organisation";
   signedIn: boolean;
-  account?: string | null;
-  at?: string;
-  stale?: boolean;
+  account: string | null;
+  name: string | null;
+  /** Tenants signed in to on their own. */
+  tenants: string[];
+  app: string;
+  appSource: "client" | "organisation" | "default";
+  client?: { connected: boolean; route: string | null; tenantId: string | null; signedIn: boolean; own: boolean; account: string | null; at: string | null };
 }
 
-/** Local mode: the person's own sign-in to this client's tenant (hidden where the console doesn't offer it). */
-function YourSignIn({ client }: { client: string }) {
-  const st = useData<SignInStatus>("/api/signin/status");
-  const a = useAction();
-  const [app, setApp] = useState("");
+/** Opens a Microsoft sign-in in a new tab and looks every two seconds (for up to five minutes) for it to land. */
+function useSignInTab(again: () => void, landed: boolean) {
   const [waiting, setWaiting] = useState(false);
-  const again = st.again;
-  // While the Microsoft tab is open, look every two seconds for the sign-in to land (for up to five minutes).
   useEffect(() => {
     if (!waiting) return;
     const t = setInterval(again, 2000);
@@ -375,60 +384,290 @@ function YourSignIn({ client }: { client: string }) {
     return () => (clearInterval(t), clearTimeout(stop));
   }, [waiting, again]);
   useEffect(() => {
-    if (waiting && st.data?.signedIn) setWaiting(false);
-  }, [waiting, st.data]);
-  if (/nothing here/i.test(st.error)) return null;
-  const start = () =>
-    a.run(async () => {
-      const r = await api<{ url: string }>("/api/signin/start", { method: "POST", body: {} });
-      window.open(r.url, "_blank", "noopener");
-      setWaiting(true);
-    }, "A Microsoft sign-in has opened in a new tab. Come back here when it says you're signed in.");
-  const saveApp = async () => {
-    if (await a.run(() => api("/api/signin/app", { method: "PUT", body: { appClientId: app.trim() } }), "Sign-in app saved.")) st.again();
+    if (waiting && landed) setWaiting(false);
+  }, [waiting, landed]);
+  const open = async (body: Record<string, unknown>) => {
+    const r = await api<{ url: string }>("/api/signin/start", { method: "POST", body });
+    window.open(r.url, "_blank", "noopener");
+    setWaiting(true);
   };
-  const d = st.data;
+  return { waiting, open };
+}
+
+/** Local mode: whether this client is read with the person's own sign-in (hidden where the console doesn't offer it). */
+function YourSignIn(_: { client: string }) {
+  const st = useData<SignInStatus>("/api/signin/status");
+  const a = useAction();
+  const c = st.data?.client;
+  const tab = useSignInTab(st.again, !!c?.signedIn);
+  if (/nothing here/i.test(st.error)) return null;
   return (
     <>
       <h2 className="h2">Your sign-in to this client</h2>
-      <p className="lede">On this PC the console reads the client's systems with your own account, so you see only what you can see in their tenant. Nothing is changed by signing in; your sign-in is kept encrypted on this PC.</p>
+      <p className="lede">On this PC the console reads the client's systems with your own Microsoft account, so you see only what you can see in their tenant. Nothing is changed by signing in; your sign-in is kept encrypted on this PC.</p>
       {a.note}
       <State loading={st.loading} error={st.error}>
-        {d && !d.connected && <p className="empty">Save the client's tenant above first.</p>}
-        {d?.connected && !d.app && (
-          <div className="stack-form">
-            <p className="lede">Set the app to sign in with: your organisation's app registration, set up as a public client with the redirect address http://localhost (Mobile and desktop applications) and "Allow public client flows" turned on.</p>
-            <div className="row-form">
-              <Field label="Sign-in app (client) id">
-                <Input value={app} onChange={(_, v) => setApp(v.value)} placeholder="00000000-0000-0000-0000-000000000000" />
-              </Field>
-              <Button disabled={a.busy || !/^[0-9a-f-]{36}$/i.test(app.trim())} onClick={saveApp}>
-                Save sign-in app
-              </Button>
-            </div>
-          </div>
-        )}
-        {d?.connected && d.app && (
+        {c && !c.connected && <p className="empty">Save the client's tenant above first.</p>}
+        {c?.connected && (
           <div className="stack-form">
             <p>
-              <span className={`dot ${d.signedIn && !d.stale ? "good" : "grey"}`} aria-hidden="true" />
-              {d.signedIn ? (d.stale ? "The client's tenant changed since you signed in: sign in again." : `Signed in${d.account ? ` as ${d.account}` : ""}${d.at ? ` on ${new Date(d.at).toLocaleDateString()}` : ""}.`) : waiting ? "Waiting for the sign-in to finish in the other tab…" : "Not signed in to this client."}
+              <span className={`dot ${c.signedIn ? "good" : "grey"}`} aria-hidden="true" />
+              {c.signedIn ? (c.own ? `Signed in to this tenant${c.account ? ` as ${c.account}` : ""}.` : `Read with your sign-in${c.account ? ` as ${c.account}` : ""}. If this tenant asks for its own sign-in (for example multi-factor), sign in to it below.`) : tab.waiting ? "Waiting for the sign-in to finish in the other tab…" : "Not signed in. Sign in with Microsoft at the top of this page, or to this tenant on its own."}
             </p>
             <div className="row-form">
-              <Button appearance={d.signedIn ? "secondary" : "primary"} disabled={a.busy} onClick={start}>
-                {d.signedIn ? "Sign in again" : "Sign in to this client"}
+              <Button appearance={c.signedIn ? "secondary" : "primary"} disabled={a.busy} onClick={() => a.run(() => tab.open({ forClient: true }), "A Microsoft sign-in has opened in a new tab. Come back here when it says you're signed in.")}>
+                Sign in to this tenant
               </Button>
-              {d.signedIn && (
-                <Button appearance="subtle" disabled={a.busy} onClick={async () => (await a.run(() => api("/api/signin/sign-out", { method: "POST", body: {} }), "Signed out of this client.")) && st.again()}>
-                  Sign out
-                </Button>
-              )}
             </div>
-            <p className="lede">Signs in with {d.appSource === "client" ? "the client's own app" : "your organisation's sign-in app"} ({d.app}).</p>
           </div>
         )}
       </State>
     </>
+  );
+}
+
+interface FoundEnv {
+  friendlyName: string;
+  url: string;
+  suggestedName: string;
+  production: boolean;
+  enabled: boolean;
+  added: boolean;
+}
+interface FoundTenant {
+  tenantId: string;
+  name: string;
+  domain?: string;
+  clientId?: string;
+  needsSignIn?: boolean;
+  error?: string;
+  environments: FoundEnv[];
+}
+interface Discovery {
+  signedIn: boolean;
+  account?: string | null;
+  home?: string;
+  tenants: FoundTenant[];
+  note?: string;
+  more?: number;
+}
+type Pick = { on: boolean; name: string; envs: Record<string, { on: boolean; name: string; production: boolean }> };
+
+/**
+ * Local mode: Sign in with Microsoft, then tick the tenants and environments your account can reach to
+ * add them as clients. Hidden where the console doesn't offer it (the hosted site).
+ */
+function FindClients({ reload, onAdded }: { reload: () => void; onAdded: () => void }) {
+  const st = useData<SignInStatus>("/api/signin/status");
+  const signedIn = !!st.data?.signedIn;
+  const found = useData<Discovery>(signedIn ? "/api/signin/discover" : null);
+  const a = useAction();
+  // Which sign-in is open in the other tab: the home one ("organizations") or one tenant's own.
+  const [opened, setOpened] = useState("");
+  const landed = opened === "organizations" ? signedIn : !!opened && !!st.data?.tenants.includes(opened);
+  const tab = useSignInTab(st.again, landed);
+  const clearNote = a.clear;
+  // Signed in: the "sign-in has opened" note has done its job.
+  useEffect(() => {
+    if (landed) (setOpened(""), clearNote());
+  }, [landed, clearNote]);
+  const tenantsKey = st.data?.tenants.join(",") ?? "";
+  // A tenant signed in to on its own: list its environments again.
+  useEffect(() => {
+    if (tenantsKey) found.again();
+  }, [tenantsKey, found.again]);
+  const [picks, setPicks] = useState<Record<string, Pick>>({});
+  const [other, setOther] = useState("");
+  const [ownApp, setOwnApp] = useState<string | null>(null);
+  // A fresh list of tenants: fill in names, tick nothing until the person chooses.
+  useEffect(() => {
+    if (!found.data?.tenants) return;
+    setPicks((old) => {
+      const next: Record<string, Pick> = {};
+      for (const t of found.data!.tenants) {
+        const prev = old[t.tenantId];
+        const envs: Pick["envs"] = {};
+        for (const e of t.environments) envs[e.url] = prev?.envs[e.url] ?? { on: false, name: e.suggestedName, production: e.production };
+        next[t.tenantId] = { on: prev?.on ?? false, name: prev?.name ?? t.name, envs };
+      }
+      return next;
+    });
+  }, [found.data]);
+  if (/nothing here/i.test(st.error)) return null;
+  const d = st.data;
+  const chosen = (found.data?.tenants ?? [])
+    .map((t) => ({ t, p: picks[t.tenantId] }))
+    .filter((x): x is { t: FoundTenant; p: Pick } => !!x.p && (x.p.on || Object.values(x.p.envs).some((e) => e.on)));
+  const newClients = chosen.filter((x) => !x.t.clientId).length;
+  const newEnvs = chosen.reduce((n, x) => n + Object.values(x.p.envs).filter((e) => e.on).length, 0);
+  const add = () =>
+    a.run(async () => {
+      const r = await api<{ added: { name: string; created: boolean; environments: string[] }[] }>("/api/signin/add", {
+        method: "POST",
+        body: {
+          clients: chosen.map(({ t, p }) => ({
+            tenantId: t.tenantId,
+            name: p.name.trim() || t.name,
+            environments: t.environments.filter((e) => p.envs[e.url]?.on && !e.added).map((e) => ({ url: e.url, name: p.envs[e.url]!.name.trim() || e.suggestedName, production: p.envs[e.url]!.production }))
+          }))
+        }
+      });
+      setPicks({});
+      found.again();
+      reload();
+      onAdded();
+      return r;
+    }, `Added. Pick a client in the switcher at the top to start.`);
+  const setTenant = (id: string, change: Partial<Pick>) => setPicks((x) => ({ ...x, [id]: { ...x[id]!, ...change } }));
+  const setEnv = (id: string, url: string, change: Partial<Pick["envs"][string]>) => setPicks((x) => ({ ...x, [id]: { ...x[id]!, envs: { ...x[id]!.envs, [url]: { ...x[id]!.envs[url]!, ...change } } } }));
+  const signIn = (body: { tenant?: string }) => (setOpened(body.tenant ?? "organizations"), a.run(() => tab.open(body), "A Microsoft sign-in has opened in a new tab. Come back here when it says you're signed in."));
+  return (
+    <div className="find">
+      <h2 className="h2 first">Sign in with Microsoft</h2>
+      {a.note}
+      <State loading={st.loading} error={st.error}>
+        {d && !d.signedIn && (
+          <div className="stack-form">
+            <p className="lede">Sign in with your work account and the console lists the tenants and Dataverse environments you can reach. Tick the ones you look after and they become clients, read with your own access. Nothing in them is changed.</p>
+            <div className="row-form">
+              <Button appearance="primary" disabled={a.busy} onClick={() => signIn({})}>
+                Sign in with Microsoft
+              </Button>
+              {tab.waiting && <span className="lede inline">Waiting for the sign-in to finish in the other tab…</span>}
+            </div>
+          </div>
+        )}
+        {d?.signedIn && (
+          <div className="row-form">
+            <p className="inline">
+              <span className="dot good" aria-hidden="true" />
+              Signed in as {d.account ?? d.name ?? "you"}.
+            </p>
+            <Button disabled={a.busy || found.loading} onClick={found.again}>
+              Find clients again
+            </Button>
+            <Button appearance="subtle" disabled={a.busy} onClick={async () => (await a.run(() => api("/api/signin/sign-out", { method: "POST", body: {} }), "Signed out.")) && st.again()}>
+              Sign out
+            </Button>
+          </div>
+        )}
+        <p className="lede small">
+          Signs in with {d?.appSource === "default" ? "Microsoft's Power Platform CLI app, so no app registration is needed" : d?.appSource === "organisation" ? `your organisation's app (${d.app})` : "this client's own app"}.{" "}
+          {ownApp === null ? (
+            <Button appearance="transparent" size="small" onClick={() => setOwnApp(d?.appSource === "organisation" ? d.app : "")}>
+              Use your own app registration
+            </Button>
+          ) : null}
+        </p>
+        {ownApp !== null && (
+          <div className="row-form">
+            <Field label="Your app (client) id" hint="A public client with the redirect address http://localhost. Leave empty to go back to the default.">
+              <Input value={ownApp} onChange={(_, v) => setOwnApp(v.value)} placeholder="00000000-0000-0000-0000-000000000000" />
+            </Field>
+            <Button disabled={a.busy || (!!ownApp.trim() && !/^[0-9a-f-]{36}$/i.test(ownApp.trim()))} onClick={async () => (await a.run(() => api("/api/signin/app", { method: "PUT", body: { appClientId: ownApp.trim() } }), "Sign-in app saved.")) && (setOwnApp(null), st.again())}>
+              Save
+            </Button>
+          </div>
+        )}
+      </State>
+      {signedIn && (
+        <State loading={found.loading && !found.data} error={found.error}>
+          {found.data?.note && <p className="lede">{found.data.note}</p>}
+          <div className="tenants">
+            {found.data?.tenants.map((t) => {
+              const p = picks[t.tenantId];
+              if (!p) return null;
+              const fresh = t.environments.filter((e) => !e.added);
+              return (
+                <div key={t.tenantId} className="tenant">
+                  <div className="tenant-head">
+                    <Checkbox
+                      checked={p.on || Object.values(p.envs).some((e) => e.on)}
+                      disabled={!fresh.length && !!t.clientId}
+                      onChange={(_, v) => {
+                        const on = !!v.checked;
+                        const envs = Object.fromEntries(Object.entries(p.envs).map(([u, e]) => [u, { ...e, on: on && !t.environments.find((x) => x.url === u)?.added }]));
+                        setTenant(t.tenantId, { on, envs });
+                      }}
+                      aria-label={`Add ${t.name}`}
+                    />
+                    <div className="tenant-name">
+                      {t.clientId ? (
+                        <strong>{t.name}</strong>
+                      ) : (
+                        <Input aria-label={`Client name for ${t.name}`} value={p.name} onChange={(_, v) => setTenant(t.tenantId, { name: v.value })} />
+                      )}
+                      <span className="tenant-sub">
+                        {t.domain ?? t.tenantId}
+                        {t.clientId && <span className="chip">Already a client</span>}
+                      </span>
+                    </div>
+                  </div>
+                  {t.needsSignIn ? (
+                    <div className="row-form indent">
+                      <span className="lede inline">This tenant asks for its own sign-in (for example multi-factor).</span>
+                      <Button size="small" disabled={a.busy} onClick={() => signIn({ tenant: t.tenantId })}>
+                        Sign in to this tenant
+                      </Button>
+                    </div>
+                  ) : t.error ? (
+                    <p className="lede indent">Couldn't list its environments: {t.error}</p>
+                  ) : !t.environments.length ? (
+                    <p className="lede indent">No Dataverse environments you can reach here.</p>
+                  ) : (
+                    <ul className="envs">
+                      {t.environments.map((e) => {
+                        const pe = p.envs[e.url]!;
+                        return (
+                          <li key={e.url} className="env">
+                            <Checkbox checked={e.added || pe.on} disabled={e.added} onChange={(_, v) => setEnv(t.tenantId, e.url, { on: !!v.checked })} aria-label={`Add ${e.friendlyName}`} />
+                            <div className="env-name">
+                              <span>{e.friendlyName}</span>
+                              <span className="tenant-sub wrap">{e.url.replace("https://", "")}</span>
+                            </div>
+                            {e.added ? (
+                              <span className="chip">Added</span>
+                            ) : (
+                              <>
+                                <Input size="small" className="env-short" aria-label={`Short name for ${e.friendlyName}`} value={pe.name} onChange={(_, v) => setEnv(t.tenantId, e.url, { name: v.value })} />
+                                <Switch label="Production" checked={pe.production} onChange={(_, v) => setEnv(t.tenantId, e.url, { production: !!v.checked })} />
+                              </>
+                            )}
+                          </li>
+                        );
+                      })}
+                    </ul>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+          {!!found.data?.more && <p className="lede">{found.data.more} more tenants aren't shown. Add one by its address below.</p>}
+          <form
+            className="row-form"
+            onSubmit={async (e) => {
+              e.preventDefault();
+              if (await a.run(() => api("/api/signin/tenant", { method: "POST", body: { text: other } }), "Tenant added to the list.")) (setOther(""), found.again());
+            }}
+          >
+            <Field label="Add another tenant" hint="An environment address (https://example.crm11.dynamics.com), a domain or a tenant id">
+              <Input value={other} onChange={(_, v) => setOther(v.value)} />
+            </Field>
+            <Button type="submit" disabled={a.busy || !other.trim()}>
+              Add to the list
+            </Button>
+          </form>
+          <div className="row-form">
+            <Button appearance="primary" disabled={a.busy || !chosen.length} onClick={add}>
+              {newClients ? `Add ${newClients} ${newClients === 1 ? "client" : "clients"}` : "Add"}
+              {newEnvs ? ` and ${newEnvs} ${newEnvs === 1 ? "environment" : "environments"}` : ""}
+            </Button>
+          </div>
+        </State>
+      )}
+      <h2 className="h2">Or add a client yourself</h2>
+      <p className="lede">For a client you can't sign in to from here.</p>
+    </div>
   );
 }
 

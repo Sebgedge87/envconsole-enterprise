@@ -61,6 +61,11 @@ export class TokenCache {
   forget(orgId: string, clientId: string): void {
     for (const k of this.grants.keys()) if (k.startsWith(`${orgId}|${clientId}|`)) this.grants.delete(k);
   }
+
+  /** Forgets every token (after a person signs in or out). */
+  clear(): void {
+    this.grants.clear();
+  }
 }
 
 type Post = (url: string, init: { method: "POST"; headers: Record<string, string>; body: string }) => Promise<Response>;

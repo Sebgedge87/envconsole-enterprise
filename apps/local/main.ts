@@ -4,7 +4,7 @@
  * so a web page can't reach it through a DNS trick.
  */
 import type { AddressInfo } from "node:net";
-import type { Server } from "node:http";
+import { createServer, type Server } from "node:http";
 import { ADMIN_HANDLERS, ADMIN_MANIFEST } from "../../platform/admin/admin.js";
 import { CORE_MODULES } from "../modules.js";
 import { Directory } from "../../platform/directory/directory.js";
@@ -45,6 +45,11 @@ export interface LocalOptions {
   log?: (ref: string, error: unknown) => void;
 }
 
+/** Only this PC's own names for the console are answered (stops DNS-rebinding pages). */
+function localHost(host: string | undefined, port: number): boolean {
+  return host === `127.0.0.1:${port}` || host === `localhost:${port}` || host === `[::1]:${port}`;
+}
+
 /** Makes sure the local person is organisation admin (once), so a fresh install can be used straight away. */
 export async function ensureLocalAdmin(backend: Backend): Promise<void> {
   const ctx = systemContext(LOCAL_ORG, undefined, "local-setup");
@@ -73,18 +78,21 @@ export async function startLocal(o: LocalOptions): Promise<{ server: Server; url
     ...(o.log ? { log: o.log } : {}),
     connect: o.connect ?? signIn.connect,
     outside: async (req, res, url) => {
-      const host = req.headers.host ?? "";
-      if (host !== `127.0.0.1:${port}` && host !== `localhost:${port}`) return false;
+      if (!localHost(req.headers.host, port)) return false;
       return signIn.outside(req, res, url);
     },
     authenticate: async (req) => {
-      const host = req.headers.host ?? "";
-      if (host !== `127.0.0.1:${port}` && host !== `localhost:${port}`) return undefined;
+      if (!localHost(req.headers.host, port)) return undefined;
       return { orgId: LOCAL_ORG, principal: LOCAL_PRINCIPAL };
     }
   });
   await new Promise<void>((done) => server.listen(port, "127.0.0.1", done));
   port = (server.address() as AddressInfo).port;
+  // Windows may send http://localhost (Microsoft's sign-in comes back there) to ::1, so listen there too when it's free.
+  const v6 = createServer((req, res) => server.emit("request", req, res));
+  v6.on("error", () => v6.close());
+  v6.listen(port, "::1", () => v6.unref());
+  server.on("close", () => v6.close());
   return { server, url: `http://127.0.0.1:${port}`, events };
 }
 

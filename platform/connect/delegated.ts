@@ -1,11 +1,14 @@
 /**
- * Signing in to a client's tenant as the person at the PC (local mode). The browser signs in with
- * Microsoft (authorisation code with PKCE, redirected back to this PC), and the console keeps that
- * person's refresh token for the client, encrypted. Each read then gets a token for its resource from
- * the refresh token, so the person only sees what their own account can see in that tenant.
+ * Signing in with Microsoft as the person at the PC (local mode). The browser signs in (authorisation
+ * code with PKCE, redirected back to http://localhost on this PC), and the console keeps that person's
+ * refresh token, encrypted, per tenant. Each read then gets a token for its resource from the refresh
+ * token, so the person only sees what their own account can see in that tenant.
  *
- * The app used is a public client (no secret): the partner's app or the client's own, registered with
- * the redirect address http://localhost and "Allow public client flows" on.
+ * One sign-in serves every tenant the account can reach: the home sign-in is tried for any tenant that
+ * has no sign-in of its own. A tenant that wants its own sign-in (MFA, consent) gets one, kept apart.
+ *
+ * The app is a public client (no secret). By default it's Microsoft's Power Platform CLI app, as the
+ * current console uses; an organisation can use its own app registration instead.
  */
 import { createCipheriv, createDecipheriv, createHash, randomBytes } from "node:crypto";
 import type { OrgStore } from "../storage/store.js";
@@ -16,10 +19,12 @@ import { SignInError, type TokenGrant, type TokenProvider } from "./tokens.js";
 type Post = (url: string, init: { method: "POST"; headers: Record<string, string>; body: string }) => Promise<Response>;
 
 const AUTHORITY = "https://login.microsoftonline.com";
-const TENANT = /^([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}|[a-z0-9-]+(\.[a-z0-9-]+)+)$/i;
+const TENANT = /^([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}|[a-z0-9-]+(\.[a-z0-9-]+)+|organizations)$/i;
 const GUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-/** Asked for at sign-in: who the person is, and a refresh token. Resources are asked for one by one later. */
-const SIGN_IN_SCOPE = "openid profile offline_access";
+/** Microsoft's Power Platform CLI app: a public client that accepts http://localhost on any port. */
+export const DEFAULT_SIGN_IN_APP = "9cee029c-6210-4654-90bb-17e6e9d36617";
+/** Asked for at sign-in (as the current console): the Discovery service, a refresh token, and who the person is. */
+export const SIGN_IN_SCOPE = "https://globaldisco.crm.dynamics.com/user_impersonation offline_access openid profile";
 const PENDING_MS = 10 * 60_000;
 
 /** Encrypts and decrypts small secrets kept in the store (refresh tokens). */
@@ -60,34 +65,47 @@ export interface PendingSignIn {
   state: string;
   verifier: string;
   orgId: string;
-  clientId: string;
   principalId: string;
-  tenantId: string;
+  /** The authority: "organizations" for the home sign-in, or one tenant. */
+  tenant: string;
   appClientId: string;
   redirectUri: string;
   expiresAt: number;
 }
 
-/** What's kept for one person and one client (the refresh token encrypted). */
+/** What's kept for one person and one tenant (the refresh token encrypted). */
 export interface SavedSignIn {
   sealed: string;
   account?: string;
   name?: string;
   appClientId: string;
+  /** The tenant's id (from the id token). */
   tenantId: string;
   at: string;
 }
 
-const key = (clientId: string, principalId: string) => `signin/${clientId}/${principalId}`;
+/** The person's home sign-in: which tenant's entry it is, and the tenants they signed in to apart from it. */
+interface AccountIndex {
+  home: string;
+  account?: string;
+  name?: string;
+  tenants: string[];
+  /** Domains seen for a tenant id (a connection may name the tenant by domain). */
+  aliases: Record<string, string>;
+}
+
+const GUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const tenantKey = (tenantId: string, principalId: string) => `signin/tenant/${tenantId.toLowerCase()}/${principalId}`;
+const accountKey = (principalId: string) => `signin/account/${principalId}`;
 
 /**
- * The Microsoft sign-in address for a person and client, and what to remember until it comes back.
- * Pure apart from random values.
+ * The Microsoft sign-in address for a person, and what to remember until it comes back. `tenant` is
+ * "organizations" for the home sign-in, or a tenant that wants its own. Pure apart from random values.
  */
-export function startSignIn(o: { orgId: string; clientId: string; principalId: string; tenantId: string; appClientId: string; redirectUri: string; now?: number; loginHint?: string }): { url: string; pending: PendingSignIn } {
-  if (!TENANT.test(o.tenantId)) throw new SignInError("The client's tenant id isn't valid.");
+export function startSignIn(o: { orgId: string; principalId: string; tenant: string; appClientId: string; redirectUri: string; now?: number; loginHint?: string }): { url: string; pending: PendingSignIn } {
+  if (!TENANT.test(o.tenant)) throw new SignInError("That tenant id isn't valid.");
   if (!GUID.test(o.appClientId)) throw new SignInError("The sign-in app id should be a GUID.");
-  if (!/^http:\/\/(localhost|127\.0\.0\.1):\d{1,5}\/signin\/callback$/.test(o.redirectUri)) throw new SignInError("Sign-in can only come back to this PC.");
+  if (!/^http:\/\/(localhost|127\.0\.0\.1):\d{1,5}$/.test(o.redirectUri)) throw new SignInError("Sign-in can only come back to this PC.");
   const verifier = randomBytes(48).toString("base64url");
   const state = randomBytes(24).toString("base64url");
   const challenge = createHash("sha256").update(verifier).digest("base64url");
@@ -103,8 +121,8 @@ export function startSignIn(o: { orgId: string; clientId: string; principalId: s
     prompt: "select_account",
     ...(o.loginHint ? { login_hint: o.loginHint } : {})
   });
-  const pending: PendingSignIn = { state, verifier, orgId: o.orgId, clientId: o.clientId, principalId: o.principalId, tenantId: o.tenantId, appClientId: o.appClientId, redirectUri: o.redirectUri, expiresAt: (o.now ?? Date.now()) + PENDING_MS };
-  return { url: `${AUTHORITY}/${encodeURIComponent(o.tenantId)}/oauth2/v2.0/authorize?${q}`, pending };
+  const pending: PendingSignIn = { state, verifier, orgId: o.orgId, principalId: o.principalId, tenant: o.tenant, appClientId: o.appClientId, redirectUri: o.redirectUri, expiresAt: (o.now ?? Date.now()) + PENDING_MS };
+  return { url: `${AUTHORITY}/${encodeURIComponent(o.tenant)}/oauth2/v2.0/authorize?${q}`, pending };
 }
 
 /** The claims of a JWT, for display only (the token came straight from Microsoft over TLS). */
@@ -116,6 +134,9 @@ function claims(jwt: string | undefined): Record<string, unknown> {
   }
 }
 
+/** Microsoft's codes that mean "this tenant wants its own sign-in" (MFA, consent, a policy). */
+export const NEEDS_OWN_SIGN_IN = new Set(["AADSTS50076", "AADSTS50079", "AADSTS50158", "AADSTS50001", "AADSTS65001", "AADSTS53003", "AADSTS50072", "AADSTS16000", "AADSTS50020"]);
+
 async function tokenCall(tenantId: string, form: Record<string, string>, post: Post): Promise<{ access_token?: string; refresh_token?: string; id_token?: string; expires_in?: number }> {
   // Sign-in to Microsoft Entra ID, not a change to a client system.
   const r = await post(`${AUTHORITY}/${encodeURIComponent(tenantId)}/oauth2/v2.0/token`, { method: "POST", headers: { "content-type": "application/x-www-form-urlencoded" }, body: new URLSearchParams(form).toString() });
@@ -123,65 +144,99 @@ async function tokenCall(tenantId: string, form: Record<string, string>, post: P
   if (!r.ok) {
     const code = /AADSTS\d+/.exec(j.error_description ?? "")?.[0];
     const hint =
-      code === "AADSTS65001" ? " The client's admin needs to consent to the app first."
+      code === "AADSTS65001" ? " The tenant's admin needs to consent to the sign-in app first."
+      : code === "AADSTS50076" || code === "AADSTS50079" ? " This tenant wants multi-factor sign-in: sign in to it on its own."
       : code === "AADSTS7000218" ? " Turn on \"Allow public client flows\" on the app registration."
       : code === "AADSTS50011" ? " Add http://localhost as a Mobile and desktop redirect address on the app registration."
-      : j.error === "invalid_grant" ? " Sign in to this client again."
+      : j.error === "invalid_grant" ? " Sign in again."
       : "";
     throw new SignInError(`Microsoft refused the sign-in${code ? ` (${code})` : ""}.${hint}`, code ?? j.error);
   }
   return j;
 }
 
+async function readIndex(store: OrgStore, principalId: string): Promise<AccountIndex | undefined> {
+  const raw = await store.getState(accountKey(principalId));
+  return raw ? (JSON.parse(raw) as AccountIndex) : undefined;
+}
+
 /**
  * Finishes a sign-in: swaps the code for tokens, and keeps the refresh token (encrypted) for this person
- * and client. Audited. Returns the account signed in with.
+ * and the tenant the id token names. The first sign-in (or one with "organizations") becomes the home
+ * sign-in. Audited. Returns the account and tenant signed in to.
  */
-export async function finishSignIn(store: OrgStore, ctx: TenantContext, p: PendingSignIn, code: string, protector: Protector, o: { fetch?: Post; now?: number } = {}): Promise<{ account?: string }> {
+export async function finishSignIn(store: OrgStore, ctx: TenantContext, p: PendingSignIn, code: string, protector: Protector, o: { fetch?: Post; now?: number } = {}): Promise<{ account?: string; tenantId: string }> {
   if ((o.now ?? Date.now()) > p.expiresAt) throw new SignInError("The sign-in took too long: start it again.");
   if (!code || code.length > 4000) throw new SignInError("Microsoft didn't send a sign-in code.");
-  const j = await tokenCall(p.tenantId, { grant_type: "authorization_code", client_id: p.appClientId, code, redirect_uri: p.redirectUri, code_verifier: p.verifier, scope: SIGN_IN_SCOPE }, o.fetch ?? (globalThis.fetch as Post));
+  const j = await tokenCall(p.tenant, { grant_type: "authorization_code", client_id: p.appClientId, code, redirect_uri: p.redirectUri, code_verifier: p.verifier, scope: SIGN_IN_SCOPE }, o.fetch ?? (globalThis.fetch as Post));
   if (!j.refresh_token) throw new SignInError("Microsoft didn't send a refresh token: the app needs the offline_access permission.");
   const c = claims(j.id_token);
+  const tid = typeof c.tid === "string" && GUID_RE.test(c.tid) ? c.tid.toLowerCase() : GUID_RE.test(p.tenant) ? p.tenant.toLowerCase() : undefined;
+  if (!tid) throw new SignInError("Microsoft didn't say which tenant you signed in to.");
   const account = typeof c.preferred_username === "string" ? c.preferred_username : typeof c.upn === "string" ? c.upn : undefined;
-  const saved: SavedSignIn = { sealed: protector.protect(j.refresh_token), appClientId: p.appClientId, tenantId: p.tenantId, at: new Date(o.now ?? Date.now()).toISOString(), ...(account ? { account } : {}), ...(typeof c.name === "string" ? { name: c.name } : {}) };
-  await store.putState(key(p.clientId, p.principalId), JSON.stringify(saved));
-  await writeAudit(store, ctx, { what: "connection.signed-in", clientId: p.clientId, result: "ok", detail: { tenantId: p.tenantId, ...(account ? { account } : {}) } });
-  return account ? { account } : {};
+  const name = typeof c.name === "string" ? c.name : undefined;
+  const saved: SavedSignIn = { sealed: protector.protect(j.refresh_token), appClientId: p.appClientId, tenantId: tid, at: new Date(o.now ?? Date.now()).toISOString(), ...(account ? { account } : {}), ...(name ? { name } : {}) };
+  await store.putState(tenantKey(tid, p.principalId), JSON.stringify(saved));
+  await store.mutateState(accountKey(p.principalId), (prev) => {
+    const idx: AccountIndex = prev ? (JSON.parse(prev) as AccountIndex) : { home: tid, tenants: [], aliases: {} };
+    if (p.tenant === "organizations" || !prev) Object.assign(idx, { home: tid, ...(account ? { account } : {}), ...(name ? { name } : {}) });
+    if (!idx.tenants.includes(tid)) idx.tenants.push(tid);
+    if (!GUID_RE.test(p.tenant) && p.tenant !== "organizations") idx.aliases[p.tenant.toLowerCase()] = tid;
+    return JSON.stringify(idx);
+  });
+  await writeAudit(store, ctx, { what: "connection.signed-in", result: "ok", detail: { tenantId: tid, ...(account ? { account } : {}) } });
+  return { tenantId: tid, ...(account ? { account } : {}) };
 }
 
-/** The saved sign-in of a person for a client, without the token. */
-export async function signInStatus(store: OrgStore, clientId: string, principalId: string): Promise<Omit<SavedSignIn, "sealed"> | undefined> {
-  const raw = await store.getState(key(clientId, principalId));
-  if (!raw) return undefined;
-  const { sealed: _drop, ...rest } = JSON.parse(raw) as SavedSignIn;
-  return rest;
+/** Who the person is signed in as, and the tenants they signed in to on their own; nothing secret. */
+export async function accountStatus(store: OrgStore, principalId: string): Promise<{ home: string; account?: string; name?: string; tenants: string[] } | undefined> {
+  const idx = await readIndex(store, principalId);
+  return idx ? { home: idx.home, tenants: idx.tenants, ...(idx.account ? { account: idx.account } : {}), ...(idx.name ? { name: idx.name } : {}) } : undefined;
 }
 
-/** Forgets a person's sign-in for a client (audited). */
-export async function signOut(store: OrgStore, ctx: TenantContext, clientId: string, principalId: string): Promise<void> {
-  await store.deleteState(key(clientId, principalId));
-  await writeAudit(store, ctx, { what: "connection.signed-out", clientId, result: "ok" });
+/** The sign-in used for a tenant: its own, else the home sign-in (tried in that tenant). */
+async function signInFor(store: OrgStore, principalId: string, tenantId: string): Promise<{ key: string; saved: SavedSignIn; own: boolean } | undefined> {
+  const idx = await readIndex(store, principalId);
+  if (!idx) return undefined;
+  const tid = (GUID_RE.test(tenantId) ? tenantId : idx.aliases[tenantId.toLowerCase()] ?? tenantId).toLowerCase();
+  const ownRaw = await store.getState(tenantKey(tid, principalId));
+  if (ownRaw) return { key: tenantKey(tid, principalId), saved: JSON.parse(ownRaw) as SavedSignIn, own: true };
+  const homeRaw = await store.getState(tenantKey(idx.home, principalId));
+  return homeRaw ? { key: tenantKey(idx.home, principalId), saved: JSON.parse(homeRaw) as SavedSignIn, own: false } : undefined;
+}
+
+/** Whether a tenant has a sign-in to try (its own, or the home one), without the token. */
+export async function signInStatus(store: OrgStore, principalId: string, tenantId: string): Promise<{ account?: string; at: string; own: boolean } | undefined> {
+  const s = await signInFor(store, principalId, tenantId);
+  return s ? { at: s.saved.at, own: s.own, ...(s.saved.account ? { account: s.saved.account } : {}) } : undefined;
+}
+
+/** Forgets all of a person's sign-ins (audited). */
+export async function signOut(store: OrgStore, ctx: TenantContext, principalId: string): Promise<void> {
+  const idx = await readIndex(store, principalId);
+  for (const t of new Set([...(idx?.tenants ?? []), ...(idx ? [idx.home] : [])])) await store.deleteState(tenantKey(t, principalId));
+  await store.deleteState(accountKey(principalId));
+  await writeAudit(store, ctx, { what: "connection.signed-out", result: "ok" });
 }
 
 /**
- * Gets tokens for each resource from a person's saved sign-in for a client. Microsoft may send a new
+ * A token for one resource in one tenant from the person's saved sign-in. Microsoft may send a new
  * refresh token; it replaces the saved one. With no sign-in, it says where to sign in.
  */
-export function delegatedProvider(o: { store: OrgStore; clientId: string; principalId: string; protector: Protector; fetch?: Post; now?: () => number }): TokenProvider {
-  const post = o.fetch ?? (globalThis.fetch as Post);
+export async function delegatedToken(o: { store: OrgStore; principalId: string; protector: Protector; fetch?: Post; now?: () => number }, tenantId: string, resource: string): Promise<TokenGrant> {
   const now = o.now ?? Date.now;
+  const s = await signInFor(o.store, o.principalId, tenantId);
+  if (!s) throw new SignInError("You haven't signed in yet: use Sign in with Microsoft in Admin › Clients.", "not-signed-in");
+  const j = await tokenCall(tenantId, { grant_type: "refresh_token", client_id: s.saved.appClientId, refresh_token: o.protector.unprotect(s.saved.sealed), scope: `${resource.replace(/\/+$/, "")}/.default offline_access` }, o.fetch ?? (globalThis.fetch as Post));
+  if (!j.access_token) throw new SignInError("Microsoft didn't send a token.");
+  if (j.refresh_token) await o.store.putState(s.key, JSON.stringify({ ...s.saved, sealed: o.protector.protect(j.refresh_token) }));
+  return { token: j.access_token, expiresAt: now() + (j.expires_in ?? 3600) * 1000 };
+}
+
+/** Gets tokens for each resource from the person's saved sign-in, for the client's tenant. */
+export function delegatedProvider(o: { store: OrgStore; principalId: string; protector: Protector; fetch?: Post; now?: () => number }): TokenProvider {
   return {
     id: `user:${o.principalId}`,
-    async acquire(tenantId, resource): Promise<TokenGrant> {
-      const raw = await o.store.getState(key(o.clientId, o.principalId));
-      if (!raw) throw new SignInError("You haven't signed in to this client yet: use Sign in to this client in Admin › Clients › Connection.", "not-signed-in");
-      const saved = JSON.parse(raw) as SavedSignIn;
-      if (saved.tenantId.toLowerCase() !== tenantId.toLowerCase()) throw new SignInError("The client's tenant changed since you signed in: sign in to this client again.", "tenant-changed");
-      const j = await tokenCall(tenantId, { grant_type: "refresh_token", client_id: saved.appClientId, refresh_token: o.protector.unprotect(saved.sealed), scope: `${resource.replace(/\/+$/, "")}/.default offline_access` }, post);
-      if (!j.access_token) throw new SignInError("Microsoft didn't send a token.");
-      if (j.refresh_token) await o.store.putState(key(o.clientId, o.principalId), JSON.stringify({ ...saved, sealed: o.protector.protect(j.refresh_token) }));
-      return { token: j.access_token, expiresAt: now() + (j.expires_in ?? 3600) * 1000 };
-    }
+    acquire: (tenantId, resource) => delegatedToken(o, tenantId, resource)
   };
 }
