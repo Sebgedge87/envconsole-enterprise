@@ -14,6 +14,8 @@ export interface CoreEvents {
   "role.assigned": { principal: string; roleId: string };
   "role.removed": { principal: string; roleId: string };
   "branding.changed": Record<string, never>;
+  "connection.changed": { clientId: string };
+  "capacity.read": { clientId: string; environmentId: string };
 }
 
 /** One event as delivered to a handler. */

@@ -245,9 +245,105 @@ function Clients({ me, client, reload }: PageProps) {
               </TableBody>
             </Table>
           </State>
+          <ConnectionSection client={client} />
         </>
       )}
     </section>
+  );
+}
+
+interface ConnectionInfo {
+  connection: { tenantId: string; route: "partner-app" | "own-app"; appClientId?: string; credentialName?: string; credentialKind?: "secret" | "certificate" } | null;
+  status: { checkedAt: string; states: { connector: string; state: string; message?: string; fix?: string }[] } | null;
+  consentUrl: string | null;
+}
+
+const STATE_DOT: Record<string, string> = { connected: "good", "needs-consent": "amber", "missing-permission": "amber", off: "grey" };
+const STATE_WORD: Record<string, string> = { connected: "Connected", "needs-consent": "Needs consent", "missing-permission": "Missing permission", "sign-in-failed": "Sign-in failed", unavailable: "Not answering", off: "Off" };
+
+function ConnectionSection({ client }: { client: string }) {
+  const info = useData<ConnectionInfo>(`/api/admin/connection?c=${encodeURIComponent(client)}`);
+  const a = useAction();
+  const [f, setF] = useState({ tenantId: "", route: "partner-app", appClientId: "", credentialName: "", credentialKind: "certificate" });
+  useEffect(() => {
+    const c = info.data?.connection;
+    if (c) setF({ tenantId: c.tenantId, route: c.route, appClientId: c.appClientId ?? "", credentialName: c.credentialName ?? "", credentialKind: c.credentialKind ?? "certificate" });
+  }, [info.data]);
+  const save = async (e: FormEvent) => {
+    e.preventDefault();
+    const body = f.route === "own-app" ? f : { tenantId: f.tenantId, route: f.route };
+    if (await a.run(() => api("/api/admin/connection", { method: "PUT", body }), "Connection saved.")) info.again();
+  };
+  return (
+    <>
+      <h2 className="h2">Connection</h2>
+      <p className="lede">How the console signs in to this client's tenant. Secrets and certificates stay in your Key Vault; only their names are kept here.</p>
+      {a.note}
+      <State loading={info.loading} error={info.error}>
+        <form className="stack-form" onSubmit={save}>
+          <Field label="Client's tenant" hint="Tenant id, or a domain such as contoso.onmicrosoft.com" required>
+            <Input value={f.tenantId} onChange={(_, d) => setF({ ...f, tenantId: d.value })} />
+          </Field>
+          <Field label="Sign in with">
+            <RadioGroup value={f.route} onChange={(_, d) => setF({ ...f, route: d.value })}>
+              <Radio value="partner-app" label="Our app (the client's admin consents once)" />
+              <Radio value="own-app" label="The client's own app registration" />
+            </RadioGroup>
+          </Field>
+          {f.route === "own-app" && (
+            <>
+              <Field label="App (client) id" required>
+                <Input value={f.appClientId} onChange={(_, d) => setF({ ...f, appClientId: d.value })} />
+              </Field>
+              <Field label="Key Vault secret name" hint="Holds the app's secret, or its certificate as a PEM with the key" required>
+                <Input value={f.credentialName} onChange={(_, d) => setF({ ...f, credentialName: d.value })} />
+              </Field>
+              <Field label="It holds">
+                <Select value={f.credentialKind} onChange={(_, d) => setF({ ...f, credentialKind: d.value })}>
+                  <option value="certificate">A certificate</option>
+                  <option value="secret">A secret</option>
+                </Select>
+              </Field>
+            </>
+          )}
+          <div>
+            <Button appearance="primary" type="submit" disabled={!f.tenantId.trim() || a.busy}>
+              Save connection
+            </Button>
+          </div>
+        </form>
+        {info.data?.consentUrl && (
+          <p className="lede">
+            Send this link to the client's admin to consent: <span className="mono wrap">{info.data.consentUrl}</span>
+          </p>
+        )}
+        {info.data?.status ? (
+          <Table aria-label="Connector states" size="small" className="grid">
+            <TableHeader>
+              <TableRow>
+                <TableHeaderCell>Connector</TableHeaderCell>
+                <TableHeaderCell>State</TableHeaderCell>
+                <TableHeaderCell>What to do</TableHeaderCell>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {info.data.status.states.map((x) => (
+                <TableRow key={x.connector}>
+                  <TableCell>{x.connector}</TableCell>
+                  <TableCell>
+                    <span className={`dot ${STATE_DOT[x.state] ?? "red"}`} aria-hidden="true" />
+                    {STATE_WORD[x.state] ?? x.state}
+                  </TableCell>
+                  <TableCell className="wrap">{x.fix ?? x.message ?? ""}</TableCell>
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
+        ) : (
+          <p className="empty">Not checked yet. The daily connection check fills this in.</p>
+        )}
+      </State>
+    </>
   );
 }
 

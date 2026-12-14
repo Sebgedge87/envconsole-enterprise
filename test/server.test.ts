@@ -143,6 +143,17 @@ describe("web server", () => {
     assert.equal((await call("/api/admin/entitlement", "alex", { method: "PUT", client: "acme", body: { addOns: [], modulesOff: ["admin"] } })).status, 400);
   });
 
+  it("saves a client's connection, names only, and refuses bad values", async () => {
+    const bad = await call("/api/admin/connection", "alex", { method: "PUT", client: "acme", body: { tenantId: "nope", route: "partner-app" } });
+    assert.equal(bad.status, 400);
+    const ok = await call("/api/admin/connection", "alex", { method: "PUT", client: "acme", body: { tenantId: "contoso.example.com", route: "own-app", appClientId: "22222222-2222-2222-2222-222222222222", credentialName: "acme-console", credentialKind: "certificate", secret: "x" } });
+    assert.equal(ok.status, 200);
+    const got = (await (await call("/api/admin/connection", "alex", { client: "acme" })).json()) as { connection: Record<string, unknown>; status: null };
+    assert.equal(got.connection.credentialName, "acme-console");
+    assert.equal("secret" in got.connection, false);
+    assert.equal(got.status, null);
+  });
+
   it("refuses a brand colour white text can't be read on", async () => {
     const r = await call("/api/admin/branding", "alex", { method: "PUT", body: { colour: "#f2c94c", level: "tinted" } });
     assert.equal(r.status, 400);

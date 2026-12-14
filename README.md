@@ -26,7 +26,7 @@ Rules carried over from the current console:
 | Folder | What's in it | May import |
 |---|---|---|
 | `platform/` | Kernel (manifests, registry, events), tenancy, storage, identity, entitlements, audit, changes and approvals, jobs, directory, web server, admin APIs | `platform/` only |
-| `connectors/` | One folder per client system (from pack 2) | `platform/` and its own folder |
+| `connectors/` | One folder per client system: Dataverse, Graph, Power Automate and Power Platform admin, Azure, Application Insights, Business Central, SharePoint. Each is GET only, to its own hosts | `platform/` and its own folder |
 | `modules/` | One folder per module | `platform/`, `connectors/` and its own folder |
 | `apps/` | API, worker, CLI, web shell (`apps/web`, React and Fluent UI v9, bundled with esbuild into `dist/web`), local mode | anything |
 

@@ -4,6 +4,7 @@
  * its routes get the same checks. Nothing here touches a client system.
  */
 import { verifyAudit, type AuditEntry } from "../audit/audit.js";
+import { ConnectionError, getConnection, saveConnection, type Connection, type ConnectorState } from "../connect/connections.js";
 import { DirectoryError, type Environment } from "../directory/directory.js";
 import { placesUsed, type ClientEntitlement } from "../entitlements/entitlements.js";
 import type { RouteHandler } from "../http/server.js";
@@ -41,6 +42,8 @@ export const ADMIN_MANIFEST: ModuleManifest = {
     change("PUT", "entitlement", "modules.manage"),
     get("branding", "org.branding.manage"),
     change("PUT", "branding", "org.branding.manage"),
+    get("connection", "client.read"),
+    change("PUT", "connection", "client.manage"),
     get("audit", "org.audit.read"),
     get("audit/verify", "org.audit.read"),
     get("audit/export", "org.audit.export")
@@ -184,6 +187,36 @@ export const ADMIN_HANDLERS: Record<string, RouteHandler> = {
     const a: Assignment = { principal: str(b, "principal") as string, roleId, clientId };
     await directory.assign(a);
     return a;
+  },
+  "GET /api/admin/connection": async ({ ctx, store }) => {
+    const clientId = needClient(ctx.clientId);
+    const connection = await getConnection(store, clientId);
+    const raw = await store.getState(`connection-status/${clientId}`);
+    const partner = process.env.PCX_PARTNER_APP_ID;
+    return {
+      connection: connection ?? null,
+      status: raw ? (JSON.parse(raw) as { checkedAt: string; states: ConnectorState[] }) : null,
+      // The link the client's admin opens to consent to the partner's app in their tenant.
+      consentUrl: connection?.route === "partner-app" && partner && /^[0-9a-f-]{36}$/i.test(partner) ? `https://login.microsoftonline.com/${encodeURIComponent(connection.tenantId)}/adminconsent?client_id=${partner}` : null
+    };
+  },
+  "PUT /api/admin/connection": async ({ ctx, store, body }) => {
+    const b = obj(body);
+    const c: Connection = {
+      clientId: needClient(ctx.clientId),
+      tenantId: str(b, "tenantId") as string,
+      route: str(b, "route") as Connection["route"],
+      ...(str(b, "appClientId", false) ? { appClientId: str(b, "appClientId") as string } : {}),
+      ...(str(b, "credentialName", false) ? { credentialName: str(b, "credentialName") as string } : {}),
+      ...(str(b, "credentialKind", false) ? { credentialKind: str(b, "credentialKind") as "secret" | "certificate" } : {})
+    };
+    try {
+      await saveConnection(store, ctx, c);
+    } catch (e) {
+      if (e instanceof ConnectionError) throw new HttpError(400, e.message);
+      throw e;
+    }
+    return getConnection(store, c.clientId);
   },
   "GET /api/admin/plan": async ({ directory }) => directory.plan(),
   "PUT /api/admin/plan": async ({ directory, body }) => {

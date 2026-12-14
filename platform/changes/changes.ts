@@ -4,6 +4,7 @@
  * takes the environment lock, runs item by item through the writer the connector hands over for
  * this change only, and writes one audit entry per item with what it was before and after.
  */
+import { ChangeTicket } from "./writer.js";
 import { writeAudit } from "../audit/audit.js";
 import { can, type AccessModel } from "../identity/permissions.js";
 import type { EventBus } from "../kernel/events.js";
@@ -48,7 +49,7 @@ export interface ItemOutcome {
 }
 
 /** Applies one item. Made by the connector for this change only; never kept. */
-export type Writer<I> = (item: I, signal: AbortSignal) => Promise<ItemOutcome>;
+export type Writer<I> = (item: I, signal: AbortSignal, ticket: ChangeTicket) => Promise<ItemOutcome>;
 
 /** The result for one item. */
 export interface ItemResult {
@@ -133,21 +134,26 @@ export async function runChange<I>(
 
   const results = await withEnvironmentLock(deps.store, req.target.id, kind.name, async (signal) => {
     const out: ItemResult[] = [];
-    for (const item of req.items) {
-      const label = kind.describe(item);
-      if (signal.aborted) {
-        out.push({ item: label, ok: false, error: "Stopped: the environment lock was lost." });
-        continue;
+    const ticket = ChangeTicket.issue(req.target.id, kind.id);
+    try {
+      for (const item of req.items) {
+        const label = kind.describe(item);
+        if (signal.aborted) {
+          out.push({ item: label, ok: false, error: "Stopped: the environment lock was lost." });
+          continue;
+        }
+        try {
+          const o = await writer(item, signal, ticket);
+          out.push({ item: label, ok: true });
+          await writeAudit(deps.store, ctx, { what: `change.${kind.id}`, clientId, environment: req.target.id, ...(reason ? { reason } : {}), result: "ok", detail: { item: label, before: o.before, after: o.after, ...(req.approvalId ? { approvalId: req.approvalId } : {}) } });
+        } catch (e) {
+          const error = (e as Error).message;
+          out.push({ item: label, ok: false, error });
+          await writeAudit(deps.store, ctx, { what: `change.${kind.id}`, clientId, environment: req.target.id, ...(reason ? { reason } : {}), result: "failed", detail: { item: label, error } });
+        }
       }
-      try {
-        const o = await writer(item, signal);
-        out.push({ item: label, ok: true });
-        await writeAudit(deps.store, ctx, { what: `change.${kind.id}`, clientId, environment: req.target.id, ...(reason ? { reason } : {}), result: "ok", detail: { item: label, before: o.before, after: o.after, ...(req.approvalId ? { approvalId: req.approvalId } : {}) } });
-      } catch (e) {
-        const error = (e as Error).message;
-        out.push({ item: label, ok: false, error });
-        await writeAudit(deps.store, ctx, { what: `change.${kind.id}`, clientId, environment: req.target.id, ...(reason ? { reason } : {}), result: "failed", detail: { item: label, error } });
-      }
+    } finally {
+      ChangeTicket.end(ticket);
     }
     return out;
   });
