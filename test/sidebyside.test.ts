@@ -180,6 +180,8 @@ describe("connections and variables, every environment side by side", () => {
   it("shows each reference's owner, and which flows use each reference and variable", async () => {
     const r = await s.call("/api/variables/all", "vic");
     assert.equal(r.status, 200, JSON.stringify(r.json));
+    assert.equal(r.json.canEdit, false);
+    assert.equal((await s.call("/api/variables/all", "con")).json.canEdit, true);
     assert.equal(r.json.connections.dev[0].owner, "Sam Example");
     assert.equal(r.json.connections.dev[0].connected, true);
     assert.equal(r.json.connections.prod[0].connected, false);

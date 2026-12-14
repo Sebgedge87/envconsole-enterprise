@@ -1,3 +1,4 @@
+import { useReview } from "./dialog.js";
 import { Button } from "@fluentui/react-components";
 import { useEffect, useState } from "react";
 import { api } from "./api.js";
@@ -21,11 +22,12 @@ interface History {
 const date = (iso: string) => new Date(iso).toLocaleString("en-GB");
 const ratings = { amber: "Amber", green: "Green", "not-run": "Not run" };
 
-function Results({ id }: { id: string }) {
+function Results({ id, name }: { id: string; name: string }) {
   const query = "?environment=" + encodeURIComponent(id);
   const { data, error, loading, again } = useData<History>("/api/health/history" + query);
   const [selected, select] = useState("");
   const start = useAction();
+  const review = useReview();
   const stop = useAction();
   const job = data?.active;
   const running = start.busy || !!job;
@@ -37,8 +39,9 @@ function Results({ id }: { id: string }) {
   const result = data?.runs.find((r) => r.id === selected) ?? data?.runs[0];
   return (
     <>
+      {review.dialog}
       <div className="row-form">
-        {data?.canRun && <Button appearance="primary" disabled={running} onClick={() => start.run(async () => {
+        {data?.canRun && <Button appearance="primary" disabled={running} onClick={() => review.open({ title: "Run health check", detail: `Read active dialogs and cases in ${name}? No records will be changed.`, action: "Run", submit: async () => { void start.run(async () => {
           stop.clear();
           select("");
           try {
@@ -46,12 +49,12 @@ function Results({ id }: { id: string }) {
           } finally {
             again();
           }
-        }, "Run saved.")}>Run health check</Button>}
+        }, "Run saved."); } })}>Run health check</Button>}
         {job && <span>{job.stop ? "Stopping" : "Running"} · {job.done} of {data.steps} sources read</span>}
-        {job && data.canRun && <Button disabled={stop.busy || job.stop} onClick={() => stop.run(async () => {
+        {job && data.canRun && <Button disabled={stop.busy || job.stop} onClick={() => review.open({ title: "Stop health check", detail: `Save the run in ${name} as incomplete?`, action: "Stop", submit: () => stop.run(async () => {
           await api("/api/health/stop" + query + "&id=" + job.id, { method: "POST", body: {} });
           again();
-        }, "Stop requested.")}>Stop</Button>}
+        }, "Stop requested.") })}>Stop</Button>}
         <Button onClick={again}>Refresh</Button>
       </div>
       {start.note}
@@ -94,7 +97,7 @@ export function Health({ me, client }: PageProps) {
         lede="Partial coverage. This first check looks for active dialogs and cases using Responsible Contact. It reads visible records without changing them." />
       <State loading={loading} error={error} empty={!env && "No Dataverse environments yet."}>
         {picker}
-        {env && <Results key={JSON.stringify([client, env.id])} id={env.id} />}
+        {env && <Results key={JSON.stringify([client, env.id])} id={env.id} name={env.name} />}
       </State>
     </section>
   );

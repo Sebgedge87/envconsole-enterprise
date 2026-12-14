@@ -74,6 +74,8 @@ Carry-over step 2 is every environment side by side:
 
 - **Pack 3, first Dataverse check:** `modules/dataverse/health` reads active dialogs and cases with Responsible Contact as two parts of the deprecated products check. The page supports on-demand runs, Stop between reads, saved history and comparisons. `platform/health/score.ts` implements weighted areas, coverage and the security cap. Each run saves the default model. Coverage uses the planned 67 checks on Professional or 58 on Essentials. No overall score is available yet.
 
+- **Action dialogs:** variable editing now opens from Actions, scoped to editable environments and the selected client. Changes, approval decisions and administration use dialogs.
+
 Tests: 138 pass.
 
 ## Next steps, in order

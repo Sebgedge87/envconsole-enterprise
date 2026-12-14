@@ -300,7 +300,7 @@ function App() {
               <MessageBarBody>{error}</MessageBarBody>
             </MessageBar>
           )}
-          {hash === "#/" ? <Home me={me} client={client} /> : hash === "#/me" ? <YourSettings me={me} /> : Page ? <Page me={me} client={client} reload={() => load(client)} /> : <NotHere />}
+          {hash === "#/" ? <Home me={me} client={client} /> : hash === "#/me" ? <YourSettings me={me} /> : Page ? <Page key={client} me={me} client={client} reload={() => load(client)} /> : <NotHere />}
         </main>
       </div>
       </div>
