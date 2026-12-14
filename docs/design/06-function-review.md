@@ -133,3 +133,11 @@ Each health check area can be opened and run on its own at any time, reading liv
 | 51 | BC health check | **Keep**, the Business Central health check | As #20: effort to fix; new, still open or fixed; client wording apart from internal notes. |
 | 52 | BC users & permissions | **Keep** | Last sign-in per user (unused users cost licences); users whose Entra account is turned off; permission sets per company side by side. |
 | 53 | Compare BC environments | **Keep, as a Business Central function** (user: platforms stay separate) | Not merged into Environment compare. Differences that would break a move to production marked apart from cosmetic ones, as for #11. |
+
+## Area 9: SharePoint (decided 14 Dec 2026)
+
+| # | Function | Decision | Notes for the spec, with the information check |
+|---|---|---|---|
+| 54 | Sites & storage | **Keep**, as the SharePoint overview | Growth per month and when storage runs out; sites nobody has opened in 6 months; each site's owner. |
+| 55 | Access & sharing | **Keep** | Who created each link and when it expires; guests with no sign-in for 90 days; sharing settings per site against the tenant's. Removing a link or guest goes through the change route. |
+| 56 | SharePoint health check | **Keep**, the SharePoint health check | As #20: effort to fix; new, still open or fixed; client wording apart from internal notes. |
