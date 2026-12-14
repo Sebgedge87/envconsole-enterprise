@@ -243,6 +243,7 @@ function Results({ id, name, envs, client }: { id: string; name: string; envs: E
         {result && <Findings key={result.id} result={result} available={data?.available ?? []} />}
         <Section title="Recent runs" sub="The last 30 runs for this environment.">
           {result && <Button disabled={word.busy} onClick={() => void word.run(() => download("/api/health/word" + query + "&run=" + encodeURIComponent(result.id), "health.docx"), "Word report downloaded.")}>Download selected run as Word</Button>}
+          {result && <Button disabled={word.busy} onClick={() => void word.run(() => download("/api/health/workbook" + query + "&run=" + encodeURIComponent(result.id), "findings.xlsx"), "Excel workbook downloaded.")}>Download findings as Excel</Button>}
           <DataTable label="Recent runs" rows={data?.runs ?? []} rowKey={(r) => r.id} columns={[
             { key: "date", label: "Date", head: true, value: (r) => r.at, render: (r) => date(r.at) },
             { key: "coverage", label: "Checks run", value: (r) => r.incomplete ? "Stopped" : `${r.coverage.ran} of ${r.checks?.length ?? 1}${r.subset ? " selected" : ""}` },

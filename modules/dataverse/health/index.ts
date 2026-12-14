@@ -1,4 +1,4 @@
-import { healthDocument } from "./report.js";
+import { findingsWorkbook, healthDocument } from "./report.js";
 import { schemaSources } from "./schema.js";
 import { healthTrend } from "./trend.js";
 import { catalogue } from "./catalogue.js";
@@ -31,6 +31,7 @@ export const HEALTH_MANIFEST: ModuleManifest = {
   ],
   features: [{ id: feature, name: "Health check", plan: "essentials", useCases: ["health", "healthtrend"] }],
   routes: [
+    { method: "GET", path: "/api/health/workbook", permission: "health.read", feature },
     { method: "GET", path: "/api/health/word", permission: "health.read", feature },
     { method: "GET", path: "/api/health/trend", permission: "health.read", feature },
     { method: "GET", path: "/api/health/history", permission: "health.read", feature },
@@ -81,12 +82,8 @@ function options(c: RouteCall) {
 
 /** Read history and run one job per environment, stopping between reads. */
 export const HEALTH_HANDLERS: Record<string, RouteHandler> = {
-  "GET /api/health/word": async (c) => {
-    const { env, history } = await scope(c);
-    const run = (await history()).find(r => r.id === c.query.get("run"));
-    if (!run) throw new HttpError(404, "Choose a recent run for this environment.");
-    return { file: healthDocument(env.name, run), type: "application/vnd.openxmlformats-officedocument.wordprocessingml.document", name: `health-${run.id}.docx` };
-  },
+  "GET /api/health/word": savedReport("word"),
+  "GET /api/health/workbook": savedReport("excel"),
   "GET /api/health/trend": async (c) => {
     const { history } = await scope(c);
     return healthTrend(await history(100));
@@ -164,3 +161,14 @@ export const HEALTH_HANDLERS: Record<string, RouteHandler> = {
     }
   }
 };
+
+function savedReport(format: "word" | "excel"): RouteHandler {
+  return async (c) => {
+    const { env, history } = await scope(c);
+    const run = (await history()).find(r => r.id === c.query.get("run"));
+    if (!run) throw new HttpError(404, "Choose a recent run for this environment.");
+    const brand = await c.directory.branding();
+    if (format === "excel") return { file: findingsWorkbook(env.name, run, brand), type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", name: `findings-${run.id}.xlsx` };
+    return { file: healthDocument(env.name, run, brand), type: "application/vnd.openxmlformats-officedocument.wordprocessingml.document", name: `health-${run.id}.docx` };
+  };
+}

@@ -51,6 +51,11 @@ it("runs only for authorised clients, stores no raw evidence and never calls a d
   assert.equal(doc.status, 200);
   assert.equal(doc.bytes.readUInt32LE(0), 0x04034b50);
   assert.ok(doc.bytes.includes("PNG"));
+  assert.ok(doc.bytes.includes("Relative weight"));
+  const excel = await s.call(report.replace("/word", "/workbook"), "vic");
+  assert.equal(excel.status, 200);
+  assert.ok(excel.bytes.includes("Findings"));
+  assert.ok(excel.bytes.includes("not-run"));
   assert.ok(doc.bytes.includes("Saved score: unavailable"));
   assert.ok(doc.bytes.includes("Not run"));
   assert.ok(!doc.bytes.includes("private-record"));
