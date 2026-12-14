@@ -1,3 +1,4 @@
+import { ActionDialog, useReview } from "./dialog.js";
 /** Home and the admin pages. Each reads and writes through the admin module's API routes. */
 import { Button, Checkbox, Field, Input, MessageBar, MessageBarBody, Radio, RadioGroup, Spinner, Switch, Table, TableBody, TableCell, TableHeader, TableHeaderCell, TableRow, Textarea } from "@fluentui/react-components";
 import { Add20Regular, ArrowDownload20Regular, CheckmarkCircle20Regular, Delete20Regular } from "@fluentui/react-icons";
@@ -159,6 +160,8 @@ interface Env {
 function Clients({ me, client, reload }: PageProps) {
   const list = useData<Client[]>("/api/admin/clients");
   const envs = useData<Env[]>(client ? "/api/admin/environments" : null);
+  const review = useReview();
+  const [form, setForm] = useState("");
   const a = useAction();
   const [name, setName] = useState("");
   const [isTest, setTest] = useState(false);
@@ -166,6 +169,7 @@ function Clients({ me, client, reload }: PageProps) {
   const add = async (e: FormEvent) => {
     e.preventDefault();
     if (await a.run(() => api("/api/admin/clients", { method: "POST", body: { id: slug(name), name, isTest } }), `${name} added.`)) {
+      setForm("");
       setName("");
       setTest(false);
       list.again();
@@ -175,6 +179,7 @@ function Clients({ me, client, reload }: PageProps) {
   const addEnv = async (e: FormEvent) => {
     e.preventDefault();
     if (await a.run(() => api("/api/admin/environments", { method: "POST", body: { ...env, id: slug(`${client}-${env.name}`) } }), `${env.name} added.`)) {
+      setForm("");
       setEnv({ name: "", kind: "dataverse", address: "", production: false });
       envs.again();
     }
@@ -185,8 +190,12 @@ function Clients({ me, client, reload }: PageProps) {
       <Head title="Clients" lede="The organisations you look after, and their environments." />
       <FindClients reload={reload} onAdded={() => (list.again(), envs.again())} />
       <Section title="Your clients" sub="Add a client yourself when you can't sign in to it from here. The one chosen in the switcher at the top is marked.">
+      {review.dialog}
       {a.note}
-      <form className="row-form" onSubmit={add}>
+      <Button onClick={() => { a.clear(); setForm("add"); }}>Add client</Button>
+      {form === "add" && <ActionDialog title="Add client" busy={a.busy} close={() => setForm("")}>
+        {a.note}
+        <form className="stack-form" onSubmit={add}>
         <Field label="Client name" required>
           <Input value={name} onChange={(_, d) => setName(d.value)} placeholder="Example Manufacturing Ltd" />
         </Field>
@@ -195,6 +204,7 @@ function Clients({ me, client, reload }: PageProps) {
           Add client
         </Button>
       </form>
+      </ActionDialog>}
       <State loading={list.loading} error={list.error} empty={list.data?.length === 0 && "No clients yet."}>
         <DataTable
           rows={list.data ?? []}
@@ -214,7 +224,10 @@ function Clients({ me, client, reload }: PageProps) {
         <NeedClient me={me} />
       ) : (
         <>
-          <form className="row-form" onSubmit={addEnv}>
+          <Button onClick={() => { a.clear(); setForm("addEnv"); }}>Add environment</Button>
+      {form === "addEnv" && <ActionDialog title="Add environment" busy={a.busy} close={() => setForm("")}>
+        {a.note}
+        <form className="stack-form" onSubmit={addEnv}>
             <Field label="Name" required>
               <Input value={env.name} onChange={(_, d) => setEnv({ ...env, name: d.value })} placeholder="PROD" />
             </Field>
@@ -229,6 +242,7 @@ function Clients({ me, client, reload }: PageProps) {
               Add environment
             </Button>
           </form>
+      </ActionDialog>}
           <details open>
           <summary>Saved environments ({envs.data?.length ?? 0})</summary>
           <State loading={envs.loading} error={envs.error} empty={envs.data?.length === 0 && "No environments yet."}>
@@ -241,7 +255,7 @@ function Clients({ me, client, reload }: PageProps) {
                 { key: "name", label: "Name", head: true, value: (e) => e.name, render: (e) => <EnvName env={e} onSaved={envs.again} /> },
                 { key: "kind", label: "Kind", value: (e) => KINDS[e.kind] ?? e.kind, width: "170px" },
                 { key: "address", label: "Address", mono: true, value: (e) => e.address },
-                { key: "production", label: "Production", value: (e) => (e.production ? 1 : 0), width: "130px", render: (e) => <Switch aria-label={`${e.name} is production`} checked={e.production} onChange={async (_, d) => (await api("/api/admin/environments", { method: "PATCH", body: { id: e.id, production: d.checked } }), envs.again())} /> }
+                { key: "production", label: "Production", value: (e) => (e.production ? 1 : 0), width: "130px", render: (e) => <Switch aria-label={`${e.name} is production`} checked={e.production} onChange={(_, d) => review.open({ title: "Change production status", detail: `Mark ${e.name} as ${d.checked ? "production" : "non-production"}? This affects approval rules.`, action: "Save", submit: async () => { await api("/api/admin/environments", { method: "PATCH", body: { id: e.id, production: d.checked } }); envs.again(); } })} /> }
               ]}
             />
           </State>
@@ -279,16 +293,15 @@ function EnvName({ env, onSaved }: { env: Env; onSaved: () => void }) {
     }
   };
   return (
+    <ActionDialog title={`Rename ${env.name}`} close={() => { setEditing(null); setError(""); }}>
     <form className="rename" onSubmit={save}>
       <Input size="small" value={editing} onChange={(_, d) => setEditing(d.value)} aria-label="New name" autoFocus />
       <Button size="small" appearance="primary" type="submit" disabled={!editing.trim()}>
         Save
       </Button>
-      <Button size="small" appearance="subtle" onClick={() => (setEditing(null), setError(""))}>
-        Cancel
-      </Button>
       {error && <span className="err">{error}</span>}
     </form>
+    </ActionDialog>
   );
 }
 
@@ -303,6 +316,7 @@ const STATE_WORD: Record<string, string> = { connected: "Connected", "needs-cons
 
 function ConnectionSection({ client }: { client: string }) {
   const info = useData<ConnectionInfo>("/api/admin/connection");
+  const [form, setForm] = useState("");
   const a = useAction();
   const [f, setF] = useState({ tenantId: "", route: "partner-app", appClientId: "", credentialName: "", credentialKind: "certificate" });
   useEffect(() => {
@@ -312,12 +326,15 @@ function ConnectionSection({ client }: { client: string }) {
   const save = async (e: FormEvent) => {
     e.preventDefault();
     const body = f.route === "own-app" ? f : { tenantId: f.tenantId, route: f.route };
-    if (await a.run(() => api("/api/admin/connection", { method: "PUT", body }), "Connection saved.")) info.again();
+    if (await a.run(() => api("/api/admin/connection", { method: "PUT", body }), "Connection saved.")) { setForm(""); info.again(); }
   };
   return (
     <Section title="Connection" sub="How the console signs in to this client's tenant. Secrets and certificates stay in your Key Vault; only their names are kept here.">
       {a.note}
       <State loading={info.loading} error={info.error}>
+        <Button onClick={() => { a.clear(); setForm("save"); }}>Edit connection</Button>
+      {form === "save" && <ActionDialog title="Edit connection" busy={a.busy} close={() => setForm("")}>
+        {a.note}
         <form className="stack-form" onSubmit={save}>
           <Field label="Client's tenant" hint="Tenant id, or a domain such as contoso.onmicrosoft.com" required>
             <Input value={f.tenantId} onChange={(_, d) => setF({ ...f, tenantId: d.value })} />
@@ -348,6 +365,7 @@ function ConnectionSection({ client }: { client: string }) {
             </Button>
           </div>
         </form>
+      </ActionDialog>}
         {info.data?.consentUrl && (
           <p className="lede">
             Send this link to the client's admin to consent: <span className="mono wrap">{info.data.consentUrl}</span>
@@ -481,6 +499,7 @@ function FindClients({ reload, onAdded }: { reload: () => void; onAdded: () => v
   const [search, setSearch] = useState("");
   const query = search.trim().toLowerCase();
   const found = useData<Discovery>(signedIn ? "/api/signin/discover" : null);
+  const review = useReview();
   const a = useAction();
   // Which sign-in is open in the other tab: the home one ("organizations") or one tenant's own.
   const [opened, setOpened] = useState("");
@@ -497,6 +516,7 @@ function FindClients({ reload, onAdded }: { reload: () => void; onAdded: () => v
     if (tenantsKey) found.again();
   }, [tenantsKey, found.again]);
   const [picks, setPicks] = useState<Record<string, Pick>>({});
+  const [adding, setAdding] = useState(false);
   const [other, setOther] = useState("");
   const [ownApp, setOwnApp] = useState<string | null>(null);
   // A fresh list of tenants: fill in names, tick nothing until the person chooses.
@@ -544,6 +564,7 @@ function FindClients({ reload, onAdded }: { reload: () => void; onAdded: () => v
   return (
     <Section title="Sign in with Microsoft" sub="The quickest way to add clients: the console finds the tenants and environments your work account can reach.">
       <div className="find">
+      {review.dialog}
       {a.note}
       <State loading={st.loading} error={st.error}>
         {d && !d.signedIn && (
@@ -566,7 +587,7 @@ function FindClients({ reload, onAdded }: { reload: () => void; onAdded: () => v
             <Button disabled={a.busy || found.loading} onClick={found.again}>
               Find clients again
             </Button>
-            <Button appearance="subtle" disabled={a.busy} onClick={async () => (await a.run(() => api("/api/signin/sign-out", { method: "POST", body: {} }), "Signed out.")) && st.again()}>
+            <Button appearance="subtle" disabled={a.busy} onClick={() => review.open({ title: "Sign out", detail: "Disconnect your Microsoft sign-in on this PC?", action: "Sign out", submit: async () => (await a.run(() => api("/api/signin/sign-out", { method: "POST", body: {} }), "Signed out.")) && st.again() })}>
               Sign out
             </Button>
           </div>
@@ -584,7 +605,7 @@ function FindClients({ reload, onAdded }: { reload: () => void; onAdded: () => v
             <Field label="Your app (client) id" hint="A public client with the redirect address http://localhost. Leave empty to go back to the default.">
               <Input value={ownApp} onChange={(_, v) => setOwnApp(v.value)} placeholder="00000000-0000-0000-0000-000000000000" />
             </Field>
-            <Button disabled={a.busy || (!!ownApp.trim() && !/^[0-9a-f-]{36}$/i.test(ownApp.trim()))} onClick={async () => (await a.run(() => api("/api/signin/app", { method: "PUT", body: { appClientId: ownApp.trim() } }), "Sign-in app saved.")) && (setOwnApp(null), st.again())}>
+            <Button disabled={a.busy || (!!ownApp.trim() && !/^[0-9a-f-]{36}$/i.test(ownApp.trim()))} onClick={() => review.open({ title: "Save sign-in app", detail: "Change the app used for Microsoft sign-in?", action: "Save sign-in app", submit: async () => (await a.run(() => api("/api/signin/app", { method: "PUT", body: { appClientId: ownApp.trim() } }), "Sign-in app saved.")) && (setOwnApp(null), st.again()) })}>
               Save
             </Button>
           </div>
@@ -676,11 +697,14 @@ function FindClients({ reload, onAdded }: { reload: () => void; onAdded: () => v
             {query && <p className="no-env-match">No environments match your search.</p>}
           </div>
           {!!found.data?.more && <p className="lede">{found.data.more} more tenants aren't shown. Add one by its address below.</p>}
+          <Button onClick={() => { a.clear(); setAdding(true); }}>Add another tenant</Button>
+          {adding && <ActionDialog title="Add another tenant" busy={a.busy} close={() => setAdding(false)}>
+          {a.note}
           <form
-            className="row-form"
+            className="stack-form"
             onSubmit={async (e) => {
               e.preventDefault();
-              if (await a.run(() => api("/api/signin/tenant", { method: "POST", body: { text: other } }), "Tenant added to the list.")) (setOther(""), found.again());
+              if (await a.run(() => api("/api/signin/tenant", { method: "POST", body: { text: other } }), "Tenant added to the list.")) (setOther(""), setAdding(false), found.again());
             }}
           >
             <Field label="Add another tenant" hint="An environment address (https://example.crm11.dynamics.com), a domain or a tenant id">
@@ -690,8 +714,9 @@ function FindClients({ reload, onAdded }: { reload: () => void; onAdded: () => v
               Add to the list
             </Button>
           </form>
+          </ActionDialog>}
           <div className="row-form">
-            <Button appearance="primary" disabled={a.busy || !chosen.length} onClick={add}>
+            <Button appearance="primary" disabled={a.busy || !chosen.length} onClick={() => review.open({ title: "Add selected clients and environments", detail: chosen.map(({ t, p }) => <p key={t.tenantId}>{p.name} · {Object.values(p.envs).filter((e) => e.on).map((e) => e.name).join(", ")}</p>), action: "Add", submit: add })}>
               {newClients ? `Add ${newClients} ${newClients === 1 ? "client" : "clients"}` : "Add"}
               {newEnvs ? ` and ${newEnvs} ${newEnvs === 1 ? "environment" : "environments"}` : ""}
             </Button>
@@ -713,12 +738,14 @@ interface Role {
 
 function Roles(_: PageProps) {
   const roles = useData<Role[]>("/api/admin/roles");
+  const [form, setForm] = useState("");
   const a = useAction();
   const [r, setR] = useState({ name: "", permissions: "", clientOnly: false });
   const save = async (e: FormEvent) => {
     e.preventDefault();
     const body = { id: slug(r.name), name: r.name, permissions: r.permissions.split(/[\s,]+/).filter(Boolean), clientOnly: r.clientOnly };
     if (await a.run(() => api("/api/admin/roles", { method: "PUT", body }), `${r.name} saved.`)) {
+      setForm("");
       setR({ name: "", permissions: "", clientOnly: false });
       roles.again();
     }
@@ -741,7 +768,10 @@ function Roles(_: PageProps) {
       </State>
       </Section>
       <Section title="New role" sub="Pick the permissions it gives. People get it in Users & groups.">
-      <form className="stack-form" onSubmit={save}>
+      <Button onClick={() => { a.clear(); setForm("save"); }}>New role</Button>
+      {form === "save" && <ActionDialog title="New role" busy={a.busy} close={() => setForm("")}>
+        {a.note}
+        <form className="stack-form" onSubmit={save}>
         <Field label="Name" required>
           <Input value={r.name} onChange={(_, d) => setR({ ...r, name: d.value })} placeholder="Release manager" />
         </Field>
@@ -755,6 +785,7 @@ function Roles(_: PageProps) {
           </Button>
         </div>
       </form>
+      </ActionDialog>}
       </Section>
     </section>
   );
@@ -769,6 +800,8 @@ interface Assignment {
 function People({ me }: PageProps) {
   const list = useData<Assignment[]>("/api/admin/assignments");
   const roles = useData<Role[]>("/api/admin/roles");
+  const review = useReview();
+  const [form, setForm] = useState("");
   const a = useAction();
   const [f, setF] = useState({ principal: "", roleId: "viewer", clientId: "" });
   const roleName = (id: string) => roles.data?.find((r) => r.id === id)?.name ?? id;
@@ -776,6 +809,7 @@ function People({ me }: PageProps) {
   const add = async (e: FormEvent) => {
     e.preventDefault();
     if (await a.run(() => api("/api/admin/assignments", { method: "POST", body: { principal: f.principal.trim(), roleId: f.roleId, ...(f.clientId ? { clientId: f.clientId } : {}) } }), "Role given.")) {
+      setForm("");
       setF({ ...f, principal: "" });
       list.again();
     }
@@ -786,8 +820,12 @@ function People({ me }: PageProps) {
   return (
     <section>
       <Head title="Users & groups" lede="Who has which role, for the whole organisation or one client." />
+      {review.dialog}
       {a.note}
-      <form className="row-form" onSubmit={add}>
+      <Button onClick={() => { a.clear(); setForm("add"); }}>Give role</Button>
+      {form === "add" && <ActionDialog title="Give role" busy={a.busy} close={() => setForm("")}>
+        {a.note}
+        <form className="stack-form" onSubmit={add}>
         <Field label="Person or group id" required>
           <Input value={f.principal} onChange={(_, d) => setF({ ...f, principal: d.value })} placeholder="sam.example" />
         </Field>
@@ -801,6 +839,7 @@ function People({ me }: PageProps) {
           Give role
         </Button>
       </form>
+      </ActionDialog>}
       <State loading={list.loading} error={list.error} empty={list.data?.length === 0 && "Nobody has a role yet."}>
         <DataTable
           rows={list.data ?? []}
@@ -811,7 +850,7 @@ function People({ me }: PageProps) {
             { key: "person", label: "Person", head: true, mono: true, value: (x) => x.principal },
             { key: "role", label: "Role", value: (x) => roleName(x.roleId) },
             { key: "for", label: "For", value: (x) => clientName(x.clientId) },
-            { key: "remove", label: "Take away", width: "100px", value: () => "", render: (x) => <Button appearance="subtle" size="small" icon={<Delete20Regular />} aria-label={`Take ${roleName(x.roleId)} away from ${x.principal}`} disabled={x.principal === me.principal.id && x.roleId === "org-admin"} onClick={() => void remove(x)} /> }
+            { key: "remove", label: "Take away", width: "100px", value: () => "", render: (x) => <Button appearance="subtle" size="small" icon={<Delete20Regular />} aria-label={`Take ${roleName(x.roleId)} away from ${x.principal}`} disabled={x.principal === me.principal.id && x.roleId === "org-admin"} onClick={() => review.open({ title: "Take away role", detail: `${x.principal} · ${roleName(x.roleId)} · ${clientName(x.clientId)}`, action: "Take away", submit: () => remove(x) })} /> }
           ]}
         />
       </State>
@@ -821,6 +860,7 @@ function People({ me }: PageProps) {
 
 function Modules({ me, client, reload }: PageProps) {
   const ent = useData<{ addOns: string[]; modulesOff?: string[] }>(client ? "/api/admin/entitlement" : null);
+  const review = useReview();
   const a = useAction();
   const [addOns, setAddOns] = useState<string[]>([]);
   const [off, setOff] = useState<string[]>([]);
@@ -842,6 +882,7 @@ function Modules({ me, client, reload }: PageProps) {
   return (
     <section>
       <Head title="Modules" lede="What this client has. A module that's off is hidden everywhere for them: menu, pages, jobs, tools and reports." />
+      {review.dialog}
       {a.note}
       {!client ? (
         <NeedClient me={me} />
@@ -861,7 +902,7 @@ function Modules({ me, client, reload }: PageProps) {
             ))}
           </div>
           </Section>
-          <Button appearance="primary" onClick={() => void save()} disabled={a.busy}>
+          <Button appearance="primary" onClick={() => review.open({ title: "Save module settings", detail: `Update modules and add-ons for ${me.clients.find((x) => x.id === client)?.name}?`, action: "Save", submit: save })} disabled={a.busy}>
             Save
           </Button>
         </State>
@@ -871,6 +912,7 @@ function Modules({ me, client, reload }: PageProps) {
 }
 
 function BrandingPage({ me, reload }: PageProps) {
+  const review = useReview();
   const a = useAction();
   const [b, setB] = useState<Branding>(me.branding);
   const ratio = contrastWithWhite(b.colour);
@@ -881,6 +923,7 @@ function BrandingPage({ me, reload }: PageProps) {
   return (
     <section>
       <Head title="Branding" lede="How the console looks for everyone in your organisation. Buttons and links stay blue so they always look clickable." />
+      {review.dialog}
       {a.note}
       <div className="split">
         <div className="stack-form">
@@ -910,7 +953,7 @@ function BrandingPage({ me, reload }: PageProps) {
             <Input value={b.supportUrl ?? ""} onChange={(_, d) => setB({ ...b, supportUrl: d.value || undefined })} />
           </Field>
           <div>
-            <Button appearance="primary" onClick={() => void save()} disabled={!ok || a.busy}>
+            <Button appearance="primary" onClick={() => review.open({ title: "Save branding", detail: `Apply ${b.productName} and ${b.colour} for everyone in this organisation?`, action: "Save", submit: save })} disabled={!ok || a.busy}>
               Save branding
             </Button>
           </div>
@@ -996,6 +1039,7 @@ function Audit(_: PageProps) {
 
 function Billing({ me, reload }: PageProps) {
   const places = useData<{ used: number; clients: string[] }>("/api/admin/places");
+  const review = useReview();
   const a = useAction();
   const setPlan = async (plan: string) => {
     if (await a.run(() => api("/api/admin/plan", { method: "PUT", body: { plan, ...(me.plan.trialEndsAt ? { trialEndsAt: me.plan.trialEndsAt } : {}) } }))) reload();
@@ -1003,6 +1047,7 @@ function Billing({ me, reload }: PageProps) {
   return (
     <section>
       <Head title="Licences & billing" lede="Your plan, and the client places in use. Test clients and non-production environments never use a place." />
+      {review.dialog}
       {a.note}
       <div className="tiles">
         <div className="tile">
@@ -1012,7 +1057,7 @@ function Billing({ me, reload }: PageProps) {
         </div>
       </div>
       <Field label="Plan">
-        <Choice value={me.plan.plan} onChange={(v) => void setPlan(v)} options={[{ value: "essentials", label: "Essentials" }, { value: "professional", label: "Professional" }]} />
+        <Choice value={me.plan.plan} onChange={(v) => review.open({ title: "Change plan", detail: `Switch the organisation to ${v}?`, action: "Change plan", submit: () => setPlan(v) })} options={[{ value: "essentials", label: "Essentials" }, { value: "professional", label: "Professional" }]} />
       </Field>
     </section>
   );

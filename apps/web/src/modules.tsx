@@ -9,8 +9,9 @@ import { useMemo, useState, type ReactNode } from "react";
 import { api, download, remember, remembered } from "./api.js";
 import { Head, NeedClient, State, useAction, useData, type PageProps } from "./pages.js";
 import { Choice } from "./choice.js";
-import { EnvMatrix, type MatrixEnv, DataTable, LineChart, Reason, Section, useChange, useEnvironment, type Column } from "./kit.js";
+import { EnvMatrix, type MatrixEnv, DataTable, LineChart, Section, useChange, useEnvironment, type Column } from "./kit.js";
 import { Components, Variables } from "./sidebyside.js";
+import { useReview } from "./dialog.js";
 import { Health } from "./health.js";
 
 const num = (n: number) => n.toLocaleString();
@@ -335,7 +336,7 @@ function RoleEditor({ me, client, env, picker, loading, error }: Pick<PageProps,
   const [plans, setPlans] = useState<Plan[]>();
   const [planned, setPlanned] = useState<Spec[]>([]);
   const [problems, setProblems] = useState<{ role: string; message: string }[]>([]);
-  const [reason, setReason] = useState("");
+  const review = useReview();
   const load = useAction();
   const apply = useChange("/api/roles/apply", () => (roles.again(), snaps.again()));
   const undo = useChange("/api/roles/undo", () => (roles.again(), snaps.again()));
@@ -488,18 +489,23 @@ function RoleEditor({ me, client, env, picker, loading, error }: Pick<PageProps,
           )}
           {canApply && (
             <div className="stack-form">
-              <Reason value={reason} onChange={setReason} production />
               <div className="row-form">
-                <Button appearance="primary" disabled={apply.busy || reason.trim().length < 3} onClick={() => {
-                  void apply.send({ environment: env!.id, specs: planned, reason, allowManaged: managed });
-                  if (managed.length) { setTyped({}); setPlans(undefined); }
-                }}>
+                <Button appearance="primary" disabled={apply.busy} onClick={() => review.open({
+                  title: `Apply role changes to ${env!.name}`, detail: planned.map((x) => x.name).join(", "),
+                  field: "Reason", required: true, action: managed.length || env!.production ? "Ask for approval" : "Apply",
+                  submit: async (reason) => {
+                    if (await apply.send({ environment: env!.id, specs: planned, reason, allowManaged: managed })) {
+                      setTyped({}); setPlans(undefined);
+                    }
+                  }
+                })}>
                   {managed.length ? "Ask for approval to apply" : "Apply"} {planned.length > 1 ? `${planned.length} roles ` : ""}to {env?.name}
                 </Button>
               </div>
             </div>
           )}
         </State>
+        {review.dialog}
         {apply.outcome}
         <Section title="Changes made here" sub="Every role change applied from this page, with its record and an undo." flush>
         <State loading={snaps.loading} error={snaps.error} empty={snaps.data && !snaps.data.length && "No role changes yet."}>
@@ -525,7 +531,11 @@ function RoleEditor({ me, client, env, picker, loading, error }: Pick<PageProps,
                     {x.undoneAt ? (
                       <span className="chip">Undone</span>
                     ) : (
-                      <Button size="small" appearance="subtle" icon={<ArrowUndo20Regular />} disabled={undo.busy || reason.trim().length < 3} title={reason.trim().length < 3 ? "Give a reason above first" : undefined} onClick={() => undo.send({ environment: env!.id, snapshot: x.id, reason })}>
+                      <Button size="small" appearance="subtle" icon={<ArrowUndo20Regular />} disabled={undo.busy} onClick={() => review.open({
+                        title: `Undo role changes in ${env!.name}`, detail: x.roles.map((r) => r.role).join(", "),
+                        action: "Undo", field: "Reason", required: true,
+                        submit: (reason) => undo.send({ environment: env!.id, snapshot: x.id, reason })
+                      })}>
                         Undo
                       </Button>
                     )}
@@ -534,7 +544,7 @@ function RoleEditor({ me, client, env, picker, loading, error }: Pick<PageProps,
               }
             ]}
           />
-          {!plans && <Reason value={reason} onChange={setReason} production />}
+
           {undo.outcome}
         </State>
         </Section>
@@ -591,11 +601,11 @@ function Parts({ a }: { a: ApprovalRow }) {
 function Approvals({ me, client }: PageProps) {
   const { data, loading, error, again } = useData<{ approvals: ApprovalRow[]; canDecide: boolean }>(client ? "/api/admin/approvals" : null);
   const { run, note, busy } = useAction();
-  const [notes, setNotes] = useState<Record<string, string>>({});
+  const review = useReview();
   if (!client) return <NeedClient me={me} />;
-  const decide = (id: string, approve: boolean) =>
+  const decide = (id: string, approve: boolean, decisionNote: string) =>
     run(async () => {
-      const a = await api<ApprovalRow>("/api/admin/approvals/decide", { method: "POST", body: { id, approve, ...(notes[id] ? { note: notes[id] } : {}) } });
+      const a = await api<ApprovalRow>("/api/admin/approvals/decide", { method: "POST", body: { id, approve, note: decisionNote } });
       again();
       dispatchEvent(new Event("ece-approvals"));
       if (a.status === "failed") throw new Error("Approved, but carrying it out failed: see the lines under the change.");
@@ -604,6 +614,7 @@ function Approvals({ me, client }: PageProps) {
   return (
     <section>
       <Head crumb="Home" title="Approvals" lede="Changes waiting for someone else's go-ahead: role changes and medium-risk changes in production, high-risk changes anywhere, and every change across several environments or a whole environment at once. Approved changes are carried out straight away." />
+      {review.dialog}
       {note}
       <State loading={loading} error={error} empty={data && !data.approvals.length && "Nothing has been asked for."}>
         <DataTable
@@ -636,20 +647,17 @@ function Approvals({ me, client }: PageProps) {
               value: () => "",
               render: (a) =>
                 a.status !== "pending" ? null : a.requestedBy === me.principal.id ? (
-                  <Button size="small" disabled={busy} onClick={() => cancel(a.id)}>
+                  <Button size="small" disabled={busy} onClick={() => review.open({ title: "Cancel my request", action: "Withdraw request", detail: a.summary, submit: () => cancel(a.id) })}>
                     Cancel my request
                   </Button>
                 ) : data?.canDecide ? (
                   <div className="decide">
-                    <Input size="small" placeholder="Note (optional)" aria-label={`Note for ${a.summary}`} value={notes[a.id] ?? ""} onChange={(_, d) => setNotes({ ...notes, [a.id]: d.value })} maxLength={500} />
-                    <div>
-                      <Button size="small" appearance="primary" disabled={busy} onClick={() => decide(a.id, true)}>
-                        Approve
-                      </Button>{" "}
-                      <Button size="small" disabled={busy} onClick={() => decide(a.id, false)}>
-                        Turn down
-                      </Button>
-                    </div>
+                    {["Approve", "Turn down"].map((label) => (
+                      <Button key={label} size="small" appearance={label === "Approve" ? "primary" : "secondary"} disabled={busy}
+                        onClick={() => review.open({ title: label + " request", action: label, field: "Note",
+                          detail: <><p>{a.summary}</p><p>{a.reason}</p>{label === "Approve" && <strong>Approval carries out this change immediately.</strong>}</>,
+                          submit: (text) => decide(a.id, label === "Approve", text) })}>{label}</Button>
+                    ))}
                   </div>
                 ) : null
             }

@@ -4,6 +4,7 @@
  * shown by name only: their value (a Key Vault reference) is never returned or changed here.
  * Ported from the current console's configdata.ts.
  */
+import { can } from "../../../platform/identity/permissions.js";
 import { assertGuid, type Reader } from "../../../platform/connect/contract.js";
 import type { ChangeKind } from "../../../platform/changes/changes.js";
 import type { ChangeRunner } from "../../../platform/changes/runners.js";
@@ -288,7 +289,7 @@ export const VARIABLES_HANDLERS: Record<string, RouteHandler> = {
         }
       })
     );
-    return { environments: envs.map((e) => ({ id: e.id, name: e.name, production: e.production, ...(e.reasonRequired ? { reasonRequired: true } : {}) })), variables, connections, usedBy: used, errors, notes };
+    return { canEdit: can(c.ctx, c.access, "variables.change"), environments: envs.map((e) => ({ id: e.id, name: e.name, production: e.production, ...(e.reasonRequired ? { reasonRequired: true } : {}) })), variables, connections, usedBy: used, errors, notes };
   },
   /**
    * Sets values. `changes` lists each environment's items: one environment follows the usual rules;

@@ -252,3 +252,9 @@ a.person:hover, a.person.on { outline: 2px solid var(--link); outline-offset: 1p
 }
 .env-picker > .fui-Input { margin-bottom: 10px; max-width: 100%; }
 .env-picker { margin-bottom: 12px; overflow-wrap: anywhere; }
+.action-dialog { overflow-wrap: anywhere; color: var(--text); }
+.action-dialog .stack-form { max-width: 100%; min-width: 0; }
+.action-dialog .fui-DialogActions { flex-wrap: wrap; }
+.action-dialog .env-buttons { margin-bottom: 0; }
+.action-dialog .mono { white-space: pre-wrap; }
+.action-dialog .fui-Textarea { width: 100%; }

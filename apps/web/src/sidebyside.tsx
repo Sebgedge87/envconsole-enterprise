@@ -6,6 +6,7 @@
  */
 import { Button, Checkbox, Field, Switch, Textarea } from "@fluentui/react-components";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { ActionDialog, useReview } from "./dialog.js";
 import { api } from "./api.js";
 import { EnvMatrix, EnvNotices, EnvPills, Reason, Section, useChange, type MatrixEnv } from "./kit.js";
 import { Head, NeedClient, State, useAction, useData, type PageProps } from "./pages.js";
@@ -97,7 +98,7 @@ export function Components({ me, client }: PageProps) {
   const data = useData<AllComponents>(client ? `/api/components/all?kind=${kind}${system ? "&system=1" : ""}` : null);
   const [picked, setPicked] = useState<Set<string>>(new Set());
   const [targets, setTargets] = useState<Set<string>>(new Set());
-  const [reason, setReason] = useState("");
+  const review = useReview();
   const change = useChange("/api/components/state", data.again);
   useEffect(() => setPicked(new Set()), [kind, system, client]);
   const envs = data.data?.environments ?? [];
@@ -108,8 +109,16 @@ export function Components({ me, client }: PageProps) {
   const chosen = shown.filter((r) => picked.has(r.key));
   const send = (list: Row[], envIds: string[], on: boolean) => {
     const changes = envIds.map((id) => ({ environment: id, items: list.filter((r) => r.cells[id] && r.cells[id]!.on !== on).map((r) => ({ id: r.cells[id]!.id, name: r.name })) })).filter((c) => c.items.length);
-    if (!changes.length) return change.send({ kind, on, changes: [], ...(reason ? { reason } : {}) });
-    return change.send({ kind, on, changes, ...(reason ? { reason } : {}) });
+    const affected = envs.filter((e) => changes.some((c) => c.environment === e.id));
+    const verb = on ? "Turn on" : "Turn off";
+    review.open({
+      title: `${verb} ${KIND_NAMES[kind]?.toLowerCase()}`,
+      detail: changes.length ? changes.map((c) => <p key={c.environment}><strong>{envs.find((e) => e.id === c.environment)?.name}</strong> · {c.items.map((x) => x.name).join(", ")}</p>) : "All selected items already match.",
+      action: !changes.length ? "Close" : changes.length > 1 ? "Ask for approval" : verb,
+      field: changes.length ? "Reason" : undefined,
+      required: affected.some((e) => e.reasonRequired),
+      submit: async (reason) => { if (changes.length) await change.send({ kind, on, changes, reason }); }
+    });
   };
   const onCount = (e: MatrixEnv) => rows.filter((r) => r.cells[e.id]?.on).length;
   return (
@@ -176,23 +185,24 @@ export function Components({ me, client }: PageProps) {
           </Section>
         )}
         <div className="stack-form">
-          <Reason value={reason} onChange={setReason} production={envs.some((e) => e.production || e.reasonRequired)} />
+          {review.dialog}
           {change.outcome}
         </div>
-        <WholeEnvironment envs={envs.filter((e) => !data.data?.errors[e.id])} reason={reason} done={data.again} />
+        <WholeEnvironment envs={envs.filter((e) => !data.data?.errors[e.id])} done={data.again} />
       </State>
     </section>
   );
 }
 
 /** Turn everything off, everything on, or back on what was turned off, in one environment. Always waits for approval. */
-function WholeEnvironment({ envs, reason, done }: { envs: MatrixEnv[]; reason: string; done: () => void }) {
+function WholeEnvironment({ envs, done }: { envs: MatrixEnv[]; done: () => void }) {
+  const [reason, setReason] = useState("");
   const last = useData<Record<string, SwitchOff | null>>("/api/components/switched-off");
   const [plan, setPlan] = useState<{ env: MatrixEnv; mode: "off" | "on" | "restore"; items: BulkItem[]; last?: SwitchOff; alreadyOn?: number; gone?: number } | null>(null);
   const { run, note, busy } = useAction();
   const verb = (m: string) => (m === "off" ? "Turn everything off" : m === "on" ? "Turn everything on" : "Turn back on");
   const look = (env: MatrixEnv, mode: "off" | "on" | "restore") =>
-    run(async () => setPlan({ env, mode, ...(await api<{ items: BulkItem[]; last?: SwitchOff; alreadyOn?: number; gone?: number }>(`/api/components/bulk/plan?environment=${env.id}&mode=${mode}`)) }), "Checked.");
+    run(async () => (setReason(""), setPlan({ env, mode, ...(await api<{ items: BulkItem[]; last?: SwitchOff; alreadyOn?: number; gone?: number }>(`/api/components/bulk/plan?environment=${env.id}&mode=${mode}`)) })), "Checked.");
   const ask = () =>
     plan &&
     run(async () => {
@@ -225,7 +235,7 @@ function WholeEnvironment({ envs, reason, done }: { envs: MatrixEnv[]; reason: s
         })}
       </ul>
       {plan && (
-        <div className="confirm" role="region" aria-label={`${verb(plan.mode)} in ${plan.env.name}`}>
+        <ActionDialog title={`${verb(plan.mode)} in ${plan.env.name}`} busy={busy} close={() => setPlan(null)}>
           {!plan.items.length ? (
             <p>Nothing to change in {plan.env.name}{plan.mode === "restore" ? `: ${plan.alreadyOn ?? 0} already back on${plan.gone ? `, ${plan.gone} no longer there` : ""}.` : `: everything is already ${plan.mode}.`}</p>
           ) : (
@@ -245,18 +255,19 @@ function WholeEnvironment({ envs, reason, done }: { envs: MatrixEnv[]; reason: s
                   ))}
                 </ul>
               </details>
-              {!reason && <p className="tile-sub">Give a reason above first.</p>}
+              <Reason value={reason} onChange={setReason} />
               <div className="row-form">
-                <Button appearance="primary" disabled={busy || !reason} onClick={ask}>
+                <Button appearance="primary" disabled={busy || !reason.trim()} onClick={ask}>
                   Ask for approval
                 </Button>
-                <Button onClick={() => setPlan(null)}>Cancel</Button>
+
               </div>
             </>
           )}
-        </div>
+          {note}
+        </ActionDialog>
       )}
-      {note}
+      {!plan && note}
     </Section>
   );
 }
@@ -284,6 +295,7 @@ interface Ref {
   ownerDisabled?: boolean;
 }
 interface AllVariables {
+  canEdit: boolean;
   environments: MatrixEnv[];
   variables: Record<string, Var[]>;
   connections: Record<string, Ref[]>;
@@ -309,18 +321,70 @@ function UsedBy({ flows }: { flows: string[] }) {
   );
 }
 
+interface VariableRow {
+  key: string; name: string; schema: string; type: string; secret: boolean; cells: Record<string, Var>;
+}
+
+function VariableEditor({ row, envs, close, refresh }: {
+  row: VariableRow; envs: MatrixEnv[]; close: () => void; refresh: () => void;
+}) {
+  const available = envs.filter((e) => row.cells[e.id] && !row.cells[e.id]!.secret);
+  const first = available.length === 1 ? available[0] : undefined;
+  const [targets, setTargets] = useState(new Set(first ? [first.id] : []));
+  const [value, setValue] = useState(first ? row.cells[first.id]!.effective ?? "" : "");
+  const [reason, setReason] = useState("");
+  const [sent, setSent] = useState(false);
+  const [applied, setApplied] = useState(false);
+  const change = useChange("/api/variables/set", () => setApplied(true));
+  const chosen = available.filter((e) => targets.has(e.id));
+  const approval = chosen.length > 1 || chosen.some((e) => e.production);
+  const required = chosen.some((e) => e.reasonRequired);
+  const choose = (next: Set<string>) => {
+    if (change.busy) return;
+    if (!targets.size && next.size === 1) setValue(row.cells[[...next][0]!]!.effective ?? "");
+    if (!next.size) setValue("");
+    setTargets(next);
+  };
+  const save = async () => {
+    const changes = chosen.map((e) => ({ environment: e.id, items: [{ schemaName: row.schema, value }] }));
+    if (await change.send({ changes, reason: reason.trim() })) setSent(true);
+  };
+  return (
+    <ActionDialog title={`Edit ${row.name}`} busy={change.busy} finished={sent}
+      close={() => { close(); if (applied) refresh(); }}
+      actions={!sent && <Button appearance="primary" disabled={change.busy || !chosen.length || (required && !reason.trim())}
+        onClick={save}>{approval ? "Ask for approval" : "Set the value"}</Button>}>
+      <div className="mono">{row.schema} · {row.type}</div>
+      {!sent && <>
+        <strong>Choose where to set the value</strong>
+        <EnvPills envs={available} chosen={targets} onChange={choose} />
+        {chosen.map((e) => <div key={e.id}><strong>{e.name}</strong> · {e.production && "Production · "}
+          {row.cells[e.id]!.missing ? "No value" : row.cells[e.id]!.currentValue === undefined ? "Default" : "Current value"}
+          <div className="mono">{row.cells[e.id]!.effective}</div></div>)}
+        {!!chosen.length && <>
+          <Field label={chosen.length > 1 ? "New value for all selected environments" : "New value"}>
+            <Textarea rows={4} disabled={change.busy} maxLength={100000} value={value} onChange={(_, x) => setValue(x.value)} resize="vertical" />
+          </Field>
+          {value === "" && <strong>This sets an empty value.</strong>}
+          <Reason value={reason} onChange={setReason} production={required} />
+          {approval && <p>Nothing changes until someone else approves this request.</p>}
+        </>}
+      </>}
+      {change.outcome}
+    </ActionDialog>
+  );
+}
+
 /** Connections & variables: values and connections in every environment, side by side. */
 export function Variables({ me, client }: PageProps) {
   const data = useData<AllVariables>(client ? "/api/variables/all" : null);
   const [onlyProblems, setOnlyProblems] = useState(false);
-  const [editing, setEditing] = useState<{ schemaName: string; value: string; envs: Set<string> } | null>(null);
-  const [reason, setReason] = useState("");
-  const change = useChange("/api/variables/set", data.again);
+  const [editing, setEditing] = useState<VariableRow | null>(null);
   const d = data.data;
   const envs = d?.environments ?? [];
   const readable = envs.filter((e) => !d?.errors[e.id]);
   const varRows = useMemo(() => {
-    const m = new Map<string, { key: string; name: string; schema: string; type: string; secret: boolean; cells: Record<string, Var> }>();
+    const m = new Map<string, VariableRow>();
     for (const e of readable) for (const v of d?.variables[e.id] ?? []) {
       const r = m.get(v.schemaName) ?? { key: v.schemaName, name: v.displayName, schema: v.schemaName, type: v.type, secret: v.secret, cells: {} };
       r.cells[e.id] = v;
@@ -348,7 +412,7 @@ export function Variables({ me, client }: PageProps) {
   return (
     <section>
       <Head crumb="Dataverse & Power Platform" title="Connections & variables" lede="Every environment side by side: each environment variable's value, which connection references have a connection, who owns them, and which flows use each. Secrets show by name only: their values stay in Azure Key Vault. Setting a value in two or more environments waits for someone else's approval." />
-      <State loading={data.loading} error={data.error} empty={d && !envs.length && "This client has no Dataverse environments yet."}>
+      <State loading={data.loading && !d} error={data.error} empty={d && !envs.length && "This client has no Dataverse environments yet."}>
         <EnvNotices envs={envs} errors={d?.errors} notes={d?.notes} />
         <Section title="Environment variables" sub="Cells that differ between environments are marked. “default” means no value is set here, so the default is used." flush>
           <EnvMatrix
@@ -364,7 +428,11 @@ export function Variables({ me, client }: PageProps) {
               return n ? `${n} without a value` : "All have a value";
             }}
             columns={[
-              { key: "name", label: "Variable", value: (r) => `${r.name} ${r.schema}`, render: (r) => (<>{r.name}<div className="tile-sub mono">{r.schema} · {r.type}</div><UsedBy flows={d ? flowsUsing(d, (u) => u.vars[r.schema]) : []} /></>) }
+              { key: "name", label: "Variable", value: (r) => `${r.name} ${r.schema}`, render: (r) => (<>{r.name}<div className="tile-sub mono">{r.schema} · {r.type}</div><UsedBy flows={d ? flowsUsing(d, (u) => u.vars[r.schema]) : []} /></>) },
+              ...(d?.canEdit ? [{ key: "actions", label: "Actions", width: "96px", value: () => "",
+                render: (r: VariableRow) => Object.values(r.cells).some((v) => !v.secret)
+                  ? <Button size="small" aria-label={`Edit ${r.name}`} onClick={() => setEditing(r)}>Edit</Button>
+                  : <span className="tile-sub">Read only</span> }] : [])
             ]}
             cell={(r, e) => {
               const v = r.cells[e.id];
@@ -374,32 +442,12 @@ export function Variables({ me, client }: PageProps) {
                 <div className="cell-value">
                   {v.missing ? <span className="chip warn">No value</span> : <span className="mono clip" title={v.effective}>{v.effective}</span>}
                   {!v.missing && v.currentValue === undefined && <span className="chip">default</span>}
-                  <Button size="small" appearance="subtle" aria-label={`Set ${r.schema} in ${e.name}`} onClick={() => setEditing({ schemaName: r.schema, value: v.currentValue ?? v.defaultValue ?? "", envs: new Set([e.id]) })}>
-                    Edit
-                  </Button>
                 </div>
               );
             }}
           />
         </Section>
-        {editing && (
-          <Section title={`Set ${editing.schemaName}`} sub="Choose the environments. Two or more wait for someone else's approval.">
-            <div className="stack-form">
-              <EnvPills envs={readable.filter((e) => varRows.find((r) => r.schema === editing.schemaName)?.cells[e.id])} chosen={editing.envs} onChange={(n) => setEditing({ ...editing, envs: n })} />
-              <Field label="Value">
-                <Textarea value={editing.value} onChange={(_, x) => setEditing({ ...editing, value: x.value })} resize="vertical" />
-              </Field>
-              <Reason value={reason} onChange={setReason} production={readable.some((e) => editing.envs.has(e.id) && (e.production || e.reasonRequired))} />
-              <div className="row-form">
-                <Button appearance="primary" disabled={change.busy || !editing.envs.size} onClick={() => change.send({ changes: [...editing.envs].map((id) => ({ environment: id, items: [{ schemaName: editing.schemaName, value: editing.value }] })), ...(reason ? { reason } : {}) })}>
-                  {editing.envs.size > 1 ? "Ask for approval" : "Set the value"}
-                </Button>
-                <Button onClick={() => setEditing(null)}>Cancel</Button>
-              </div>
-            </div>
-          </Section>
-        )}
-        {change.outcome}
+        {editing && <VariableEditor row={editing} envs={readable} close={() => setEditing(null)} refresh={data.again} />}
         <Section title="Connection references" sub="Which connections flows use. One with no connection stops its flows running." flush>
           <EnvMatrix
             rows={shownRefs}

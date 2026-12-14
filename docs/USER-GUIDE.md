@@ -2,6 +2,9 @@
 
 Written page by page as each page is built. Examples use made-up names (Example Manufacturing Ltd, Sam Example).
 
+## Action dialogs
+Review the target and details before submitting a change. Approvals, role changes, flow switches, environment edits and administration use dialogs. Search, navigation and personal display choices take effect directly.
+
 ## Flows & plug-ins
 Menu: Dataverse & Power Platform › Flows & plug-ins.
 
@@ -16,7 +19,7 @@ Each row is one item, and each environment has a column with a switch showing wh
 - The column head says how many are on.
 - If an environment can't be read, its error shows at the top and the other environments still show.
 
-**Changing one environment.** Click a switch. In production, or for a riskier change, you need a reason and someone else's approval. Otherwise the change is made straight away.
+**Changing one environment.** Click a switch and review the item and environment in the dialog. In production, or for a riskier change, you need a reason and someone else's approval. Otherwise the change is made straight away.
 
 **Changing several.** Tick rows (or **Select all shown**), then choose the environments with the pills and click **Turn on** or **Turn off**. Only the items that aren't already in that state are sent. A change in two or more environments always waits for someone else's approval, even when none of them is production.
 
@@ -36,7 +39,7 @@ Menu: Dataverse & Power Platform › Connections & variables.
 - A secret shows as **Secret (Key Vault)**: its value stays in Azure Key Vault and isn't read or set here.
 - **Used by N flows** lists the cloud flows that name the variable. Up to 500 flows are checked per environment; a note says when there are more.
 
-To set a value, click **Edit** in a cell, choose the environments, enter the value and a reason, and click **Set the value**. Setting a value in production needs approval. Setting it in two or more environments always waits for approval, and the button says **Ask for approval**.
+To set a value, click **Edit** in the **Actions** column. Choose the target environments in the dialog. The first selection fills the editor with its effective value. Check the full existing values, enter the new value and give a reason where required. Choose **Set the value** or **Ask for approval**. The new value applies to every selected environment. Cancel closes the dialog without sending the change. Setting a value in production needs approval. Setting it in two or more environments always waits for approval, and the button says **Ask for approval**.
 
 **Connection references.** Whether each one has a connection in each environment, who owns it (and whether their account is off), and which flows use it. A reference with no connection stops its flows running. The column head says how many aren't connected.
 
