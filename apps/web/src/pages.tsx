@@ -12,7 +12,7 @@ export interface PageProps {
 }
 
 /** Loads data for a page, with loading and error states and a way to load again. */
-function useData<T>(path: string | null): { data: T | undefined; error: string; loading: boolean; again: () => void } {
+export function useData<T>(path: string | null): { data: T | undefined; error: string; loading: boolean; again: () => void } {
   const [data, setData] = useState<T>();
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(true);
@@ -36,7 +36,7 @@ function useData<T>(path: string | null): { data: T | undefined; error: string; 
 }
 
 /** Runs a change and shows how it went. */
-function useAction(): { run: (f: () => Promise<unknown>, done?: string) => Promise<boolean>; note: ReactNode; busy: boolean } {
+export function useAction(): { run: (f: () => Promise<unknown>, done?: string) => Promise<boolean>; note: ReactNode; busy: boolean } {
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
   const [busy, setBusy] = useState(false);
   const run = async (f: () => Promise<unknown>, done = "Saved.") => {
@@ -60,7 +60,7 @@ function useAction(): { run: (f: () => Promise<unknown>, done?: string) => Promi
   return { run, note, busy };
 }
 
-function Head({ title, lede, crumb = "Admin" }: { title: string; lede: string; crumb?: string }) {
+export function Head({ title, lede, crumb = "Admin" }: { title: string; lede: string; crumb?: string }) {
   return (
     <>
       <div className="crumb">{crumb}</div>
@@ -70,7 +70,7 @@ function Head({ title, lede, crumb = "Admin" }: { title: string; lede: string; c
   );
 }
 
-function State({ loading, error, empty, children }: { loading: boolean; error: string; empty?: string | false; children: ReactNode }) {
+export function State({ loading, error, empty, children }: { loading: boolean; error: string; empty?: string | false; children: ReactNode }) {
   if (loading) return <Spinner size="small" label="Loading…" labelPosition="after" />;
   if (error)
     return (
@@ -82,7 +82,7 @@ function State({ loading, error, empty, children }: { loading: boolean; error: s
   return <>{children}</>;
 }
 
-function NeedClient({ me }: { me: Me }) {
+export function NeedClient({ me }: { me: Me }) {
   return <p className="empty">{me.clients.length ? "Choose a client in the switcher at the top first." : "Add a client in Admin › Clients first."}</p>;
 }
 

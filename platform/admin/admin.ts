@@ -60,6 +60,7 @@ export const ADMIN_MANIFEST: ModuleManifest = {
     { route: "#/admin/people", title: "Users & groups", group: "Admin", permission: "org.users.manage", feature: F },
     { route: "#/admin/modules", title: "Modules", group: "Admin", permission: "modules.manage", feature: F },
     { route: "#/admin/branding", title: "Branding", group: "Admin", permission: "org.branding.manage", feature: F },
+    { route: "#/admin/approvals", title: "Approvals", group: "Admin", permission: "changes.approve", feature: F },
     { route: "#/admin/audit", title: "Audit log", group: "Admin", permission: "org.audit.read", feature: F },
     { route: "#/admin/billing", title: "Licences & billing", group: "Admin", permission: "org.billing.read", feature: F }
   ],

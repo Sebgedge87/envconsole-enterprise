@@ -27,7 +27,7 @@ Rules carried over from the current console:
 |---|---|---|
 | `platform/` | Kernel (manifests, registry, events), tenancy, storage, identity, entitlements, audit, changes and approvals, jobs, directory, web server, admin APIs | `platform/` only |
 | `connectors/` | One folder per client system: Dataverse, Graph, Power Automate and Power Platform admin, Azure, Application Insights, Business Central, SharePoint. Each is GET only, to its own hosts | `platform/` and its own folder |
-| `modules/` | One folder per module | `platform/`, `connectors/` and its own folder |
+| `modules/` | One folder per module. So far: capacity (read only, one reading a day), licences (Graph), components (flows and plug-ins on or off), variables (environment variables; secrets by name only) and roles (the role builder: plan, apply, undo). Every change goes through the change route: a reason, the item limit for its risk, approval in production for medium risk and always for high, and an audit entry per item | `platform/`, `connectors/` and its own folder |
 | `apps/` | API, worker, CLI, web shell (`apps/web`, React and Fluent UI v9, bundled with esbuild into `dist/web`), local mode | anything |
 
 `test/boundaries.test.ts` enforces the "may import" column. See [ADR 0001](docs/adr/0001-one-build-with-folder-boundaries.md).

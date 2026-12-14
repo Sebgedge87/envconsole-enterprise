@@ -84,3 +84,6 @@ body { font: 14px/1.45 "Segoe UI Variable", "Segoe UI", Inter, system-ui, sans-s
   .row-form > * { flex: 1 1 100%; }
   .grid { display: block; overflow-x: auto; }
 }
+
+/* Wide tables scroll on their own, never the page. */
+.scroll { overflow-x: auto; max-width: 100%; }

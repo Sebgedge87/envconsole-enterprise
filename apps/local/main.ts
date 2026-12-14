@@ -6,11 +6,12 @@
 import type { AddressInfo } from "node:net";
 import type { Server } from "node:http";
 import { ADMIN_HANDLERS, ADMIN_MANIFEST } from "../../platform/admin/admin.js";
+import { CORE_MODULES } from "../modules.js";
 import { Directory } from "../../platform/directory/directory.js";
 import { EventBus } from "../../platform/kernel/events.js";
 import type { ModuleManifest } from "../../platform/kernel/manifest.js";
 import { ModuleRegistry } from "../../platform/kernel/registry.js";
-import { createApiServer, type RouteHandler } from "../../platform/http/server.js";
+import { createApiServer, type ServerOptions, type RouteHandler } from "../../platform/http/server.js";
 import { FileBackend } from "../../platform/storage/filebackend.js";
 import { OrgStore, type Backend } from "../../platform/storage/store.js";
 import { systemContext, type Principal } from "../../platform/tenancy/context.js";
@@ -29,7 +30,10 @@ export interface LocalOptions {
   backend?: Backend;
   port?: number;
   staticDir?: string;
+  /** The modules to load besides admin (default: the core functions). */
   modules?: { manifest: ModuleManifest; handlers: Record<string, RouteHandler> }[];
+  /** How client systems are reached (sign-in); without it the module pages say sign-in isn't set up. */
+  connect?: ServerOptions["connect"];
   log?: (ref: string, error: unknown) => void;
 }
 
@@ -47,7 +51,7 @@ export async function startLocal(o: LocalOptions): Promise<{ server: Server; url
   // The built web shell is in dist/web (from dist/apps/local/main.js: up to dist, then web).
   const staticDir = o.staticDir ?? resolve(fileURLToPath(import.meta.url), "../../../web");
   await ensureLocalAdmin(backend);
-  const modules = [{ manifest: ADMIN_MANIFEST, handlers: ADMIN_HANDLERS }, ...(o.modules ?? [])];
+  const modules = [{ manifest: ADMIN_MANIFEST, handlers: ADMIN_HANDLERS }, ...(o.modules ?? CORE_MODULES)];
   const registry = new ModuleRegistry(modules.map((m) => m.manifest));
   const events = new EventBus((e) => console.error("Event handler failed:", e));
   let port = o.port ?? 4850;
@@ -58,6 +62,7 @@ export async function startLocal(o: LocalOptions): Promise<{ server: Server; url
     events,
     staticDir,
     ...(o.log ? { log: o.log } : {}),
+    ...(o.connect ? { connect: o.connect } : {}),
     authenticate: async (req) => {
       const host = req.headers.host ?? "";
       if (host !== `127.0.0.1:${port}` && host !== `localhost:${port}`) return undefined;

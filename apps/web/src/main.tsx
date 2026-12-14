@@ -4,11 +4,12 @@
  * Fluent UI React v9 for controls; the soft shell look from design direction 01.
  */
 import { Button, FluentProvider, MessageBar, MessageBarBody, OverlayDrawer, DrawerBody, DrawerHeader, DrawerHeaderTitle, Select, Spinner, webDarkTheme, webLightTheme, Tooltip } from "@fluentui/react-components";
-import { Apps20Regular, Building20Regular, Dismiss20Regular, History20Regular, Home20Regular, Navigation20Regular, PaintBrush20Regular, People20Regular, Receipt20Regular, ShieldPerson20Regular, Document20Regular } from "@fluentui/react-icons";
+import { Apps20Regular, Checkmark20Regular, DataUsage20Regular, Key20Regular, Flow20Regular, Braces20Regular, PersonLock20Regular, Building20Regular, Dismiss20Regular, History20Regular, Home20Regular, Navigation20Regular, PaintBrush20Regular, People20Regular, Receipt20Regular, ShieldPerson20Regular, Document20Regular } from "@fluentui/react-icons";
 import { StrictMode, useCallback, useEffect, useMemo, useState, type ReactElement } from "react";
 import { createRoot } from "react-dom/client";
 import { api, remember, remembered, setClient, type Me, type MenuPage } from "./api.js";
 import { PAGES, Home } from "./pages.js";
+import { MODULE_PAGES } from "./modules.js";
 
 const ICONS: Record<string, ReactElement> = {
   "#/admin/clients": <Building20Regular />,
@@ -17,7 +18,13 @@ const ICONS: Record<string, ReactElement> = {
   "#/admin/modules": <Apps20Regular />,
   "#/admin/branding": <PaintBrush20Regular />,
   "#/admin/audit": <History20Regular />,
-  "#/admin/billing": <Receipt20Regular />
+  "#/admin/billing": <Receipt20Regular />,
+  "#/admin/approvals": <Checkmark20Regular />,
+  "#/capacity": <DataUsage20Regular />,
+  "#/licences": <Key20Regular />,
+  "#/components": <Flow20Regular />,
+  "#/variables": <Braces20Regular />,
+  "#/roles": <PersonLock20Regular />
 };
 
 function useHash(): string {
@@ -166,7 +173,7 @@ function App() {
     );
 
   const b = me.branding;
-  const page = PAGES[hash.split("?")[0] as string];
+  const page = PAGES[hash.split("?")[0] as string] ?? MODULE_PAGES[hash.split("?")[0] as string];
   const allowed = hash === "#/" || me.menu.some((p) => p.route === hash.split("?")[0]);
   const Page = page && allowed ? page.component : null;
   const initials = b.productName.split(/\s+/).map((w) => w[0]).join("").slice(0, 2).toUpperCase();
