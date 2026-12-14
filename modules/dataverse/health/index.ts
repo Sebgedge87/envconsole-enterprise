@@ -1,3 +1,4 @@
+import { inventorySources } from "./inventory.js";
 import { findingsWorkbook, healthDocument } from "./report.js";
 import { schemaSources } from "./schema.js";
 import { healthTrend } from "./trend.js";
@@ -21,7 +22,7 @@ import { storageSources } from "./storage.js";
 import { operationSources } from "./operations.js";
 import { flowSources } from "./flows.js";
 
-const sources = [...accessSources, ...operationSources, ...flowSources, ...configurationSources, ...storageSources, ...performanceSources, ...schemaSources];
+const sources = [...accessSources, ...operationSources, ...flowSources, ...configurationSources, ...storageSources, ...performanceSources, ...schemaSources, ...inventorySources];
 const feature = "health-check";
 /** Dataverse health is available on both plans. Run and Stop only affect console jobs. */
 export const HEALTH_MANIFEST: ModuleManifest = {
@@ -164,7 +165,7 @@ export const HEALTH_HANDLERS: Record<string, RouteHandler> = {
       const previous = (await history()).filter((r) => !r.incomplete);
       const reader = dataverseReader(env.address, (await c.systems()).use(DATAVERSE));
       const findings: Finding[] = [];
-      const context = { stopped: () => job.stop };
+      const context = { production: env.production, stopped: () => job.stop };
       const steps = [
         ...retired.map((probe) => async () => [await inspect(reader, probe)]),
         ...(workflows ? [() => workflowFindings(reader)] : []),
@@ -180,18 +181,18 @@ export const HEALTH_HANDLERS: Record<string, RouteHandler> = {
         const old = historyRows.find((x) => x.id === f.id && x.rating !== "not-run");
         const open = old?.rating === "amber" || old?.rating === "red";
         if (f.rating === "amber" || f.rating === "red") f.change = open ? "Still open" : "New";
-        if (f.rating === "green" && open) f.change = "Fixed";
+        if ((f.rating === "green" || f.rating === "info") && open) f.change = "Fixed";
       }
       const results = groups.filter((g) => selected.has(g.id)).map(({ id, sources }) => {
         const check = eligible.find((item) => item.id === id)!;
         const ratings = sources.map((key) => findings.find((f) => f.id === key)?.rating);
         const rating = job.stop || ratings.some((r) => !r || r === "not-run") ? "not-run"
-          : ratings.includes("red") ? "red" : ratings.includes("amber") ? "amber" : "green";
+          : ratings.includes("red") ? "red" : ratings.includes("amber") ? "amber" : ratings.includes("info") ? "info" : "green";
         return { id, area: check.area, version: check.version, rating } as const;
       });
       const run: Run = {
         id: job.id, at: new Date().toISOString(), product: "dataverse", checks: results,
-        version: 7, subset: selected.size < available.length, incomplete: job.stop, model, findings,
+        version: 8, subset: selected.size < available.length, incomplete: job.stop, model, findings,
         coverage: scoreChecks(results, eligible.length, model)
       };
       // Reverse time keys keep the most recent records first on every storage backend.

@@ -114,7 +114,13 @@ The retired features check covers customer dialog definitions (including inactiv
 
 The two workflow checks count active customer workflows, excluding Microsoft solutions. Background workflows turn red at 25 and real-time workflows at 10. Lower positive counts are amber. Review the migration advice before changing any workflow.
 
-The results show red findings first, then amber findings, checks that could not run and green results. The table includes these groups.
+**Information** counts towards coverage without contributing points or appearing as a pass in charts. Inventories summarise visible model-driven apps, custom root roles and non-Microsoft solutions. The review flags ten or more empty custom tables and knowledge articles with none published as amber.
+
+Auditing off is red in production and amber elsewhere. Unmanaged solutions are red in production and informational elsewhere. These rules use the Enterprise production flag. There is no separate test-environment flag.
+
+**Microsoft health rule sets** reads existing Solution Health Hub results. The latest result for each rule counts. A failure is amber, warnings alone are informational and all passes are green. Missing, unrecognised or incomplete results show as **Not run**. Run the rules in Solution Health Hub first. The review reads up to 2,000 results and saves counts without rule messages.
+
+The results show red findings first, then amber findings, checks that could not run, green results and information. The table includes these groups.
 
 | Group | What to look for |
 |---|---|
@@ -133,7 +139,7 @@ The results show red findings first, then amber findings, checks that could not 
 - **Stop** takes effect between reads. A stopped run is saved as incomplete and excluded from comparisons.
 - **Recent runs** lets you reopen the last 30 runs. A previous red or amber finding becomes **Fixed** only after a successful read finds no matches. A failed read leaves its previous state unresolved.
 
-Anyone with health read access can see history. Running and stopping require health run access. The three retired feature results count as one check. Up to 35 checks can currently run. No platform score appears until at least half the checks in the plan have run.
+Anyone with health read access can see history. Running and stopping require health run access. The three retired feature results count as one check. Up to 43 checks can currently run. No platform score appears until at least half the checks in the plan have run.
 
 ### Health trends
 Choose an environment and open **Trend** inside **Health check**. Switch between red findings, amber findings and scores. The table shows coverage and the worst measured rating in each area. A dash means no reading. Check coverage when comparing reviews, particularly after an upgrade.

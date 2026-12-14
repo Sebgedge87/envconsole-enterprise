@@ -27,7 +27,7 @@ export function healthDocument(environment: string, run: SavedReview, brand: Bra
     { kind: "p", runs: [run.at, run.subset ? " · Selected checks" : " · Full selection", run.incomplete ? " · Stopped early" : ""] },
     { kind: "p", runs: [`Checks run: ${ran} of ${total}. Saved score: ${score == null ? "unavailable" : score + "/100"}.`] }
   ];
-  if (run.findings.some(f => f.rating !== "not-run")) {
+  if (run.findings.some(f => f.rating !== "not-run" && f.rating !== "info")) {
     const chart = svgToPng(ragDonutSvg(run.findings));
     if (chart) blocks.push({ kind: "image", name: "ratings.png", ...chart, displayWidthCm: 12 });
   }
@@ -37,7 +37,7 @@ export function healthDocument(environment: string, run: SavedReview, brand: Bra
     if (!groups.has(area)) groups.set(area, []);
     groups.get(area)!.push(f);
   }
-  const rank = { red: 0, amber: 1, "not-run": 2, green: 3 };
+  const rank = { red: 0, amber: 1, "not-run": 2, green: 3, info: 4 };
   for (const [area, findings] of groups) {
     blocks.push({ kind: "h", level: 2, text: area });
     for (const f of findings.sort((a,b) => rank[a.rating] - rank[b.rating])) blocks.push(

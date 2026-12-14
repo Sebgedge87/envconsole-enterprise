@@ -62,7 +62,7 @@ function svg(option: object, width: number, height: number, label: string): stri
 
 /** Red, amber and passed findings across the environments, as a donut with the total in the middle. */
 export function ragDonutSvg(findings: { rating: string }[]): string {
-  const counted = findings.filter(f => f.rating !== "not-run");
+  const counted = findings.filter(f => f.rating !== "not-run" && f.rating !== "info");
   const n = (r: string) => counted.filter((f) => f.rating === r).length;
   const data = [{ name: "Red", value: n("red"), itemStyle: { color: RAG.red } }, { name: "Amber", value: n("amber"), itemStyle: { color: RAG.amber } }, { name: "Passed", value: n("green"), itemStyle: { color: RAG.green } }];
   return svg({

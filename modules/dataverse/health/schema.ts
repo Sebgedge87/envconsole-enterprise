@@ -21,20 +21,39 @@ async function batches<T>(items: T[], size: number, context: RunContext, read: (
   }
 }
 
-const names = source(["storage.records-with-no-name"], "custom table counts, metadata and primary names", async (reader, _, context) => {
+async function recordCounts(reader: Reader, context: RunContext, stopAfter = Infinity) {
   const custom = await tables(reader, context);
-  const used: string[] = [];
-  for (let i = 0; i < custom.length && used.length < 40; i += 50) {
+  const counts = context.counts ??= new Map<string, number>();
+  const remaining = custom.filter(name => !counts.has(name));
+  let used = [...counts.values()].filter(Boolean).length;
+  for (let i = 0; i < remaining.length && used < stopAfter; i += 50) {
     if (context.stopped()) throw new Error("Stopped");
-    const group = custom.slice(i, i + 50);
-    const { EntityRecordCountCollection: counts } = await reader.get<{ EntityRecordCountCollection: { Keys: string[]; Values: number[] } }>(
+    const group = remaining.slice(i, i + 50);
+    const { EntityRecordCountCollection: data } = await reader.get<{ EntityRecordCountCollection: { Keys: string[]; Values: number[] } }>(
       "RetrieveTotalRecordCount(EntityNames=@p)?@p=['" + group.join("','") + "']");
     for (const name of group) {
-      const count = counts.Values[counts.Keys.indexOf(name)];
+      const count = data.Values[data.Keys.indexOf(name)];
       if (count == null || !Number.isSafeInteger(count) || count < 0) throw new Error("Missing count");
-      if (count) used.push(name);
+      counts.set(name, count);
+      if (count) used++;
     }
   }
+  return counts;
+}
+
+const inventory = source(["storage.custom-tables"], "custom table metadata and counts", async (reader, _, context) => {
+  const counts = await recordCounts(reader, context);
+  const empty = [...counts.values()].filter(n => n === 0).length;
+  const largest = [...counts.values()].sort((a,b) => b - a).slice(0, 10);
+  const detail = `${empty} of ${counts.size} custom tables are empty.` +
+    (largest.length ? " Largest record counts: " + largest.join(", ") + "." : "");
+  return [empty >= 10 ? result(detail, "Review unused tables with their owners before removing them through the owning solution.", true)
+    : { rating: "info", detail }];
+});
+
+const names = source(["storage.records-with-no-name"], "custom table counts, metadata and primary names", async (reader, _, context) => {
+  const counts = await recordCounts(reader, context, 40);
+  const used = [...counts].filter(([, count]) => count > 0).map(([name]) => name);
   let hits = 0, checked = 0;
   await batches(used.slice(0, 40), 4, context, async (name) => {
     const { PrimaryNameAttribute: field, EntitySetName: set } = await reader.get<{ PrimaryNameAttribute: string | null; EntitySetName: string }>(
@@ -91,4 +110,4 @@ const forms = source(["design.heavy-forms"], "active main forms, table metadata 
     "Collapse rarely used grids, split large forms by role and combine on-load handlers.", heavy > 0, red > 0)];
 });
 
-export const schemaSources = [names, forms, wide];
+export const schemaSources = [names, forms, wide, inventory];

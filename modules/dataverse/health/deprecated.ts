@@ -29,7 +29,7 @@ export const deprecated = {
 export interface Finding {
   id: string;
   title: string;
-  rating: "red" | "amber" | "green" | "not-run";
+  rating: "red" | "amber" | "green" | "info" | "not-run";
   detail: string;
   change?: "New" | "Still open" | "Fixed";
 }

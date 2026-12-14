@@ -5,7 +5,7 @@ import type { Finding } from "./deprecated.js";
 class IncompleteList extends Error {}
 
 type Outcome = Pick<Finding, "rating" | "detail">;
-export interface RunContext { stopped(): boolean; tables?: string[] }
+export interface RunContext { production?: boolean; counts?: Map<string, number>; stopped(): boolean; tables?: string[] }
 export interface Source {
   ids: string[];
   read(reader: Reader, selected: Set<string>, context: RunContext): Promise<Finding[]>;

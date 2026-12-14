@@ -222,7 +222,7 @@ it("rates customer workflows at both thresholds and preserves open findings acro
   assert.ok(ms.sent.every((r) => r.method === "GET"));
 });
 
-it("rates all 35 implemented checks, excluding platform activity and retaining only summaries", async (t) => {
+it("rates all 43 implemented checks, excluding platform activity and retaining only summaries", async (t) => {
   const admin = { _roletemplateid_value: "627090FF-40A3-4053-8790-584EDC5BE201" };
   const roles = { systemuserroles_association: [admin, {}, {}, {}, {}] };
   const privateId = "private-sample";
@@ -241,7 +241,7 @@ it("rates all 35 implemented checks, excluding platform activity and retaining o
       { sdkmessageid: { name: "RetrieveMultiple" }, mode: 0 }
     ] }],
     ["GET", /organizations.*quickfind/, 200, { value: [{ quickfindrecordlimitenabled: false }] }],
-    ["GET", /solutions.*uniquename.*publisherid/, 200, { value: [{ uniquename: "private-sample", publisherid: { customizationprefix: "new" } }] }],
+    ["GET", /solutions.*uniquename.*publisherid/, 200, { value: [{ uniquename: "private-sample", ismanaged: true, publisherid: { uniquename: "example", customizationprefix: "new" } }] }],
     ["GET", /environmentvariabledefinitions/, 200, { value: [
       { schemaname: "msdyn_example", type: 1 }, { schemaname: "private-sample", type: 100000005 },
       { schemaname: "ex_a", defaultvalue: "private-sample", type: 1 }
@@ -258,6 +258,8 @@ it("rates all 35 implemented checks, excluding platform activity and retaining o
     ["GET", /systemforms/, 200, { formxml: '<event name="onload">' + '<Handler name="private-sample" />'.repeat(21) + '</event>' }],
     ["GET", /EntityDefinitions/, 200, { value: [{ Keys: [{ EntityKeyIndexStatus: "Failed" }] }] }],
     ["GET", /userqueries/, 200, { value: [{ fetchxml: '<condition operator="like" value="%private-sample"/>' }] }],
+    ["GET", /msdyn_analysisresults/, 200, { value: [{ msdyn_name:"r1", msdyn_resulttype:"Failed" }] }],
+    ["GET", /organizations.*isauditenabled/, 200, { value: [{ isauditenabled:true }] }],
     ["GET", /organizations/, 200, { value: [{ plugintracelogsetting: 2 }] }],
     ["GET", /plugintracelogs/, 200, { value: [
       ...Array(49).fill({ exceptiondetails: privateId, mode: 0, performanceexecutionduration: 60000 }),
@@ -282,7 +284,7 @@ it("rates all 35 implemented checks, excluding platform activity and retaining o
   const s = await moduleServer([health], ms);
   t.after(s.close);
   const run = (await s.call(path, "con", post)).json;
-  assert.equal(run.coverage.ran, 35);
+  assert.equal(run.coverage.ran, 43);
   assert.equal(run.coverage.total, 67);
   assert.equal(typeof run.coverage.score, "number");
   const proposed = { ...defaultModel, securityCap: null, red: 0, amber: 0 };
@@ -338,7 +340,7 @@ it("runs only selected sources and prevents partial reviews from replacing overv
   const s = await moduleServer([health], ms);
   t.after(s.close);
   const choose = (checks: string[]) => s.call(path, "con", { method: "POST", body: { checks } });
-  assert.equal((await s.call(history, "con")).json.available.length, 35);
+  assert.equal((await s.call(history, "con")).json.available.length, 43);
   assert.equal((await choose([])).status, 400);
   assert.equal((await choose(["unknown"])).status, 400);
   assert.equal(ms.sent.length, 0);
@@ -433,4 +435,65 @@ it("restricts model changes to organisation managers and preserves previous sett
   assert.equal((await save(edited)).status, 200);
   assert.deepEqual((await run()).json.model, edited);
   assert.deepEqual((await s.call(history, "vic")).json.runs[1].model, defaultModel);
+});
+
+it("uses the latest Solution Health Hub result per rule and never treats missing results as passed", async t => {
+  const label = "msdyn_resulttype@OData.Community.Display.V1.FormattedValue";
+  const rows = [
+    { msdyn_name:"r1", [label]:"Passed", msdyn_message:"private-sample" },
+    { msdyn_name:"r2", [label]:"Warning" },
+    { msdyn_name:"r1", [label]:"Failed" }
+  ];
+  const ms = fakeMicrosoft([["GET", /msdyn_analysisresults/, 200, {value:rows}]]);
+  const s = await moduleServer([health], ms);
+  t.after(s.close);
+  const run = async () => (await s.call(path, "con", { method:"POST", body:{checks:[legacyIds.get("c34")]} })).json;
+  const first = await run();
+  assert.equal(first.findings[0].rating, "info");
+  assert.match(first.findings[0].detail, /0 failed and 1/);
+  assert.doesNotMatch(JSON.stringify(first), /private-sample/);
+  rows[0]![label] = "Failed";
+  assert.equal((await run()).findings[0].rating, "amber");
+  rows.length = 1;
+  rows[0]![label] = "Passed";
+  assert.equal((await run()).findings[0].rating, "green");
+  rows[0]![label] = "Unknown";
+  assert.equal((await run()).coverage.ran, 0);
+  rows.length = 0;
+  assert.equal((await run()).findings[0].rating, "not-run");
+  assert.ok(ms.sent.every(r => r.method === "GET" && r.url.includes("msdyn_analysisresults")));
+});
+
+it("counts inventories without awarding points and applies production audit and solution rules", async t => {
+  const tables = Array.from({length:10}, (_,i) => "ex_item" + i);
+  const ms = fakeMicrosoft([
+    ["GET", /IsCustomEntity/, 200, {value:tables.map(LogicalName => ({LogicalName}))}],
+    ["GET", /RetrieveTotalRecordCount/, 200, {EntityRecordCountCollection:{Keys:tables,Values:tables.map(() => 0)}}],
+    ["GET", /organizations/, 200, {value:[{isauditenabled:false}]}],
+    ["GET", /solutions/, 200, {value:[
+      {uniquename:"Default"}, {uniquename:"ms",publisherid:{customizationprefix:"msdyn"}},
+      {uniquename:"private-sample", publisherid:{uniquename:"private-sample"},ismanaged:false}
+    ]}],
+    ["GET", /knowledgearticles/, 200, {value:[{statecode:0}]}],
+    ["GET", /appmodules/, 200, {value:[{uniquename:"SalesHub"},{uniquename:"private-sample"}]}],
+    ["GET", /roles/, 200, {value:[{}, {_roletemplateid_value:"private-sample"}]}]
+  ]);
+  const s = await moduleServer([health], ms);
+  t.after(s.close);
+  for (const env of ["prod","dev"]) {
+    const checks = [19,22,27,29,30,32,33].map(i => legacyIds.get("c" + i));
+    const run = (await s.call("/api/health/run?environment=" + env, "alex", {method:"POST",body:{checks}})).json;
+    assert.equal(run.coverage.ran, 7);
+    const byId = (n:number) => run.findings.find((f:CheckResult) => f.id === legacyIds.get("c" + n));
+    assert.equal(byId(19).rating, env === "prod" ? "red" : "amber");
+    assert.equal(byId(22).rating, env === "prod" ? "red" : "info");
+    assert.equal(byId(27).rating, "amber");
+    assert.equal(byId(32).rating, "amber");
+    assert.match(byId(29).detail, /1 non-Microsoft/);
+    assert.match(byId(30).detail, /1 custom/);
+    assert.match(byId(33).detail, /1 of 2/);
+    assert.doesNotMatch(JSON.stringify(run), /private-sample/);
+  }
+  assert.equal(ms.sent.filter(r => r.url.includes("solutions?")).length, 2);
+  assert.deepEqual(scoreChecks([{id:"a",area:"security",rating:"info"}],1), {ran:1,total:1,score:null});
 });

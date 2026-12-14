@@ -8,7 +8,7 @@ export const defaultModel = {
 export interface CheckResult {
   id: string;
   area: keyof typeof defaultModel.weights;
-  rating: "red" | "amber" | "green" | "not-run";
+  rating: "red" | "amber" | "green" | "info" | "not-run";
 }
 
 /** Score one platform. A skipped check has no weight and never improves coverage. */
@@ -21,6 +21,7 @@ export function scoreChecks(results: CheckResult[], total: number, model: ScoreM
   for (const { id, area, rating } of results) {
     if (rating === "not-run") continue;
     ran++;
+    if (rating === "info") continue;
     const override = model.checks?.[id];
     if (override?.off || !model.weights[area]) continue;
     if (rating === "red" && area === "security") cap = model.securityCap ?? 100;

@@ -95,6 +95,7 @@ Carry-over step 2 is every environment side by side:
 - **Version 6** adds c23, c24, c36, c37, c39, c42 and c57. Up to 31 checks can run. Essentials requires 29 readings to score and Professional requires 34. This is partial coverage pending the other 36 checks and real-tenant validation.
 
 - **Version 7** adds c31, c52, c55 and c56 from the original health and healthmore sources. 35 of 67 checks are available. Professional can now score with 34 successful checks. The form and table samples share custom table metadata within one run. Verify request volumes and visibility on a test tenant.
+- **Version 8** adds c19, c22, c27, c29, c30, c32, c33 and c34. 43 of 67 checks are available. Information contributes to coverage only. Enterprise has a production flag but no managed-test classification, so c19 and c22 apply stricter ratings only in production. Verify Solution Health Hub labels on localised tenants.
 
 - **Multi-environment health reviews** use the original sequential selection flow with per-environment progress, Stop, saved runs and a comparison matrix. The browser coordinates the requests. Closing the page abandons pending environments. This is still awaiting the shared job queue.
 

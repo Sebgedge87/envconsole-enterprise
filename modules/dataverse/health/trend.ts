@@ -10,7 +10,7 @@ interface Review {
   findings: Pick<Finding, "id" | "title" | "rating">[];
   checks?: { id: string; version: number }[];
 }
-const rank = { green: 0, amber: 1, red: 2 };
+const rank = { info: 0, green: 0, amber: 1, red: 2 };
 const areas = new Map(catalogue.map((c) => [c.id, c.area]));
 
 /** Compare saved full reviews newest first. Keep the original scores and omit unreadable results from changes. */
@@ -20,7 +20,7 @@ export function healthTrend(runs: Review[]) {
     const byArea = new Map<string, number>();
     let red = 0, amber = 0;
     for (const f of r.findings) {
-      if (f.rating === "not-run") continue;
+      if (f.rating === "not-run" || f.rating === "info") continue;
       const area = areas.get(f.id) ?? "configuration";
       if (f.rating === "red") red++;
       if (f.rating === "amber") amber++;
@@ -36,7 +36,7 @@ export function healthTrend(runs: Review[]) {
       if (f.rating === "not-run") continue;
       const was = before.get(f.id);
       const from = was === "not-run" ? undefined : was;
-      if (from === f.rating || (!from && f.rating === "green")) continue;
+      if (from === f.rating || (rank[f.rating] === 0 && (!from || rank[from] === 0))) continue;
       const change = !from ? "Not checked before" : rank[f.rating] > rank[from] ? "Worse" : "Better";
       changes.push({ id: f.id, title: f.title, from, to: f.rating, change });
     }

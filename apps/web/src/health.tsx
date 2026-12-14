@@ -12,7 +12,7 @@ interface Result {
   checks?: { id: string }[];
   subset?: boolean;
   coverage: { ran: number; total: number; score: number | null };
-  findings: { id: string; title: string; rating: "red" | "amber" | "green" | "not-run"; change?: string; detail: string }[];
+  findings: { id: string; title: string; rating: "red" | "amber" | "green" | "info" | "not-run"; change?: string; detail: string }[];
 }
 interface History {
   runs: Result[];
@@ -24,12 +24,12 @@ interface History {
 }
 
 const date = (iso: string) => new Date(iso).toLocaleString("en-GB");
-const ratings = { red: "Red", amber: "Amber", green: "Green", "not-run": "Not run" };
-const rank = { red: 0, amber: 1, "not-run": 2, green: 3 };
+const ratings = { red: "Red", amber: "Amber", green: "Green", info: "Information", "not-run": "Not run" };
+const rank = { red: 0, amber: 1, "not-run": 2, green: 3, info: 4 };
 
 interface Check { id: string; area: string; name: string }
 const labels: Record<string, string> = {
-  storage: "Data and storage", processes: "Processes", security: "Security and access", design: "Process design", configuration: "ALM and configuration"
+  microsoft: "Microsoft health rule sets", storage: "Data and storage", processes: "Processes", security: "Security and access", design: "Process design", configuration: "ALM and configuration"
 };
 function CheckPicker({ available, envs, current, close, run }: {
   available: Check[]; envs: Env[]; current: string; close: () => void; run: (ids: string[], targets: Env[]) => void;
@@ -100,7 +100,7 @@ function Findings({ result, available }: { result: Result; available: Check[] })
     <DataTable label="Findings" rows={rows.filter((f) => !area || group(f.id) === area)} rowKey={(f) => f.id} columns={[
       { key: "title", label: "Feature", head: true, value: (f) => f.title },
       { key: "rating", label: "Rating", value: (f) => ratings[f.rating], render: (f) =>
-        <span className="health-rating"><span className={`dot ${f.rating === "green" ? "good" : f.rating === "not-run" ? "grey" : f.rating}`} />{ratings[f.rating]}</span> },
+        <span className="health-rating"><span className={`dot ${f.rating === "green" ? "good" : f.rating === "not-run" || f.rating === "info" ? "grey" : f.rating}`} />{ratings[f.rating]}</span> },
       { key: "change", label: "Change", value: (f) => result.incomplete ? "—" : f.change ?? "—" },
       { key: "detail", label: "What to do", value: (f) => f.detail }
     ]} />
