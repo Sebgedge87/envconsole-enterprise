@@ -115,14 +115,16 @@ The results show red findings first, then amber findings, checks that could not 
 | Plug-ins | Update steps without filters, synchronous reads, trace settings, recorded errors and slow synchronous runs over seven days |
 | Mail and imports | Server-side synchronisation failures and approvals, plus completed solution imports below 100% in the last 30 days |
 | Storage and performance | Large tables, failed or pending alternate key indexes, duplicate detection rules, recurring bulk deletion failures, Quick Find settings and slow view patterns |
-| Configuration | Default publisher prefixes and missing non-secret variable values, excluding Microsoft items |
+| Configuration | Default publisher prefixes and missing non-secret variable values, excluding Microsoft items. Personal connection reference owners are amber and disabled owners are red. |
+| Forms | Up to 150 active main forms. Over 10 tabs, 8 sub-grids, 300 controls or 10 on-load scripts is amber. Over 20 sub-grids or 20 on-load scripts is red. |
+| Table design | Up to 150 custom tables plus Account, Contact, Lead, Opportunity and Case. 400 columns or 40 lookups is amber and 800 columns is red. Missing names in the first 40 populated custom tables are amber. |
 
 **Not run** can mean permissions are missing, a list exceeded the read limit, tracing is off or no relevant history exists. Read the reason in the row. Counts reflect the signed-in account’s visibility. The console saves summaries without account names, IDs or raw trace messages.
 
 - **Stop** takes effect between reads. A stopped run is saved as incomplete and excluded from comparisons.
 - **Recent runs** lets you reopen the last 30 runs. A previous red or amber finding becomes **Fixed** only after a successful read finds no matches. A failed read leaves its previous state unresolved.
 
-Anyone with health read access can see history. Running and stopping require health run access. The three retired feature results count as one check. Up to 31 checks can currently run. No platform score appears until at least half the checks in the plan have run.
+Anyone with health read access can see history. Running and stopping require health run access. The three retired feature results count as one check. Up to 35 checks can currently run. No platform score appears until at least half the checks in the plan have run.
 
 ### Health trends
 Choose an environment and open **Trend** inside **Health check**. Switch between red findings, amber findings and scores. The table shows coverage and the worst measured rating in each area. A dash means no reading. Check coverage when comparing reviews, particularly after an upgrade.

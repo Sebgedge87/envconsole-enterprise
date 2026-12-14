@@ -200,7 +200,7 @@ it("rates customer workflows at both thresholds and preserves open findings acro
   assert.ok(ms.sent.every((r) => r.method === "GET"));
 });
 
-it("rates all 31 implemented checks, excluding platform activity and retaining only summaries", async (t) => {
+it("rates all 35 implemented checks, excluding platform activity and retaining only summaries", async (t) => {
   const admin = { _roletemplateid_value: "627090FF-40A3-4053-8790-584EDC5BE201" };
   const roles = { systemuserroles_association: [admin, {}, {}, {}, {}] };
   const privateId = "private-sample";
@@ -211,7 +211,7 @@ it("rates all 31 implemented checks, excluding platform activity and retaining o
     ["GET", /systemusers|usersettingscollection/, 200, { value: [{ systemuserid: privateId }] }],
     ["GET", /teams\?/, 200, { value: [{ teamtype: 2, teamroles_association: [admin] }] }],
     ["GET", /RetrieveTotalRecordCount/, 200, { EntityRecordCountCollection: {
-      Keys: ["principalobjectaccess", "asyncoperation", "incident"], Values: [1000000, 1000000, 2000000]
+      Keys: ["principalobjectaccess", "asyncoperation", "incident", "ex_item"], Values: [1000000, 1000000, 2000000, 1]
     } }],
     ["GET", /sdkmessageprocessingsteps/, 200, { value: [
       ...Array(9).fill({ sdkmessageid: { name: "Update" } }),
@@ -224,6 +224,16 @@ it("rates all 31 implemented checks, excluding platform activity and retaining o
       { schemaname: "msdyn_example", type: 1 }, { schemaname: "private-sample", type: 100000005 },
       { schemaname: "ex_a", defaultvalue: "private-sample", type: 1 }
     ] }],
+    ["GET", /connectionreferences/, 200, { value: [{ connectionreferencelogicalname: "ex_custom", owninguser: { isdisabled: true, fullname: privateId } }] }],
+    ["GET", /IsCustomEntity/, 200, { value: [{ LogicalName: "ex_item" }, { LogicalName: "msdyn_test" }] }],
+    ["GET", /Attributes\?/, 200, { value: Array(40).fill({ AttributeType: "Lookup" }) }],
+    ["GET", /PrimaryNameAttribute/, 200, { PrimaryNameAttribute: "ex_name", EntitySetName: "ex_items" }],
+    ["GET", /ex_items/, 200, { value: [{ ex_name: null }] }],
+    ["GET", /systemforms\?/, 200, { value: [
+      { formid: "00000000-0000-0000-0000-000000000001", ismanaged: false },
+      { formid: "excluded", ismanaged: true, solutionid: "ms", objecttypecode: "account" }
+    ] }],
+    ["GET", /systemforms/, 200, { formxml: '<event name="onload">' + '<Handler name="private-sample" />'.repeat(21) + '</event>' }],
     ["GET", /EntityDefinitions/, 200, { value: [{ Keys: [{ EntityKeyIndexStatus: "Failed" }] }] }],
     ["GET", /userqueries/, 200, { value: [{ fetchxml: '<condition operator="like" value="%private-sample"/>' }] }],
     ["GET", /organizations/, 200, { value: [{ plugintracelogsetting: 2 }] }],
@@ -250,19 +260,23 @@ it("rates all 31 implemented checks, excluding platform activity and retaining o
   const s = await moduleServer([health], ms);
   t.after(s.close);
   const run = (await s.call(path, "con", post)).json;
-  assert.deepEqual(run.coverage, { ran: 31, total: 67, score: null });
+  assert.equal(run.coverage.ran, 35);
+  assert.equal(run.coverage.total, 67);
+  assert.equal(typeof run.coverage.score, "number");
   const ratings = new Map(run.checks.map((c: CheckResult) => [c.id, c.rating]));
   for (const [rating, keys] of Object.entries({
-    red: [0, 2, 5, 13, 15, 26, 37, 39, 40, 53],
-    amber: [1, 3, 4, 9, 10, 11, 12, 14, 18, 20, 21, 23, 36, 42, 43, 57, 58],
+    red: [0, 2, 5, 13, 15, 26, 37, 39, 40, 53, 52, 55],
+    amber: [1, 3, 4, 9, 10, 11, 12, 14, 18, 20, 21, 23, 36, 42, 43, 57, 58, 31, 56],
     green: [6, 7, 24, 28]
   })) for (const key of keys) assert.equal(ratings.get(legacyIds.get("c" + key)), rating, "c" + key);
   assert.doesNotMatch(JSON.stringify((await s.call(history, "vic")).json), /private-sample/);
   assert.ok(ms.sent.every((r) => r.method === "GET"));
   assert.equal(ms.sent.filter((r) => r.url.includes("flowruns?")).length, 1);
-  await s.store.putState("plan", JSON.stringify({ plan: "essentials" }));
   const select = async (n: number) => (await s.call(path, "con", { method: "POST",
     body: { checks: run.checks.slice(0, n).map((c: CheckResult) => c.id) } })).json;
+  assert.equal((await select(33)).coverage.score, null);
+  assert.equal(typeof (await select(34)).coverage.score, "number");
+  await s.store.putState("plan", JSON.stringify({ plan: "essentials" }));
   assert.deepEqual((await select(28)).coverage, { ran: 28, total: 58, score: null });
   const scored = await select(29);
   assert.equal(scored.coverage.ran, 29);
@@ -270,7 +284,7 @@ it("rates all 31 implemented checks, excluding platform activity and retaining o
   assert.ok(scored.coverage.score <= 69);
   const points = (await s.call("/api/health/trend?environment=dev", "vic")).json.points;
   assert.equal(points.length, 1);
-  assert.equal(points[0].score, null);
+  assert.equal(points[0].score, run.coverage.score);
   assert.equal(points[0].total, 67);
 });
 
@@ -296,7 +310,7 @@ it("runs only selected sources and prevents partial reviews from replacing overv
   const s = await moduleServer([health], ms);
   t.after(s.close);
   const choose = (checks: string[]) => s.call(path, "con", { method: "POST", body: { checks } });
-  assert.equal((await s.call(history, "con")).json.available.length, 31);
+  assert.equal((await s.call(history, "con")).json.available.length, 35);
   assert.equal((await choose([])).status, 400);
   assert.equal((await choose(["unknown"])).status, 400);
   assert.equal(ms.sent.length, 0);
@@ -339,4 +353,30 @@ it("allows viewers to read their environment trend without contacting Dataverse"
   assert.equal((await read("prod")).json.points.length, 0);
   assert.equal((await read("missing")).status, 404);
   assert.equal(ms.sent.length, before);
+});
+
+it("keeps schema reads bounded and excludes incomplete results and system owners", async (t) => {
+  const ms = fakeMicrosoft([
+    ["GET", /IsCustomEntity/, 200, { value: [{ LogicalName: "ex_item" }] }],
+    ["GET", /RetrieveTotalRecordCount/, 200, { EntityRecordCountCollection: { Keys: ["ex_item"], Values: [2] } }],
+    ["GET", /PrimaryNameAttribute/, 200, { PrimaryNameAttribute: "name", EntitySetName: "wrong?path" }],
+    ["GET", /Attributes/, 200, { value: [...Array(800).fill({ AttributeType: "String" })] }],
+    ["GET", /systemforms\?/, 200, { value: [{ formid: "00000000-0000-0000-0000-000000000001", ismanaged: false }] }],
+    ["GET", /systemforms/, 403, {}],
+    ["GET", /connectionreferences/, 200, { value: [
+      { connectionreferencelogicalname: "msdyn_skip", owninguser: { isdisabled: true } },
+      { connectionreferencelogicalname: "ex_system", owninguser: { isdisabled: false, fullname: "SYSTEM" } },
+      { connectionreferencelogicalname: "ex_service", owninguser: { isdisabled: false, applicationid: "private" } },
+      { connectionreferencelogicalname: "ex_person", owninguser: { isdisabled: false, fullname: "Sam Example" } }
+    ] }]
+  ]);
+  const s = await moduleServer([health], ms);
+  t.after(s.close);
+  const checks = [31, 52, 55, 56].map((i) => legacyIds.get("c" + i));
+  const run = (await s.call(path, "con", { method: "POST", body: { checks } })).json;
+  assert.deepEqual(checks.map((id) => run.checks.find((c: CheckResult) => c.id === id).rating), ["not-run", "amber", "not-run", "red"]);
+  assert.equal(ms.sent.filter((r) => r.url.includes("IsCustomEntity")).length, 1);
+  assert.equal(ms.sent.filter((r) => r.url.includes("/Attributes")).length, 6);
+  assert.ok(!ms.sent.some((r) => r.url.includes("wrong")));
+  assert.doesNotMatch(JSON.stringify(run), /Sam Example|private|ex_item/);
 });

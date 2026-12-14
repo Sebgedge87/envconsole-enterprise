@@ -92,7 +92,9 @@ Carry-over step 2 is every environment side by side:
 
 - **Version 6** adds c23, c24, c36, c37, c39, c42 and c57. Up to 31 checks can run. Essentials requires 29 readings to score and Professional requires 34. This is partial coverage pending the other 36 checks and real-tenant validation.
 
-Tests: 148 pass.
+- **Version 7** adds c31, c52, c55 and c56 from the original health and healthmore sources. 35 of 67 checks are available. Professional can now score with 34 successful checks. The form and table samples share custom table metadata within one run. Verify request volumes and visibility on a test tenant.
+
+Tests: 149 pass.
 
 ## Next steps, in order
 Each step: plan it, agree anything new with the owner, build it, add tests, update `docs/USER-GUIDE.md` and this file, then commit.

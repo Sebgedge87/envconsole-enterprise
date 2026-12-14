@@ -72,7 +72,7 @@ function Findings({ result, available }: { result: Result; available: Check[] })
   const needed = Math.ceil(result.coverage.total / 2);
   return <Section title="Health findings" sub={date(result.at)}>
     <p>{result.incomplete ? "Stopped. This incomplete run is excluded from comparisons." :
-      `${result.coverage.ran} of ${selected} selected ${selected === 1 ? "check" : "checks"} ran. ${result.coverage.score === null ? "A score requires at least " + needed + " of " + result.coverage.total + " checks." : "Score " + result.coverage.score}`}</p>
+      `${result.coverage.ran} of ${selected} selected ${selected === 1 ? "check" : "checks"} ran. ${result.coverage.score === null ? "A score requires at least " + needed + " of " + result.coverage.total + " checks." : "Score " + result.coverage.score + " from " + result.coverage.ran + " of " + result.coverage.total + " checks."}`}</p>
     {rows.some((f) => f.id === "dialogs") && <p className="small muted">Dialog definitions, Responsible Contact and retired products count as one check.</p>}
     <div className="pills" role="group" aria-label="Findings by area">
       {["", ...areas].map((a) => <Button size="small" key={a} aria-pressed={a === area} appearance={a === area ? "primary" : "secondary"}

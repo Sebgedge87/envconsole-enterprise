@@ -1,3 +1,4 @@
+import { schemaSources } from "./schema.js";
 import { healthTrend } from "./trend.js";
 import { catalogue } from "./catalogue.js";
 import { workflowFindings, workflowChecks } from "./workflow.js";
@@ -18,7 +19,7 @@ import { storageSources } from "./storage.js";
 import { operationSources } from "./operations.js";
 import { flowSources } from "./flows.js";
 
-const sources = [...accessSources, ...operationSources, ...flowSources, ...configurationSources, ...storageSources, ...performanceSources];
+const sources = [...accessSources, ...operationSources, ...flowSources, ...configurationSources, ...storageSources, ...performanceSources, ...schemaSources];
 const feature = "health-check";
 /** Dataverse health is available on both plans. Run and Stop only affect console jobs. */
 export const HEALTH_MANIFEST: ModuleManifest = {
@@ -115,10 +116,11 @@ export const HEALTH_HANDLERS: Record<string, RouteHandler> = {
       const previous = (await history()).filter((r) => !r.incomplete);
       const reader = dataverseReader(env.address, (await c.systems()).use(DATAVERSE));
       const findings: Finding[] = [];
+      const context = { stopped: () => job.stop };
       const steps = [
         ...retired.map((probe) => async () => [await inspect(reader, probe)]),
         ...(workflows ? [() => workflowFindings(reader)] : []),
-        ...reads.map((source) => () => source.read(reader, selected))
+        ...reads.map((source) => () => source.read(reader, selected, context))
       ];
       for (const read of steps) {
         if (job.stop) break;
@@ -141,7 +143,7 @@ export const HEALTH_HANDLERS: Record<string, RouteHandler> = {
       });
       const run: Run = {
         id: job.id, at: new Date().toISOString(), product: "dataverse", checks: results,
-        version: 6, subset: selected.size < available.length, incomplete: job.stop, model: defaultModel, findings,
+        version: 7, subset: selected.size < available.length, incomplete: job.stop, model: defaultModel, findings,
         coverage: scoreChecks(results, eligible.length)
       };
       // Reverse time keys keep the most recent records first on every storage backend.

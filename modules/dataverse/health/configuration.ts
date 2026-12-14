@@ -10,7 +10,7 @@ const publisher = source(["configuration.default-publisher"], "solutions and pub
   return [result(`${count} solutions use default publisher prefixes.`, "Use a dedicated publisher for new work.", count > 0)];
 });
 
-const msPrefix = /^(msdyn|mscrm|msdynce|msfp|adx|mspp|msa|cc|msevtmgt|mspcat|msdynmkt|mserp|msft|msdyncrm|appcommon|ribbon)_/i;
+export const msPrefix = /^(msdyn|mscrm|msdynce|msfp|adx|mspp|msa|cc|msevtmgt|mspcat|msdynmkt|mserp|msft|msdyncrm|appcommon|ribbon)_/i;
 const variables = source(["configuration.environment-variables"], "environment variable definitions and values", async (reader) => {
   const rows = await list<{ schemaname: string; type: number; defaultvalue?: string;
     environmentvariabledefinition_environmentvariablevalue: { value?: string }[] }>(reader,
@@ -21,4 +21,20 @@ const variables = source(["configuration.environment-variables"], "environment v
     "Review missing values in Connections & variables before deployment.", count > 0)];
 });
 
-export const configurationSources = [publisher, variables];
+const owners = source(["configuration.connection-references-owned-by-people"], "connection references and their owners", async (reader) => {
+  const rows = await list<{ connectionreferencelogicalname: string;
+    owninguser: { fullname: string; isdisabled: boolean; applicationid?: string | null } | null }>(reader,
+    "connectionreferences?$select=connectionreferencelogicalname&$expand=owninguser($select=fullname,isdisabled,applicationid)");
+  const custom = rows.filter((r) => !msPrefix.test(r.connectionreferencelogicalname));
+  let disabled = 0, personal = 0;
+  for (const { owninguser: owner } of custom) {
+    if (owner === null) continue; // Team-owned.
+    if (typeof owner?.isdisabled !== "boolean") throw new Error("Missing owner status");
+    if (owner.isdisabled) disabled++;
+    else if (!owner.applicationid && !/^(SYSTEM|# )/.test(owner.fullname)) personal++;
+  }
+  return [result(`Of ${custom.length} custom connection references, ${disabled} have disabled owners and ${personal} have personal owners.`,
+    "Use a service account or service principal so flows keep running when people leave.", personal > 0, disabled > 0)];
+});
+
+export const configurationSources = [publisher, variables, owners];
