@@ -1,0 +1,232 @@
+/**
+ * The admin module: clients, environments, roles and assignments, plan and entitlements, branding,
+ * and the audit log. It is part of the platform core, declared with a manifest like any module, so
+ * its routes get the same checks. Nothing here touches a client system.
+ */
+import { verifyAudit, type AuditEntry } from "../audit/audit.js";
+import { DirectoryError, type Environment } from "../directory/directory.js";
+import { placesUsed, type ClientEntitlement } from "../entitlements/entitlements.js";
+import type { RouteHandler } from "../http/server.js";
+import { HttpError } from "../http/server.js";
+import { visibleClients, type Assignment, type Role } from "../identity/permissions.js";
+import type { ModuleManifest, RouteDef } from "../kernel/manifest.js";
+
+const F = "admin";
+const get = (path: string, permission: string): RouteDef => ({ method: "GET", path: `/api/admin/${path}`, permission, feature: F });
+const change = (method: RouteDef["method"], path: string, permission: string): RouteDef => ({ method, path: `/api/admin/${path}`, permission, feature: F, changesClientSystem: false });
+
+/** The admin module's manifest. */
+export const ADMIN_MANIFEST: ModuleManifest = {
+  id: "admin",
+  version: "1.0.0",
+  name: "Admin",
+  dependsOn: [],
+  permissions: [],
+  features: [{ id: F, name: "Organisation admin", plan: "essentials", useCases: [] }],
+  routes: [
+    get("clients", "client.read"),
+    change("POST", "clients", "client.create"),
+    get("environments", "client.read"),
+    change("POST", "environments", "client.manage"),
+    get("roles", "org.roles.manage"),
+    change("PUT", "roles", "org.roles.manage"),
+    get("assignments", "org.users.manage"),
+    change("POST", "assignments", "org.users.manage"),
+    change("DELETE", "assignments", "org.users.manage"),
+    change("POST", "client-contacts", "client.contacts.manage"),
+    get("plan", "org.billing.read"),
+    change("PUT", "plan", "org.manage"),
+    get("places", "org.billing.read"),
+    get("entitlement", "client.read"),
+    change("PUT", "entitlement", "modules.manage"),
+    get("branding", "org.branding.manage"),
+    change("PUT", "branding", "org.branding.manage"),
+    get("audit", "org.audit.read"),
+    get("audit/verify", "org.audit.read"),
+    get("audit/export", "org.audit.export")
+  ],
+  pages: [
+    { route: "#/admin/clients", title: "Clients", group: "Admin", permission: "client.create", feature: F },
+    { route: "#/admin/roles", title: "Roles & permissions", group: "Admin", permission: "org.roles.manage", feature: F },
+    { route: "#/admin/people", title: "Users & groups", group: "Admin", permission: "org.users.manage", feature: F },
+    { route: "#/admin/modules", title: "Modules", group: "Admin", permission: "modules.manage", feature: F },
+    { route: "#/admin/branding", title: "Branding", group: "Admin", permission: "org.branding.manage", feature: F },
+    { route: "#/admin/audit", title: "Audit log", group: "Admin", permission: "org.audit.read", feature: F },
+    { route: "#/admin/billing", title: "Licences & billing", group: "Admin", permission: "org.billing.read", feature: F }
+  ],
+  jobs: [],
+  reports: [],
+  mcpTools: [],
+  useCases: []
+};
+
+type Body = Record<string, unknown>;
+
+function obj(body: unknown): Body {
+  if (!body || typeof body !== "object" || Array.isArray(body)) throw new HttpError(400, "Send a JSON object.");
+  return body as Body;
+}
+
+function str(b: Body, key: string, required = true): string | undefined {
+  const v = b[key];
+  if (v === undefined || v === null || v === "") {
+    if (required) throw new HttpError(400, `"${key}" is needed.`);
+    return undefined;
+  }
+  if (typeof v !== "string") throw new HttpError(400, `"${key}" must be text.`);
+  return v;
+}
+
+function strings(b: Body, key: string): string[] {
+  const v = b[key] ?? [];
+  if (!Array.isArray(v) || !v.every((x) => typeof x === "string")) throw new HttpError(400, `"${key}" must be a list of text.`);
+  return v as string[];
+}
+
+function needClient(clientId: string | undefined): string {
+  if (!clientId) throw new HttpError(400, "Choose a client first.");
+  return clientId;
+}
+
+const MONTH = /^\d{6}$/;
+
+function months(q: URLSearchParams): string[] {
+  const from = q.get("from") ?? q.get("month");
+  const to = q.get("to") ?? from;
+  if (!from || !to || !MONTH.test(from) || !MONTH.test(to) || from > to) throw new HttpError(400, "Give month=YYYYMM, or from and to.");
+  const out: string[] = [];
+  let y = Number(from.slice(0, 4));
+  let m = Number(from.slice(4));
+  while (out.length < 120) {
+    const id = `${y}${String(m).padStart(2, "0")}`;
+    out.push(id);
+    if (id === to) break;
+    if (++m > 12) {
+      m = 1;
+      y++;
+    }
+  }
+  return out;
+}
+
+async function entries(store: Parameters<RouteHandler>[0]["store"], ms: string[]): Promise<AuditEntry[]> {
+  const out: AuditEntry[] = [];
+  for (const m of ms) out.push(...(await store.listRecords<AuditEntry>(`audit/${m}`, 1_000_000)).map((r) => r.data));
+  return out;
+}
+
+const csvCell = (v: unknown) => {
+  const s = v === undefined ? "" : typeof v === "string" ? v : JSON.stringify(v);
+  // A leading = + - @ would run as a formula in Excel.
+  const safe = /^[=+\-@\t\r]/.test(s) ? `'${s}` : s;
+  return /[",\n\r]/.test(safe) ? `"${safe.replace(/"/g, '""')}"` : safe;
+};
+
+/** Writes audit entries as CSV, with formula-like values made safe for Excel. */
+export function auditCsv(list: AuditEntry[]): string {
+  const cols: (keyof AuditEntry)[] = ["seq", "at", "who", "whoKind", "what", "clientId", "environment", "reason", "result", "detail", "hash"];
+  return [cols.join(","), ...list.map((e) => cols.map((c) => csvCell(e[c])).join(","))].join("\r\n") + "\r\n";
+}
+
+/** The admin module's route handlers, keyed by "METHOD path". */
+export const ADMIN_HANDLERS: Record<string, RouteHandler> = {
+  "GET /api/admin/clients": async ({ ctx, directory, access }) => {
+    const all = await directory.clients();
+    const visible = new Set(visibleClients(ctx, access, all.map((c) => c.id)));
+    return all.filter((c) => visible.has(c.id));
+  },
+  "POST /api/admin/clients": async ({ directory, body }) => {
+    const b = obj(body);
+    return directory.createClient({ id: str(b, "id") as string, name: str(b, "name") as string, ...(str(b, "tenantId", false) ? { tenantId: str(b, "tenantId") as string } : {}), isTest: b.isTest === true });
+  },
+  "GET /api/admin/environments": async ({ ctx, directory }) => directory.environments(needClient(ctx.clientId)),
+  "POST /api/admin/environments": async ({ ctx, directory, body }) => {
+    const b = obj(body);
+    const kind = str(b, "kind") as Environment["kind"];
+    if (!["dataverse", "business-central", "sharepoint", "azure"].includes(kind)) throw new HttpError(400, "Unknown kind of environment.");
+    return directory.addEnvironment({
+      id: str(b, "id") as string,
+      clientId: needClient(ctx.clientId),
+      name: str(b, "name") as string,
+      kind,
+      address: str(b, "address") as string,
+      production: b.production === true,
+      ...(str(b, "group", false) ? { group: str(b, "group") as string } : {}),
+      ...(b.reasonRequired === true ? { reasonRequired: true } : {})
+    });
+  },
+  "GET /api/admin/roles": async ({ directory }) => directory.roles(),
+  "PUT /api/admin/roles": async ({ directory, body }) => {
+    const b = obj(body);
+    const role: Role = { id: str(b, "id") as string, name: str(b, "name") as string, permissions: strings(b, "permissions"), ...(b.clientOnly === true ? { clientOnly: true } : {}) };
+    await directory.saveRole(role);
+    return role;
+  },
+  "GET /api/admin/assignments": async ({ access }) => access.assignments,
+  "POST /api/admin/assignments": async ({ directory, body }) => {
+    const b = obj(body);
+    const a: Assignment = { principal: str(b, "principal") as string, roleId: str(b, "roleId") as string, ...(str(b, "clientId", false) ? { clientId: str(b, "clientId") as string } : {}) };
+    await directory.assign(a);
+    return a;
+  },
+  "DELETE /api/admin/assignments": async ({ directory, body }) => {
+    const b = obj(body);
+    await directory.unassign({ principal: str(b, "principal") as string, roleId: str(b, "roleId") as string, ...(str(b, "clientId", false) ? { clientId: str(b, "clientId") as string } : {}) });
+    return { ok: true };
+  },
+  // A client admin can give people at their client a client contact role, for that client only.
+  "POST /api/admin/client-contacts": async ({ ctx, directory, body }) => {
+    const b = obj(body);
+    const clientId = needClient(ctx.clientId);
+    const roleId = str(b, "roleId") as string;
+    const role = (await directory.roles()).find((r) => r.id === roleId);
+    if (!role?.clientOnly) throw new HttpError(400, "Only client contact roles can be given here.");
+    const a: Assignment = { principal: str(b, "principal") as string, roleId, clientId };
+    await directory.assign(a);
+    return a;
+  },
+  "GET /api/admin/plan": async ({ directory }) => directory.plan(),
+  "PUT /api/admin/plan": async ({ directory, body }) => {
+    const b = obj(body);
+    const p = { plan: str(b, "plan") as "essentials" | "professional", ...(str(b, "trialEndsAt", false) ? { trialEndsAt: str(b, "trialEndsAt") as string } : {}) };
+    await directory.setPlan(p);
+    return p;
+  },
+  "GET /api/admin/places": async ({ directory }) => {
+    const clients = await directory.clients();
+    const ents = await Promise.all(clients.map((c) => directory.entitlement(c.id)));
+    const used = placesUsed(ents, (await directory.allEnvironments()).map((e) => ({ clientId: e.clientId, production: e.production })));
+    return { used: used.length, clients: used };
+  },
+  "GET /api/admin/entitlement": async ({ ctx, directory }) => directory.entitlement(needClient(ctx.clientId)),
+  "PUT /api/admin/entitlement": async ({ ctx, directory, body }) => {
+    const b = obj(body);
+    const modulesOff = strings(b, "modulesOff");
+    if (modulesOff.includes("admin")) throw new HttpError(400, "Admin can't be switched off.");
+    const e: ClientEntitlement = { clientId: needClient(ctx.clientId), addOns: strings(b, "addOns") as ClientEntitlement["addOns"], modulesOff };
+    await directory.setEntitlement(e);
+    return e;
+  },
+  "GET /api/admin/branding": async ({ directory }) => directory.branding(),
+  "PUT /api/admin/branding": async ({ directory, body }) => {
+    const b = obj(body);
+    const level = (str(b, "level", false) ?? "tinted") as "tinted" | "header" | "neutral";
+    const branding = {
+      productName: str(b, "productName", false) ?? "",
+      colour: str(b, "colour") as string,
+      level,
+      ...(str(b, "supportUrl", false) ? { supportUrl: str(b, "supportUrl") as string } : {}),
+      ...(str(b, "logo", false) ? { logo: str(b, "logo") as string } : {})
+    };
+    await directory.setBranding(branding);
+    return directory.branding();
+  },
+  "GET /api/admin/audit": async ({ store, query }) => (await entries(store, months(query))).reverse().slice(0, 2000),
+  "GET /api/admin/audit/verify": async ({ store, query }) => verifyAudit(store, months(query)),
+  "GET /api/admin/audit/export": async ({ store, query }) => {
+    const ms = months(query);
+    return { file: auditCsv(await entries(store, ms)), type: "text/csv; charset=utf-8", name: `audit-${ms[0]}-${ms[ms.length - 1]}.csv` };
+  }
+};
+
+export { DirectoryError };

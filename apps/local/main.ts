@@ -1,0 +1,74 @@
+/**
+ * Local mode: the console on one PC, for one organisation ("local"), with a file store. The person
+ * at the PC is the organisation admin. It listens on 127.0.0.1 only and refuses other Host names,
+ * so a web page can't reach it through a DNS trick.
+ */
+import type { AddressInfo } from "node:net";
+import type { Server } from "node:http";
+import { ADMIN_HANDLERS, ADMIN_MANIFEST } from "../../platform/admin/admin.js";
+import { Directory } from "../../platform/directory/directory.js";
+import { EventBus } from "../../platform/kernel/events.js";
+import type { ModuleManifest } from "../../platform/kernel/manifest.js";
+import { ModuleRegistry } from "../../platform/kernel/registry.js";
+import { createApiServer, type RouteHandler } from "../../platform/http/server.js";
+import { FileBackend } from "../../platform/storage/filebackend.js";
+import { OrgStore, type Backend } from "../../platform/storage/store.js";
+import { systemContext, type Principal } from "../../platform/tenancy/context.js";
+import { resolve } from "node:path";
+import { fileURLToPath } from "node:url";
+
+/** The organisation id used in local mode. */
+export const LOCAL_ORG = "local";
+/** The person at the PC. */
+export const LOCAL_PRINCIPAL: Principal = { id: "local-user", kind: "staff", name: "You" };
+
+/** What local mode needs. */
+export interface LocalOptions {
+  /** Folder for the data; a FileBackend is made there unless `backend` is given. */
+  dataDir?: string;
+  backend?: Backend;
+  port?: number;
+  staticDir?: string;
+  modules?: { manifest: ModuleManifest; handlers: Record<string, RouteHandler> }[];
+  log?: (ref: string, error: unknown) => void;
+}
+
+/** Makes sure the local person is organisation admin (once), so a fresh install can be used straight away. */
+export async function ensureLocalAdmin(backend: Backend): Promise<void> {
+  const ctx = systemContext(LOCAL_ORG, undefined, "local-setup");
+  const dir = new Directory(new OrgStore(backend, ctx), ctx);
+  const model = await dir.accessModel();
+  if (!model.assignments.some((a) => a.principal === LOCAL_PRINCIPAL.id && a.roleId === "org-admin" && !a.clientId)) await dir.assign({ principal: LOCAL_PRINCIPAL.id, roleId: "org-admin" });
+}
+
+/** Starts local mode and resolves once it's listening. */
+export async function startLocal(o: LocalOptions): Promise<{ server: Server; url: string; events: EventBus }> {
+  const backend = o.backend ?? new FileBackend(o.dataDir ?? ".data");
+  await ensureLocalAdmin(backend);
+  const modules = [{ manifest: ADMIN_MANIFEST, handlers: ADMIN_HANDLERS }, ...(o.modules ?? [])];
+  const registry = new ModuleRegistry(modules.map((m) => m.manifest));
+  const events = new EventBus((e) => console.error("Event handler failed:", e));
+  let port = o.port ?? 4850;
+  const server = createApiServer({
+    backend,
+    registry,
+    handlers: Object.assign({}, ...modules.map((m) => m.handlers)),
+    events,
+    ...(o.staticDir ? { staticDir: o.staticDir } : {}),
+    ...(o.log ? { log: o.log } : {}),
+    authenticate: async (req) => {
+      const host = req.headers.host ?? "";
+      if (host !== `127.0.0.1:${port}` && host !== `localhost:${port}`) return undefined;
+      return { orgId: LOCAL_ORG, principal: LOCAL_PRINCIPAL };
+    }
+  });
+  await new Promise<void>((done) => server.listen(port, "127.0.0.1", done));
+  port = (server.address() as AddressInfo).port;
+  return { server, url: `http://127.0.0.1:${port}`, events };
+}
+
+// Run directly: node dist/apps/local/main.js [port]
+if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  const port = Number(process.argv[2] ?? 4850);
+  startLocal({ port, dataDir: process.env.PCX_DATA ?? ".data" }).then(({ url }) => console.log(`Env Console Enterprise (local) on ${url}`));
+}

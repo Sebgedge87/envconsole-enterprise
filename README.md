@@ -25,7 +25,7 @@ Rules carried over from the current console:
 
 | Folder | What's in it | May import |
 |---|---|---|
-| `platform/` | Kernel (manifests, registry, events), tenancy, storage, identity, entitlements, audit | `platform/` only |
+| `platform/` | Kernel (manifests, registry, events), tenancy, storage, identity, entitlements, audit, changes and approvals, jobs, directory, web server, admin APIs | `platform/` only |
 | `connectors/` | One folder per client system (from pack 2) | `platform/` and its own folder |
 | `modules/` | One folder per module | `platform/`, `connectors/` and its own folder |
 | `apps/` | API, worker, CLI, web shell, local mode | anything |
@@ -35,4 +35,10 @@ Rules carried over from the current console:
 ```bash
 npm ci
 npm test
+```
+
+To run it on your own PC (local mode: one organisation, data in `.data/`, you are org admin), run this and open http://127.0.0.1:4850:
+
+```bash
+npm run local
 ```

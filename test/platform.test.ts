@@ -130,6 +130,7 @@ describe("permissions", () => {
     assert.ok(grants("*.read", "health.read"));
     assert.ok(!grants("*.read", "health.run"));
     assert.ok(!grants("health.*", "healthx.run"));
+    assert.ok(!grants("*.read", "org.audit.read"), "a viewer can't read the audit log");
   });
 
   it("applies organisation and client scope", () => {

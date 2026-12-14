@@ -49,11 +49,14 @@ export const BUILT_IN_ROLES: Role[] = [
   { id: "client-viewer", name: "Client viewer", permissions: ["reports.client.read", "findings.client.read", "dashboards.client.read"], builtIn: true, clientOnly: true }
 ];
 
-/** Whether one granted pattern covers a permission: exact, `*`, `prefix.*`, or `*.suffix`. */
+/**
+ * Whether one granted pattern covers a permission: exact, `*`, `prefix.*`, or `*.suffix`.
+ * `*.read` and the like cover module permissions only: organisation admin (`org.*`) has to be granted by name.
+ */
 export function grants(pattern: string, permission: string): boolean {
   if (pattern === "*" || pattern === permission) return true;
   if (pattern.endsWith(".*")) return permission.startsWith(pattern.slice(0, -1));
-  if (pattern.startsWith("*.")) return permission.endsWith(pattern.slice(1));
+  if (pattern.startsWith("*.")) return permission.startsWith("org.") ? false : permission.endsWith(pattern.slice(1));
   return false;
 }
 

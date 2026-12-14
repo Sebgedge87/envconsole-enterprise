@@ -1,0 +1,194 @@
+/**
+ * The web server. Every API request is authenticated, given a tenancy context (organisation, and the
+ * client from the `x-client` header when the person may see it), and decided by the module registry
+ * from manifests alone: unknown routes 404, features that are off and missing permissions 403 (and
+ * audited). Every response carries the security headers; unexpected errors return a reference id
+ * and are logged, never the error text.
+ */
+import { randomUUID } from "node:crypto";
+import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
+import { readFile } from "node:fs/promises";
+import { extname, join, normalize, sep } from "node:path";
+import { writeAudit } from "../audit/audit.js";
+import { ChangeRefused } from "../changes/changes.js";
+import { ApprovalError } from "../changes/approvals.js";
+import { EnvironmentBusyError } from "../changes/lock.js";
+import { Directory, DirectoryError } from "../directory/directory.js";
+import { visibleClients, type AccessModel } from "../identity/permissions.js";
+import type { EventBus } from "../kernel/events.js";
+import type { ModuleRegistry, Entitled } from "../kernel/registry.js";
+import { RunLimitError } from "../jobs/runlimit.js";
+import { OrgStore, type Backend } from "../storage/store.js";
+import { checkContext, TenancyError, type Principal, type TenantContext } from "../tenancy/context.js";
+
+/** An error with an HTTP status and a message safe to show. */
+export class HttpError extends Error {
+  constructor(readonly status: number, message: string) {
+    super(message);
+  }
+}
+
+/** Who a request is from, or undefined when it isn't signed in. */
+export type Authenticator = (req: IncomingMessage) => Promise<{ orgId: string; principal: Principal } | undefined>;
+
+/** What a route handler gets. */
+export interface RouteCall {
+  ctx: TenantContext;
+  store: OrgStore;
+  directory: Directory;
+  access: AccessModel;
+  entitled: Entitled;
+  query: URLSearchParams;
+  body: unknown;
+}
+
+/** A handler's answer: JSON by default, or a file with its type. */
+export type RouteAnswer = unknown | { file: string | Buffer; type: string; name?: string; status?: number };
+
+/** Handles one manifest route. */
+export type RouteHandler = (call: RouteCall) => Promise<RouteAnswer>;
+
+/** What the server needs. */
+export interface ServerOptions {
+  backend: Backend;
+  registry: ModuleRegistry;
+  handlers: Record<string, RouteHandler>;
+  authenticate: Authenticator;
+  events?: EventBus;
+  /** Folder of the web shell's files, served for everything outside /api/. */
+  staticDir?: string;
+  /** Hosted adds HSTS. */
+  hosted?: boolean;
+  /** Where unexpected errors are logged with their reference id. */
+  log?: (ref: string, error: unknown) => void;
+}
+
+const MAX_BODY = 1_000_000;
+
+/** The security headers on every response. */
+export function securityHeaders(hosted: boolean): Record<string, string> {
+  return {
+    "content-security-policy": "default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; script-src 'self'; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'",
+    "x-content-type-options": "nosniff",
+    "referrer-policy": "no-referrer",
+    "cross-origin-opener-policy": "same-origin",
+    ...(hosted ? { "strict-transport-security": "max-age=31536000; includeSubDomains" } : {})
+  };
+}
+
+function readBody(req: IncomingMessage): Promise<unknown> {
+  if (req.method === "GET" || req.method === "HEAD") return Promise.resolve(undefined);
+  return new Promise((resolve, reject) => {
+    const chunks: Buffer[] = [];
+    let size = 0;
+    let tooBig = false;
+    req.on("data", (c: Buffer) => {
+      size += c.length;
+      // Past the cap the rest is read and dropped, so the sender gets the answer instead of a broken connection.
+      if (size > MAX_BODY) tooBig = true;
+      else chunks.push(c);
+    });
+    req.on("error", reject);
+    req.on("end", () => {
+      if (tooBig) return reject(new HttpError(413, "The request is too large."));
+      if (!size) return resolve(undefined);
+      try {
+        resolve(JSON.parse(Buffer.concat(chunks).toString("utf8")));
+      } catch {
+        reject(new HttpError(400, "The request isn't valid JSON."));
+      }
+    });
+  });
+}
+
+const TYPES: Record<string, string> = { ".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8", ".svg": "image/svg+xml", ".png": "image/png", ".json": "application/json", ".ico": "image/x-icon" };
+
+/** Builds the server. Refuses to start when a manifest route has no handler or a handler no route. */
+export function createApiServer(o: ServerOptions): Server {
+  const routes = new Set(o.registry.list().flatMap((m) => m.routes.map((r) => `${r.method} ${r.path}`)));
+  const missing = [...routes].filter((r) => !o.handlers[r]);
+  const extra = Object.keys(o.handlers).filter((h) => !routes.has(h));
+  if (missing.length || extra.length) throw new Error(`Routes and handlers don't match. Missing handlers: ${missing.join(", ") || "none"}. Handlers without a route: ${extra.join(", ") || "none"}.`);
+  const headers = securityHeaders(!!o.hosted);
+  const log = o.log ?? ((ref, e) => console.error(`[${ref}]`, e));
+
+  const send = (res: ServerResponse, status: number, body: unknown, type = "application/json; charset=utf-8", extraHeaders: Record<string, string> = {}) => {
+    const data = Buffer.isBuffer(body) ? body : typeof body === "string" && !type.startsWith("application/json") ? body : JSON.stringify(body ?? null);
+    res.writeHead(status, { ...headers, "content-type": type, "cache-control": "no-store", ...extraHeaders });
+    res.end(data);
+  };
+
+  const api = async (req: IncomingMessage, res: ServerResponse, url: URL) => {
+    // A change sent from another site's page is refused (the browser always sends Origin on those).
+    const origin = req.headers.origin;
+    if (req.method !== "GET" && origin && origin !== `${o.hosted ? "https" : "http"}://${req.headers.host}`) throw new HttpError(403, "Changes must come from this site.");
+    const who = await o.authenticate(req);
+    if (!who) throw new HttpError(401, "Please sign in.");
+    const base = checkContext({ orgId: who.orgId, principal: who.principal });
+    const store = new OrgStore(o.backend, base);
+    const dir0 = new Directory(store, base, o.events);
+    const access = await dir0.accessModel();
+    const allClients = (await dir0.clients()).map((c) => c.id);
+    const visible = visibleClients(base, access, allClients);
+    const wanted = req.headers["x-client"];
+    let clientId: string | undefined;
+    if (typeof wanted === "string" && wanted) {
+      if (!visible.includes(wanted)) throw new HttpError(403, "You can't see that client.");
+      clientId = wanted;
+    }
+    const ctx: TenantContext = { ...base, ...(clientId ? { clientId } : {}) };
+    const directory = new Directory(store, ctx, o.events);
+    const entitled: Entitled = { org: await directory.plan(), client: clientId ? await directory.entitlement(clientId) : { clientId: "", addOns: [] } };
+
+    if (req.method === "GET" && url.pathname === "/api/me") {
+      const clients = (await directory.clients()).filter((c) => visible.includes(c.id)).map((c) => ({ id: c.id, name: c.name, isTest: !!c.isTest }));
+      return send(res, 200, { principal: who.principal, orgId: who.orgId, clients, client: clientId ?? null, menu: o.registry.menu(ctx, access, entitled), branding: await directory.branding(), plan: entitled.org });
+    }
+
+    const decision = o.registry.authorise(ctx, access, entitled, req.method ?? "GET", url.pathname);
+    if (decision.status === 404) throw new HttpError(404, "There's nothing here.");
+    if (decision.status === 403) {
+      await writeAudit(store, ctx, { what: `refused ${req.method} ${url.pathname}`, ...(clientId ? { clientId } : {}), result: "refused", detail: { why: decision.reason } });
+      throw new HttpError(403, decision.reason ?? "Not allowed.");
+    }
+    const handler = o.handlers[`${req.method} ${url.pathname}`] as RouteHandler;
+    const answer = await handler({ ctx, store, directory, access, entitled, query: url.searchParams, body: await readBody(req) });
+    if (answer && typeof answer === "object" && "file" in answer && "type" in answer) {
+      const f = answer as { file: string | Buffer; type: string; name?: string; status?: number };
+      return send(res, f.status ?? 200, f.file, f.type, f.name ? { "content-disposition": `attachment; filename="${f.name.replace(/[^A-Za-z0-9._ -]/g, "_")}"` } : {});
+    }
+    return send(res, 200, answer);
+  };
+
+  const files = async (res: ServerResponse, url: URL) => {
+    if (!o.staticDir) throw new HttpError(404, "There's nothing here.");
+    const rel = url.pathname === "/" ? "index.html" : decodeURIComponent(url.pathname.slice(1));
+    const full = normalize(join(o.staticDir, rel));
+    if (!full.startsWith(normalize(o.staticDir) + sep)) throw new HttpError(404, "There's nothing here.");
+    try {
+      return send(res, 200, await readFile(full), TYPES[extname(full)] ?? "application/octet-stream");
+    } catch {
+      // Unknown paths get the shell, which routes on the client.
+      if (!extname(full)) return send(res, 200, await readFile(join(o.staticDir, "index.html")), TYPES[".html"]);
+      throw new HttpError(404, "There's nothing here.");
+    }
+  };
+
+  return createServer((req, res) => {
+    const url = new URL(req.url ?? "/", "http://localhost");
+    const work = url.pathname.startsWith("/api/") ? api(req, res, url) : files(res, url);
+    work.catch((e: unknown) => {
+      const known =
+        e instanceof HttpError ? e.status
+        : e instanceof ChangeRefused ? e.status
+        : e instanceof DirectoryError || e instanceof TenancyError || e instanceof ApprovalError ? 400
+        : e instanceof EnvironmentBusyError ? 409
+        : e instanceof RunLimitError ? 429
+        : 0;
+      if (known) return send(res, known, { error: (e as Error).message });
+      const ref = randomUUID().slice(0, 8);
+      log(ref, e);
+      send(res, 500, { error: `Something went wrong. Reference ${ref}.` });
+    });
+  });
+}
