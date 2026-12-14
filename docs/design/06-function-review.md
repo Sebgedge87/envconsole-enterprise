@@ -176,3 +176,59 @@ Each health check area can be opened and run on its own at any time, reading liv
 | Dropped as a page | 4 | 35, 40, 61, 64 |
 
 Rules agreed along the way: carry over what works; every function also gets the information check; each platform (Dataverse & Power Platform, Business Central, SharePoint, Azure) has its own functions, with a Tenant group and shared cross-platform pages; folded health check areas can be opened any time; changes to client systems go through the change route.
+
+## Resulting function list: 48 functions (14 Dec 2026)
+The original numbers (1–69) stay as the review's reference. After merges, drops and the split by platform, the enterprise console has these 48 functions. Platform admin pages (Clients, Roles & permissions, Users & groups, Modules, Branding, Audit log, Licences & billing, Your settings, Schedules) are not counted.
+
+| New # | Function | Platform | From original # |
+|---|---|---|---|
+| 1 | Flows & plug-ins | Dataverse & Power Platform | 1 |
+| 2 | Connections & variables | Dataverse & Power Platform | 2 |
+| 3 | Connection handover | Dataverse & Power Platform | 4 |
+| 4 | Data model | Dataverse & Power Platform | 6 |
+| 5 | Delete & update check | Dataverse & Power Platform | 8 |
+| 6 | Solutions | Dataverse & Power Platform | 9 |
+| 7 | Apps & features | Dataverse & Power Platform | 10 |
+| 8 | Environment compare | Dataverse & Power Platform | 11, 7, 12, 15 |
+| 9 | Dependency impact | Dataverse & Power Platform | 14 |
+| 10 | What changed | Dataverse & Power Platform | 19, 16 |
+| 11 | Support view | Dataverse & Power Platform | 18 |
+| 12 | Dataverse health check | Dataverse & Power Platform | 20, 3, 5, 13, 17, 22, 30, 44 |
+| 13 | Run history (with "for a record") | Dataverse & Power Platform | 27, 28 |
+| 14 | Background jobs | Dataverse & Power Platform | 29 |
+| 15 | Usage & performance (with Power Pages and the page-open test) | Dataverse & Power Platform | 31, 69 |
+| 16 | Security roles | Dataverse & Power Platform | 41 |
+| 17 | Role builder | Dataverse & Power Platform | 42 |
+| 18 | User settings | Dataverse & Power Platform | 43 |
+| 19 | Audit explorer | Dataverse & Power Platform | 45 |
+| 20 | Capacity | Dataverse & Power Platform | 49 |
+| 21 | Expiring & broken (connections, trials) | Dataverse & Power Platform | 34 |
+| 22 | BC environments & apps | Business Central | 50 |
+| 23 | Business Central health check | Business Central | 51 |
+| 24 | BC users & permissions | Business Central | 52 |
+| 25 | Compare BC environments | Business Central | 53 |
+| 26 | BC usage & performance | Business Central | 31 |
+| 27 | Sites & storage | SharePoint | 54 |
+| 28 | Access & sharing | SharePoint | 55 |
+| 29 | SharePoint health check | SharePoint | 56 |
+| 30 | Azure health check (with resource inventory) | Azure | 36 |
+| 31 | Expiring (Key Vault) | Azure | 34 |
+| 32 | Tenant environments & DLP | Tenant | 47 |
+| 33 | Licences & activity | Tenant | 48, 46 |
+| 34 | App registrations and guests (expiring secrets and certificates) | Tenant | 34 |
+| 35 | Overview (all clients, then one client) | Shared | 37 |
+| 36 | Alerts (with everything expiring) | Shared | 38 |
+| 37 | Reports | Shared | 57 |
+| 38 | Client report and technical report | Shared | 24 |
+| 39 | Value delivered | Shared | 33, 32 |
+| 40 | Monthly record (behind the reports, not a page) | Shared | 23 |
+| 41 | Risk & tech debt register | Shared | 21 |
+| 42 | Weekly digest (with Message Center) | Shared | 25, 66 |
+| 43 | Release wave impact | Shared | 26 |
+| 44 | Approvals | Shared | 59 |
+| 45 | Help | Shared | 62 |
+| 46 | Assistant panel | Add-on | 65 |
+| 47 | MCP connector | Add-on | 67 |
+| 48 | Demo mode | Add-on | 68 |
+
+By platform: Dataverse & Power Platform 21, Business Central 5, SharePoint 3, Azure 2, Tenant 3, shared 11, add-ons 3.
