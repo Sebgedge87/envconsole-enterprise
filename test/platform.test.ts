@@ -3,6 +3,8 @@ import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, it } from "node:test";
+import { AzureTableBackend } from "../platform/storage/azuretable.js";
+import { fakeTableService } from "./faketable.js";
 import { verifyAudit, writeAudit } from "../platform/audit/audit.js";
 import { effectivePlan, isOn, newOrgPlan, placesUsed, type ClientEntitlement, type OrgPlan } from "../platform/entitlements/entitlements.js";
 import { BUILT_IN_ROLES, can, grants, visibleClients, type AccessModel } from "../platform/identity/permissions.js";
@@ -76,7 +78,32 @@ for (const [name, make] of [
       const dir = await mkdtemp(join(tmpdir(), "ece-"));
       return { backend: new FileBackend(dir) as Backend, done: () => rm(dir, { recursive: true, force: true }) };
     }
-  ]
+  ],
+  [
+    "azure table, stand-in",
+    async () => {
+      const b = new AzureTableBackend({ endpoint: "https://example.table.core.windows.net", table: "Pcx", auth: { kind: "token", token: async () => "t" }, fetch: fakeTableService(2).fetch });
+      await b.ensureTable();
+      return { backend: b as Backend, done: async () => undefined };
+    }
+  ],
+  // Set PCX_TEST_TABLE_ENDPOINT (e.g. http://127.0.0.1:10002/devstoreaccount1) to run against Azurite too.
+  ...(process.env.PCX_TEST_TABLE_ENDPOINT
+    ? [
+        [
+          "azure table, Azurite",
+          async () => {
+            const b = new AzureTableBackend({
+              endpoint: process.env.PCX_TEST_TABLE_ENDPOINT as string,
+              table: `T${Date.now()}${Math.floor(Math.random() * 1000)}`,
+              auth: { kind: "sharedKey", account: "devstoreaccount1", key: "Eby8vdM02xNOcqFlqUwJPLlmEtlCDXJ1OUzFT50uSRZ6IFsuFq2UVErCz4I6tq/K1SZFPTOtr/KBHBeksoGMGw==" }
+            });
+            await b.ensureTable();
+            return { backend: b as Backend, done: async () => undefined };
+          }
+        ] as const
+      ]
+    : [])
 ] as const) {
   describe(`store (${name})`, () => {
     it("keeps organisations apart", async () => {

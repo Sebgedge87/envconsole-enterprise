@@ -42,3 +42,11 @@ To run it on your own PC (local mode: one organisation, data in `.data/`, you ar
 ```bash
 npm run local
 ```
+
+The hosted site keeps its data in Azure Table storage (`platform/storage/azuretable.ts`, one table, partitioned by organisation). To also run the store tests against Azurite, start it on port 10002 and set `PCX_TEST_TABLE_ENDPOINT=http://127.0.0.1:10002/devstoreaccount1` before `npm test`.
+
+To move a current Env Console install in, export a bundle from it, then import the bundle (add `--dry-run` first to see what it would do):
+
+```bash
+node dist/apps/cli/migrate.js pcx-export.json --data .data --dry-run
+```
