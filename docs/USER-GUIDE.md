@@ -75,7 +75,7 @@ A request is needed for:
 ## Licences
 Use **Show all licences** to include products outside Dynamics 365 and Power Platform. Enter extra people under **People needing it** to compare demand with spare seats. Demand and unit costs stay in this browser for this user and client. **Show** lists holders and marks accounts that are turned off.
 
-**In each environment** uses Dataverse account data. Application and non-interactive accounts appear separately. A dash means the count was unavailable. **Refresh** reads the figures again.
+**In each environment** uses Dataverse account data. Enabled people have read/write access and no application ID. Other accounts include application users and all remaining access modes. The licence breakdown uses Dataverse licence types. A dash means the count was unavailable. **Refresh** reads the figures again.
 
 ## Role builder
 For an emergency change to a managed role, preview the change, type the exact role name and choose **Review managed changes**. Check the warning about the unmanaged layer, give a reason and ask for approval. Once the fix is in the solution, remove the active customisation from the role’s solution layers. Protected roles remain locked.

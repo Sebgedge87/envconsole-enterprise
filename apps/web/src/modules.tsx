@@ -204,7 +204,7 @@ function Licences(props: PageProps) {
 
 function ClientLicences({ me, client }: PageProps) {
   const [all, setAll] = useState(false);
-  const usage = useData<{ environments: (MatrixEnv & { counts?: Record<string, number>; error?: string })[] }>(client ? "/api/licences/environments" : null);
+  const usage = useData<{ environments: (MatrixEnv & { counts?: Record<string, number>; typesAvailable?: boolean; error?: string })[] }>(client ? "/api/licences/environments" : null);
   const envs = usage.data?.environments ?? [];
   const metrics = [...new Set(envs.flatMap((e) => Object.keys(e.counts ?? {})))];
   const prefix = JSON.stringify([me.orgId, me.principal.id, client]);
@@ -286,13 +286,15 @@ function ClientLicences({ me, client }: PageProps) {
           </>
         )}
       </State>
-      <Section title="In each environment" sub="Enabled Dataverse accounts. Application and non-interactive accounts are counted separately.">
+      <Section title="In each environment" sub="Enabled people have read/write access. Other accounts include application users and all other access modes.">
         <State loading={usage.loading} error={usage.error} empty={!envs.length && "No Dataverse environments."}>
           {envs.map((e) => e.error && <p key={e.id}>{e.name}: {e.error}</p>)}
           <EnvMatrix label="Licence use" envs={envs} rows={metrics} rowKey={(m) => m}
             columns={[{ key: "metric", label: "Accounts", value: (m) => m }]}
             cell={(m, e) => {
-              const counts = envs.find((x) => x.id === e.id)?.counts;
+              const usage = envs.find((x) => x.id === e.id);
+              if (m.startsWith("Licence: ") && !usage?.typesAvailable) return "—";
+              const counts = usage?.counts;
               return counts ? num(counts[m] ?? 0) : "—";
             }} />
         </State>

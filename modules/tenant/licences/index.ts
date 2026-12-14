@@ -142,6 +142,34 @@ export function enough(l: Pick<Licence, "spare">, needed: number): { ok: boolean
   return { ok: left >= 0, left: Math.max(0, left), short: Math.max(0, -left) };
 }
 
+/** Who uses a licence in this environment. */
+async function envUsers(client: ReturnType<typeof dataverseReader>) {
+  const count = async (filter: string, groupBy?: string) => {
+    const fetch = `<fetch aggregate="true"><entity name="systemuser"><attribute name="systemuserid" alias="n" aggregate="count"/>${groupBy ? `<attribute name="${groupBy}" alias="g" groupby="true"/>` : ""}<filter>${filter}</filter></entity></fetch>`;
+    return client.get<{ value: Record<string, unknown>[] }>(`systemusers?fetchXml=${encodeURIComponent(fetch)}`).then((r) => r.value);
+  };
+  const enabled = `<condition attribute="isdisabled" operator="eq" value="0"/><condition attribute="accessmode" operator="eq" value="0"/><condition attribute="applicationid" operator="null"/>`;
+  const [all, lic, types, other] = await Promise.all([
+    count(enabled),
+    count(`${enabled}<condition attribute="islicensed" operator="eq" value="1"/>`),
+    count(`${enabled}<condition attribute="islicensed" operator="eq" value="1"/>`, "caltype").catch(() => undefined),
+    count(`<condition attribute="isdisabled" operator="eq" value="0"/><filter type="or"><condition attribute="accessmode" operator="ne" value="0"/><condition attribute="applicationid" operator="not-null"/></filter>`)
+  ]);
+  const number = (value: unknown) => {
+    const n = Number(value);
+    if (value == null || !Number.isSafeInteger(n) || n < 0) throw new Error("Missing account count");
+    return n;
+  };
+  const counts: Record<string, number> = {
+    "Enabled people": number(all[0]?.n), "Using a licence": number(lic[0]?.n), "Other accounts": number(other[0]?.n)
+  };
+  for (const t of types ?? []) {
+    const key = "Licence: " + (t["g@OData.Community.Display.V1.FormattedValue"] ?? t.g ?? "Unknown");
+    counts[key] = (counts[key] ?? 0) + number(t.n);
+  }
+  return { counts, typesAvailable: !!types };
+}
+
 /** The licences module's route handlers. */
 export const LICENCES_HANDLERS: Record<string, RouteHandler> = {
   "GET /api/licences/environments": async (c) => {
@@ -149,25 +177,8 @@ export const LICENCES_HANDLERS: Record<string, RouteHandler> = {
     const envs = (await c.directory.environments(c.ctx.clientId)).filter((e) => e.kind === "dataverse");
     const hub = await c.systems();
     const environments = await Promise.all(envs.map(async ({ id, name, production, address }) => {
-      const counts: Record<string, number> = { "Enabled people": 0, "Using a licence": 0, "Other accounts": 0 };
       try {
-        const users = await dataverseReader(address, hub.use(DATAVERSE)).all<{
-          applicationid?: string; accessmode: number; islicensed: boolean; userlicensetype: number;
-          "userlicensetype@OData.Community.Display.V1.FormattedValue"?: string;
-        }>("systemusers?$select=applicationid,accessmode,islicensed,userlicensetype&$filter=isdisabled eq false", 20001);
-        if (users.length > 20000) return { id, name, production, error: "More than 20,000 accounts. Counts unavailable." };
-        for (const u of users) {
-          if (u.applicationid || u.accessmode === 4) {
-            counts["Other accounts"]!++;
-            continue;
-          }
-          counts["Enabled people"]!++;
-          if (!u.islicensed) continue;
-          counts["Using a licence"]!++;
-          const type = "Licence: " + (u["userlicensetype@OData.Community.Display.V1.FormattedValue"] ?? u.userlicensetype ?? "Unknown");
-          counts[type] = (counts[type] ?? 0) + 1;
-        }
-        return { id, name, production, counts };
+        return { id, name, production, ...await envUsers(dataverseReader(address, hub.use(DATAVERSE))) };
       } catch {
         return { id, name, production, error: "Could not read Dataverse users." };
       }

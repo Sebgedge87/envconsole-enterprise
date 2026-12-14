@@ -68,7 +68,7 @@ Carry-over step 2 is every environment side by side:
 - **Approvals page:** Applied or Failed per environment, the approver's note, cancel, and the waiting count.
 - **Approvals access:** everyone with client access sees requests and the waiting count. Only approvers can decide other people's requests. Requesters can cancel their own waiting requests, even as viewers.
 
-- **Carry-over step 3:** Licences planning and environment comparison, managed role confirmation, automatic role changes and undo on approval, Capacity Excel export. Original console access was unavailable during the port. Verify licence grouping against its source when available.
+- **Carry-over step 3:** Licences planning and environment comparison, managed role confirmation, automatic role changes and undo on approval, Capacity Excel export. Verified against EnvironmentConsole main 4ea6fbb. Environment counts use its aggregate FetchXML, read/write people filter and caltype grouping.
 
 - **Console usability:** successful local sign-in closes its tab where allowed. Environment lists support search and collapse. Personal palettes, organisation tint and alternating table rows work in both themes.
 

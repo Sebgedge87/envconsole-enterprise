@@ -88,9 +88,11 @@ describe("flows and plug-ins", () => {
 describe("licences", () => {
   const SKU = "eeeeeeee-0000-0000-0000-000000000001";
   const ms = fakeMicrosoft([
-    ["GET", /acme-dev.*systemusers/, 200, { value: [
-      { islicensed: true, userlicensetype: 2 }, { islicensed: false }, { accessmode: 4 }, { applicationid: "app" }
-    ] }],
+    ["GET", /acme-dev.*systemusers.*caltype/, 200, { value: [{ g: 2, n: 1, "g@OData.Community.Display.V1.FormattedValue": "Basic" }] }],
+    ["GET", /acme\.crm.*systemusers.*caltype/, 403, {}],
+    ["GET", /acme(-dev)?.*systemusers.*accessmode.*%22ne%22/, 200, { value: [{ n: 2 }] }],
+    ["GET", /acme(-dev)?.*systemusers.*islicensed/, 200, { value: [{ n: 1 }] }],
+    ["GET", /acme(-dev)?.*systemusers/, 200, { value: [{ n: 2 }] }],
     ["GET", /graph\.microsoft\.com\/v1\.0\/subscribedSkus/, 200, { value: [
       { skuId: SKU, skuPartNumber: "DYN365_ENTERPRISE_SALES", prepaidUnits: { enabled: 20, warning: 0 }, consumedUnits: 17, capabilityStatus: "Enabled", appliesTo: "User" },
       { skuId: "eeeeeeee-0000-0000-0000-000000000002", skuPartNumber: "SPE_E3", prepaidUnits: { enabled: 50 }, consumedUnits: 50, appliesTo: "User" },
@@ -108,8 +110,12 @@ describe("licences", () => {
     const r = await s.call("/api/licences/environments", "vic");
     const envs = r.json.environments;
     assert.deepEqual(envs.find((e: { id: string }) => e.id === "dev").counts,
-      { "Enabled people": 2, "Using a licence": 1, "Other accounts": 2, "Licence: 2": 1 });
-    assert.ok(envs.find((e: { id: string }) => e.id === "prod").error);
+      { "Enabled people": 2, "Using a licence": 1, "Other accounts": 2, "Licence: Basic": 1 });
+    const prod = envs.find((e: { id: string }) => e.id === "prod");
+    assert.equal(prod.typesAvailable, false);
+    assert.equal(prod.counts["Using a licence"], 1);
+    const xml = ms.sent.map((x) => new URL(x.url).searchParams.get("fetchXml"));
+    assert.ok(xml.some((x) => x?.includes('attribute="accessmode" operator="eq" value="0"') && x.includes('attribute="applicationid" operator="null"')));
     assert.ok(ms.sent.every((x) => x.method === "GET"));
   });
 
