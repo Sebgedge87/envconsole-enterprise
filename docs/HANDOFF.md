@@ -100,38 +100,62 @@ Carry-over step 2 is every environment side by side:
 
 Tests: 150 pass.
 
-## Next steps, in order
-Each step: plan it, agree anything new with the owner, build it, add tests, update `docs/USER-GUIDE.md` and this file, then commit.
+## How to port (agreed 14 Dec 2026)
+The owner prefers the enterprise layout and way of working. What's missing is ported functions, so port in bulk:
+- **One whole area per step.** Copy the original's `src/core` logic **and its tests** across. Change only what's needed for organisations, clients, permissions, the change route and GET-only connectors.
+- **Pages are rebuilt in React with Fluent UI v9**, using the kit (`Section`, `DataTable`, `EnvMatrix`, pills, `Choice`). Behaviour and content follow the original page in `public/pages`.
+- **Use the support libraries** (see Libraries):
+  - ECharts (`charts.tsx`) for every chart;
+  - TanStack under `DataTable` wherever the original used Tabulator features;
+  - React Flow wherever the original used Cytoscape;
+  - the ported Word builder plus resvg for Word reports;
+  - `platform/documents/xlsx.ts` for Excel.
+- **Agreed carry-overs are built without asking.** Anything decided in `06-function-review.md` (keep, merge, information check, folded into the health check) is the spec. Ask the owner only about things that are new, or different from both the original and the review.
+- **The original keeps running for real work** until the parity report is empty.
+- Each step: build, copy and adapt the tests, update `docs/USER-GUIDE.md`, this file and `PARITY.md`, then commit.
 
-1. **Pack 3, a health check per platform** (`04-health-check-review.md`).
-   - Use the catalogue IDs as the remaining checks are ported. Add per-check read paths, rating criteria and recommendations alongside their implementations. The legacy ID lookup is ready for history and override imports.
-   - Continue porting the remaining checks. The first run currently runs within a request, with progress and cancellation held in the server process. Add the shared queue, events, organisation model editor, full trends and reports as described in pack 3.
-   - Run it as a job, keep findings records, and give each platform its own score.
-   - Gap G (Advisor and Managed Environments recommendations) is one of its areas.
-   - Areas folded into the health check can still be opened and run on their own at any time.
-2. **Hosted sign-in with Entra** (pack 1). In the same step, local secrets move to DPAPI: the local sign-in key is still a plain file in `.data/keys`. Port `src/core/secure.ts` from the current console.
-3. **The remaining functions from the list of 54**, platform by platform. That includes gaps A–F (functions 49–54). Plan each one with the owner first.
-4. **Carry-over items, as their pages arrive** (`05-carry-over.md`):
-   - 1.5: page groups with tabs;
-   - 1.7: a help link on every page;
-   - 1.8: a Refresh button on every page that reads live;
-   - 1.9: environment colours on badges everywhere;
-   - 3.6: a link to Licences to reclaim;
-   - 5.7: a link to the handover page.
-5. **Design packs 4–8, each written and approved by the owner before its module is built**, in this order:
-   1. Monitoring & alerts (next);
-   2. Change & release;
-   3. Usage & value;
-   4. Reports & documents;
-   5. Assistant & MCP.
-   - Each pack has the ten parts used in packs 1–3 (`02-platform-core.md`), and its status changes to "Approved" with the date.
-6. **Moving a current install (phase 7):** finish `pcx migrate`. A file store or Azure tables install becomes one organisation, with its environments grouped into clients by project (pack 1, part 8).
-7. **Enterprise operations (phase 8):**
-   - Bicep for UK South, with UK West as the pair;
-   - backups and a tested restore;
-   - Application Insights and alerts for the console itself;
-   - a security review and a pen-test checklist;
-   - documents for buyers (security, data handling, SLA).
+## Next steps, in order
+Function numbers are from the list of 54 in `06-function-review.md`. Sources are in the original repo (`src/core/*.ts`, `public/pages/*.js`).
+
+1. **Finish the Dataverse health check (12)**, with its reports (`04-health-check-review.md`).
+   - **Sources:** `health.ts`, `healthmore.ts`, `healthscore.ts`, `healthtrend.ts`, `healthreport.ts`, `healthdoc.ts`, `powerbi.ts`, `checklist.ts`, `solutionchecker.ts`, `layers.ts`, `unmanagedlayers.ts`; pages `health.js`, `healthtrend.js`, `checker.js`, `checklist.js`, `layers.js`, `plugins.js`.
+   - **Checks:** port the remaining checks using the catalogue IDs, with per-check read paths, rating criteria and recommendations. Run it as a job, with findings records, trends and the organisation's model editor. Gap G (Advisor and Managed Environments recommendations) is one of its areas. Folded areas can still be run on their own.
+   - **Libraries:** this step ports the Word builder (`docx.ts`), `reportcharts.ts` and resvg.
+2. **Data & automation:** Run history with "for a record" (13), Background jobs (14), Solutions (6), Apps & features (7).
+   - **Sources:** `runs.ts`, `recordruns.ts`, `jobs.ts`, `solutions.ts`, `appsfeatures.ts`; pages `runs.js`, `recordruns.js`, `jobs.js`, `solutions.js`, `appsfeatures.js`.
+3. **Compare and change:** Environment compare (8, with solution compare, drift and readiness), What changed (10), Support view (11), Dependency impact (9), Data model (4), Delete & update check (5), Connection handover (3).
+   - **Sources:** `envcompare.ts`, `compare.ts`, `drift.ts`, `deploymentreadiness.ts`, `sourcereadiness.ts`, `changes.ts`, `cmdb.ts`, `discovery.ts`, `baselines.ts`, `dependencies.ts`, `datamodel.ts`, `cascade.ts`, `connectionhandover.ts`; pages `envcompare.js`, `compare.js`, `drift.js`, `changes.js`, `discovery.js`, `dependencies.js`, `datamodel.js`, `cascade.js`, `handover.js`, `operations.js`.
+   - **Libraries:** brings React Flow, for the data-model and dependency diagrams.
+4. **Security & usage:** Security roles (16), User settings (18), Audit explorer (19), Usage & performance with Power Pages and the page-open test (15), Expiring & broken (21).
+   - **Sources:** `security.ts`, `roleassign.ts`, `usersettings.ts`, `auditexplorer.ts`, `audit.ts`, `usage.ts`, `powerpages.ts`, `pagetest.ts`, `expiring.ts`; pages `security.js`, `roleassign.js`, `usersettings.js`, `auditexplorer.js`, `usage.js`, `powerpages.js`, `expiring.js`.
+5. **Tenant:** environments & DLP (32), Licences & activity with licences to reclaim (33), App registrations and guests (34), Microsoft service health (49, new: agree first).
+   - **Sources:** `governance.ts`, `useractivity.ts`, `licencereclaim.ts`, `entragroups.ts`; pages `governance.js`, `useractivity.js`, `activity.js`.
+6. **Business Central (22–26, 52, 53).** Function 52 is new (agree first); function 53 is new too (agree first).
+   - **Sources:** `businesscentral.ts`, `bcread.ts`, `bcmonthly.ts`; pages `bc.js`, `bcenvs.js`, `bcoverview.js`.
+7. **SharePoint (27–29, 54).** Function 54 is new (agree first).
+   - **Sources:** `sharepoint.ts`; pages `sp.js`, `spoverview.js`, `spsites.js`.
+8. **Azure (30, 31, 51).** Function 51 is new (agree first).
+   - **Sources:** `azure.ts`, `keyvault.ts`; page `azure.js`.
+9. **Shared:** Alerts (36), Reports (37), client and technical reports (38), Value delivered with improvements (39), monthly record (40), Risk register (41), weekly digest with Message Center (42), Release wave (43), Help (45), What the console can read (50, new: agree first).
+   - **Sources:** `alerts.ts`, `monitoring.ts`, `report.ts`, `servicereport.ts`, `monthlymessage.ts`, `monthlyrun.ts`, `valuereport.ts`, `improvements.ts`, `riskregister.ts`, `digest.ts`, `messagecenter.ts`, `releaseplans.ts`, `releasereport.ts`; pages `alerts.js`, `reports.js`, `value.js`, `improvements.js`, `risks.js`, `digest.js`, `releasewave.js`, `help.js`.
+10. **Add-ons:** Assistant panel (46), MCP connector (47), demo data across every platform (48).
+    - **Sources:** `assistant.ts`, `assistanttools.ts`, `src/mcp`, `src/demo`.
+11. **Hosted sign-in with Entra** (pack 1). In the same step, local secrets move to DPAPI. The local sign-in key is still a plain file in `.data/keys`, so port `src/core/secure.ts`.
+12. **Carry-over items, as their pages arrive** (`05-carry-over.md`):
+    - 1.5: page groups with tabs;
+    - 1.7: a help link on every page;
+    - 1.8: a Refresh button on every page that reads live;
+    - 1.9: environment colours on badges everywhere;
+    - 3.6: a link to Licences to reclaim;
+    - 5.7: a link to the handover page.
+13. **Design packs 4–8 only where an area needs new design.** A straight carry-over works from the original page and the function review. New functions (49–54, the vulnerability scanner) are designed and agreed with the owner before they're built.
+14. **Moving a current install (phase 7):** finish `pcx migrate`. A file store or Azure tables install becomes one organisation, with its environments grouped into clients by project (pack 1, part 8).
+15. **Enterprise operations (phase 8):**
+    - Bicep for UK South, with UK West as the pair;
+    - backups and a tested restore;
+    - Application Insights and alerts for the console itself;
+    - a security review and a pen-test checklist;
+    - documents for buyers (security, data handling, SLA).
 
 ## Retiring the old console
 Run `npm run parity -- ../EnvironmentConsole` against a read-only checkout after building. Add `--strict` to fail while gaps remain. See [PARITY.md](PARITY.md) for the 4ea6fbb comparison. The work menu now has Overview, and Ctrl+K includes authorised pages hidden from the menu.
