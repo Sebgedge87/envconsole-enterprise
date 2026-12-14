@@ -97,6 +97,16 @@ describe("web server", () => {
     assert.deepEqual(cam.clients.map((c) => c.id), ["acme"]);
   });
 
+  it("limits the overview to visible clients and enabled pages", async () => {
+    const response = await call("/api/me?overview=1", "cam");
+    assert.equal(response.status, 200);
+    const rows = await response.json() as { id: string; waiting: number; routes: string[] }[];
+    assert.deepEqual(rows.map((r) => r.id), ["acme"]);
+    assert.equal(rows[0]!.waiting, 0);
+    assert.ok(!rows[0]!.routes.includes("#/demo"));
+    assert.equal((await call("/api/me?overview=1")).status, 401);
+  });
+
   it("404s unknown routes and 403s (with an audit entry) missing permissions and hidden features", async () => {
     assert.equal((await call("/api/nothing", "alex")).status, 404);
     const r = await call("/api/admin/roles", "vic");

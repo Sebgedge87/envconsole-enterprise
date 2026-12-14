@@ -76,32 +76,30 @@ Carry-over step 2 is every environment side by side:
 
 - **Action dialogs:** variable editing now opens from Actions, scoped to editable environments and the selected client. Changes, approval decisions and administration use dialogs.
 
-Tests: 138 pass.
+- **Overview (#37 and 1.10)** opens on all accessible clients with a per-client view, moveable and resizable tiles, pending approvals and recent request history. Home reads stored data only. The cloud flow read saves failure counts for today (UTC) and seven days. Full health remains "Not checked yet" until more checks are ported. Connect Alerts when its source exists.
+- **Display** uses the design font stack across Fluent and charts, lighter unselected buttons and consistent gaps below actions. Overview and Licences support named column layouts stored per person in this browser.
+
+Tests: 140 pass.
 
 ## Next steps, in order
 Each step: plan it, agree anything new with the owner, build it, add tests, update `docs/USER-GUIDE.md` and this file, then commit.
 
-1. **Overview** (function #37, agreed in `06-function-review.md`).
-   - **First screen:** all my clients, with what needs me today: red findings, new failures, alerts and approvals waiting. Then one client's overview. Every tile links to the page behind it.
-   - **Tile arranging** (carry-over 1.10) comes with it: move and resize, kept per person.
-   - **ECharts first:** move ECharts in the same step (see Libraries below).
-   - **Data:** it reads only what is already stored or read by existing modules. Until the health check has more checks, its tiles say "Not checked yet".
-2. **Pack 3, a health check per platform** (`04-health-check-review.md`).
+1. **Pack 3, a health check per platform** (`04-health-check-review.md`).
    - Obtain the original console’s `src/core/health*.ts`, tests and fixtures. Verify the retired-feature queries and area against that source before mapping c0–c68 to stable IDs. Do not infer legacy positions from the design table.
    - Continue porting the other checks, including other deprecated products. The first run currently runs within a request, with progress and cancellation held in the server process. Add the shared queue, events, organisation model editor, full trends and reports as described in pack 3.
    - Run it as a job, keep findings records, and give each platform its own score.
    - Gap G (Advisor and Managed Environments recommendations) is one of its areas.
    - Areas folded into the health check can still be opened and run on their own at any time.
-3. **Hosted sign-in with Entra** (pack 1).
-4. **The remaining functions from the list of 54**, platform by platform. That includes gaps A–F (functions 49–54). Plan each one with the owner first.
+2. **Hosted sign-in with Entra** (pack 1).
+3. **The remaining functions from the list of 54**, platform by platform. That includes gaps A–F (functions 49–54). Plan each one with the owner first.
 
 ## Libraries (decided 14 Dec 2026)
 The rule: move a library from the current console only if it is worth it, and use a better option where there is one. Each library goes in only with the page or report that first needs it, pinned to an exact version.
 
 | In the current console | Decision | Why |
 |---|---|---|
-| ECharts 6.1.0 (charts) | **Move.** Add `apps/web/src/charts.tsx`, loading only the chart types used (`echarts/core`). `LineChart` in `kit.tsx` becomes a wrapper round it. | It is already agreed in the design direction. It gives tooltips, zoom, dark mode and readings, and it can make SVG for reports. |
-| Tabulator 6.3.1 (tables) | **Don't move.** Keep `DataTable`. When a table needs column resizing, moving or saved views, build them with **TanStack Table** (headless, React) under `DataTable`. | Tabulator draws its own HTML outside React and Fluent. TanStack fits the stack and keeps the Fluent look. |
+| ECharts 6.1.0 (charts) | **Moved.** `apps/web/src/charts.tsx` loads only the chart types used (`echarts/core`). `LineChart` in `kit.tsx` is a wrapper round it. | It is already agreed in the design direction. It gives tooltips, zoom, dark mode and readings, and it can make SVG for reports. |
+| Tabulator 6.3.1 (tables) | **Don't move.** Keep `DataTable`. **TanStack Table 8.21.3** supports optional column resizing, moving and saved views under `DataTable`. | Tabulator draws its own HTML outside React and Fluent. TanStack fits the stack and keeps the Fluent look. |
 | Cytoscape 3.30.4 (diagrams) | **Replace with React Flow (`@xyflow/react`)** when the first diagram page arrives (data model, dependencies). | It is React-native and takes Fluent tokens. Nothing needs it yet. |
 | Own Word builder (`src/core/docx.ts`) | **Port** to `platform/documents/docx.ts`, next to `xlsx.ts` and `zip.ts`. No new library. | It is our own tested code (carry-over rule). |
 | resvg-js 2.6.2 (chart SVG to PNG for Word) | **Move with the Word builder**, together with `src/core/reportcharts.ts`. | Word reports need PNG charts. It runs on Windows and Azure. |

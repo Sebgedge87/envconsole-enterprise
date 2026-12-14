@@ -6,6 +6,7 @@
  * and are logged, never the error text.
  */
 import { randomUUID } from "node:crypto";
+import { overview } from "./overview.js";
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
 import { readFile } from "node:fs/promises";
 import { extname, join, normalize, sep } from "node:path";
@@ -184,6 +185,7 @@ export function createApiServer(o: ServerOptions): Server {
 
     if (req.method === "GET" && url.pathname === "/api/me") {
       const clients = (await directory.clients()).filter((c) => visible.includes(c.id)).map((c) => ({ id: c.id, name: c.name, isTest: !!c.isTest }));
+      if (url.searchParams.get("overview") === "1") return send(res, 200, await overview(base, clients, directory, store, access, o.registry));
       return send(res, 200, { principal: who.principal, orgId: who.orgId, clients, client: clientId ?? null, menu: o.registry.menu(ctx, access, entitled), branding: await directory.branding(), plan: entitled.org, modules: o.registry.list().map((m) => ({ id: m.id, name: m.name })) });
     }
 

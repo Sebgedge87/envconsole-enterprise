@@ -2,6 +2,18 @@
 
 Written page by page as each page is built. Examples use made-up names (Example Manufacturing Ltd, Sam Example).
 
+## Home and Overview
+Home lists the clients you can see. Choose a tile to filter the list, a client name to see its environments or a count to open the relevant page. **All clients** takes you back. **Refresh** reloads saved information without contacting client systems.
+
+- **Approvals waiting** counts pending requests. The chart shows requests raised over seven days, including those already decided. Use the left and right arrow keys to read points.
+- **New flow failures** counts failed cloud flows started since midnight UTC, up to the last reading. Open **Flows & plug-ins** to update it. The environment table shows seven days of failures.
+- **Red findings** stays at **Not checked yet** while health coverage is partial. The table shows red and amber findings from the available retired feature checks. Alerts have no data source yet.
+
+Use **Arrange tiles** to change the order and choose **Wide** for a two-column tile where space allows. Save each layout separately for Home and the client view.
+
+## Table views
+On Overview and Licences, choose **Columns**, give the view a name, move columns with the arrows and adjust widths with the sliders. **Save view** applies it. Reopen **Columns** to switch views, update or delete the active view, or restore **Standard layout**. Layouts are personal to this browser. Saved views keep column order and widths only.
+
 ## Action dialogs
 Review the target and details before submitting a change. Approvals, role changes, flow switches, environment edits and administration use dialogs. Search, navigation and personal display choices take effect directly.
 

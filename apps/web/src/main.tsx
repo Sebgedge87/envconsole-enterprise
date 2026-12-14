@@ -8,7 +8,8 @@ import { HeartPulse20Regular, Pin20Regular, Search20Regular, ArrowLeft20Regular,
 import { StrictMode, useCallback, useEffect, useMemo, useState, type ReactElement } from "react";
 import { createRoot } from "react-dom/client";
 import { api, currentClientId, remember, remembered, setClient, type Me, type MenuPage } from "./api.js";
-import { PAGES, Home } from "./pages.js";
+import { Home } from "./overview.js";
+import { PAGES } from "./pages.js";
 import { Choice } from "./choice.js";
 import { MODULE_PAGES } from "./modules.js";
 import { GoTo, YourSettings, noteRecent, usePrefs, type ThemeChoice } from "./prefs.js";
@@ -39,6 +40,10 @@ function useHash(): string {
   }, []);
   return hash;
 }
+
+const fontFamilyBase = '"Segoe UI Variable", "Segoe UI", Inter, system-ui, sans-serif';
+const consoleDark = { ...webDarkTheme, fontFamilyBase };
+const consoleLight = { ...webLightTheme, fontFamilyBase };
 
 /** Applies the person's light or dark choice to the page, and says whether the page is dark now. */
 function useDark(choice: ThemeChoice): boolean {
@@ -227,7 +232,7 @@ function App() {
 
   if (!me)
     return (
-      <FluentProvider theme={dark ? webDarkTheme : webLightTheme}>
+      <FluentProvider theme={dark ? consoleDark : consoleLight}>
         <div className="boot">
         {error ? (
           <MessageBar intent="error">
@@ -253,7 +258,7 @@ function App() {
   const initials = b.productName.split(/\s+/).map((w) => w[0]).join("").slice(0, 2).toUpperCase();
 
   return (
-    <FluentProvider theme={dark ? webDarkTheme : webLightTheme} style={{ ["--brand" as string]: b.colour }}>
+    <FluentProvider theme={dark ? consoleDark : consoleLight} style={{ ["--brand" as string]: b.colour }}>
       <div className={`shell lvl-${b.level}`}>
       <a className="skip" href="#main">Skip to the page</a>
       <header className="top">
@@ -262,7 +267,10 @@ function App() {
           {b.logo ? <img src={b.logo} alt="" className="logo" /> : <span className="logo mark" aria-hidden="true">{initials}</span>}
           <span className="product">{b.productName}</span>
         </a>
-        <ClientSwitcher me={me} value={client} onChange={pick} />
+        <ClientSwitcher me={me} value={client} onChange={(id) => {
+          pick(id);
+          if (hash === "#/" || hash === "#/?client") location.hash = id ? "#/?client" : "#/";
+        }} />
         <button type="button" className="searchbtn" onClick={() => setGoTo(true)} aria-haspopup="dialog" aria-keyshortcuts="Control+K /" aria-label="Go to a page, client or environment (Ctrl+K)">
           <Search20Regular aria-hidden="true" />
           <span className="searchbtn-text">Go to a page or environment…</span>
@@ -300,7 +308,7 @@ function App() {
               <MessageBarBody>{error}</MessageBarBody>
             </MessageBar>
           )}
-          {hash === "#/" ? <Home me={me} client={client} /> : hash === "#/me" ? <YourSettings me={me} /> : Page ? <Page key={client} me={me} client={client} reload={() => load(client)} /> : <NotHere />}
+          {hash === "#/" || hash === "#/?client" ? <Home key={client} me={me} client={client} pick={pick} detail={hash === "#/?client"} /> : hash === "#/me" ? <YourSettings me={me} /> : Page ? <Page key={client} me={me} client={client} reload={() => load(client)} /> : <NotHere />}
         </main>
       </div>
       </div>

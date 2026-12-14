@@ -35,11 +35,16 @@ it("runs only for authorised clients, stores no raw evidence and never calls a d
   assert.equal((await s.call(path, "vic", post)).status, 403);
   assert.equal((await s.call(path + "x", "con", post)).status, 404);
   assert.equal(ms.sent.length, 0);
+  const overview = async () => (await s.call("/api/me?overview=1", "vic")).json[0].environments;
+  assert.equal((await overview())[0].health, undefined);
   const run = async () => (await s.call(path, "con", post)).json;
   const first = await run();
   assert.equal(first.checkId, "process-design.deprecated-microsoft-products");
   assert.deepEqual(first.coverage, { total: 67, ran: 0, score: null });
   assert.equal(first.findings[0].change, "New");
+  const savedHealth = (await overview()).find((e: { id: string }) => e.id === "dev").health;
+  assert.equal(savedHealth.amber, 1);
+  assert.equal(savedHealth.missed, 1);
   assert.equal(first.findings[1].rating, "not-run");
   assert.equal((await run()).findings[0].change, "Still open");
   rows.length = 0;

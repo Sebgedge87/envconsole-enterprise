@@ -118,7 +118,7 @@ body { font: 14px/1.45 "Segoe UI Variable", "Segoe UI", Inter, system-ui, sans-s
 
 /* Module pages: environment buttons, section cards, tables people sort and filter, small charts */
 .env-buttons { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 20px; }
-.env-buttons .fui-Button { font-weight: 600; }
+.env-buttons .fui-Button[aria-pressed=false], .pills .fui-Button[aria-checked=false] { font-weight: 400; }
 .prod-dot { display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: var(--amber); margin-left: 8px; }
 .env-select { max-width: 360px; margin-bottom: 20px; }
 .seg { display: flex; flex-wrap: wrap; gap: 4px; margin: -8px 0 18px; }
@@ -142,9 +142,9 @@ body { font: 14px/1.45 "Segoe UI Variable", "Segoe UI", Inter, system-ui, sans-s
 .dt-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin-bottom: 10px; }
 .dt-filter { width: 220px; max-width: 100%; }
 .dt-count { font-size: 13px; color: var(--text2); }
-.dt-table { width: 100%; border-collapse: collapse; font-size: 14px; }
+.dt-table { width: 100%; border-collapse: collapse; font-size: 13px; }
 .dt-table th, .dt-table td { text-align: left; padding: 9px 12px; border-bottom: 1px solid var(--line-head); vertical-align: middle; }
-.dt-table thead th { font-weight: 600; font-size: 13px; color: var(--text2); background: color-mix(in srgb, var(--tile) 70%, var(--panel)); white-space: nowrap; }
+.dt-table thead th { font-weight: 600; font-size: 12px; color: var(--text2); background: color-mix(in srgb, var(--tile) 70%, var(--panel)); white-space: nowrap; }
 .dt-table tbody th { font-weight: 600; }
 .dt-table tbody tr:hover { background: color-mix(in srgb, var(--tile) 60%, transparent); }
 .dt-table .num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
@@ -161,14 +161,6 @@ body { font: 14px/1.45 "Segoe UI Variable", "Segoe UI", Inter, system-ui, sans-s
 .chart { position: relative; outline: none; }
 .chart:focus-visible { outline: 2px solid var(--link); outline-offset: 2px; border-radius: 6px; }
 .chart svg { display: block; }
-.chart-area { fill: color-mix(in srgb, var(--link) 14%, transparent); }
-.chart-line { fill: none; stroke: var(--link); stroke-width: 2; }
-.chart-axis { stroke: var(--line-head); }
-.chart-cross { stroke: var(--text3); stroke-dasharray: 3 3; }
-.chart-dot { fill: var(--link); stroke: var(--panel); stroke-width: 2; }
-.chart-label { fill: var(--text3); font-size: 11px; }
-.chart-tip { position: absolute; top: 0; transform: translateX(-50%); font-size: 12px; color: var(--text2); white-space: nowrap; pointer-events: none; }
-.chart-tip strong { color: var(--text); }
 .chart-empty { display: grid; place-items: center; border: 1px dashed var(--line-head); border-radius: 8px; color: var(--text2); font-size: 13px; text-align: center; padding: 0 12px; }
 .switcher { min-width: 240px; max-width: 46vw; }
 .level { min-width: 140px; }
@@ -258,3 +250,28 @@ a.person:hover, a.person.on { outline: 2px solid var(--link); outline-offset: 1p
 .action-dialog .env-buttons { margin-bottom: 0; }
 .action-dialog .mono { white-space: pre-wrap; }
 .action-dialog .fui-Textarea { width: 100%; }
+.overview-tiles a.tile { text-decoration: none; }
+.overview-tiles .tile-label { color: var(--link); font-size: 14px; font-weight: 600; }
+.tile-order { display: flex; align-items: center; gap: 8px; }
+.tile-order span { flex: 1; }
+.tile-order .fui-Button { min-width: 40px; }
+.overview-tiles { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.overview-tiles .tile { display: flex; flex-direction: column; align-items: flex-start; text-align: left; gap: 6px; cursor: pointer; color: var(--text); font: inherit; }
+.overview-tiles .tile.wide { grid-column: span 2; }
+.overview-tiles .tile:hover, .overview-tiles .tile:focus-visible { outline: 2px solid var(--link); }
+.overview-tiles .tile-value.unavailable { font-size: 18px; }
+.overview-tiles .tile-sub { margin-top: auto; }
+.overview-tools { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; margin-bottom: 16px; }
+@media (max-width: 1150px) { .overview-tiles { grid-template-columns: repeat(2, minmax(0,1fr)); } }
+@media (max-width: 550px) {
+  .overview-tiles { grid-template-columns: minmax(0,1fr); }
+  .overview-tiles .tile.wide { grid-column: span 1; }
+  .tile-order { flex-wrap: wrap; }
+  .tile-order span { flex-basis: 100%; }
+}
+
+/* Leave room between standalone actions and the content they control. */
+.shell section > .fui-Button { margin-bottom: 14px; }
+.pills + .dt, .tiles.cards + .card { margin-top: 14px; }
+.dt-table[style] :is(th, td, .dt-sort, .fui-Button) { white-space: normal; overflow-wrap: anywhere; }
+.tile-order input[type=range] { width: 105px; }

@@ -66,6 +66,7 @@ function Capacity({ me, client }: PageProps) {
         </Button>
         {workbook.note}
         <State loading={report.loading && !r} error={report.error}>
+          {r && !last && !r.error && <p className="muted">No capacity readings are available for this environment.</p>}
           {r?.error && (
             <MessageBar intent="warning" className="note">
               <MessageBarBody>
@@ -248,6 +249,7 @@ function ClientLicences({ me, client }: PageProps) {
           <DataTable
             rows={(data?.licences ?? []).filter((l) => all || l.dynamics)}
             label="Licences"
+            viewOwner={me}
             rowKey={(l) => l.skuId}
             columns={[
               { key: "name", label: "Licence", head: true, value: (l) => l.name, render: (l) => (<>{l.name}{l.dynamics && <span className="chip">Dynamics 365 / Power Platform</span>}{l.warning ? <span className="chip warn">{l.warning} in grace period</span> : null}{l.suspended ? <span className="chip warn">{l.suspended} suspended</span> : null}</>) },

@@ -48,7 +48,7 @@ function statefulMicrosoft() {
     if (method === "GET" && /workflows\?.*category eq 5/.test(u)) return json(200, { value: flows(host) });
     if (method === "GET" && /workflows\?/.test(u)) return json(200, { value: [] });
     if (method === "GET" && /sdkmessageprocessingsteps\?/.test(u)) return json(200, { value: [] });
-    if (method === "GET" && /flowruns\?/.test(u)) return host === "acme" ? json(403, { error: { message: "No access to flow runs." } }) : json(200, { value: [{ _workflow_value: F1 }, { _workflow_value: F1 }] });
+    if (method === "GET" && /flowruns\?/.test(u)) return host === "acme" ? json(403, { error: { message: "No access to flow runs." } }) : json(200, { value: [{ _workflow_value: F1, starttime: new Date().toISOString() }, { _workflow_value: F1, starttime: new Date(Date.now() - 172800000).toISOString() }] });
     if (method === "GET" && /environmentvariabledefinitions\?/.test(u)) return json(200, { value: [{ environmentvariabledefinitionid: DEF, schemaname: "ex_ApiUrl", type: 100000000, defaultvalue: "https://api.example.com", environmentvariabledefinition_environmentvariablevalue: host === "acme-dev" ? [{ environmentvariablevalueid: VAL, value: "https://dev.example.com" }] : [] }] });
     if (method === "GET" && /connectionreferences\?/.test(u)) return json(200, { value: [{ connectionreferenceid: "r1", connectionreferencelogicalname: "ex_SharedOffice365", connectorid: "/providers/Microsoft.PowerApps/apis/shared_office365", connectionid: host === "acme-dev" ? "c1" : null, owninguser: { fullname: "Sam Example", isdisabled: false } }] });
     if (/environmentvariablevalues/.test(u)) return json(204);
@@ -88,6 +88,21 @@ describe("flows and plug-ins, every environment side by side", () => {
     // PROD's run history can't be read: no counts, and a note says why.
     assert.equal(r.json.results.prod[0].failures7d, undefined);
     assert.match(r.json.notes.prod, /No access to flow runs/);
+  });
+
+  it("keeps today's failed runs separate from seven days and unknown readings", async () => {
+    await s.call("/api/components/all?kind=flow", "vic");
+    const before = ms.sent.length;
+    const r = await s.call("/api/me?overview=1", "vic");
+    assert.equal(ms.sent.length, before);
+    const envs = r.json[0].environments;
+    const dev = envs.find((e: { id: string }) => e.id === "dev");
+    const prod = envs.find((e: { id: string }) => e.id === "prod");
+    assert.equal(dev.failures, 2);
+    assert.equal(dev.newFailures, 1);
+    assert.equal(prod.failures, null);
+    assert.equal(prod.newFailures, undefined);
+    assert.doesNotMatch(JSON.stringify(r.json), /Sam Example|No access to flow runs/);
   });
 
   it("only reads: nothing but GET is sent", () => {
@@ -193,6 +208,10 @@ describe("connections and variables, every environment side by side", () => {
   it("sets a value in two environments as one request, applied with the values read again", async () => {
     const asked = await s.call("/api/variables/set", "con", { method: "POST", body: { changes: [{ environment: "dev", items: [{ schemaName: "ex_ApiUrl", value: "https://api2.example.com" }] }, { environment: "prod", items: [{ schemaName: "ex_ApiUrl", value: "https://api2.example.com" }] }], reason: "New API address" } });
     assert.equal(asked.json.status, "approval-needed", JSON.stringify(asked.json));
+    const summary = (await s.call("/api/me?overview=1", "vic")).json[0];
+    assert.equal(summary.waiting, 1);
+    assert.equal(summary.requests.at(-1).v, 1);
+    assert.doesNotMatch(JSON.stringify(summary), /api2.example.com|New API address/);
     assert.equal(writes(ms.sent).length, 0);
     const ok = await s.call("/api/admin/approvals/decide", "alex", { method: "POST", body: { id: asked.json.approval.id, approve: true } });
     assert.equal(ok.json.status, "applied", JSON.stringify(ok.json));

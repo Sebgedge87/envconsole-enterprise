@@ -189,7 +189,7 @@ const GUID = /^[0-9a-f-]{36}$/i;
 const DAY = 86_400_000;
 
 /** Failed runs in the last 7 days per component id, and why a source couldn't be read. Reads only. */
-export async function recentFailures(dv: Reader, kind: ComponentKind, now = new Date()): Promise<{ counts: Record<string, number>; note?: string }> {
+export async function recentFailures(dv: Reader, kind: ComponentKind, now = new Date()): Promise<{ counts: Record<string, number>; today?: Record<string, number>; note?: string }> {
   const since = new Date(now.getTime() - 7 * DAY).toISOString();
   const counts: Record<string, number> = {};
   const add = (id?: string | null) => {
@@ -198,7 +198,16 @@ export async function recentFailures(dv: Reader, kind: ComponentKind, now = new 
   try {
     if (kind === "flow") {
       // Cloud flow runs are kept in Dataverse's flowrun table.
-      for (const r of await dv.all<{ _workflow_value?: string | null }>(`flowruns?$select=_workflow_value&$filter=status eq 'Failed' and starttime ge ${since}`, 5000)) add(r._workflow_value);
+      const runs = await dv.all<{ _workflow_value?: string | null; starttime?: string }>(
+        `flowruns?$select=_workflow_value,starttime&$filter=status eq 'Failed' and starttime ge ${since}`, 5000);
+      const today: Record<string, number> = {};
+      const start = Date.parse(now.toISOString().slice(0, 10));
+      for (const run of runs) {
+        add(run._workflow_value);
+        const id = run._workflow_value?.toLowerCase();
+        if (id && Date.parse(run.starttime ?? "") >= start) today[id] = (today[id] ?? 0) + 1;
+      }
+      return { counts, today: runs.length < 5000 && runs.every((r) => Number.isFinite(Date.parse(r.starttime ?? ""))) ? today : undefined };
     } else if (kind === "plugin") {
       // Async plug-in steps leave failed system jobs; synchronous ones fail inside the save and leave none.
       for (const r of await dv.all<{ _owningextensionid_value?: string | null }>(`asyncoperations?$select=_owningextensionid_value&$filter=statuscode eq 31 and operationtype eq 1 and createdon ge ${since}`, 5000)) add(r._owningextensionid_value);
@@ -216,10 +225,11 @@ export async function recentFailures(dv: Reader, kind: ComponentKind, now = new 
 }
 
 /** One environment's components with their failures in the last 7 days. Reads only. */
-async function componentsWithFailures(dv: Reader, kind: ComponentKind, includeSystem: boolean): Promise<{ items: ComponentItem[]; note?: string }> {
+async function componentsWithFailures(dv: Reader, kind: ComponentKind, includeSystem: boolean): Promise<{ items: ComponentItem[]; today?: number; note?: string }> {
   const [items, f] = await Promise.all([listComponents(dv, kind, includeSystem), recentFailures(dv, kind)]);
   const counted = kind !== "rule" && !f.note?.startsWith("Failed runs couldn't");
-  return { items: counted ? items.map((i) => ({ ...i, failures7d: f.counts[i.id.toLowerCase()] ?? 0 })) : items, ...(f.note ? { note: f.note } : {}) };
+  const today = f.today && items.reduce((sum, item) => sum + (f.today![item.id.toLowerCase()] ?? 0), 0);
+  return { today, items: counted ? items.map((i) => ({ ...i, failures7d: f.counts[i.id.toLowerCase()] ?? 0 })) : items, ...(f.note ? { note: f.note } : {}) };
 }
 
 // ---- a whole environment at once: everything off, everything on, or back on what was turned off
@@ -395,18 +405,29 @@ export const COMPONENTS_HANDLERS: Record<string, RouteHandler> = {
     const hub = await c.systems();
     const results: Record<string, ComponentItem[]> = {};
     const errors: Record<string, string> = {};
+    const today: Record<string, number> = {};
     const notes: Record<string, string> = {};
     await Promise.all(
       envs.map(async (e) => {
         try {
           const r = await componentsWithFailures(dataverseReader(e.address, hub.use(DATAVERSE)), kind, system);
           results[e.id] = r.items;
+          if (r.today !== undefined) today[e.id] = r.today;
           if (r.note) notes[e.id] = r.note;
         } catch (err) {
           errors[e.id] = (err as Error).message;
         }
       })
     );
+    // Home uses the last standard cloud-flow view. Never store component names or raw failures here.
+    if (kind === "flow" && !system) {
+      const counts = Object.fromEntries(envs.map(({ id }) => {
+        const items = results[id];
+        const count = !items || notes[id] ? null : items.reduce((n, item) => n + (item.failures7d ?? 0), 0);
+        return [id, count];
+      }));
+      await c.store.putRecord(`client/${c.ctx.clientId}`, "flow-failures", { at: new Date().toISOString(), counts, today });
+    }
     return { kind, environments: envs.map((e) => ({ id: e.id, name: e.name, production: e.production, ...(e.reasonRequired ? { reasonRequired: true } : {}) })), results, errors, notes };
   },
   /**

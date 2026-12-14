@@ -103,45 +103,6 @@ const KINDS: Record<string, string> = { dataverse: "Dataverse", "business-centra
 const initials = (name: string) => name.split(/\s+/).filter(Boolean).map((w) => w[0]).join("").slice(0, 2).toUpperCase() || "EC";
 const slug = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 60);
 
-/** Home: the plan, the client and what's on for it. */
-export function Home({ me, client }: { me: Me; client: string }) {
-  const c = me.clients.find((x) => x.id === client);
-  const trial = me.plan.trialEndsAt && new Date(me.plan.trialEndsAt) > new Date() ? new Date(me.plan.trialEndsAt) : null;
-  return (
-    <section>
-      <Head crumb="Home" title={c ? c.name : `Welcome, ${me.principal.name ?? me.principal.id}`} lede={c ? "What's set up for this client." : "Choose a client at the top, or set up your organisation in Settings (the gear at the top right)."} />
-      {!me.clients.length && me.menu.some((p) => p.route === "#/admin/clients") && (
-        <div className="callout">
-          <div>
-            <strong>No clients yet.</strong> Sign in with Microsoft and the console finds the tenants and environments you can reach, ready to add as clients.
-          </div>
-          <a className="callout-link" href="#/admin/clients">
-            Find your clients
-          </a>
-        </div>
-      )}
-      <div className="tiles">
-        <div className="tile">
-          <div className="tile-label">Plan</div>
-          <div className="tile-value">{me.plan.plan === "professional" ? "Professional" : "Essentials"}</div>
-          {trial && <div className="tile-sub">Professional trial until {day(trial.toISOString())}</div>}
-        </div>
-        <div className="tile">
-          <div className="tile-label">Clients you can see</div>
-          <div className="tile-value">{me.clients.length}</div>
-        </div>
-        <div className="tile tint">
-          <div className="tile-label">Pages available</div>
-          <div className="tile-value">{me.menu.length + 1}</div>
-          <div className="tile-sub">{c ? `for ${c.name}` : "across the organisation"}</div>
-        </div>
-      </div>
-      <h2 className="h2">Modules</h2>
-      <p className="lede">Modules arrive as each design pack is built. Today: {me.modules.map((m) => m.name).join(", ")}.</p>
-    </section>
-  );
-}
-
 interface Client {
   id: string;
   name: string;
