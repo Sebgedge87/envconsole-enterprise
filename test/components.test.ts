@@ -41,6 +41,7 @@ describe("flows and plug-ins", () => {
     const r = await s.call("/api/components/state", "con", { method: "POST", body: { environment: "dev", kind: "flow", on: false, items: [{ id: FLOW, name: "Notify" }] } });
     assert.equal(r.status, 200, JSON.stringify(r.json));
     assert.equal(r.json.status, "applied");
+    assert.ok(r.json.results.every((x: { ok: boolean }) => x.ok), JSON.stringify(r.json.results));
     const writes = ms.sent.filter((x) => x.method !== "GET");
     assert.equal(writes.length, 1);
     assert.match(writes[0]!.url, new RegExp(`acme-dev\\.crm11\\.dynamics\\.com/api/data/v9\\.2/workflows\\(${FLOW}\\)$`));
@@ -61,6 +62,7 @@ describe("flows and plug-ins", () => {
     assert.equal(ok.json.status, "approved");
     const done = await s.call("/api/components/state", "con", { method: "POST", body: { ...body, reason: "Duplicate emails to account owners", approvalId: asked.json.approval.id } });
     assert.equal(done.json.status, "applied");
+    assert.deepEqual(done.json.results.map((x: { ok: boolean }) => x.ok), [true]);
     assert.equal(ms.sent.filter((x) => x.method !== "GET").length, before + 1);
   });
 

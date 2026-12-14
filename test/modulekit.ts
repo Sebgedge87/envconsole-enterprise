@@ -35,7 +35,7 @@ export function fakeMicrosoft(routes: FakeRoute[]): { fetch: FetchLike & typeof 
     const method = (init?.method ?? "GET").toUpperCase();
     sent.push({ method, url: u, ...(init?.body ? { body: JSON.parse(String(init.body)) } : {}) });
     for (const [m, re, status, body] of routes) {
-      if (m === method && re.test(u)) return new Response(body === undefined ? "" : typeof body === "string" ? body : JSON.stringify(body), { status, headers: { "content-type": "application/json" } });
+      if (m === method && re.test(u)) return new Response(body === undefined || status === 204 ? null : typeof body === "string" ? body : JSON.stringify(body), { status, headers: { "content-type": "application/json" } });
     }
     return new Response(JSON.stringify({ error: { message: "not here" } }), { status: 404 });
   }) as FetchLike & typeof fetch;
