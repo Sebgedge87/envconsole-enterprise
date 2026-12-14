@@ -404,7 +404,7 @@ const SHORT: Record<string, string> = { None: "None", User: "User", "Business un
 const ACTIONS = ["Create", "Read", "Write", "Delete", "Append", "AppendTo", "Assign", "Share"];
 interface Spec {
   name: string;
-  action: "Update" | "Create";
+  action: "Update" | "Create" | "Leave";
   mode: "listed" | "exact";
   tables: { table: string; levels: Record<string, string> }[];
   misc: { privilege: string; level: string }[];
@@ -425,6 +425,8 @@ function RoleBuilder({ me, client }: PageProps) {
   const [from, setFrom] = useState("");
   const [spec, setSpec] = useState<Spec>();
   const [plans, setPlans] = useState<Plan[]>();
+  const [planned, setPlanned] = useState<Spec[]>([]);
+  const [problems, setProblems] = useState<{ role: string; message: string }[]>([]);
   const [reason, setReason] = useState("");
   const load = useAction();
   const apply = useChange("/api/roles/apply", () => (roles.again(), snaps.again()));
@@ -435,7 +437,22 @@ function RoleBuilder({ me, client }: PageProps) {
       setPlans(undefined);
       setSpec(await api<Spec>(`/api/roles/spec?environment=${env!.id}&from=${encodeURIComponent(f)}${f === "custom-tables" ? "&name=New%20role" : ""}`));
     }, "Loaded.");
-  const plan = () => load.run(async () => setPlans((await api<{ plans: Plan[] }>("/api/roles/plan", { method: "POST", body: { environment: env!.id, specs: [spec] } })).plans), "Planned: nothing has changed yet.");
+  const plan = () =>
+    load.run(async () => {
+      setProblems([]);
+      setPlanned([spec!]);
+      setPlans((await api<{ plans: Plan[] }>("/api/roles/plan", { method: "POST", body: { environment: env!.id, specs: [spec] } })).plans);
+    }, "Planned: nothing has changed yet.");
+  const importFile = (f: File) =>
+    load.run(async () => {
+      if (f.size > 10_000_000) throw new Error("The file is larger than 10 MB.");
+      const r = await api<{ specs: Spec[]; problems: { role: string; message: string }[]; plans: Plan[] }>(`/api/roles/import?environment=${env!.id}`, { method: "POST", body: f });
+      setSpec(undefined);
+      setProblems(r.problems);
+      setPlanned(r.specs.filter((x) => x.action !== "Leave"));
+      setPlans(r.plans);
+    }, "Imported and planned: nothing has changed yet.");
+  const canApply = !!plans?.length && !problems.length && plans.every((p) => !p.problems.length) && plans.some((p) => p.changes.length > 0);
   const setLevel = (table: string, action: string, level: string) => setSpec((s) => s && { ...s, tables: s.tables.map((t) => (t.table === table ? { ...t, levels: { ...t.levels, [action]: level } } : t)) });
   return (
     <section>
@@ -458,6 +475,22 @@ function RoleBuilder({ me, client }: PageProps) {
             <Button disabled={!from || load.busy} onClick={() => start(from)}>
               Open
             </Button>
+            <Button appearance="subtle" icon={<ArrowDownload20Regular />} disabled={!from || load.busy} onClick={() => void load.run(() => download(`/api/roles/workbook?environment=${env!.id}&roles=${encodeURIComponent(from)}`, "security-roles.xlsx"), "Downloaded. Edit it in Excel, then import it here.")}>
+              Download as Excel
+            </Button>
+            <label className="file-button">
+              <input
+                type="file"
+                accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+                disabled={load.busy}
+                onChange={(e) => {
+                  const f = e.currentTarget.files?.[0];
+                  e.currentTarget.value = "";
+                  if (f) void importFile(f);
+                }}
+              />
+              <span>Import a workbook</span>
+            </label>
           </div>
           {load.note}
           {spec && (
@@ -514,7 +547,7 @@ function RoleBuilder({ me, client }: PageProps) {
           {plans?.map((p) => (
             <div key={p.role} className="stack-form">
               <h2 className="h2">
-                {p.create ? "Create" : "Change"} {p.role}: {p.changes.length} privilege(s)
+                {p.changes.length ? `${p.create ? "Create" : "Change"} ${p.role}: ${p.changes.length} privilege(s)` : `${p.role}: nothing to change`}
               </h2>
               {p.problems.map((x) => (
                 <MessageBar key={x} intent="error">
@@ -533,19 +566,31 @@ function RoleBuilder({ me, client }: PageProps) {
                   </li>
                 ))}
               </ul>
-              {!p.problems.length && p.changes.length > 0 && (
-                <>
-                  <Reason value={reason} onChange={setReason} production />
-                  <div className="row-form">
-                    <Button appearance="primary" disabled={apply.busy || reason.trim().length < 3} onClick={() => apply.send({ environment: env!.id, specs: [spec], reason })}>
-                      Apply to {env?.name}
-                    </Button>
-                  </div>
-                  {apply.outcome}
-                </>
-              )}
             </div>
           ))}
+          {problems.length > 0 && (
+            <MessageBar intent="error">
+              <MessageBarBody>
+                The workbook has problems to fix before it can be applied:
+                <ul className="wrap">
+                  {problems.map((x, i) => (
+                    <li key={i}>{x.role ? `${x.role}: ${x.message}` : x.message}</li>
+                  ))}
+                </ul>
+              </MessageBarBody>
+            </MessageBar>
+          )}
+          {canApply && (
+            <div className="stack-form">
+              <Reason value={reason} onChange={setReason} production />
+              <div className="row-form">
+                <Button appearance="primary" disabled={apply.busy || reason.trim().length < 3} onClick={() => apply.send({ environment: env!.id, specs: planned, reason })}>
+                  Apply {planned.length > 1 ? `${planned.length} roles ` : ""}to {env?.name}
+                </Button>
+              </div>
+              {apply.outcome}
+            </div>
+          )}
         </State>
         <h2 className="h2">Changes made here</h2>
         <State loading={snaps.loading} error={snaps.error} empty={snaps.data && !snaps.data.length && "No role changes yet."}>

@@ -80,11 +80,13 @@ export async function moduleServer(modules: { manifest: ModuleManifest; handlers
   await new Promise<void>((done) => server.listen(0, "127.0.0.1", done));
   const base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
   const call = async (path: string, who = "alex", init: { method?: string; body?: unknown } = {}) => {
+    const raw = Buffer.isBuffer(init.body);
     const r = await fetch(base + path, {
       method: init.method ?? "GET",
-      headers: { "x-test-user": who, "x-client": "acme", ...(init.body !== undefined ? { "content-type": "application/json" } : {}) },
-      ...(init.body !== undefined ? { body: JSON.stringify(init.body) } : {})
+      headers: { "x-test-user": who, "x-client": "acme", ...(init.body !== undefined ? { "content-type": raw ? "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" : "application/json" } : {}) },
+      ...(init.body !== undefined ? { body: raw ? new Uint8Array(init.body as Buffer) : JSON.stringify(init.body) } : {})
     });
+    if (!(r.headers.get("content-type") ?? "").match(/json|text/)) return { status: r.status, json: undefined as any, bytes: Buffer.from(await r.arrayBuffer()), headers: r.headers };
     const text = await r.text();
     let json: any;
     try {
@@ -92,7 +94,7 @@ export async function moduleServer(modules: { manifest: ModuleManifest; handlers
     } catch {
       json = text;
     }
-    return { status: r.status, json };
+    return { status: r.status, json, bytes: Buffer.from(text), headers: r.headers };
   };
   return { server, call, backend, store: new OrgStore(backend, cctx), ctx: cctx, close: () => server.close() };
 }

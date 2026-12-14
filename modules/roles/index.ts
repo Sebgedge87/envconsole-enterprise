@@ -27,6 +27,8 @@ import {
   specFromJson,
   specFromRole,
   customTablesSpec,
+  readRolesWorkbook,
+  rolesWorkbook,
   type Catalogue,
   type Depth,
   type RolePlan
@@ -48,6 +50,8 @@ export const ROLES_MANIFEST: ModuleManifest = {
   routes: [
     { method: "GET", path: "/api/roles/list", permission: "roles.read", feature: F },
     { method: "GET", path: "/api/roles/spec", permission: "roles.read", feature: F },
+    { method: "GET", path: "/api/roles/workbook", permission: "roles.read", feature: F },
+    { method: "POST", path: "/api/roles/import", permission: "roles.read", feature: F, changesClientSystem: false },
     { method: "POST", path: "/api/roles/plan", permission: "roles.read", feature: F, changesClientSystem: false },
     { method: "POST", path: "/api/roles/apply", permission: "roles.change", feature: F, changesClientSystem: true },
     { method: "GET", path: "/api/roles/snapshots", permission: "roles.read", feature: F },
@@ -56,7 +60,10 @@ export const ROLES_MANIFEST: ModuleManifest = {
   ],
   pages: [{ route: "#/roles", title: "Role builder", group: "Security", permission: "roles.read", feature: F }],
   jobs: [],
-  reports: [{ id: "roles.record", name: "Role change record", audience: "internal", formats: ["csv"], feature: F }],
+  reports: [
+    { id: "roles.record", name: "Role change record", audience: "internal", formats: ["csv"], feature: F },
+    { id: "roles.workbook", name: "Security roles workbook", audience: "internal", formats: ["xlsx"], feature: F }
+  ],
   mcpTools: [],
   useCases: ["rolebuilder"]
 };
@@ -251,6 +258,41 @@ export const ROLES_HANDLERS: Record<string, RouteHandler> = {
     const role = (await rootRoles(dv)).get(from.toLowerCase());
     if (!role) throw new HttpError(404, `There's no role called "${from}".`);
     return specFromRole(dv, cat, role);
+  },
+  "GET /api/roles/workbook": async (c) => {
+    const env = dataverseEnv(await c.environment(c.query.get("environment")));
+    const dv = dataverseReader(env.address, (await c.systems()).use(DATAVERSE));
+    const names = (c.query.get("roles") ?? "").split(",").map((n) => n.trim()).filter(Boolean);
+    if (!names.length || names.length > 20) throw new HttpError(400, "Choose 1 to 20 roles to put in the workbook.");
+    const cat = await readCatalogue(dv);
+    const roles = await rootRoles(dv);
+    const specs = [];
+    for (const name of names) {
+      if (name === "custom-tables") {
+        specs.push(customTablesSpec(cat, "New role"));
+        continue;
+      }
+      const role = roles.get(name.toLowerCase());
+      if (!role) throw new HttpError(404, `There's no role called "${name}".`);
+      specs.push(await specFromRole(dv, cat, role));
+    }
+    const brand = (await c.directory.branding()).colour.replace("#", "");
+    return { file: rolesWorkbook(specs, cat, env.name, brand), type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", name: `security-roles-${env.name}.xlsx` };
+  },
+  "POST /api/roles/import": async (c) => {
+    if (!Buffer.isBuffer(c.body)) throw new HttpError(400, "Send the Excel workbook (.xlsx) as the request body.");
+    const env = dataverseEnv(await c.environment(c.query.get("environment")));
+    let read: ReturnType<typeof readRolesWorkbook>;
+    try {
+      read = readRolesWorkbook(c.body);
+    } catch (e) {
+      throw new HttpError(400, `The file couldn't be read: ${(e as Error).message}.`);
+    }
+    const todo = read.specs.filter((s) => s.action !== "Leave");
+    if (todo.length > 50) throw new HttpError(400, "The workbook has more than 50 roles to change; split it into smaller files.");
+    if (!todo.length) return { specs: read.specs, problems: read.problems, plans: [] };
+    const { plans } = await planRoles(dataverseReader(env.address, (await c.systems()).use(DATAVERSE)), todo);
+    return { specs: read.specs, problems: read.problems, plans: plans.map((p) => ({ ...p, highRisk: highRiskReasons(p) })) };
   },
   "POST /api/roles/plan": async (c) => {
     const b = (c.body ?? {}) as { environment?: string; specs?: unknown; allowManaged?: unknown };

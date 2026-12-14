@@ -76,6 +76,10 @@ export interface ServerOptions {
 }
 
 const MAX_BODY = 1_000_000;
+/** The most a file sent as the request body (an Excel workbook) may be. */
+const MAX_FILE_BODY = 10_000_000;
+/** Request types sent as a file: the handler gets the bytes as a Buffer instead of parsed JSON. */
+const FILE_TYPES = ["application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", "application/octet-stream"];
 
 /** The security headers on every response. */
 export function securityHeaders(hosted: boolean): Record<string, string> {
@@ -90,6 +94,8 @@ export function securityHeaders(hosted: boolean): Record<string, string> {
 
 function readBody(req: IncomingMessage): Promise<unknown> {
   if (req.method === "GET" || req.method === "HEAD") return Promise.resolve(undefined);
+  const isFile = FILE_TYPES.includes(String(req.headers["content-type"] ?? "").split(";")[0]!.trim().toLowerCase());
+  const cap = isFile ? MAX_FILE_BODY : MAX_BODY;
   return new Promise((resolve, reject) => {
     const chunks: Buffer[] = [];
     let size = 0;
@@ -97,13 +103,14 @@ function readBody(req: IncomingMessage): Promise<unknown> {
     req.on("data", (c: Buffer) => {
       size += c.length;
       // Past the cap the rest is read and dropped, so the sender gets the answer instead of a broken connection.
-      if (size > MAX_BODY) tooBig = true;
+      if (size > cap) tooBig = true;
       else chunks.push(c);
     });
     req.on("error", reject);
     req.on("end", () => {
       if (tooBig) return reject(new HttpError(413, "The request is too large."));
       if (!size) return resolve(undefined);
+      if (isFile) return resolve(Buffer.concat(chunks));
       try {
         resolve(JSON.parse(Buffer.concat(chunks).toString("utf8")));
       } catch {

@@ -2,6 +2,9 @@ import assert from "node:assert/strict";
 import { after, before, describe, it } from "node:test";
 import { ROLES_HANDLERS, ROLES_MANIFEST } from "../modules/roles/index.js";
 import { fakeMicrosoft, moduleServer } from "./modulekit.js";
+import { buildXlsx, readXlsx } from "../platform/documents/xlsx.js";
+import { zipStore, zipFiles, ZIP_LIMITS } from "../platform/documents/zip.js";
+import { deflateRawSync } from "node:zlib";
 
 const ROOT_BU = "99999999-0000-0000-0000-000000000001";
 const SALES = "22222222-0000-0000-0000-000000000001";
@@ -93,5 +96,52 @@ describe("role builder", () => {
     const r = await s.call("/api/roles/apply", "con", { method: "POST", body: { environment: "prod", reason: "Sales need to edit accounts", specs: [spec({ Write: "User" })] } });
     assert.equal(r.json.status, "approval-needed");
     assert.equal(r.json.risk, "medium");
+  });
+
+  it("downloads roles as an Excel workbook and imports an edited one as a plan, sending nothing", async () => {
+    const before = writes().length;
+    const w = await s.call("/api/roles/workbook?environment=dev&roles=Sales%20Person", "vic");
+    assert.equal(w.status, 200);
+    assert.match(w.headers.get("content-type") ?? "", /spreadsheetml/);
+    const sheets = readXlsx(w.bytes);
+    assert.deepEqual(sheets.map((x) => x.name), ["Instructions", "Roles", "Sales Person"]);
+    const role = sheets[2]!.rows;
+    const acc = role.findIndex((r) => r[1] === "account");
+    assert.equal(role[acc]![4], "User", "Read is at user level");
+    // Edit it as a person would in Excel: raise Read, then send it back.
+    const edited = sheets.map((sh) => ({ name: sh.name, rows: sh.rows.map((r, i) => (sh.name === "Sales Person" && i === acc ? r.map((v, c) => (c === 4 ? "Organisation" : v)) : r)) }));
+    const back = buildXlsx(edited, { title: "edited" });
+    const r = await s.call("/api/roles/import?environment=dev", "vic", { method: "POST", body: back });
+    assert.equal(r.status, 200, JSON.stringify(r.json));
+    assert.deepEqual(r.json.problems, []);
+    assert.deepEqual(r.json.plans[0].changes.map((c: { privilege: string; to: string }) => [c.privilege, c.to]), [["prvReadAccount", "Organisation"]]);
+    assert.equal(writes().length, before);
+  });
+
+  it("names problems in an imported workbook, and refuses a file that isn't one", async () => {
+    const bad = buildXlsx([{ name: "Roles", rows: [["Role", "Description", "Action", "Mode", "Sheet"], ["Sales Person", "", "Sometimes", "", "Missing"]] }], { title: "bad" });
+    const r = await s.call("/api/roles/import?environment=dev", "vic", { method: "POST", body: bad });
+    assert.equal(r.status, 200);
+    assert.ok(r.json.problems.some((p: { message: string }) => /Update, Create or Leave/.test(p.message)));
+    assert.ok(r.json.problems.some((p: { message: string }) => /no sheet called "Missing"/.test(p.message)));
+    const junk = await s.call("/api/roles/import?environment=dev", "vic", { method: "POST", body: Buffer.from("not a workbook") });
+    assert.equal(junk.status, 400);
+    assert.match(junk.json.error, /couldn't be read/);
+    assert.equal((await s.call("/api/roles/import?environment=dev", "vic", { method: "POST", body: { specs: [] } })).status, 400);
+  });
+});
+
+describe("zip reading limits", () => {
+  it("round-trips stored files and stops a file that unpacks too large", () => {
+    const z = zipStore([["a.txt", "hello"]]);
+    assert.equal(zipFiles(z, () => true)[0]!.data.toString(), "hello");
+    // A deflated entry that unpacks past the per-file limit.
+    const big = deflateRawSync(Buffer.alloc(ZIP_LIMITS.file + 10));
+    const stored = zipStore([["x.xml", big]]);
+    // Mark it as deflated (method 8) in both headers.
+    stored.writeUInt16LE(8, 8);
+    const cen = stored.indexOf(Buffer.from([0x50, 0x4b, 0x01, 0x02]));
+    stored.writeUInt16LE(8, cen + 10);
+    assert.throws(() => zipFiles(stored, () => true), /unpacks to more than/);
   });
 });

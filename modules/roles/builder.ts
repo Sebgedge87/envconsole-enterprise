@@ -2,9 +2,10 @@
  * The role builder's reading and planning: an environment's tables and privileges, roles as specs
  * (tables with a level per action, plus miscellaneous privileges), and the plan of what applying specs
  * would change. Reads only; the writes are in ./index.ts and go through the change route.
- * Ported from the current console's rolebuilder.ts (the Excel workbook comes with the documents work).
+ * Ported from the current console's rolebuilder.ts, including the Excel workbook.
  */
 import { assertGuid, type Reader } from "../../platform/connect/contract.js";
+import { buildXlsx, readXlsx, ref, type XCell, type XSheet } from "../../platform/documents/xlsx.js";
 
 /** The eight actions a role grants on a table, in the order the role editor shows them. */
 export const ACTIONS = ["Create", "Read", "Write", "Delete", "Append", "AppendTo", "Assign", "Share"] as const;
@@ -440,3 +441,189 @@ export async function planRoles(dv: Reader, specs: RoleSpec[], o: PlanOptions = 
   return { plans, catalogue };
 }
 
+// ------------------------------------------------------------------ the workbook
+
+const ROLES_SHEET = "Roles";
+const MISC_HEADING = "Miscellaneous privileges";
+const TABLE_HEADER = ["Table", "Logical name", "Custom", ...ACTIONS.map((a) => ACTION_LABEL[a])];
+
+/** A sheet name for a role: at most 31 characters, without the characters Excel refuses, unique. */
+function sheetName(role: string, used: Set<string>): string {
+  const base = role.replace(/[[\]:*?/\\]/g, " ").trim().slice(0, 28) || "Role";
+  let name = base;
+  let n = 2;
+  while (used.has(name.toLowerCase())) name = base.slice(0, 26) + " " + String(n++);
+  used.add(name.toLowerCase());
+  return name;
+}
+
+/** One role's sheet: tables × actions, then the miscellaneous privileges. */
+function roleSheet(spec: RoleSpec, cat: Catalogue, name: string): XSheet {
+  const rows: XCell[][] = [
+    [{ v: spec.name, s: "title" }],
+    [{ v: "Choose a level in each cell. Add a row for another table (its logical name is enough). n/a: the table doesn't have that action.", s: "note" }],
+    TABLE_HEADER.map((v) => ({ v, s: "head" as const }))
+  ];
+  for (const t of spec.tables) {
+    const info = cat.tables.get(t.table);
+    const cells = ACTIONS.map((a): XCell => (info && !info.privileges[a] ? { v: NOT_APPLICABLE, s: "muted" } : { v: t.levels[a] ?? "None", s: "input" }));
+    rows.push([info?.name ?? t.table, t.table, info?.custom ? "Yes" : "No", ...cells]);
+  }
+  const lastTableRow = rows.length;
+  rows.push([], [{ v: MISC_HEADING, s: "subtitle" }], [{ v: "Privilege", s: "head" }, { v: "Name", s: "head" }, { v: "", s: "head" }, { v: "Level", s: "head" }]);
+  const miscStart = rows.length;
+  for (const m of spec.misc) rows.push([m.privilege.replace(/^prv/, ""), m.privilege, "", { v: m.level, s: "input" }]);
+  // Room to add more miscellaneous privileges by name.
+  const miscEnd = rows.length + 20;
+  const levelList = [...LEVELS];
+  return {
+    name,
+    rows,
+    widths: [34, 30, 9, 12, 12, 12, 12, 12, 12, 12, 12],
+    freezeRow: 4,
+    filter: `A3:${ref(TABLE_HEADER.length - 1, Math.max(lastTableRow - 1, 3))}`,
+    lists: [
+      { range: `D4:K${lastTableRow + 200}`, values: [...levelList, NOT_APPLICABLE] },
+      { range: `D${miscStart + 1}:D${miscEnd}`, values: levelList }
+    ]
+  };
+}
+
+/** The Roles sheet: one row per role, with what to do with it and where its sheet is. */
+function rolesSheet(specs: RoleSpec[], sheets: string[]): XSheet {
+  const rows: XCell[][] = [
+    [{ v: "Roles", s: "title" }],
+    [{ v: "Action: Update changes an existing role, Create makes a new one, Leave ignores it. Mode: Only listed tables changes just what's in the role's sheet; Exact also removes privileges that aren't in it.", s: "note" }],
+    ["Role", "Description", "Action", "Mode", "Sheet"].map((v) => ({ v, s: "head" as const })),
+    ...specs.map((s, i): XCell[] => [s.name, s.description ?? "", { v: s.action, s: "input" }, { v: s.mode === "exact" ? "Exact" : "Only listed tables", s: "input" }, sheets[i]])
+  ];
+  return { name: ROLES_SHEET, rows, widths: [34, 40, 12, 20, 30], freezeRow: 4, lists: [{ range: "C4:C200", values: ["Update", "Create", "Leave"] }, { range: "D4:D200", values: ["Only listed tables", "Exact"] }] };
+}
+
+/** The Instructions sheet. */
+function instructionsSheet(env: string): XSheet {
+  const lines = [
+    "How to use this workbook",
+    `Exported from ${env} on ${new Date().toISOString().slice(0, 10)}.`,
+    "1. On the Roles sheet, set each role's Action (Update, Create or Leave) and Mode.",
+    "2. On each role's sheet, choose a level for each action: None, User, Business unit, Parent: child business units or Organisation.",
+    "3. To add a table, add a row with its logical name in column B (the display name is optional).",
+    "4. To add a miscellaneous privilege, add a row under Miscellaneous privileges with its name (for example prvExportToExcel) in column B and a level in column D.",
+    "5. To add a role, copy a role's sheet, rename it, and add a row on the Roles sheet with Action Create and the sheet's name.",
+    "6. Import the workbook on the Role builder page: nothing changes until you've seen the plan and chosen Apply.",
+    "Levels: User = the person's own records; Business unit = their business unit's; Parent: child business units = their business unit and those below it; Organisation = everyone's."
+  ];
+  return { name: "Instructions", rows: lines.map((v, i) => [{ v, s: i === 0 ? "title" : "wrap" }]), widths: [120] };
+}
+
+/**
+ * The roles as an Excel workbook: Instructions, Roles, then one sheet per role. Pure.
+ *
+ * Called by: GET /api/roles/workbook.
+ */
+export function rolesWorkbook(specs: RoleSpec[], cat: Catalogue, env: string, brand?: string): Buffer {
+  const used = new Set([ROLES_SHEET.toLowerCase(), "instructions"]);
+  const names = specs.map((s) => sheetName(s.name, used));
+  return buildXlsx([instructionsSheet(env), rolesSheet(specs, names), ...specs.map((s, i) => roleSheet(s, cat, names[i]!))], { title: "Security roles", brand });
+}
+
+/** A problem found in a file or a plan; `role` is empty for the whole file. */
+export interface Problem {
+  role: string;
+  message: string;
+}
+
+/** A level as written in a cell (any case; a few short forms), or undefined if it isn't one. */
+export function parseLevel(text: string): Level | "n/a" | undefined {
+  const t = text.trim().toLowerCase();
+  if (t === "" || t === "none" || t === "-") return "None";
+  if (t === NOT_APPLICABLE) return "n/a";
+  const short: Record<string, Level> = { user: "User", basic: "User", bu: "Business unit", "business unit": "Business unit", local: "Business unit", "parent: child business units": "Parent: child business units", "parent: child bu": "Parent: child business units", deep: "Parent: child business units", parent: "Parent: child business units", organisation: "Organisation", organization: "Organisation", org: "Organisation", global: "Organisation" };
+  return short[t];
+}
+
+/** A role's sheet back to its tables and miscellaneous privileges. */
+function readRoleSheet(rows: string[][], role: string, problems: Problem[]): { tables: TableRow[]; misc: MiscRow[] } {
+  const header = rows.findIndex((r) => r[0] === "Table" && r[1] === "Logical name");
+  if (header < 0) {
+    problems.push({ role, message: "The sheet has no Table / Logical name header row." });
+    return { tables: [], misc: [] };
+  }
+  const tables: TableRow[] = [];
+  const misc: MiscRow[] = [];
+  let inMisc = false;
+  for (let r = header + 1; r < rows.length; r++) {
+    const row = rows[r] ?? [];
+    if (row[0] === MISC_HEADING) {
+      inMisc = true;
+      continue;
+    }
+    const name = (row[1] ?? "").trim();
+    if (!name || name === "Name") continue;
+    if (inMisc) readMiscRow(row, name, role, misc, problems);
+    else tables.push(readTableRow(row, name.toLowerCase(), role, problems));
+  }
+  return { tables, misc };
+}
+
+/** One table row: a level per action (cells left as n/a are skipped). */
+function readTableRow(row: string[], table: string, role: string, problems: Problem[]): TableRow {
+  const levels: Partial<Record<Action, Level>> = {};
+  ACTIONS.forEach((a, i) => {
+    const text = row[3 + i] ?? "";
+    const level = parseLevel(text);
+    if (level === undefined) problems.push({ role, message: `${table}, ${ACTION_LABEL[a]}: "${text}" isn't a level.` });
+    else if (level !== "n/a") levels[a] = level;
+  });
+  return { table, levels };
+}
+
+/** One miscellaneous privilege row: its name and level. */
+function readMiscRow(row: string[], privilege: string, role: string, misc: MiscRow[], problems: Problem[]): void {
+  const level = parseLevel(row[3] ?? "");
+  if (level === undefined || level === "n/a") problems.push({ role, message: `${privilege}: "${row[3] ?? ""}" isn't a level.` });
+  else misc.push({ privilege, level });
+}
+
+/** The Roles sheet's rows as role name, description, action, mode and sheet name. */
+function readRolesSheet(rows: string[][], problems: Problem[]): { name: string; description: string; action: RoleSpec["action"]; mode: RoleSpec["mode"]; sheet: string }[] {
+  const header = rows.findIndex((r) => r[0] === "Role" && r[2] === "Action");
+  if (header < 0) {
+    problems.push({ role: "", message: "The Roles sheet has no Role / Action header row." });
+    return [];
+  }
+  const out = [];
+  for (const row of rows.slice(header + 1)) {
+    const name = (row[0] ?? "").trim();
+    if (!name) continue;
+    const action = ["Update", "Create", "Leave"].find((a) => a.toLowerCase() === (row[2] ?? "").trim().toLowerCase()) as RoleSpec["action"] | undefined;
+    if (!action) problems.push({ role: name, message: `Action "${row[2] ?? ""}" should be Update, Create or Leave.` });
+    const mode = (row[3] ?? "").trim().toLowerCase() === "exact" ? "exact" : "listed";
+    out.push({ name, description: (row[1] ?? "").trim(), action: action ?? "Leave", mode, sheet: (row[4] ?? "").trim() || name } as const);
+  }
+  return out;
+}
+
+/**
+ * The roles in a workbook made by rolesWorkbook (and edited in Excel), with any problems reading it.
+ * Pure.
+ *
+ * Called by: POST /api/roles/import.
+ */
+export function readRolesWorkbook(file: Buffer): { specs: RoleSpec[]; problems: Problem[] } {
+  const sheets = readXlsx(file);
+  const problems: Problem[] = [];
+  const roles = sheets.find((s) => s.name.toLowerCase() === ROLES_SHEET.toLowerCase());
+  if (!roles) return { specs: [], problems: [{ role: "", message: "There's no Roles sheet: export a role from the Role builder to get the layout." }] };
+  const specs: RoleSpec[] = [];
+  for (const r of readRolesSheet(roles.rows, problems)) {
+    const sheet = sheets.find((s) => s.name.toLowerCase() === r.sheet.toLowerCase());
+    if (!sheet) {
+      problems.push({ role: r.name, message: `There's no sheet called "${r.sheet}".` });
+      continue;
+    }
+    const { tables, misc } = readRoleSheet(sheet.rows, r.name, problems);
+    specs.push({ name: r.name, description: r.description || undefined, action: r.action, mode: r.mode, tables, misc });
+  }
+  return { specs, problems };
+}
