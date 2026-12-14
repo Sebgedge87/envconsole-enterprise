@@ -4,6 +4,7 @@ import { Add20Regular, ArrowDownload20Regular, CheckmarkCircle20Regular, Delete2
 import { useCallback, useEffect, useState, type FormEvent, type ReactNode } from "react";
 import { Choice } from "./choice.js";
 import { DataTable, Section } from "./kit.js";
+import { PinButton } from "./prefs.js";
 import { api, contrastWithWhite, currentClientId, download, type Branding, type Me } from "./api.js";
 
 /** What every page gets. */
@@ -66,10 +67,14 @@ export function useAction(): { run: (f: () => Promise<unknown>, done?: string) =
 }
 
 export function Head({ title, lede, crumb = "Settings" }: { title: string; lede: string; crumb?: string }) {
+  const route = (location.hash || "#/").split("?")[0] ?? "#/";
   return (
     <>
       <div className="crumb">{crumb}</div>
-      <h1 className="title">{title}</h1>
+      <div className="title-row">
+        <h1 className="title">{title}</h1>
+        {route !== "#/" && <PinButton route={route} title={title} />}
+      </div>
       <p className="lede">{lede}</p>
     </>
   );

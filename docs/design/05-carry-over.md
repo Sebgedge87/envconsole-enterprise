@@ -1,6 +1,14 @@
 # Carry-over list: the current console against the enterprise build
 
-Status: **For the user to answer**, 14 December 2026.
+Status: **Answered**, 14 December 2026.
+
+## Answers (user, 14 Dec 2026)
+- **A.** A Your settings page everyone sees, with System / Light / Dark pills. The header button goes.
+- **B.** Unsure, so it carries over as in the original: kept in your browser. Can move to per client later.
+- **C.** A batch across several environments is allowed, with one reason, and **always** needs approval, production or not.
+- **D.** Break-glass carries over, and always needs approval.
+- **E.** Once approved, the change is applied, once, exactly as it was asked for.
+- **F.** The user guide is written page by page as each page comes across.
 
 Rule (agreed 14 Dec 2026): what works in the current console carries over as it is. A change from the original needs a reason and is agreed first. This list covers the pages the enterprise build already has, plus the shell around them. Each item is either **Carry over** (it comes across as it is, nothing to decide) or **Question** (it doesn't fit the enterprise approach as it is, so you decide).
 

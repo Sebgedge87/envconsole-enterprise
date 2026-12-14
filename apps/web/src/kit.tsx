@@ -28,6 +28,12 @@ export function useEnvironment(client: string): { env: Env | undefined; picker: 
   const [id, setId] = useState<string>(remembered(key) ?? "");
   const env = list.find((e) => e.id === id) ?? list[0];
   const choose = (v: string) => (setId(v), remember(key, v));
+  // The go-to search (Ctrl+K) can choose an environment too.
+  useEffect(() => {
+    const on = () => setId(remembered(key) ?? "");
+    addEventListener("ece-env", on);
+    return () => removeEventListener("ece-env", on);
+  }, [key]);
   const picker = !list.length ? null : list.length > 8 ? (
     <Field label="Environment" className="env-select">
       <Choice list label="Environment" value={env?.id ?? ""} onChange={choose} options={list.map((e) => ({ value: e.id, label: `${e.name}${e.production ? " (production)" : ""}` }))} />

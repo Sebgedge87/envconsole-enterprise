@@ -34,7 +34,7 @@ The user compared the first enterprise Capacity page with the current console's 
 0. **What works in the current console carries over** (user, 14 Dec 2026): if something works in the original and fits the enterprise approach (organisations, clients, permissions, modules), it comes across as it is. A change from the original needs a reason and is agreed with the user first, with its impact, before it's built.
 1. **A page carries everything the current console's page shows, or more.** Before a page is ported, list what the current console's version shows (figures, sub-lines, charts, history, notes on where the numbers come from, export) and keep every item. A port that shows less is not done.
 2. **Environments are buttons, named as Microsoft names them** (`useEnvironment`): a row of buttons for up to eight environments, a drop-down beyond that. Production carries a small amber dot. Environment names come from Microsoft's display name, and can be renamed in Settings › Clients.
-3. **No native browser drop-downs.** Every choice list is `Choice` (Fluent's Dropdown: a styled list under the field, type to find, groups with headings). A test fails if `<Select` comes back.
+3. **Pills for short choices** (up to six, as the current console does); a styled drop-down only for long or grouped lists (the client switcher, more than eight environments, a cell in a grid). **No native browser drop-downs.** Every choice list is `Choice` (Fluent's Dropdown: a styled list under the field, type to find, groups with headings). A test fails if `<Select` comes back.
 4. **Every list of records is a `DataTable`:** a filter box, a row count, sortable column headers (numbers sort largest first), the record's name as the row heading, numbers right-aligned, technical names in their own monospace column. A test fails if a page uses Fluent's bare `<Table`, except the role builder's level grid.
 5. **Sections sit in light cards** (`Section`): a thin border, a title, and a line under the title saying where the figures come from or what to do with them.
 6. **Key figures are tiles with a sub-line:** the figure, then what it means (growth a month, "needs a week of readings", "bought but not assigned").
@@ -42,6 +42,8 @@ The user compared the first enterprise Capacity page with the current console's 
 8. **Say where the numbers come from** in a fine-print line under the figures (read now or last saved, when Microsoft last updated them, what to compare them with).
 
 Charts are drawn in SVG by `LineChart` for now; ECharts comes in when a page needs more than a line.
+
+9. **Each person's own settings live on Your settings** (your initial, top right), as the current console's Settings did: System / Light / Dark pills, pinned pages, and which pages show in the menu. Ctrl+K (or /) goes to any page, client or environment, pins the page, or changes the theme.
 
 ## Branding
 

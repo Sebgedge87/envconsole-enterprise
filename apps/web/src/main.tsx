@@ -4,13 +4,14 @@
  * Fluent UI React v9 for controls; the soft shell look from design direction 01.
  */
 import { Button, FluentProvider, MessageBar, MessageBarBody, OverlayDrawer, DrawerBody, DrawerHeader, DrawerHeaderTitle, Spinner, webDarkTheme, webLightTheme, Tooltip } from "@fluentui/react-components";
-import { DarkTheme20Regular, WeatherMoon20Regular, WeatherSunny20Regular, ArrowLeft20Regular, Settings20Regular, Apps20Regular, Checkmark20Regular, DataUsage20Regular, Key20Regular, Flow20Regular, Braces20Regular, PersonLock20Regular, Building20Regular, Dismiss20Regular, History20Regular, Home20Regular, Navigation20Regular, PaintBrush20Regular, People20Regular, Receipt20Regular, ShieldPerson20Regular, Document20Regular } from "@fluentui/react-icons";
+import { Pin20Regular, Search20Regular, ArrowLeft20Regular, Settings20Regular, Apps20Regular, Checkmark20Regular, DataUsage20Regular, Key20Regular, Flow20Regular, Braces20Regular, PersonLock20Regular, Building20Regular, Dismiss20Regular, History20Regular, Home20Regular, Navigation20Regular, PaintBrush20Regular, People20Regular, Receipt20Regular, ShieldPerson20Regular, Document20Regular } from "@fluentui/react-icons";
 import { StrictMode, useCallback, useEffect, useMemo, useState, type ReactElement } from "react";
 import { createRoot } from "react-dom/client";
 import { api, remember, remembered, setClient, type Me, type MenuPage } from "./api.js";
 import { PAGES, Home } from "./pages.js";
 import { Choice } from "./choice.js";
 import { MODULE_PAGES } from "./modules.js";
+import { GoTo, YourSettings, noteRecent, usePrefs, type ThemeChoice } from "./prefs.js";
 
 const ICONS: Record<string, ReactElement> = {
   "#/admin/clients": <Building20Regular />,
@@ -38,22 +39,10 @@ function useHash(): string {
   return hash;
 }
 
-type ThemeChoice = "system" | "light" | "dark";
-const THEMES: ThemeChoice[] = ["system", "light", "dark"];
-const THEME_NAMES: Record<ThemeChoice, string> = { system: "Same as Windows", light: "Light", dark: "Dark" };
-
-/** The person's light or dark choice (kept in this browser), and whether the page is dark now. */
-function useTheme(): { choice: ThemeChoice; dark: boolean; next: () => void } {
+/** Applies the person's light or dark choice to the page, and says whether the page is dark now. */
+function useDark(choice: ThemeChoice): boolean {
   const q = useMemo(() => matchMedia("(prefers-color-scheme: dark)"), []);
   const [system, setSystem] = useState(q.matches);
-  const [choice, setChoice] = useState<ThemeChoice>(() => {
-    try {
-      const v = localStorage.getItem("ece.theme");
-      return THEMES.includes(v as ThemeChoice) ? (v as ThemeChoice) : "system";
-    } catch {
-      return "system";
-    }
-  });
   useEffect(() => {
     const on = () => setSystem(q.matches);
     q.addEventListener("change", on);
@@ -62,14 +51,8 @@ function useTheme(): { choice: ThemeChoice; dark: boolean; next: () => void } {
   useEffect(() => {
     if (choice === "system") delete document.documentElement.dataset.theme;
     else document.documentElement.dataset.theme = choice;
-    try {
-      localStorage.setItem("ece.theme", choice);
-    } catch {
-      /* private window: the choice lasts until the page closes */
-    }
   }, [choice]);
-  const next = () => setChoice(THEMES[(THEMES.indexOf(choice) + 1) % THEMES.length] ?? "system");
-  return { choice, dark: choice === "dark" || (choice === "system" && system), next };
+  return choice === "dark" || (choice === "system" && system);
 }
 
 function useNarrow(): boolean {
@@ -115,6 +98,7 @@ const inSettingsArea = (hash: string) => hash === "#/admin" || (hash.startsWith(
 
 function Menu({ pages, hash, settings, onPick }: { pages: MenuPage[]; hash: string; settings: boolean; onPick?: () => void }) {
   const route = hash.split("?")[0];
+  const prefs = usePrefs();
   const item = (r: string, title: string, icon: ReactElement) => (
     <a key={r} href={r} className={`nav-item${route === r ? " on" : ""}`} aria-current={route === r ? "page" : undefined} onClick={onPick}>
       {icon}
@@ -132,16 +116,24 @@ function Menu({ pages, hash, settings, onPick }: { pages: MenuPage[]; hash: stri
       </nav>
     );
   const groups = new Map<string, MenuPage[]>();
-  for (const p of pages.filter((x) => !isSettings(x))) {
+  // Pages hidden in Your settings stay out of the menu, except the one open now.
+  for (const p of pages.filter((x) => !isSettings(x) && (!prefs.hidden.includes(x.route) || x.route === route))) {
     const g = p.route === "#/admin/approvals" ? "" : (p.group ?? "");
     groups.set(g, [...(groups.get(g) ?? []), p]);
   }
   const top = groups.get("") ?? [];
+  const pinned = prefs.pinned.map((r) => pages.find((p) => p.route === r)).filter((p): p is MenuPage => !!p);
   groups.delete("");
   return (
     <nav aria-label="Menu" className="nav">
       {item("#/", "Home", <Home20Regular />)}
       {top.map((p) => item(p.route, p.title, ICONS[p.route] ?? <Document20Regular />))}
+      {pinned.length > 0 && (
+        <div className="nav-group">
+          <div className="nav-label">Pinned</div>
+          {pinned.map((p) => item(p.route, p.title, <Pin20Regular />))}
+        </div>
+      )}
       {[...groups.entries()].map(([g, list]) => (
         <div key={g} className="nav-group">
           <div className="nav-label">{g}</div>
@@ -154,8 +146,10 @@ function Menu({ pages, hash, settings, onPick }: { pages: MenuPage[]; hash: stri
 
 function App() {
   const hash = useHash();
-  const theme = useTheme();
-  const dark = theme.dark;
+  const prefs = usePrefs();
+  const dark = useDark(prefs.theme);
+  const [goTo, setGoTo] = useState(false);
+  useEffect(() => noteRecent(hash.split("?")[0] ?? "#/"), [hash]);
   const narrow = useNarrow();
   const [me, setMe] = useState<Me | null>(null);
   const [error, setError] = useState<string>("");
@@ -237,18 +231,23 @@ function App() {
           <span className="product">{b.productName}</span>
         </a>
         <ClientSwitcher me={me} value={client} onChange={pick} />
+        <button type="button" className="searchbtn" onClick={() => setGoTo(true)} aria-haspopup="dialog" aria-keyshortcuts="Control+K /" aria-label="Go to a page, client or environment (Ctrl+K)">
+          <Search20Regular aria-hidden="true" />
+          <span className="searchbtn-text">Go to a page or environment…</span>
+          <kbd>Ctrl K</kbd>
+        </button>
         <span className="spacer" />
         {settingsPages.length > 0 && (
           <Tooltip content="Settings" relationship="label">
             <Button as="a" href="#/admin" appearance={settings ? "secondary" : "subtle"} icon={<Settings20Regular />} aria-current={settings ? "page" : undefined} />
           </Tooltip>
         )}
-        <Tooltip content={`Appearance: ${THEME_NAMES[theme.choice]}. Click for ${THEME_NAMES[THEMES[(THEMES.indexOf(theme.choice) + 1) % 3] ?? "system"]}.`} relationship="label">
-          <Button appearance="subtle" icon={theme.choice === "dark" ? <WeatherMoon20Regular /> : theme.choice === "light" ? <WeatherSunny20Regular /> : <DarkTheme20Regular />} onClick={theme.next} />
+        <Tooltip content={`Your settings (signed in as ${me.principal.name ?? me.principal.id})`} relationship="label">
+          <a href="#/me" className={`person${hash === "#/me" ? " on" : ""}`} aria-current={hash === "#/me" ? "page" : undefined}>
+            {(me.principal.name ?? me.principal.id).slice(0, 1).toUpperCase()}
+          </a>
         </Tooltip>
-        <Tooltip content={`Signed in as ${me.principal.name ?? me.principal.id}`} relationship="description">
-          <span className="person" aria-label={`Signed in as ${me.principal.name ?? me.principal.id}`}>{(me.principal.name ?? me.principal.id).slice(0, 1).toUpperCase()}</span>
-        </Tooltip>
+        <GoTo me={me} client={client} onClient={pick} open={goTo} setOpen={setGoTo} />
       </header>
       <div className="body">
         {narrow ? (
@@ -269,7 +268,7 @@ function App() {
               <MessageBarBody>{error}</MessageBarBody>
             </MessageBar>
           )}
-          {hash === "#/" ? <Home me={me} client={client} /> : Page ? <Page me={me} client={client} reload={() => load(client)} /> : <NotHere />}
+          {hash === "#/" ? <Home me={me} client={client} /> : hash === "#/me" ? <YourSettings me={me} /> : Page ? <Page me={me} client={client} reload={() => load(client)} /> : <NotHere />}
         </main>
       </div>
       </div>

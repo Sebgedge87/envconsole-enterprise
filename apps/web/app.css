@@ -179,3 +179,28 @@ body { font: 14px/1.45 "Segoe UI Variable", "Segoe UI", Inter, system-ui, sans-s
 
 .pills { display: flex; flex-wrap: wrap; gap: 6px; }
 .pills .fui-Button { min-width: 0; }
+a.person { text-decoration: none; }
+a.person:hover, a.person.on { outline: 2px solid var(--link); outline-offset: 1px; }
+.title-row { display: flex; align-items: center; gap: 6px; }
+.title-row .title { margin-right: 2px; }
+.searchbtn { display: inline-flex; align-items: center; gap: 8px; min-width: 0; height: 32px; padding: 0 10px; margin-left: 12px; border: 1px solid var(--line-head); border-radius: 6px; background: var(--panel); color: var(--text2); font: inherit; font-size: 13px; cursor: pointer; }
+.searchbtn:hover { border-color: var(--text3); }
+.searchbtn kbd { font: inherit; font-size: 11px; padding: 1px 5px; border-radius: 4px; background: var(--chip); color: var(--text3); }
+@media (max-width: 960px) { .searchbtn-text, .searchbtn kbd { display: none; } }
+.goto { max-width: 620px; width: calc(100vw - 32px); padding: 12px; }
+.goto-list { list-style: none; margin: 10px 0 6px; padding: 0; max-height: min(420px, 60vh); overflow: auto; }
+.goto-list li { display: flex; justify-content: space-between; gap: 12px; padding: 8px 10px; border-radius: 6px; cursor: pointer; }
+.goto-list li.on { background: var(--chip); }
+.goto-area { color: var(--text3); font-size: 12px; white-space: nowrap; }
+.pinned-list { list-style: none; margin: 0; padding: 0; }
+.pinned-list li { display: flex; align-items: center; justify-content: space-between; padding: 6px 0; border-bottom: 1px solid var(--line); }
+.menu-prefs { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 16px; }
+.menu-prefs fieldset { border: 0; margin: 0; padding: 0; display: grid; }
+.menu-prefs legend { font-weight: 600; font-size: 13px; padding: 0 0 4px; }
+.pinned-list a { color: var(--link); }
+.menu-prefs fieldset { display: flex; flex-direction: column; align-items: flex-start; }
+@media (max-width: 760px) {
+  .switcher { min-width: 0 !important; flex: 1 1 auto; max-width: 100%; }
+  .top .product { display: none; }
+  .searchbtn { margin-left: 4px; padding: 0 7px; flex: none; }
+}

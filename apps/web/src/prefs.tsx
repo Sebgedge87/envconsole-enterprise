@@ -1,0 +1,254 @@
+/**
+ * Each person's own settings, kept in this browser as the current console keeps them: light or dark,
+ * pinned pages, pages hidden from the menu, and recently opened pages. Also the Your settings page,
+ * the pin button by a page's title, and the Ctrl+K go-to search.
+ */
+import { Button, Checkbox, Dialog, DialogSurface, Input } from "@fluentui/react-components";
+import { Pin20Filled, Pin20Regular, Search20Regular } from "@fluentui/react-icons";
+import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
+import { api, remember, remembered, type Me, type MenuPage } from "./api.js";
+import { Choice } from "./choice.js";
+import { Section } from "./kit.js";
+
+/** Light, dark, or the same as Windows. */
+export type ThemeChoice = "system" | "light" | "dark";
+export const THEME_OPTIONS: { value: ThemeChoice; label: string }[] = [
+  { value: "system", label: "System" },
+  { value: "light", label: "Light" },
+  { value: "dark", label: "Dark" }
+];
+
+/** A person's settings as kept in this browser. */
+export interface Prefs {
+  theme: ThemeChoice;
+  pinned: string[];
+  hidden: string[];
+  recent: string[];
+}
+
+const KEYS = { theme: "ece.theme", pinned: "ece.pinned", hidden: "ece.hiddenPages", recent: "ece.recent" } as const;
+const EVENT = "ece-prefs";
+
+const list = (key: string): string[] => {
+  try {
+    const v = JSON.parse(remembered(key) ?? "[]");
+    return Array.isArray(v) ? v.filter((x): x is string => typeof x === "string") : [];
+  } catch {
+    return [];
+  }
+};
+
+/** Reads the settings now. */
+export function readPrefs(): Prefs {
+  const t = remembered(KEYS.theme);
+  return { theme: t === "light" || t === "dark" ? t : "system", pinned: list(KEYS.pinned), hidden: list(KEYS.hidden), recent: list(KEYS.recent) };
+}
+
+/** Changes one setting and tells every part of the shell that uses it. */
+export function setPref<K extends keyof Prefs>(key: K, value: Prefs[K]): void {
+  remember(KEYS[key], typeof value === "string" ? value : JSON.stringify(value));
+  dispatchEvent(new Event(EVENT));
+}
+
+/** The settings, kept up to date when they change anywhere in the page. */
+export function usePrefs(): Prefs {
+  const [p, setP] = useState(readPrefs);
+  useEffect(() => {
+    const on = () => setP(readPrefs());
+    addEventListener(EVENT, on);
+    return () => removeEventListener(EVENT, on);
+  }, []);
+  return p;
+}
+
+/** Pins a page to the top of the menu, or unpins it. */
+export function togglePin(route: string): void {
+  const { pinned } = readPrefs();
+  setPref("pinned", pinned.includes(route) ? pinned.filter((r) => r !== route) : [...pinned, route]);
+}
+
+/** Notes a page as opened, for the Recent list in the go-to search. */
+export function noteRecent(route: string): void {
+  if (route === "#/" || route === "#/me") return;
+  const { recent } = readPrefs();
+  if (recent[0] === route) return;
+  remember(KEYS.recent, JSON.stringify([route, ...recent.filter((r) => r !== route)].slice(0, 8)));
+}
+
+/** The pin by a page's title. */
+export function PinButton({ route, title }: { route: string; title: string }) {
+  const { pinned } = usePrefs();
+  const on = pinned.includes(route);
+  return (
+    <Button
+      className="pinbtn"
+      appearance="subtle"
+      size="small"
+      icon={on ? <Pin20Filled /> : <Pin20Regular />}
+      aria-pressed={on}
+      aria-label={`${on ? "Unpin" : "Pin"} ${title}`}
+      title={on ? "Unpin from the menu" : "Pin to the top of the menu"}
+      onClick={() => togglePin(route)}
+    />
+  );
+}
+
+/** Your settings: everyone's own page, whatever their role. */
+export function YourSettings({ me }: { me: Me }) {
+  const p = usePrefs();
+  const pages = me.menu.filter((x) => !(x.group === "Admin" && x.route !== "#/admin/approvals"));
+  const groups = new Map<string, MenuPage[]>();
+  for (const x of pages) groups.set(x.group ?? "", [...(groups.get(x.group ?? "") ?? []), x]);
+  const title = (r: string) => me.menu.find((x) => x.route === r)?.title ?? r;
+  const hide = (r: string, off: boolean) => setPref("hidden", off ? [...p.hidden, r] : p.hidden.filter((x) => x !== r));
+  return (
+    <section>
+      <div className="crumb">You</div>
+      <h1 className="title">Your settings</h1>
+      <p className="lede">How the console looks and what your menu shows. Kept in this browser, for you only.</p>
+      <Section title="Appearance" sub="System follows your Windows setting.">
+        <Choice label="Theme" value={p.theme} onChange={(v) => setPref("theme", v as ThemeChoice)} options={THEME_OPTIONS} />
+      </Section>
+      <Section title="Pinned pages" sub="Pinned pages sit at the top of the menu. Pin a page with the pin by its title, or from Ctrl+K.">
+        {p.pinned.length === 0 ? (
+          <p className="empty">Nothing pinned yet.</p>
+        ) : (
+          <ul className="pinned-list">
+            {p.pinned.map((r) => (
+              <li key={r}>
+                <a href={r}>{title(r)}</a>
+                <Button size="small" appearance="subtle" onClick={() => togglePin(r)}>
+                  Unpin
+                </Button>
+              </li>
+            ))}
+          </ul>
+        )}
+      </Section>
+      <Section
+        title="Menu"
+        sub="Untick a page to leave it out of your menu. It still opens from links and Ctrl+K."
+        actions={
+          p.hidden.length > 0 && (
+            <Button size="small" onClick={() => setPref("hidden", [])}>
+              Show everything
+            </Button>
+          )
+        }
+      >
+        <div className="menu-prefs">
+          {[...groups.entries()].map(([g, items]) => (
+            <fieldset key={g}>
+              <legend>{!g || g === "Admin" ? "Work" : g}</legend>
+              {items.map((x) => (
+                <Checkbox key={x.route} label={x.title} checked={!p.hidden.includes(x.route)} onChange={(_, d) => hide(x.route, !d.checked)} />
+              ))}
+            </fieldset>
+          ))}
+        </div>
+      </Section>
+    </section>
+  );
+}
+
+interface Hit {
+  key: string;
+  name: string;
+  area: string;
+  run: () => void;
+}
+
+/**
+ * Ctrl+K (or / when not typing): go to a page, client or environment, or pin this page, or change
+ * light and dark. Type, arrows to move, Enter to go, Esc to close.
+ */
+export function GoTo({ me, client, onClient, open, setOpen }: { me: Me; client: string; onClient: (id: string) => void; open: boolean; setOpen: (open: boolean) => void }) {
+  const p = usePrefs();
+  const [q, setQ] = useState("");
+  const [at, setAt] = useState(0);
+  const [envs, setEnvs] = useState<{ id: string; name: string; kind: string; production: boolean }[]>([]);
+  const input = useRef<HTMLInputElement>(null);
+  useEffect(() => {
+    const key = (e: globalThis.KeyboardEvent) => {
+      const typing = e.target instanceof HTMLElement && (/^(input|textarea|select)$/i.test(e.target.tagName) || e.target.isContentEditable);
+      if ((e.key === "k" && (e.ctrlKey || e.metaKey)) || (e.key === "/" && !typing)) {
+        e.preventDefault();
+        setOpen(true);
+      }
+    };
+    addEventListener("keydown", key);
+    return () => removeEventListener("keydown", key);
+  }, [setOpen]);
+  useEffect(() => {
+    if (!open) return;
+    setQ("");
+    setAt(0);
+    if (client) api<typeof envs>("/api/admin/environments").then(setEnvs, () => setEnvs([]));
+    else setEnvs([]);
+  }, [open, client]);
+  const route = (location.hash || "#/").split("?")[0] ?? "#/";
+  const hits = useMemo<Hit[]>(() => {
+    const go = (r: string) => () => (location.hash = r);
+    const title = (r: string) => me.menu.find((x) => x.route === r)?.title;
+    const pages = me.menu.filter((x) => !p.hidden.includes(x.route));
+    const out: Hit[] = [];
+    const text = q.trim().toLowerCase();
+    if (!text) for (const r of p.recent) if (title(r)) out.push({ key: `recent:${r}`, name: title(r)!, area: "Recent", run: go(r) });
+    for (const x of pages) out.push({ key: `page:${x.route}`, name: x.title, area: x.group === "Admin" && x.route !== "#/admin/approvals" ? "Settings" : (x.group ?? "Pages"), run: go(x.route) });
+    out.push({ key: "page:#/me", name: "Your settings", area: "You", run: go("#/me") });
+    for (const c of me.clients) if (c.id !== client) out.push({ key: `client:${c.id}`, name: c.name, area: "Clients", run: () => onClient(c.id) });
+    for (const e of envs.filter((x) => x.kind === "dataverse"))
+      out.push({
+        key: `env:${e.id}`,
+        name: `${e.name}${e.production ? " (production)" : ""}`,
+        area: "Environments",
+        run: () => {
+          remember(`ece.env.${client}`, e.id);
+          dispatchEvent(new Event("ece-env"));
+        }
+      });
+    if (title(route)) out.push({ key: "pin", name: `${p.pinned.includes(route) ? "Unpin" : "Pin"} this page: ${title(route)}`, area: "Actions", run: () => togglePin(route) });
+    for (const t of THEME_OPTIONS) if (t.value !== p.theme) out.push({ key: `theme:${t.value}`, name: `Theme: ${t.label}`, area: "Appearance", run: () => setPref("theme", t.value) });
+    if (!text) return out.slice(0, 40);
+    return out.filter((h) => `${h.name} ${h.area}`.toLowerCase().includes(text)).slice(0, 40);
+  }, [q, me, client, envs, p, route, onClient]);
+  const pick = (h: Hit | undefined) => {
+    if (!h) return;
+    setOpen(false);
+    h.run();
+  };
+  const key = (e: KeyboardEvent) => {
+    if (e.key === "ArrowDown") (e.preventDefault(), setAt((a) => Math.min(hits.length - 1, a + 1)));
+    else if (e.key === "ArrowUp") (e.preventDefault(), setAt((a) => Math.max(0, a - 1)));
+    else if (e.key === "Enter") (e.preventDefault(), pick(hits[at]));
+  };
+  return (
+    <Dialog open={open} onOpenChange={(_, d) => setOpen(d.open)}>
+      <DialogSurface className="goto" aria-label="Go to a page, client or environment">
+        <Input
+          ref={input}
+          autoFocus
+          contentBefore={<Search20Regular />}
+          placeholder="Go to a page, client or environment…"
+          value={q}
+          onChange={(_, d) => (setQ(d.value), setAt(0))}
+          onKeyDown={key}
+          aria-controls="goto-list"
+          aria-activedescendant={hits[at] ? `goto-${at}` : undefined}
+          role="combobox"
+          aria-expanded
+        />
+        <ul id="goto-list" role="listbox" className="goto-list" aria-label="Results">
+          {hits.length === 0 && <li className="empty">Nothing matches “{q}”.</li>}
+          {hits.map((h, i) => (
+            <li key={h.key} id={`goto-${i}`} role="option" aria-selected={i === at} className={i === at ? "on" : ""} onMouseEnter={() => setAt(i)} onClick={() => pick(h)}>
+              <span>{h.name}</span>
+              <span className="goto-area">{h.area}</span>
+            </li>
+          ))}
+        </ul>
+        <p className="fine">↑ ↓ to move · Enter to go · Esc to close</p>
+      </DialogSurface>
+    </Dialog>
+  );
+}
