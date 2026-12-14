@@ -232,3 +232,28 @@ The original numbers (1–69) stay as the review's reference. After merges, drop
 | 48 | Demo mode | Add-on | 68 |
 
 By platform: Dataverse & Power Platform 21, Business Central 5, SharePoint 3, Azure 2, Tenant 3, shared 11, add-ons 3.
+
+## Gaps found after the review (agreed 14 Dec 2026)
+After the review, the user asked whether anything was missing. These gaps were proposed and agreed ("all make sense"). Each new function is designed in its platform's pack before it is built.
+
+| Gap | What it becomes | Platform |
+|---|---|---|
+| A. Microsoft service health | New function 49, also shown in the Support view (11) | Tenant |
+| B. What the console can read for this client: missing permissions per platform, and the checks that can't run because of them | New function 50, under Admin › Clients; the start of client onboarding | Shared |
+| C. Azure integrations run history: Logic Apps runs, Function failures, Service Bus dead letters | New function 51 | Azure |
+| D. BC job queue monitoring, with alerts | New function 52 | Business Central |
+| E. What changed for Business Central (extensions, updates) and SharePoint (permissions, sharing) | New functions 53 and 54 | Business Central, SharePoint |
+| F. Environment backups and restore points | Part of Environment compare (8) and the Support view (11); not a new function | Dataverse & Power Platform |
+| G. Power Platform Advisor and Managed Environments recommendations | An area of the Dataverse health check (12) | Dataverse & Power Platform |
+| H. Synapse Link and data export status | Later | Dataverse & Power Platform |
+
+| New # | Function | Platform | From |
+|---|---|---|---|
+| 49 | Microsoft service health | Tenant | Gap A |
+| 50 | What the console can read | Shared | Gap B |
+| 51 | Azure integrations run history | Azure | Gap C |
+| 52 | BC job queue | Business Central | Gap D |
+| 53 | What changed in Business Central | Business Central | Gap E |
+| 54 | What changed in SharePoint | SharePoint | Gap E |
+
+With the gaps: 54 functions. By platform: Dataverse & Power Platform 21, Business Central 7, SharePoint 4, Azure 3, Tenant 4, shared 12, add-ons 3.
