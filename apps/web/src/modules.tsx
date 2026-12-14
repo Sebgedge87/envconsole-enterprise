@@ -66,7 +66,7 @@ function useChange(path: string, done: () => void) {
     ) : answer?.status === "approval-needed" ? (
       <MessageBar intent="info" className="note">
         <MessageBarBody>
-          This needs someone else's approval first (Admin › Approvals). Nothing has changed yet.
+          This needs someone else's approval first (Approvals in the menu). Nothing has changed yet.
           {answer.why?.length ? ` Why: ${answer.why.join(" ")}` : ""}{" "}
           <Button size="small" disabled={busy} onClick={() => last && send({ ...last, approvalId: answer.approval.id })}>
             Make the change now it's approved
@@ -646,7 +646,7 @@ function Approvals({ me, client }: PageProps) {
   const decide = (id: string, approve: boolean) => run(async () => (await api("/api/admin/approvals/decide", { method: "POST", body: { id, approve } }), again()), approve ? "Approved. The person who asked can now make the change." : "Turned down.");
   return (
     <section>
-      <Head title="Approvals" lede="Changes waiting for someone else's go-ahead: role changes and medium-risk changes in production, and high-risk changes anywhere. Approvals last 24 hours and work once." />
+      <Head crumb="Home" title="Approvals" lede="Changes waiting for someone else's go-ahead: role changes and medium-risk changes in production, and high-risk changes anywhere. Approvals last 24 hours and work once." />
       {note}
       <State loading={loading} error={error} empty={data && !data.length && "Nothing has been asked for."}>
         <Table size="small" aria-label="Approval requests">

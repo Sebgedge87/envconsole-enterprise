@@ -4,7 +4,7 @@
  * Fluent UI React v9 for controls; the soft shell look from design direction 01.
  */
 import { Button, FluentProvider, MessageBar, MessageBarBody, OverlayDrawer, DrawerBody, DrawerHeader, DrawerHeaderTitle, Select, Spinner, webDarkTheme, webLightTheme, Tooltip } from "@fluentui/react-components";
-import { Apps20Regular, Checkmark20Regular, DataUsage20Regular, Key20Regular, Flow20Regular, Braces20Regular, PersonLock20Regular, Building20Regular, Dismiss20Regular, History20Regular, Home20Regular, Navigation20Regular, PaintBrush20Regular, People20Regular, Receipt20Regular, ShieldPerson20Regular, Document20Regular } from "@fluentui/react-icons";
+import { ArrowLeft20Regular, Settings20Regular, Apps20Regular, Checkmark20Regular, DataUsage20Regular, Key20Regular, Flow20Regular, Braces20Regular, PersonLock20Regular, Building20Regular, Dismiss20Regular, History20Regular, Home20Regular, Navigation20Regular, PaintBrush20Regular, People20Regular, Receipt20Regular, ShieldPerson20Regular, Document20Regular } from "@fluentui/react-icons";
 import { StrictMode, useCallback, useEffect, useMemo, useState, type ReactElement } from "react";
 import { createRoot } from "react-dom/client";
 import { api, remember, remembered, setClient, type Me, type MenuPage } from "./api.js";
@@ -93,21 +93,42 @@ function ClientSwitcher({ me, value, onChange }: { me: Me; value: string; onChan
   );
 }
 
-function Menu({ pages, hash, onPick }: { pages: MenuPage[]; hash: string; onPick?: () => void }) {
-  const groups = new Map<string, MenuPage[]>();
-  for (const p of pages) groups.set(p.group ?? "", [...(groups.get(p.group ?? "") ?? []), p]);
-  const item = (route: string, title: string, icon: ReactElement) => (
-    <a key={route} href={route} className={`nav-item${hash === route ? " on" : ""}`} aria-current={hash === route ? "page" : undefined} onClick={onPick}>
+/** Admin pages live behind the Settings button, not in the work menu; Approvals is work for approvers, so it stays. */
+const isSettings = (p: MenuPage) => p.group === "Admin" && p.route !== "#/admin/approvals";
+const inSettingsArea = (hash: string) => hash === "#/admin" || (hash.startsWith("#/admin/") && hash.split("?")[0] !== "#/admin/approvals");
+
+function Menu({ pages, hash, settings, onPick }: { pages: MenuPage[]; hash: string; settings: boolean; onPick?: () => void }) {
+  const route = hash.split("?")[0];
+  const item = (r: string, title: string, icon: ReactElement) => (
+    <a key={r} href={r} className={`nav-item${route === r ? " on" : ""}`} aria-current={route === r ? "page" : undefined} onClick={onPick}>
       {icon}
       <span>{title}</span>
     </a>
   );
+  if (settings)
+    return (
+      <nav aria-label="Settings" className="nav">
+        {item("#/", "Back to the console", <ArrowLeft20Regular />)}
+        <div className="nav-group">
+          <div className="nav-label">Settings</div>
+          {pages.filter(isSettings).map((p) => item(p.route, p.title, ICONS[p.route] ?? <Document20Regular />))}
+        </div>
+      </nav>
+    );
+  const groups = new Map<string, MenuPage[]>();
+  for (const p of pages.filter((x) => !isSettings(x))) {
+    const g = p.route === "#/admin/approvals" ? "" : (p.group ?? "");
+    groups.set(g, [...(groups.get(g) ?? []), p]);
+  }
+  const top = groups.get("") ?? [];
+  groups.delete("");
   return (
     <nav aria-label="Menu" className="nav">
       {item("#/", "Home", <Home20Regular />)}
+      {top.map((p) => item(p.route, p.title, ICONS[p.route] ?? <Document20Regular />))}
       {[...groups.entries()].map(([g, list]) => (
         <div key={g} className="nav-group">
-          {g && <div className="nav-label">{g}</div>}
+          <div className="nav-label">{g}</div>
           {list.map((p) => item(p.route, p.title, ICONS[p.route] ?? <Document20Regular />))}
         </div>
       ))}
@@ -179,6 +200,10 @@ function App() {
     );
 
   const b = me.branding;
+  const settingsPages = me.menu.filter(isSettings);
+  const settings = inSettingsArea(hash) && settingsPages.length > 0;
+  // #/admin on its own opens the first settings page the person can see.
+  if (hash === "#/admin" && settingsPages[0]) location.replace(settingsPages[0].route);
   const page = PAGES[hash.split("?")[0] as string] ?? MODULE_PAGES[hash.split("?")[0] as string];
   const allowed = hash === "#/" || me.menu.some((p) => p.route === hash.split("?")[0]);
   const Page = page && allowed ? page.component : null;
@@ -196,6 +221,11 @@ function App() {
         </a>
         <ClientSwitcher me={me} value={client} onChange={pick} />
         <span className="spacer" />
+        {settingsPages.length > 0 && (
+          <Tooltip content="Settings" relationship="label">
+            <Button as="a" href="#/admin" appearance={settings ? "secondary" : "subtle"} icon={<Settings20Regular />} aria-current={settings ? "page" : undefined} />
+          </Tooltip>
+        )}
         <Tooltip content={`Signed in as ${me.principal.name ?? me.principal.id}`} relationship="description">
           <span className="person" aria-label={`Signed in as ${me.principal.name ?? me.principal.id}`}>{(me.principal.name ?? me.principal.id).slice(0, 1).toUpperCase()}</span>
         </Tooltip>
@@ -204,14 +234,14 @@ function App() {
         {narrow ? (
           <OverlayDrawer open={drawer} onOpenChange={(_, d) => setDrawer(d.open)}>
             <DrawerHeader>
-              <DrawerHeaderTitle action={<Button appearance="subtle" aria-label="Close the menu" icon={<Dismiss20Regular />} onClick={() => setDrawer(false)} />}>{b.productName}</DrawerHeaderTitle>
+              <DrawerHeaderTitle action={<Button appearance="subtle" aria-label="Close the menu" icon={<Dismiss20Regular />} onClick={() => setDrawer(false)} />}>{settings ? "Settings" : b.productName}</DrawerHeaderTitle>
             </DrawerHeader>
             <DrawerBody>
-              <Menu pages={me.menu} hash={hash} onPick={() => setDrawer(false)} />
+              <Menu pages={me.menu} hash={hash} settings={settings} onPick={() => setDrawer(false)} />
             </DrawerBody>
           </OverlayDrawer>
         ) : (
-          <Menu pages={me.menu} hash={hash} />
+          <Menu pages={me.menu} hash={hash} settings={settings} />
         )}
         <main id="main" className="panel" tabIndex={-1}>
           {error && (

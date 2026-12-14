@@ -63,7 +63,7 @@ export function useAction(): { run: (f: () => Promise<unknown>, done?: string) =
   return { run, note, busy, clear };
 }
 
-export function Head({ title, lede, crumb = "Admin" }: { title: string; lede: string; crumb?: string }) {
+export function Head({ title, lede, crumb = "Settings" }: { title: string; lede: string; crumb?: string }) {
   return (
     <>
       <div className="crumb">{crumb}</div>
@@ -86,7 +86,7 @@ export function State({ loading, error, empty, children }: { loading: boolean; e
 }
 
 export function NeedClient({ me }: { me: Me }) {
-  return <p className="empty">{me.clients.length ? "Choose a client in the switcher at the top first." : "Add a client in Admin › Clients first."}</p>;
+  return <p className="empty">{me.clients.length ? "Choose a client in the switcher at the top first." : "Add a client in Settings › Clients first."}</p>;
 }
 
 const day = (iso: string) => new Date(iso).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" });
@@ -101,7 +101,7 @@ export function Home({ me, client }: { me: Me; client: string }) {
   const trial = me.plan.trialEndsAt && new Date(me.plan.trialEndsAt) > new Date() ? new Date(me.plan.trialEndsAt) : null;
   return (
     <section>
-      <Head crumb="Home" title={c ? c.name : `Welcome, ${me.principal.name ?? me.principal.id}`} lede={c ? "What's set up for this client." : "Choose a client at the top, or set up your organisation from the menu."} />
+      <Head crumb="Home" title={c ? c.name : `Welcome, ${me.principal.name ?? me.principal.id}`} lede={c ? "What's set up for this client." : "Choose a client at the top, or set up your organisation in Settings (the gear at the top right)."} />
       {!me.clients.length && me.menu.some((p) => p.route === "#/admin/clients") && (
         <div className="callout">
           <div>

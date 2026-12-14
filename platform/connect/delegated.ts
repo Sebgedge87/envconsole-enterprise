@@ -226,7 +226,7 @@ export async function signOut(store: OrgStore, ctx: TenantContext, principalId: 
 export async function delegatedToken(o: { store: OrgStore; principalId: string; protector: Protector; fetch?: Post; now?: () => number }, tenantId: string, resource: string): Promise<TokenGrant> {
   const now = o.now ?? Date.now;
   const s = await signInFor(o.store, o.principalId, tenantId);
-  if (!s) throw new SignInError("You haven't signed in yet: use Sign in with Microsoft in Admin › Clients.", "not-signed-in");
+  if (!s) throw new SignInError("You haven't signed in yet: use Sign in with Microsoft in Settings › Clients.", "not-signed-in");
   const j = await tokenCall(tenantId, { grant_type: "refresh_token", client_id: s.saved.appClientId, refresh_token: o.protector.unprotect(s.saved.sealed), scope: `${resource.replace(/\/+$/, "")}/.default offline_access` }, o.fetch ?? (globalThis.fetch as Post));
   if (!j.access_token) throw new SignInError("Microsoft didn't send a token.");
   if (j.refresh_token) await o.store.putState(s.key, JSON.stringify({ ...s.saved, sealed: o.protector.protect(j.refresh_token) }));
