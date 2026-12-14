@@ -3,7 +3,9 @@
  * and the audit log. It is part of the platform core, declared with a manifest like any module, so
  * its routes get the same checks. Nothing here touches a client system.
  */
-import { verifyAudit, type AuditEntry } from "../audit/audit.js";
+import { decideApproval, listApprovals } from "../changes/approvals.js";
+import { ITEM_LIMITS, type Risk } from "../changes/changes.js";
+import { verifyAudit, writeAudit, type AuditEntry } from "../audit/audit.js";
 import { ConnectionError, getConnection, saveConnection, type Connection, type ConnectorState } from "../connect/connections.js";
 import { DirectoryError, type Environment } from "../directory/directory.js";
 import { placesUsed, type ClientEntitlement } from "../entitlements/entitlements.js";
@@ -44,6 +46,10 @@ export const ADMIN_MANIFEST: ModuleManifest = {
     change("PUT", "branding", "org.branding.manage"),
     get("connection", "client.read"),
     change("PUT", "connection", "client.manage"),
+    get("approvals", "client.read"),
+    change("POST", "approvals/decide", "changes.approve"),
+    get("risk", "client.read"),
+    change("PUT", "risk", "org.manage"),
     get("audit", "org.audit.read"),
     get("audit/verify", "org.audit.read"),
     get("audit/export", "org.audit.export")
@@ -187,6 +193,33 @@ export const ADMIN_HANDLERS: Record<string, RouteHandler> = {
     const a: Assignment = { principal: str(b, "principal") as string, roleId, clientId };
     await directory.assign(a);
     return a;
+  },
+  "GET /api/admin/approvals": async ({ ctx, store }) => {
+    const clientId = needClient(ctx.clientId);
+    return listApprovals(store, clientId);
+  },
+  "POST /api/admin/approvals/decide": async ({ ctx, store, body }) => {
+    const b = obj(body);
+    const clientId = needClient(ctx.clientId);
+    const id = str(b, "id") as string;
+    if (typeof b.approve !== "boolean") throw new HttpError(400, '"approve" must be true or false.');
+    const mine = (await listApprovals(store, clientId)).some((a) => a.id === id);
+    if (!mine) throw new HttpError(404, "There's no such request for this client.");
+    const decided = await decideApproval(store, ctx, id, b.approve, str(b, "note", false));
+    await writeAudit(store, ctx, { what: b.approve ? "approval.approved" : "approval.rejected", clientId, environment: decided.environmentId, result: "ok", detail: { id, kind: decided.kind } });
+    return decided;
+  },
+  "GET /api/admin/risk": async ({ store }) => ({ limits: ITEM_LIMITS, overrides: JSON.parse((await store.getState("risk-overrides")) ?? "{}") as Record<string, Risk> }),
+  "PUT /api/admin/risk": async ({ ctx, store, body }) => {
+    const b = obj(body);
+    const overrides: Record<string, Risk> = {};
+    for (const [k, v] of Object.entries(b)) {
+      if (!/^[a-z][a-z0-9.-]{1,80}$/.test(k) || !["low", "medium", "high"].includes(String(v))) throw new HttpError(400, `"${k}" needs a risk of low, medium or high.`);
+      overrides[k] = v as Risk;
+    }
+    await store.putState("risk-overrides", JSON.stringify(overrides));
+    await writeAudit(store, ctx, { what: "org.risk.changed", result: "ok", detail: overrides });
+    return { overrides };
   },
   "GET /api/admin/connection": async ({ ctx, store }) => {
     const clientId = needClient(ctx.clientId);

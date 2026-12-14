@@ -1,0 +1,150 @@
+/**
+ * Licences: what the client's tenant has bought, assigned and has spare, and who holds a licence.
+ * Microsoft Graph only, read only. Ported from the current console's licences.ts.
+ */
+import { ConnectorError } from "../../platform/connect/contract.js";
+import type { ConnectorHub } from "../../platform/connect/hub.js";
+import type { RouteHandler } from "../../platform/http/server.js";
+import { HttpError } from "../../platform/http/server.js";
+import type { ModuleManifest } from "../../platform/kernel/manifest.js";
+import { GRAPH, graphReader } from "../../connectors/graph/index.js";
+
+const F = "licences";
+
+/** The licences module's manifest. */
+export const LICENCES_MANIFEST: ModuleManifest = {
+  id: "licences",
+  version: "1.0.0",
+  name: "Licences",
+  dependsOn: [],
+  permissions: [{ id: "licences.read", name: "Read licences", description: "See licences bought, assigned and spare, and who holds each." }],
+  features: [{ id: F, name: "Licence summary", plan: "essentials", useCases: ["licences"] }],
+  routes: [
+    { method: "GET", path: "/api/licences/summary", permission: "licences.read", feature: F },
+    { method: "GET", path: "/api/licences/holders", permission: "licences.read", feature: F }
+  ],
+  pages: [{ route: "#/licences", title: "Licences", group: "Usage", permission: "licences.read", feature: F }],
+  jobs: [],
+  reports: [],
+  mcpTools: [],
+  useCases: ["licences"]
+};
+
+/** One licence (SKU) in the tenant. */
+export interface Licence {
+  skuId: string;
+  /** Microsoft's code, e.g. DYN365_ENTERPRISE_CUSTOMER_SERVICE. */
+  code: string;
+  name: string;
+  /** Bought and active. */
+  purchased: number;
+  assigned: number;
+  spare: number;
+  /** In the grace period (expired, not yet removed). */
+  warning: number;
+  suspended: number;
+  status: string;
+  /** A Dynamics 365 or Power Platform licence. */
+  dynamics: boolean;
+}
+
+/** Friendly names for the licence codes seen most often with Dynamics 365 and the Power Platform. */
+const NAMES: Record<string, string> = {
+  DYN365_ENTERPRISE_SALES: "Dynamics 365 Sales Enterprise",
+  DYN365_SALES_PREMIUM: "Dynamics 365 Sales Premium",
+  D365_SALES_PRO: "Dynamics 365 Sales Professional",
+  DYN365_ENTERPRISE_CUSTOMER_SERVICE: "Dynamics 365 Customer Service Enterprise",
+  DYN365_CUSTOMER_SERVICE_PRO: "Dynamics 365 Customer Service Professional",
+  D365_CUSTOMER_SERVICE_PRO: "Dynamics 365 Customer Service Professional",
+  DYN365_ENTERPRISE_FIELD_SERVICE: "Dynamics 365 Field Service",
+  DYN365_ENTERPRISE_PLAN1: "Dynamics 365 Customer Engagement Plan",
+  DYN365_ENTERPRISE_P1_IW: "Dynamics 365 P1 trial for information workers",
+  DYN365_TEAM_MEMBERS: "Dynamics 365 Team Members",
+  DYN365_ENTERPRISE_TEAM_MEMBERS: "Dynamics 365 Team Members (Enterprise)",
+  DYN365_MARKETING_APP: "Dynamics 365 Marketing",
+  DYN365_MARKETING_USER: "Dynamics 365 Marketing (user)",
+  DYN365_CUSTOMER_INSIGHTS_BASE: "Dynamics 365 Customer Insights",
+  DYN365_BUSCENTRAL_ESSENTIAL: "Dynamics 365 Business Central Essentials",
+  DYN365_BUSCENTRAL_PREMIUM: "Dynamics 365 Business Central Premium",
+  POWERAPPS_PER_USER: "Power Apps per user",
+  POWERAPPS_PER_APP: "Power Apps per app",
+  POWERAPPS_PER_APP_NEW: "Power Apps per app",
+  POWERAPPS_VIRAL: "Power Apps Plan 2 trial",
+  POWERAPPS_DEV: "Power Apps developer plan",
+  FLOW_FREE: "Power Automate (free)",
+  FLOW_PER_USER: "Power Automate per user",
+  POWERAUTOMATE_ATTENDED_RPA: "Power Automate per user with attended RPA",
+  FLOW_PER_PROCESS: "Power Automate per flow",
+  POWER_BI_PRO: "Power BI Pro",
+  POWER_BI_STANDARD: "Power BI (free)",
+  PBI_PREMIUM_PER_USER: "Power BI Premium per user",
+  CCIBOTS_PRIVPREV_VIRAL: "Copilot Studio trial",
+  POWER_PAGES_VTRIAL_FOR_MAKERS: "Power Pages trial for makers",
+  SPE_E3: "Microsoft 365 E3",
+  SPE_E5: "Microsoft 365 E5",
+  ENTERPRISEPACK: "Office 365 E3",
+  ENTERPRISEPREMIUM: "Office 365 E5",
+  O365_BUSINESS_PREMIUM: "Microsoft 365 Business Standard",
+  SPB: "Microsoft 365 Business Premium"
+};
+const DYNAMICS = /^(DYN365|D365|DYNAMICS|CRM|POWERAPPS|POWER_PAGES|FLOW|POWERAUTOMATE|CCIBOTS|POWER_BI|PBI_|PROJECT_)/i;
+
+/** What to say when Graph refuses. */
+const NEEDS = "Reading licences needs Organization.Read.All (and LicenseAssignment.Read.All, or User.Read.All, for who has which), consented for the client's tenant.";
+
+const plain = (e: unknown): never => {
+  if (e instanceof ConnectorError && (e.kind === "permission" || e.kind === "sign-in")) throw new ConnectorError(e.kind, `Microsoft Graph refused to show the licences. ${NEEDS}`, e.connector, e.status, "Until then, see them in the Microsoft 365 admin centre under Billing › Licences.");
+  throw e;
+};
+
+/** The tenant's user licences: bought, assigned and spare, Dynamics 365 and Power Platform first. */
+export async function tenantLicences(hub: ConnectorHub): Promise<Licence[]> {
+  const rows = await graphReader(hub.use(GRAPH))
+    .all<Record<string, unknown>>("subscribedSkus?$select=skuId,skuPartNumber,prepaidUnits,consumedUnits,capabilityStatus,appliesTo")
+    .catch(plain);
+  return rows
+    .filter((s) => (s.appliesTo ?? "User") === "User")
+    .map((s) => {
+      const units = (s.prepaidUnits ?? {}) as { enabled?: number; warning?: number; suspended?: number };
+      const code = String(s.skuPartNumber ?? "");
+      const purchased = Number(units.enabled ?? 0);
+      const assigned = Number(s.consumedUnits ?? 0);
+      return {
+        skuId: String(s.skuId),
+        code,
+        name: NAMES[code.toUpperCase()] ?? code.replace(/_/g, " "),
+        purchased,
+        assigned,
+        spare: purchased - assigned,
+        warning: Number(units.warning ?? 0),
+        suspended: Number(units.suspended ?? 0),
+        status: String(s.capabilityStatus ?? ""),
+        dynamics: DYNAMICS.test(code)
+      };
+    })
+    .sort((a, b) => Number(b.dynamics) - Number(a.dynamics) || a.name.localeCompare(b.name));
+}
+
+/** Who holds a licence (name and sign-in), up to 5,000. */
+export async function licenceHolders(hub: ConnectorHub, skuId: string): Promise<{ name: string; login: string; enabled: boolean }[]> {
+  if (!/^[0-9a-f-]{36}$/i.test(skuId)) throw new HttpError(400, "Not a licence id.");
+  const rows = await graphReader({ ...hub.use(GRAPH), headers: { ConsistencyLevel: "eventual" } })
+    .all<{ displayName?: string; userPrincipalName?: string; accountEnabled?: boolean }>(`users?$select=displayName,userPrincipalName,accountEnabled&$filter=assignedLicenses/any(x:x/skuId eq ${skuId})&$count=true&$top=999`, 5000)
+    .catch(plain);
+  return rows.map((u) => ({ name: u.displayName ?? "", login: (u.userPrincipalName ?? "").toLowerCase(), enabled: u.accountEnabled !== false })).sort((a, b) => a.name.localeCompare(b.name));
+}
+
+/** Whether there are enough: what's left after giving `needed` more people this licence. */
+export function enough(l: Pick<Licence, "spare">, needed: number): { ok: boolean; left: number; short: number } {
+  const left = l.spare - needed;
+  return { ok: left >= 0, left: Math.max(0, left), short: Math.max(0, -left) };
+}
+
+/** The licences module's route handlers. */
+export const LICENCES_HANDLERS: Record<string, RouteHandler> = {
+  "GET /api/licences/summary": async (c) => {
+    const licences = await tenantLicences(await c.systems());
+    return { licences, spare: licences.filter((l) => l.dynamics).reduce((a, l) => a + Math.max(0, l.spare), 0) };
+  },
+  "GET /api/licences/holders": async (c) => ({ holders: await licenceHolders(await c.systems(), c.query.get("sku") ?? "") })
+};

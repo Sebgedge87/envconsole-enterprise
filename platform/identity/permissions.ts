@@ -18,7 +18,8 @@ export const CORE_PERMISSIONS = [
   "client.create",
   "client.manage",
   "client.read",
-  "modules.manage"
+  "modules.manage",
+  "changes.approve"
 ] as const;
 
 /** A role: a named list of permissions. `*` grants everything; `health.*` grants every `health.` permission. */
@@ -41,7 +42,7 @@ export interface Assignment {
 /** The built-in roles. Organisations build their own from the same permissions. */
 export const BUILT_IN_ROLES: Role[] = [
   { id: "org-admin", name: "Organisation admin", permissions: ["*"], builtIn: true },
-  { id: "client-admin", name: "Client admin", permissions: ["client.read", "client.manage", "client.contacts.manage", "*.read", "*.run", "*.change"], builtIn: true },
+  { id: "client-admin", name: "Client admin", permissions: ["client.read", "client.manage", "client.contacts.manage", "changes.approve", "*.read", "*.run", "*.change"], builtIn: true },
   { id: "consultant", name: "Consultant", permissions: ["client.read", "*.read", "*.run", "*.change"], builtIn: true },
   { id: "account-manager", name: "Account manager", permissions: ["client.read", "*.read", "reports.publish"], builtIn: true },
   { id: "viewer", name: "Viewer", permissions: ["client.read", "*.read"], builtIn: true },

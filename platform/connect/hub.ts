@@ -8,6 +8,7 @@ import { requireClient } from "../tenancy/context.js";
 import { ConnectorError, type ConnectorId, type ConnectorManifest, type FetchLike, type ReaderOptions, type TokenSource } from "./contract.js";
 import type { Connection } from "./connections.js";
 import type { TokenCache, TokenProvider } from "./tokens.js";
+import { createWriter, type ChangeTicket, type Writer } from "../changes/writer.js";
 
 /** Reaches one client's systems for one request or job. */
 export class ConnectorHub {
@@ -34,6 +35,11 @@ export class ConnectorHub {
   /** What a connector's reader needs (tokens, the read counter, and the fetch), after the same checks as tokens(). */
   use(m: ConnectorManifest, signal?: AbortSignal): Omit<ReaderOptions, "base"> {
     return { tokens: this.tokens(m), onRead: this.onRead, ...(this.fetchImpl ? { fetch: this.fetchImpl } : {}), ...(signal ? { signal } : {}) };
+  }
+
+  /** A writer for one change (the ticket comes from the change route), after the same checks as tokens(). */
+  writer(ticket: ChangeTicket, m: ConnectorManifest, base: string): Writer {
+    return createWriter(ticket, m, { base, tokens: this.tokens(m), ...(this.fetchImpl ? { fetch: this.fetchImpl as unknown as typeof fetch } : {}) });
   }
 
   /** The client's tenant, for links and messages. */

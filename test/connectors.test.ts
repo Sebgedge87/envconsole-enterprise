@@ -117,7 +117,8 @@ describe("no writes outside the change route", () => {
     for (const f of files) {
       if (allowed.has(f)) continue;
       const text = await readFile(join(root, f), "utf8");
-      if (/method\s*:\s*["'`](POST|PATCH|PUT|DELETE)["'`]/i.test(text)) bad.push(f);
+      // A manifest's route declaration ({ method: "POST", path: ... }) isn't a request.
+      if (/method\s*:\s*["'`](POST|PATCH|PUT|DELETE)["'`](?!\s*,\s*path\s*:)/i.test(text)) bad.push(f);
       if (/fetch\([^)]*\{[^}]*method\s*:\s*[a-z]/i.test(text) && !/method\s*:\s*["'`]GET["'`]/.test(text)) bad.push(`${f} (method from a variable)`);
     }
     assert.deepEqual(bad, []);
