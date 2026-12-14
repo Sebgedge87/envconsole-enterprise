@@ -4,8 +4,8 @@
  * would change. Reads only; the writes are in ./index.ts and go through the change route.
  * Ported from the current console's rolebuilder.ts, including the Excel workbook.
  */
-import { assertGuid, type Reader } from "../../platform/connect/contract.js";
-import { buildXlsx, readXlsx, ref, type XCell, type XSheet } from "../../platform/documents/xlsx.js";
+import { assertGuid, type Reader } from "../../../platform/connect/contract.js";
+import { buildXlsx, readXlsx, ref, type XCell, type XSheet } from "../../../platform/documents/xlsx.js";
 
 /** The eight actions a role grants on a table, in the order the role editor shows them. */
 export const ACTIONS = ["Create", "Read", "Write", "Delete", "Append", "AppendTo", "Assign", "Share"] as const;

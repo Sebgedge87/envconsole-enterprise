@@ -7,15 +7,15 @@
  * needs the Power Platform or Dynamics 365 administrator role, but this module only ever sends GET,
  * and only to the capacity endpoint. Without the role, the answer names the role to ask for.
  */
-import { ConnectorError, type Reader } from "../../platform/connect/contract.js";
-import type { ConnectorHub } from "../../platform/connect/hub.js";
-import type { Environment } from "../../platform/directory/directory.js";
-import type { RouteHandler } from "../../platform/http/server.js";
-import { HttpError } from "../../platform/http/server.js";
-import type { ModuleManifest } from "../../platform/kernel/manifest.js";
-import type { OrgStore } from "../../platform/storage/store.js";
-import { DATAVERSE, dataverseReader } from "../../connectors/dataverse/index.js";
-import { POWER_AUTOMATE, adminReader } from "../../connectors/power-automate/index.js";
+import { ConnectorError, type Reader } from "../../../platform/connect/contract.js";
+import type { ConnectorHub } from "../../../platform/connect/hub.js";
+import type { Environment } from "../../../platform/directory/directory.js";
+import type { RouteHandler } from "../../../platform/http/server.js";
+import { HttpError } from "../../../platform/http/server.js";
+import type { ModuleManifest } from "../../../platform/kernel/manifest.js";
+import type { OrgStore } from "../../../platform/storage/store.js";
+import { DATAVERSE, dataverseReader } from "../../../connectors/dataverse/index.js";
+import { POWER_AUTOMATE, adminReader } from "../../../connectors/power-automate/index.js";
 
 const F = "capacity";
 
@@ -31,7 +31,7 @@ export const CAPACITY_MANIFEST: ModuleManifest = {
     { method: "GET", path: "/api/capacity/report", permission: "capacity.read", feature: F },
     { method: "GET", path: "/api/capacity/history", permission: "capacity.read", feature: F }
   ],
-  pages: [{ route: "#/capacity", title: "Capacity", group: "Usage", permission: "capacity.read", feature: F }],
+  pages: [{ route: "#/capacity", title: "Capacity", group: "Dataverse & Power Platform", permission: "capacity.read", feature: F }],
   jobs: [{ id: "capacity.daily", schedule: "daily", permission: "capacity.read", feature: F }],
   reports: [],
   mcpTools: [],

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { after, before, describe, it } from "node:test";
-import { VARIABLES_HANDLERS, VARIABLES_MANIFEST } from "../modules/variables/index.js";
+import { VARIABLES_HANDLERS, VARIABLES_MANIFEST } from "../modules/dataverse/variables/index.js";
 import { fakeMicrosoft, moduleServer } from "./modulekit.js";
 
 const DEF = "11111111-aaaa-0000-0000-000000000001";

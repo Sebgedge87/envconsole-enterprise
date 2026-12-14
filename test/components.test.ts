@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { after, before, describe, it } from "node:test";
-import { COMPONENTS_HANDLERS, COMPONENTS_MANIFEST, stateRisk } from "../modules/components/index.js";
-import { LICENCES_HANDLERS, LICENCES_MANIFEST, enough } from "../modules/licences/index.js";
+import { COMPONENTS_HANDLERS, COMPONENTS_MANIFEST, stateRisk } from "../modules/dataverse/components/index.js";
+import { LICENCES_HANDLERS, LICENCES_MANIFEST, enough } from "../modules/tenant/licences/index.js";
 import { fakeMicrosoft, moduleServer } from "./modulekit.js";
 
 const FLOW = "bbbbbbbb-0000-0000-0000-000000000001";

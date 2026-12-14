@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { after, before, describe, it } from "node:test";
-import { ROLES_HANDLERS, ROLES_MANIFEST } from "../modules/roles/index.js";
+import { ROLES_HANDLERS, ROLES_MANIFEST } from "../modules/dataverse/roles/index.js";
 import { fakeMicrosoft, moduleServer } from "./modulekit.js";
 import { buildXlsx, readXlsx } from "../platform/documents/xlsx.js";
 import { zipStore, zipFiles, ZIP_LIMITS } from "../platform/documents/zip.js";

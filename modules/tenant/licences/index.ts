@@ -2,12 +2,12 @@
  * Licences: what the client's tenant has bought, assigned and has spare, and who holds a licence.
  * Microsoft Graph only, read only. Ported from the current console's licences.ts.
  */
-import { ConnectorError } from "../../platform/connect/contract.js";
-import type { ConnectorHub } from "../../platform/connect/hub.js";
-import type { RouteHandler } from "../../platform/http/server.js";
-import { HttpError } from "../../platform/http/server.js";
-import type { ModuleManifest } from "../../platform/kernel/manifest.js";
-import { GRAPH, graphReader } from "../../connectors/graph/index.js";
+import { ConnectorError } from "../../../platform/connect/contract.js";
+import type { ConnectorHub } from "../../../platform/connect/hub.js";
+import type { RouteHandler } from "../../../platform/http/server.js";
+import { HttpError } from "../../../platform/http/server.js";
+import type { ModuleManifest } from "../../../platform/kernel/manifest.js";
+import { GRAPH, graphReader } from "../../../connectors/graph/index.js";
 
 const F = "licences";
 
@@ -23,7 +23,7 @@ export const LICENCES_MANIFEST: ModuleManifest = {
     { method: "GET", path: "/api/licences/summary", permission: "licences.read", feature: F },
     { method: "GET", path: "/api/licences/holders", permission: "licences.read", feature: F }
   ],
-  pages: [{ route: "#/licences", title: "Licences", group: "Usage", permission: "licences.read", feature: F }],
+  pages: [{ route: "#/licences", title: "Licences", group: "Tenant", permission: "licences.read", feature: F }],
   jobs: [],
   reports: [],
   mcpTools: [],

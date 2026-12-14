@@ -6,12 +6,12 @@
  * Risk: turning cloud flows, workflows or business rules on is low; turning them off is medium;
  * plug-in steps are medium either way (they run inside every save of their table).
  */
-import { assertGuid, type Reader } from "../../platform/connect/contract.js";
-import type { ChangeKind, Risk } from "../../platform/changes/changes.js";
-import type { RouteHandler } from "../../platform/http/server.js";
-import { HttpError } from "../../platform/http/server.js";
-import type { ModuleManifest } from "../../platform/kernel/manifest.js";
-import { DATAVERSE, dataverseBase, dataverseReader } from "../../connectors/dataverse/index.js";
+import { assertGuid, type Reader } from "../../../platform/connect/contract.js";
+import type { ChangeKind, Risk } from "../../../platform/changes/changes.js";
+import type { RouteHandler } from "../../../platform/http/server.js";
+import { HttpError } from "../../../platform/http/server.js";
+import type { ModuleManifest } from "../../../platform/kernel/manifest.js";
+import { DATAVERSE, dataverseBase, dataverseReader } from "../../../connectors/dataverse/index.js";
 
 const F = "components";
 
@@ -30,7 +30,7 @@ export const COMPONENTS_MANIFEST: ModuleManifest = {
     { method: "GET", path: "/api/components/list", permission: "components.read", feature: F },
     { method: "POST", path: "/api/components/state", permission: "components.change", feature: F, changesClientSystem: true }
   ],
-  pages: [{ route: "#/components", title: "Flows & plug-ins", group: "Solutions", permission: "components.read", feature: F }],
+  pages: [{ route: "#/components", title: "Flows & plug-ins", group: "Dataverse & Power Platform", permission: "components.read", feature: F }],
   jobs: [],
   reports: [],
   mcpTools: [],

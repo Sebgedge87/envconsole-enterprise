@@ -6,15 +6,15 @@
  * changed, and managed roles only with break-glass. A snapshot of each role is kept before it's
  * changed, so the change can be undone. Ported from the current console's rolechanges.ts.
  */
-import { assertGuid, type Reader } from "../../platform/connect/contract.js";
-import type { ConnectorHub } from "../../platform/connect/hub.js";
-import type { ChangeKind, Risk } from "../../platform/changes/changes.js";
-import type { Environment } from "../../platform/directory/directory.js";
-import type { RouteHandler } from "../../platform/http/server.js";
-import { HttpError } from "../../platform/http/server.js";
-import type { ModuleManifest } from "../../platform/kernel/manifest.js";
-import type { OrgStore } from "../../platform/storage/store.js";
-import { DATAVERSE, dataverseBase, dataverseReader } from "../../connectors/dataverse/index.js";
+import { assertGuid, type Reader } from "../../../platform/connect/contract.js";
+import type { ConnectorHub } from "../../../platform/connect/hub.js";
+import type { ChangeKind, Risk } from "../../../platform/changes/changes.js";
+import type { Environment } from "../../../platform/directory/directory.js";
+import type { RouteHandler } from "../../../platform/http/server.js";
+import { HttpError } from "../../../platform/http/server.js";
+import type { ModuleManifest } from "../../../platform/kernel/manifest.js";
+import type { OrgStore } from "../../../platform/storage/store.js";
+import { DATAVERSE, dataverseBase, dataverseReader } from "../../../connectors/dataverse/index.js";
 import {
   ACTION_LABEL,
   HIGH_RISK_MISC,
@@ -58,7 +58,7 @@ export const ROLES_MANIFEST: ModuleManifest = {
     { method: "GET", path: "/api/roles/record", permission: "roles.read", feature: F },
     { method: "POST", path: "/api/roles/undo", permission: "roles.change", feature: F, changesClientSystem: true }
   ],
-  pages: [{ route: "#/roles", title: "Role builder", group: "Security", permission: "roles.read", feature: F }],
+  pages: [{ route: "#/roles", title: "Role builder", group: "Dataverse & Power Platform", permission: "roles.read", feature: F }],
   jobs: [],
   reports: [
     { id: "roles.record", name: "Role change record", audience: "internal", formats: ["csv"], feature: F },

@@ -100,7 +100,7 @@ function Capacity({ me, client }: PageProps) {
   const last = r?.current ?? r?.history.at(-1);
   return (
     <section>
-      <Head crumb="Usage" title="Capacity" lede="How much database, file and log storage each environment uses, how fast it's growing, and where it would be at that rate. A reading is kept each day the page is opened (and on each daily run), so growth builds up over time. Read only: nothing is changed." />
+      <Head crumb="Dataverse & Power Platform" title="Capacity" lede="How much database, file and log storage each environment uses, how fast it's growing, and where it would be at that rate. A reading is kept each day the page is opened (and on each daily run), so growth builds up over time. Read only: nothing is changed." />
       <State loading={loading} error={error} empty={!env && "This client has no Dataverse environments yet."}>
         {picker}
         <State loading={report.loading && !r} error={report.error}>
@@ -242,7 +242,7 @@ function Licences({ me, client }: PageProps) {
   if (!client) return <NeedClient me={me} />;
   return (
     <section>
-      <Head crumb="Usage" title="Licences" lede="What the tenant has bought, assigned and has spare, from Microsoft Graph. Dynamics 365 and Power Platform first." />
+      <Head crumb="Tenant" title="Licences" lede="What the tenant has bought, assigned and has spare, from Microsoft Graph. Dynamics 365 and Power Platform first." />
       <State loading={loading} error={error} empty={data && !data.licences.length && "The tenant has no user licences."}>
         <div className="tiles cards">
           <div className="tile">
@@ -314,7 +314,7 @@ function Components({ me, client }: PageProps) {
   const send = (on: boolean) => change.send({ environment: env!.id, kind, on, items: items.filter((i) => picked.has(i.id)).map((i) => ({ id: i.id, name: i.name })), ...(reason ? { reason } : {}) });
   return (
     <section>
-      <Head crumb="Solutions" title="Flows & plug-ins" lede="Your own flows, workflows, business rules and plug-in steps, and whether each is on. Turning them on or off is logged; in production it needs a reason and someone else's approval." />
+      <Head crumb="Dataverse & Power Platform" title="Flows & plug-ins" lede="Your own flows, workflows, business rules and plug-in steps, and whether each is on. Turning them on or off is logged; in production it needs a reason and someone else's approval." />
       <State loading={loading} error={error} empty={!env && "This client has no Dataverse environments yet."}>
         {picker}
         <div className="seg" role="group" aria-label="Show">
@@ -370,7 +370,7 @@ function Variables({ me, client }: PageProps) {
   const list = vars.data?.variables ?? [];
   return (
     <section>
-      <Head crumb="Solutions" title="Environment variables" lede="Each variable's value in this environment, and which are missing. Secrets show by name only: their values stay in Azure Key Vault." />
+      <Head crumb="Dataverse & Power Platform" title="Environment variables" lede="Each variable's value in this environment, and which are missing. Secrets show by name only: their values stay in Azure Key Vault." />
       <State loading={loading} error={error} empty={!env && "This client has no Dataverse environments yet."}>
         {picker}
         <State loading={vars.loading} error={vars.error} empty={vars.data && !list.length && "No environment variables here."}>
@@ -487,7 +487,7 @@ function RoleBuilder({ me, client }: PageProps) {
   const setLevel = (table: string, action: string, level: string) => setSpec((s) => s && { ...s, tables: s.tables.map((t) => (t.table === table ? { ...t, levels: { ...t.levels, [action]: level } } : t)) });
   return (
     <section>
-      <Head crumb="Security" title="Role builder" lede="Start from a role, set a level for each table and action, see exactly what would change, then apply it. Every change needs a reason and is kept so it can be undone. Production, and high-risk privileges anywhere, need someone else's approval." />
+      <Head crumb="Dataverse & Power Platform" title="Role builder" lede="Start from a role, set a level for each table and action, see exactly what would change, then apply it. Every change needs a reason and is kept so it can be undone. Production, and high-risk privileges anywhere, need someone else's approval." />
       <State loading={loading} error={error} empty={!env && "This client has no Dataverse environments yet."}>
         {picker}
         <State loading={roles.loading} error={roles.error}>

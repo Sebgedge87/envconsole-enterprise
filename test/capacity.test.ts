@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { after, before, describe, it } from "node:test";
-import { CAPACITY_HANDLERS, CAPACITY_MANIFEST, capacityGrowth, type CapacityReading } from "../modules/capacity/index.js";
+import { CAPACITY_HANDLERS, CAPACITY_MANIFEST, capacityGrowth, type CapacityReading } from "../modules/dataverse/capacity/index.js";
 import { fakeMicrosoft, moduleServer } from "./modulekit.js";
 
 const PP = "aaaaaaaa-0000-0000-0000-000000000001";

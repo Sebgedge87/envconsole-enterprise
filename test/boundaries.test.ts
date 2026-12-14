@@ -1,6 +1,8 @@
 /**
  * Import boundaries: platform imports only platform; connectors import platform and their own
- * connector; modules import platform, connectors and their own module, never another module.
+ * connector; modules import platform, connectors and their own module, never another module. A module
+ * is a platform folder (modules/dataverse, modules/tenant, ...): functions of one platform may share
+ * code, but never import another platform's.
  * Apps may import anything. Checked from the source files, so a wrong import fails the build.
  */
 import assert from "node:assert/strict";

@@ -4,12 +4,12 @@
  * shown by name only: their value (a Key Vault reference) is never returned or changed here.
  * Ported from the current console's configdata.ts.
  */
-import { assertGuid, type Reader } from "../../platform/connect/contract.js";
-import type { ChangeKind } from "../../platform/changes/changes.js";
-import type { RouteHandler } from "../../platform/http/server.js";
-import { HttpError } from "../../platform/http/server.js";
-import type { ModuleManifest } from "../../platform/kernel/manifest.js";
-import { DATAVERSE, dataverseBase, dataverseReader } from "../../connectors/dataverse/index.js";
+import { assertGuid, type Reader } from "../../../platform/connect/contract.js";
+import type { ChangeKind } from "../../../platform/changes/changes.js";
+import type { RouteHandler } from "../../../platform/http/server.js";
+import { HttpError } from "../../../platform/http/server.js";
+import type { ModuleManifest } from "../../../platform/kernel/manifest.js";
+import { DATAVERSE, dataverseBase, dataverseReader } from "../../../connectors/dataverse/index.js";
 
 const F = "variables";
 
@@ -29,7 +29,7 @@ export const VARIABLES_MANIFEST: ModuleManifest = {
     { method: "GET", path: "/api/variables/connections", permission: "variables.read", feature: F },
     { method: "POST", path: "/api/variables/set", permission: "variables.change", feature: F, changesClientSystem: true }
   ],
-  pages: [{ route: "#/variables", title: "Environment variables", group: "Solutions", permission: "variables.read", feature: F }],
+  pages: [{ route: "#/variables", title: "Environment variables", group: "Dataverse & Power Platform", permission: "variables.read", feature: F }],
   jobs: [],
   reports: [],
   mcpTools: [],
