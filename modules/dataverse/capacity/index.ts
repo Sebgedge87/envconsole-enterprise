@@ -7,6 +7,7 @@
  * needs the Power Platform or Dynamics 365 administrator role, but this module only ever sends GET,
  * and only to the capacity endpoint. Without the role, the answer names the role to ask for.
  */
+import { buildXlsx, type XSheet } from "../../../platform/documents/xlsx.js";
 import { ConnectorError, type Reader } from "../../../platform/connect/contract.js";
 import type { ConnectorHub } from "../../../platform/connect/hub.js";
 import type { Environment } from "../../../platform/directory/directory.js";
@@ -28,12 +29,13 @@ export const CAPACITY_MANIFEST: ModuleManifest = {
   permissions: [{ id: "capacity.read", name: "Read capacity", description: "See storage use, growth and the largest tables." }],
   features: [{ id: F, name: "Capacity and growth", plan: "essentials", useCases: ["capacity"] }],
   routes: [
+    { method: "GET", path: "/api/capacity/workbook", permission: "capacity.read", feature: F },
     { method: "GET", path: "/api/capacity/report", permission: "capacity.read", feature: F },
     { method: "GET", path: "/api/capacity/history", permission: "capacity.read", feature: F }
   ],
   pages: [{ route: "#/capacity", title: "Capacity", group: "Dataverse & Power Platform", permission: "capacity.read", feature: F }],
   jobs: [{ id: "capacity.daily", schedule: "daily", permission: "capacity.read", feature: F }],
-  reports: [],
+  reports: [{ id: "capacity.workbook", name: "Capacity", audience: "internal", formats: ["xlsx"], feature: F }],
   mcpTools: [],
   useCases: ["capacity"]
 };
@@ -221,6 +223,30 @@ export async function readAllCapacity(hub: ConnectorHub, store: OrgStore, enviro
 
 /** The capacity module's route handlers. */
 export const CAPACITY_HANDLERS: Record<string, RouteHandler> = {
+  "GET /api/capacity/workbook": async (c) => {
+    const env = await c.environment(c.query.get("environment"));
+    const r = await capacityReport(await c.systems(), c.store, env);
+    const sheets: XSheet[] = [];
+    const sheet = (name: string, headers: string[], rows: XSheet["rows"]) => {
+      sheets.push({ name, freezeRow: 2, widths: headers.map((_, i) => i ? 24 : 36),
+        rows: [headers.map((v) => ({ v, s: "head" })), ...rows] });
+    };
+    const g = r.growth;
+    sheet("Capacity", ["Environment", "Database (MB)", "File (MB)", "Log (MB)"], [
+      [env.name, r.current?.databaseMb, r.current?.fileMb, r.current?.logMb],
+      ...(r.error ? [[r.error]] : []),
+      ...(g ? [
+        [`Growth per month over ${g.basisDays} days`, g.perMonthMb.database, g.perMonthMb.file, g.perMonthMb.log],
+        ...g.projectedMb.map((x) => [`In ${x.months} months`, x.database, x.file, x.log])
+      ] : [["Not enough readings for a projection."]])
+    ]);
+    sheet("Readings", ["Date", "Database (MB)", "File (MB)", "Log (MB)"],
+      r.history.map((x) => [x.date, x.databaseMb, x.fileMb, x.logMb]));
+    sheet("Largest tables", ["Table", "Logical name", "Records"],
+      r.tablesError ? [[r.tablesError]] : r.tables.map((x) => [x.name, x.table, x.records]));
+    const file = buildXlsx(sheets, { title: "Capacity – " + env.name, brand: (await c.directory.branding()).colour });
+    return { file, type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", name: `capacity-${env.id}.xlsx` };
+  },
   "GET /api/capacity/report": async (c) => {
     const env = await c.environment(c.query.get("environment"));
     return capacityReport(await c.systems(), c.store, env);

@@ -296,7 +296,7 @@ export const VARIABLES_HANDLERS: Record<string, RouteHandler> = {
    * (`environment`, `items`) still works.
    */
   "POST /api/variables/set": async (c) => {
-    const b = (c.body ?? {}) as { environment?: string; items?: unknown; changes?: unknown; reason?: string; approvalId?: string };
+    const b = (c.body ?? {}) as { environment?: string; items?: unknown; changes?: unknown; reason?: string };
     const list = Array.isArray(b.changes) ? (b.changes as { environment?: string; items?: unknown }[]) : [{ environment: b.environment, items: b.items }];
     if (!list.length || list.length > 50) throw new HttpError(400, '"changes" must list 1 to 50 environments.');
     const changes = await Promise.all(list.map(async (x) => ({ env: await dataverseEnv(c, x.environment), items: parseSetItems(x.items) })));
@@ -306,6 +306,6 @@ export const VARIABLES_HANDLERS: Record<string, RouteHandler> = {
     const reason = b.reason ? { reason: b.reason } : {};
     if (changes.length > 1) return c.batch(SET_VARIABLE, { changes: changes.map((x) => ({ environmentId: x.env.id, items: x.items })), ...reason });
     const write = writers[0]!;
-    return c.change(SET_VARIABLE, { environmentId: changes[0]!.env.id, items: changes[0]!.items, ...reason, ...(b.approvalId ? { approvalId: b.approvalId } : {}) }, (item, _signal, ticket) => write(item, ticket));
+    return c.change(SET_VARIABLE, { environmentId: changes[0]!.env.id, items: changes[0]!.items, ...reason }, (item, _signal, ticket) => write(item, ticket));
   }
 };

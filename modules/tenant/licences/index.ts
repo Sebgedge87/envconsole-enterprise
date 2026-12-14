@@ -1,12 +1,13 @@
 /**
  * Licences: what the client's tenant has bought, assigned and has spare, and who holds a licence.
- * Microsoft Graph only, read only. Ported from the current console's licences.ts.
+ * Microsoft Graph and Dataverse, read only. Ported from the current console's licences.ts.
  */
 import { ConnectorError } from "../../../platform/connect/contract.js";
 import type { ConnectorHub } from "../../../platform/connect/hub.js";
 import type { RouteHandler } from "../../../platform/http/server.js";
 import { HttpError } from "../../../platform/http/server.js";
 import type { ModuleManifest } from "../../../platform/kernel/manifest.js";
+import { DATAVERSE, dataverseReader } from "../../../connectors/dataverse/index.js";
 import { GRAPH, graphReader } from "../../../connectors/graph/index.js";
 
 const F = "licences";
@@ -20,6 +21,7 @@ export const LICENCES_MANIFEST: ModuleManifest = {
   permissions: [{ id: "licences.read", name: "Read licences", description: "See licences bought, assigned and spare, and who holds each." }],
   features: [{ id: F, name: "Licence summary", plan: "essentials", useCases: ["licences"] }],
   routes: [
+    { method: "GET", path: "/api/licences/environments", permission: "licences.read", feature: F },
     { method: "GET", path: "/api/licences/summary", permission: "licences.read", feature: F },
     { method: "GET", path: "/api/licences/holders", permission: "licences.read", feature: F }
   ],
@@ -142,6 +144,36 @@ export function enough(l: Pick<Licence, "spare">, needed: number): { ok: boolean
 
 /** The licences module's route handlers. */
 export const LICENCES_HANDLERS: Record<string, RouteHandler> = {
+  "GET /api/licences/environments": async (c) => {
+    if (!c.ctx.clientId) throw new HttpError(400, "Choose a client first.");
+    const envs = (await c.directory.environments(c.ctx.clientId)).filter((e) => e.kind === "dataverse");
+    const hub = await c.systems();
+    const environments = await Promise.all(envs.map(async ({ id, name, production, address }) => {
+      const counts: Record<string, number> = { "Enabled people": 0, "Using a licence": 0, "Other accounts": 0 };
+      try {
+        const users = await dataverseReader(address, hub.use(DATAVERSE)).all<{
+          applicationid?: string; accessmode: number; islicensed: boolean; userlicensetype: number;
+          "userlicensetype@OData.Community.Display.V1.FormattedValue"?: string;
+        }>("systemusers?$select=applicationid,accessmode,islicensed,userlicensetype&$filter=isdisabled eq false", 20001);
+        if (users.length > 20000) return { id, name, production, error: "More than 20,000 accounts. Counts unavailable." };
+        for (const u of users) {
+          if (u.applicationid || u.accessmode === 4) {
+            counts["Other accounts"]!++;
+            continue;
+          }
+          counts["Enabled people"]!++;
+          if (!u.islicensed) continue;
+          counts["Using a licence"]!++;
+          const type = "Licence: " + (u["userlicensetype@OData.Community.Display.V1.FormattedValue"] ?? u.userlicensetype ?? "Unknown");
+          counts[type] = (counts[type] ?? 0) + 1;
+        }
+        return { id, name, production, counts };
+      } catch {
+        return { id, name, production, error: "Could not read Dataverse users." };
+      }
+    }));
+    return { environments };
+  },
   "GET /api/licences/summary": async (c) => {
     const licences = await tenantLicences(await c.systems());
     return { licences, spare: licences.filter((l) => l.dynamics).reduce((a, l) => a + Math.max(0, l.spare), 0) };

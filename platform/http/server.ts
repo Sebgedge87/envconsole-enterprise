@@ -50,13 +50,12 @@ export interface RouteCall {
   /** One of the client's environments; 404 when it isn't theirs. */
   environment: (id: string | null | undefined) => Promise<Environment>;
   /** Runs a change through the guarded change route, with permissions, approvals and audit. */
-  change: <I>(kind: ChangeKind<I>, req: { environmentId: string; items: I[]; reason?: string; approvalId?: string }, writer: ChangeWriter<I>) => Promise<ChangeResult>;
+  change: <I>(kind: ChangeKind<I>, req: { environmentId: string; items: I[]; reason?: string }, writer: ChangeWriter<I>) => Promise<ChangeResult>;
   /** Asks for one approval covering a change in several environments; it always waits for approval. */
   batch: <I>(kind: ChangeKind<I>, req: { changes: { environmentId: string; items: I[] }[]; reason?: string }) => Promise<ChangeResult>;
   /**
    * Carries out an approved request at once, as the person who asked, environment by environment,
-   * and records how it went. A request whose kind has no runner is left approved, for the person
-   * who asked to use within the time allowed.
+   * and records how it went.
    */
   apply: (approval: Approval) => Promise<Approval>;
 }
@@ -221,7 +220,7 @@ export function createApiServer(o: ServerOptions): Server {
       },
       change: async (kind, r, writer) => {
         const env = await environment(r.environmentId);
-        return runChange({ store, access, featureOn: true, riskOverrides: await overrides(), ...(o.events ? { events: o.events } : {}) }, ctx, kind, { target: target(env), items: r.items, ...(r.reason ? { reason: r.reason } : {}), ...(r.approvalId ? { approvalId: r.approvalId } : {}) }, writer);
+        return runChange({ store, access, featureOn: true, riskOverrides: await overrides(), ...(o.events ? { events: o.events } : {}) }, ctx, kind, { target: target(env), items: r.items, ...(r.reason ? { reason: r.reason } : {}) }, writer);
       },
       batch: async (kind, r) => {
         const targets = await Promise.all(r.changes.map(async (c) => ({ target: target(await environment(c.environmentId)), items: c.items })));
@@ -229,7 +228,7 @@ export function createApiServer(o: ServerOptions): Server {
       },
       apply: async (a) => {
         const runner = findRunner(o.runners ?? {}, a.kind);
-        if (!runner || !a.parts?.length || !a.clientId) return a;
+        if (!runner || !a.parts?.length || !a.clientId) throw new HttpError(409, "This change cannot be applied. Ask for a new request.");
         await claimForApply(store, a.id);
         // Carried out as the person who asked: their permission is checked again, and their sign-in is used.
         const asker: TenantContext = checkContext({ orgId: base.orgId, principal: a.requester ?? { id: a.requestedBy, kind: "staff" }, clientId: a.clientId });

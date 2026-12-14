@@ -68,15 +68,13 @@ Carry-over step 2 is every environment side by side:
 - **Approvals page:** Applied or Failed per environment, the approver's note, cancel, and the waiting count.
 - **Approvals access:** everyone with client access sees requests and the waiting count. Only approvers can decide other people's requests. Requesters can cancel their own waiting requests, even as viewers.
 
-Tests: 131 pass.
+- **Carry-over step 3:** Licences planning and environment comparison, managed role confirmation, automatic role changes and undo on approval, Capacity Excel export. Original console access was unavailable during the port. Verify licence grouping against its source when available.
+
+Tests: 134 pass.
 
 ## Next steps, in order
 Each step: plan it, agree anything new with the owner, build it, add tests, update `docs/USER-GUIDE.md` and this file, then commit.
 
-2. **Carry-over step 3** (`05-carry-over.md`, answers B, D and E):
-   - **Licences:** carry over the current console's page in full. Licence costs stay in the browser (answer B).
-   - **Role builder:** break-glass always needs approval (D). Add a runner for role changes, so they're applied on approval like flows. Then drop the "use it yourself within 24 hours" path once no change kind needs it.
-   - **Capacity:** add an Excel export, using `platform/documents`.
 3. **Pack 3, a health check per platform** (`04-health-check-review.md`).
    - Start with Dataverse: give each check a stable id and map it to the original's c0–c68; port the checks area by area from the current console's `src/core/health*.ts`.
    - Run it as a job, keep findings records, and give each platform its own score.

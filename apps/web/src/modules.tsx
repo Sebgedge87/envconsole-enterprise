@@ -6,10 +6,10 @@
 import { Button, Field, Input, MessageBar, MessageBarBody, Table, TableBody, TableCell, TableHeader, TableHeaderCell, TableRow } from "@fluentui/react-components";
 import { ArrowDownload20Regular, ArrowUndo20Regular } from "@fluentui/react-icons";
 import { useMemo, useState, type ReactNode } from "react";
-import { api, download, remembered } from "./api.js";
+import { api, download, remember, remembered } from "./api.js";
 import { Head, NeedClient, State, useAction, useData, type PageProps } from "./pages.js";
 import { Choice } from "./choice.js";
-import { DataTable, LineChart, Reason, Section, useChange, useEnvironment, type Column } from "./kit.js";
+import { EnvMatrix, type MatrixEnv, DataTable, LineChart, Reason, Section, useChange, useEnvironment, type Column } from "./kit.js";
 import { Components, Variables } from "./sidebyside.js";
 
 const num = (n: number) => n.toLocaleString();
@@ -47,6 +47,7 @@ const TABLE_COLUMNS: Column<{ table: string; name: string; records: number }>[] 
 
 function Capacity({ me, client }: PageProps) {
   const { env, picker, loading, error } = useEnvironment(client);
+  const workbook = useAction();
   const report = useData<CapacityAnswer>(env ? `/api/capacity/report?environment=${env.id}` : null);
   if (!client) return <NeedClient me={me} />;
   const r = report.data;
@@ -57,6 +58,11 @@ function Capacity({ me, client }: PageProps) {
       <Head crumb="Dataverse & Power Platform" title="Capacity" lede="How much database, file and log storage each environment uses, how fast it's growing, and where it would be at that rate. A reading is kept each day the page is opened (and on each daily run), so growth builds up over time. Read only: nothing is changed." />
       <State loading={loading} error={error} empty={!env && "This client has no Dataverse environments yet."}>
         {picker}
+        <Button icon={<ArrowDownload20Regular />} disabled={!env || workbook.busy}
+          onClick={() => workbook.run(() => download(`/api/capacity/workbook?environment=${env!.id}`, "capacity.xlsx"), "Downloaded.")}>
+          Download Excel
+        </Button>
+        {workbook.note}
         <State loading={report.loading && !r} error={report.error}>
           {r?.error && (
             <MessageBar intent="warning" className="note">
@@ -189,14 +195,35 @@ function Capacity({ me, client }: PageProps) {
 
 // ---------------------------------------------------------------- Licences
 
-function Licences({ me, client }: PageProps) {
-  const { data, loading, error } = useData<{ licences: { skuId: string; name: string; purchased: number; assigned: number; spare: number; warning: number; dynamics: boolean }[]; spare: number }>(client ? "/api/licences/summary" : null);
+function Licences(props: PageProps) {
+  return <ClientLicences key={props.client} {...props} />;
+}
+
+function ClientLicences({ me, client }: PageProps) {
+  const [all, setAll] = useState(false);
+  const usage = useData<{ environments: (MatrixEnv & { counts?: Record<string, number>; error?: string })[] }>(client ? "/api/licences/environments" : null);
+  const envs = usage.data?.environments ?? [];
+  const metrics = [...new Set(envs.flatMap((e) => Object.keys(e.counts ?? {})))];
+  const prefix = JSON.stringify([me.orgId, me.principal.id, client]);
+  const [values, setValues] = useState<Record<string, string>>({});
+  const value = (key: string) => values[key] ?? remembered(prefix + key) ?? "";
+  const field = (key: string, label: string, decimal = false) => (
+    <Input size="small" style={{ width: 100 }} aria-label={label} type="number" min={0} step={decimal ? "0.01" : "1"}
+      value={value(key)} onChange={(_, { value: v }) => {
+        if (v && (!Number.isFinite(+v) || +v < 0 || (!decimal && !Number.isSafeInteger(+v)))) return;
+        setValues({ ...values, [key]: v });
+        remember(prefix + key, v);
+      }} />
+  );
+  const { data, loading, error, again } = useData<{ licences: { skuId: string; name: string; purchased: number; assigned: number; spare: number; warning: number; suspended: number; dynamics: boolean }[]; spare: number }>(client ? "/api/licences/summary" : null);
+  const more = data?.licences.filter((l) => !l.dynamics).length ?? 0;
   const [sku, setSku] = useState("");
   const holders = useData<{ holders: { name: string; login: string; enabled: boolean }[] }>(sku ? `/api/licences/holders?sku=${sku}` : null);
   if (!client) return <NeedClient me={me} />;
   return (
     <section>
       <Head crumb="Tenant" title="Licences" lede="What the tenant has bought, assigned and has spare, from Microsoft Graph. Dynamics 365 and Power Platform first." />
+      <Button onClick={() => { again(); usage.again(); holders.again(); }}>Refresh</Button>
       <State loading={loading} error={error} empty={data && !data.licences.length && "The tenant has no user licences."}>
         <div className="tiles cards">
           <div className="tile">
@@ -214,16 +241,24 @@ function Licences({ me, client }: PageProps) {
             <div className="tile-sub">in warning state at Microsoft</div>
           </div>
         </div>
-        <Section title="Licences in the tenant" sub="Dynamics 365 and Power Platform first. Choose Show to see who has one.">
+        <Section title="Licences in the tenant" sub="Enter extra people needing a licence and the cost per licence. These figures stay in this browser.">
+          {more > 0 && <Button onClick={() => { setAll(!all); setSku(""); }}>{all ? "Show Dynamics 365 and Power Platform only" : `Show all licences (${more} more)`}</Button>}
           <DataTable
-            rows={[...(data?.licences ?? [])].sort((x, y) => Number(y.dynamics) - Number(x.dynamics))}
+            rows={(data?.licences ?? []).filter((l) => all || l.dynamics)}
             label="Licences"
             rowKey={(l) => l.skuId}
             columns={[
-              { key: "name", label: "Licence", head: true, value: (l) => l.name, render: (l) => (<>{l.name}{l.dynamics && <span className="chip">Dynamics 365 / Power Platform</span>}{l.warning ? <span className="chip warn">{l.warning} expiring</span> : null}</>) },
+              { key: "name", label: "Licence", head: true, value: (l) => l.name, render: (l) => (<>{l.name}{l.dynamics && <span className="chip">Dynamics 365 / Power Platform</span>}{l.warning ? <span className="chip warn">{l.warning} in grace period</span> : null}{l.suspended ? <span className="chip warn">{l.suspended} suspended</span> : null}</>) },
               { key: "purchased", label: "Bought", numeric: true, value: (l) => l.purchased },
               { key: "assigned", label: "Assigned", numeric: true, value: (l) => l.assigned },
               { key: "spare", label: "Spare", numeric: true, value: (l) => l.spare },
+              { key: "needed", label: "People needing it", numeric: true, value: (l) => +value(l.skuId),
+                render: (l) => {
+                  const n = value(l.skuId);
+                  return <>{field(l.skuId, "People needing " + l.name)}{n && <div>{+n > l.spare ? "Short by " + num(+n - l.spare) : "Enough"}</div>}</>;
+                } },
+              { key: "cost", label: "Unit cost", numeric: true, value: (l) => +value("cost." + l.skuId),
+                render: (l) => field("cost." + l.skuId, "Cost of " + l.name, true) },
               { key: "who", label: "Who has it", value: () => "", render: (l) => <Button size="small" appearance={sku === l.skuId ? "primary" : "subtle"} onClick={() => setSku(l.skuId)}>Show</Button>, width: "110px" }
             ]}
           />
@@ -247,6 +282,17 @@ function Licences({ me, client }: PageProps) {
           </>
         )}
       </State>
+      <Section title="In each environment" sub="Enabled Dataverse accounts. Application and non-interactive accounts are counted separately.">
+        <State loading={usage.loading} error={usage.error} empty={!envs.length && "No Dataverse environments."}>
+          {envs.map((e) => e.error && <p key={e.id}>{e.name}: {e.error}</p>)}
+          <EnvMatrix label="Licence use" envs={envs} rows={metrics} rowKey={(m) => m}
+            columns={[{ key: "metric", label: "Accounts", value: (m) => m }]}
+            cell={(m, e) => {
+              const counts = envs.find((x) => x.id === e.id)?.counts;
+              return counts ? num(counts[m] ?? 0) : "—";
+            }} />
+        </State>
+      </Section>
     </section>
   );
 }
@@ -265,6 +311,7 @@ interface Spec {
   misc: { privilege: string; level: string }[];
 }
 interface Plan {
+  managed: boolean;
   role: string;
   create: boolean;
   changes: { privilege: string; table?: string; action?: string; from: string; to: string }[];
@@ -275,6 +322,11 @@ interface Plan {
 
 function RoleBuilder({ me, client }: PageProps) {
   const { env, picker, loading, error } = useEnvironment(client);
+  return <RoleEditor key={JSON.stringify([client, env?.id])} {...{ me, client, env, picker, loading, error }} />;
+}
+
+function RoleEditor({ me, client, env, picker, loading, error }: Pick<PageProps, "me" | "client"> & ReturnType<typeof useEnvironment>) {
+  const [typed, setTyped] = useState<Record<string, string>>({});
   const roles = useData<{ roles: { id: string; name: string; managed: boolean; users: number; teams: number }[] }>(env ? `/api/roles/list?environment=${env.id}` : null);
   const snaps = useData<{ id: string; at: string; actor: string; reason: string; roles: { role: string; ok: boolean }[]; undoneAt?: string }[]>(env ? `/api/roles/snapshots?environment=${env.id}` : null);
   const [from, setFrom] = useState("");
@@ -295,6 +347,7 @@ function RoleBuilder({ me, client }: PageProps) {
   const plan = () =>
     load.run(async () => {
       setProblems([]);
+      setTyped({});
       setPlanned([spec!]);
       setPlans((await api<{ plans: Plan[] }>("/api/roles/plan", { method: "POST", body: { environment: env!.id, specs: [spec] } })).plans);
     }, "Planned: nothing has changed yet.");
@@ -304,10 +357,13 @@ function RoleBuilder({ me, client }: PageProps) {
       const r = await api<{ specs: Spec[]; problems: { role: string; message: string }[]; plans: Plan[] }>(`/api/roles/import?environment=${env!.id}`, { method: "POST", body: f });
       setSpec(undefined);
       setProblems(r.problems);
+      setTyped({});
       setPlanned(r.specs.filter((x) => x.action !== "Leave"));
       setPlans(r.plans);
     }, "Imported and planned: nothing has changed yet.");
-  const canApply = !!plans?.length && !problems.length && plans.every((p) => !p.problems.length) && plans.some((p) => p.changes.length > 0);
+  const managed = (plans ?? []).filter((p) => p.managed && p.changes.length).map((p) => p.role);
+  const confirmed = managed.every((name) => typed[name] === name);
+  const canApply = confirmed && !!plans?.length && !problems.length && plans.every((p) => !p.problems.length) && plans.some((p) => p.changes.length > 0);
   const setLevel = (table: string, action: string, level: string) => setSpec((s) => s && { ...s, tables: s.tables.map((t) => (t.table === table ? { ...t, levels: { ...t.levels, [action]: level } } : t)) });
   return (
     <section>
@@ -387,6 +443,11 @@ function RoleBuilder({ me, client }: PageProps) {
               <h2 className="h2">
                 {p.changes.length ? `${p.create ? "Create" : "Change"} ${p.role}: ${p.changes.length} privilege(s)` : `${p.role}: nothing to change`}
               </h2>
+              {p.managed && p.changes.length > 0 && (
+                <Field label={`Break-glass only. Type ${p.role} exactly to allow this change once.`}>
+                  <Input value={typed[p.role] ?? ""} onChange={(_, d) => setTyped({ ...typed, [p.role]: d.value })} />
+                </Field>
+              )}
               {p.problems.map((x) => (
                 <MessageBar key={x} intent="error">
                   <MessageBarBody>{x}</MessageBarBody>
@@ -418,18 +479,27 @@ function RoleBuilder({ me, client }: PageProps) {
               </MessageBarBody>
             </MessageBar>
           )}
+          {managed.length > 0 && !canApply && (
+            <Button disabled={!confirmed || load.busy || !!problems.length} onClick={() => load.run(async () => {
+              const r = await api<{ plans: Plan[] }>("/api/roles/plan", { method: "POST", body: { environment: env!.id, specs: planned, allowManaged: managed } });
+              setPlans(r.plans);
+            }, "Review the warnings before asking for approval.")}>Review managed changes</Button>
+          )}
           {canApply && (
             <div className="stack-form">
               <Reason value={reason} onChange={setReason} production />
               <div className="row-form">
-                <Button appearance="primary" disabled={apply.busy || reason.trim().length < 3} onClick={() => apply.send({ environment: env!.id, specs: planned, reason })}>
-                  Apply {planned.length > 1 ? `${planned.length} roles ` : ""}to {env?.name}
+                <Button appearance="primary" disabled={apply.busy || reason.trim().length < 3} onClick={() => {
+                  void apply.send({ environment: env!.id, specs: planned, reason, allowManaged: managed });
+                  if (managed.length) { setTyped({}); setPlans(undefined); }
+                }}>
+                  {managed.length ? "Ask for approval to apply" : "Apply"} {planned.length > 1 ? `${planned.length} roles ` : ""}to {env?.name}
                 </Button>
               </div>
-              {apply.outcome}
             </div>
           )}
         </State>
+        {apply.outcome}
         <Section title="Changes made here" sub="Every role change applied from this page, with its record and an undo." flush>
         <State loading={snaps.loading} error={snaps.error} empty={snaps.data && !snaps.data.length && "No role changes yet."}>
           <DataTable
@@ -532,7 +602,7 @@ function Approvals({ me, client }: PageProps) {
   const cancel = (id: string) => run(async () => (await api("/api/admin/approvals/cancel", { method: "POST", body: { id } }), again(), dispatchEvent(new Event("ece-approvals"))), "Cancelled.");
   return (
     <section>
-      <Head crumb="Home" title="Approvals" lede="Changes waiting for someone else's go-ahead: role changes and medium-risk changes in production, high-risk changes anywhere, and every change across several environments or a whole environment at once. Flows, plug-ins and variables are carried out as soon as they're approved; other changes can be made once, within 24 hours." />
+      <Head crumb="Home" title="Approvals" lede="Changes waiting for someone else's go-ahead: role changes and medium-risk changes in production, high-risk changes anywhere, and every change across several environments or a whole environment at once. Approved changes are carried out straight away." />
       {note}
       <State loading={loading} error={error} empty={data && !data.approvals.length && "Nothing has been asked for."}>
         <DataTable

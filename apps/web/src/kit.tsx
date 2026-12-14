@@ -227,19 +227,15 @@ export function LineChart({ points, label, format, height = 170 }: { points: { a
 /** What the change route answers. */
 export type ChangeAnswer = { status: "applied"; results: { item: string; ok: boolean; error?: string }[] } | { status: "approval-needed"; approval: { id: string; summary: string } } | { status: "nothing-to-change" };
 
-/**
- * Sends a change and says how it went. With `appliesOnApproval`, a change that needs approval is
- * carried out as soon as someone approves it; otherwise the person sends it again with the approval.
- */
-export function useChange(path: string, done: () => void, o: { appliesOnApproval?: boolean } = {}) {
+/** Sends a change and shows the result or a link to the waiting request. */
+export function useChange(path: string, done: () => void) {
   const [answer, setAnswer] = useState<ChangeAnswer & { why?: string[] }>();
-  const [last, setLast] = useState<Record<string, unknown>>();
   const { run, note, busy } = useAction();
   const send = (body: Record<string, unknown>) =>
     run(async () => {
-      setLast(body);
       const a = await api<ChangeAnswer & { why?: string[] }>(path, { method: "POST", body });
       setAnswer(a);
+      if (a.status === "approval-needed") dispatchEvent(new Event("ece-approvals"));
       if (a.status === "applied") done();
     }, "Sent.");
   const outcome =
@@ -252,19 +248,8 @@ export function useChange(path: string, done: () => void, o: { appliesOnApproval
     ) : answer?.status === "approval-needed" ? (
       <MessageBar intent="info" className="note">
         <MessageBarBody>
-          {o.appliesOnApproval ? (
-            <>
-              Waiting for approval: nothing has changed yet. Once someone else approves it on <a href="#/admin/approvals">Approvals</a>, it's carried out straight away.
-            </>
-          ) : (
-            <>
-              This needs someone else's approval first (Approvals in the menu). Nothing has changed yet.
-              {answer.why?.length ? ` Why: ${answer.why.join(" ")}` : ""}{" "}
-              <Button size="small" disabled={busy} onClick={() => last && send({ ...last, approvalId: answer.approval.id })}>
-                Make the change now it's approved
-              </Button>
-            </>
-          )}
+          Waiting for approval. Nothing has changed yet. Once someone else approves it on <a href="#/admin/approvals">Approvals</a>, it is carried out straight away.
+          {answer.why?.length ? " " + answer.why.join(" ") : ""}
         </MessageBarBody>
       </MessageBar>
     ) : answer?.status === "nothing-to-change" ? (

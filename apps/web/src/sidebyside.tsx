@@ -98,7 +98,7 @@ export function Components({ me, client }: PageProps) {
   const [picked, setPicked] = useState<Set<string>>(new Set());
   const [targets, setTargets] = useState<Set<string>>(new Set());
   const [reason, setReason] = useState("");
-  const change = useChange("/api/components/state", data.again, { appliesOnApproval: true });
+  const change = useChange("/api/components/state", data.again);
   useEffect(() => setPicked(new Set()), [kind, system, client]);
   const envs = data.data?.environments ?? [];
   const rows = useMemo(() => toRows(data.data), [data.data]);
@@ -315,7 +315,7 @@ export function Variables({ me, client }: PageProps) {
   const [onlyProblems, setOnlyProblems] = useState(false);
   const [editing, setEditing] = useState<{ schemaName: string; value: string; envs: Set<string> } | null>(null);
   const [reason, setReason] = useState("");
-  const change = useChange("/api/variables/set", data.again, { appliesOnApproval: true });
+  const change = useChange("/api/variables/set", data.again);
   const d = data.data;
   const envs = d?.environments ?? [];
   const readable = envs.filter((e) => !d?.errors[e.id]);

@@ -8,7 +8,9 @@
  */
 import { assertGuid, type Reader } from "../../../platform/connect/contract.js";
 import type { ConnectorHub } from "../../../platform/connect/hub.js";
-import type { ChangeKind, Risk } from "../../../platform/changes/changes.js";
+import { isDeepStrictEqual } from "node:util";
+import type { ChangeRunner, ReplayCall } from "../../../platform/changes/runners.js";
+import type { ChangeKind, Risk, Writer } from "../../../platform/changes/changes.js";
 import type { Environment } from "../../../platform/directory/directory.js";
 import type { RouteHandler } from "../../../platform/http/server.js";
 import { HttpError } from "../../../platform/http/server.js";
@@ -95,8 +97,9 @@ export interface RoleSnapshot {
 const snapshots = (environmentId: string) => `role-snapshots/${environmentId}`;
 
 /** Why a plan is high risk (empty when it isn't): a risky privilege added or raised, or Delete, Assign or Share at Organisation level. */
-export function highRiskReasons(plan: Pick<RolePlan, "changes">): string[] {
+export function highRiskReasons(plan: Pick<RolePlan, "changes" | "managed">): string[] {
   const out: string[] = [];
+  if (plan.managed && plan.changes.length) out.push("Break-glass changes to managed roles always need approval.");
   for (const c of plan.changes) {
     if (LEVELS.indexOf(c.to) <= LEVELS.indexOf(c.from)) continue;
     const risk = HIGH_RISK_MISC[c.privilege.toLowerCase()];
@@ -114,7 +117,7 @@ export function applyKind(risk: Risk): ChangeKind<RolePlan> {
     risk,
     permission: "roles.change",
     alwaysReason: true,
-    describe: (p) => `${p.create ? "Create" : "Change"} ${p.role}: ${p.changes.length} privilege(s)`
+    describe: (p) => `${p.managed ? "Break-glass: change" : p.create ? "Create" : "Change"} ${p.role}: ${p.changes.length} privilege(s)`
   };
 }
 
@@ -186,21 +189,15 @@ const specsFrom = (v: unknown) => {
 
 const allowList = (v: unknown) => (Array.isArray(v) ? v.filter((x): x is string => typeof x === "string").slice(0, 20) : []);
 
-/** Applies role plans: snapshots each role, then creates it or sets its privileges, and adds it to the solution. */
-async function applyRoles(hub: ConnectorHub, store: OrgStore, env: Environment, call: Parameters<RouteHandler>[0], b: { specs?: unknown; reason?: string; approvalId?: string; allowManaged?: unknown; solution?: unknown }) {
+function roleWriter(hub: ConnectorHub, store: OrgStore, env: Environment, actor: string, reason: string, catalogue: Catalogue, solution?: string) {
   const dv = dataverseReader(env.address, hub.use(DATAVERSE));
-  const solution = typeof b.solution === "string" && b.solution ? b.solution : undefined;
-  if (solution) await checkSolution(dv, solution, env.name);
-  const { plans, catalogue } = await planRoles(dv, specsFrom(b.specs), { allowManaged: allowList(b.allowManaged) });
-  const blocked = plans.filter((p) => p.problems.length);
-  if (blocked.length) throw new HttpError(400, "Nothing was changed. " + blocked.map((p) => `${p.role}: ${p.problems.join(" ")}`).join(" "));
-  const todo = plans.filter((p) => p.create || p.changes.length);
-  if (!todo.length) return { status: "nothing-to-change" };
-  const risk: Risk = todo.some((p) => highRiskReasons(p).length) ? "high" : "medium";
-  const snapshot: RoleSnapshot = { id: `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`, environmentId: env.id, at: new Date().toISOString(), actor: call.ctx.principal.id, reason: (b.reason ?? "").trim().slice(0, 500), ...(solution ? { solution } : {}), roles: [] };
+  const snapshot: RoleSnapshot = { id: `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`, environmentId: env.id, at: new Date().toISOString(), actor: actor, reason: reason.trim().slice(0, 500), ...(solution ? { solution } : {}), roles: [] };
   const save = () => store.putRecord(snapshots(env.id), snapshot.id, snapshot);
-  const result = await call.change(applyKind(risk), { environmentId: env.id, items: todo, ...(b.reason ? { reason: b.reason } : {}), ...(b.approvalId ? { approvalId: b.approvalId } : {}) }, async (plan, _signal, ticket) => {
+  const writer: Writer<RolePlan> = async (plan, _signal, ticket) => {
     const w = hub.writer(ticket, DATAVERSE, dataverseBase(env.address));
+    const existing = (await rootRoles(dv)).get(plan.role.toLowerCase());
+    if (existing?.id !== plan.roleId || (existing?.managed ?? false) !== plan.managed)
+      throw new Error("The role has changed since planning. Plan it again.");
     // The snapshot is saved before each role is touched, so undo can find whatever was done.
     const entry: RoleSnapshotEntry = {
       role: plan.role,
@@ -211,6 +208,7 @@ async function applyRoles(hub: ConnectorHub, store: OrgStore, env: Environment, 
       changes: plan.changes.map((c) => ({ privilege: c.privilege, ...(c.table ? { table: c.table } : {}), ...(c.action ? { action: ACTION_LABEL[c.action] } : {}), from: c.from, to: c.to })),
       ok: false
     };
+    if (!isDeepStrictEqual(entry.before, plan.before)) throw new Error("Privileges have changed since planning. Plan again.");
     snapshot.roles.push(entry);
     await save();
     const root = assertGuid(catalogue.rootBusinessUnit);
@@ -234,7 +232,74 @@ async function applyRoles(hub: ConnectorHub, store: OrgStore, env: Environment, 
     entry.ok = true;
     await save();
     return { before: { role: plan.role, privileges: Object.keys(entry.before).length, snapshot: snapshot.id }, after: { role: plan.role, changes: plan.changes.length, created: plan.create } };
-  });
+  };
+  return { writer, snapshot };
+}
+
+async function prepareUndo(call: ReplayCall, snapshotId: string) {
+  const env = dataverseEnv(call.environment);
+  const s = await call.store.getRecord<RoleSnapshot>(snapshots(env.id), snapshotId);
+  if (!s) throw new HttpError(404, "That change wasn't found for this environment.");
+  if (s.undoneAt) throw new HttpError(409, `That change was already undone on ${s.undoneAt.slice(0, 16).replace("T", " ")}.`);
+  const hub = await call.systems();
+  const dv = dataverseReader(env.address, hub.use(DATAVERSE));
+  const units = await dv.get<{ value: { businessunitid: string }[] }>("businessunits?$select=businessunitid&$filter=_parentbusinessunitid_value eq null");
+  const root = assertGuid(String(units.value[0]?.businessunitid ?? ""));
+  const holders = new Map((await listRoles(dv)).map((r) => [r.name.toLowerCase(), r.users + r.teams]));
+  const items = s.roles.filter((r) => r.roleId).map((r) => ({ ...r, snapshotId }));
+  const kind = items.some((r) => r.managed) ? { ...UNDO_KIND, risk: "high" as const } : UNDO_KIND;
+  const writer: Writer<RoleSnapshotEntry> = async (r, _signal, ticket) => {
+    const w = hub.writer(ticket, DATAVERSE, dataverseBase(env.address));
+    const id = assertGuid(r.roleId);
+    const current = (await rootRoles(dv)).get(r.role.toLowerCase());
+    if (current?.id !== id || current.managed !== r.managed) throw new Error("The role has changed. Check it before undoing.");
+    if (r.created) {
+      if (holders.get(r.role.toLowerCase())) throw new Error(`${r.role} was made by this change but people or teams have it now, so it wasn't deleted.`);
+      await w.send("DELETE", `roles(${id})`);
+      return { before: { role: r.role, existed: true }, after: { role: r.role, deleted: true } };
+    }
+    await w.send("POST", `roles(${id})/Microsoft.Dynamics.CRM.ReplacePrivilegesRole`, { Privileges: Object.entries(r.before).map(([pid, d]) => rolePrivilege(pid, d, root)) });
+    return { before: { role: r.role, snapshot: s.id }, after: { role: r.role, restored: Object.keys(r.before).length } };
+  };
+  const after = async (results: { ok: boolean }[]) => {
+    if (results.length && results.every((x) => x.ok)) await call.store.putRecord(snapshots(env.id), s.id, { ...s, undoneAt: new Date().toISOString() });
+  };
+  return { kind, items, writer, after };
+}
+
+/** Rebuilds the approved role change using the requester's connection and the original plan. */
+export const ROLES_RUNNER: ChangeRunner = async (call, id, items) => {
+  if (id === UNDO_KIND.id) {
+    const undo = await prepareUndo(call, (items[0] as { snapshotId: string }).snapshotId);
+    if (!isDeepStrictEqual(undo.items, items)) throw new HttpError(409, "The saved change has changed. Ask again.");
+    return { ...undo, writer: undo.writer as Writer<unknown> };
+  }
+  const env = dataverseEnv(call.environment);
+  const plans = items as (RolePlan & { solution?: string })[];
+  const kind = applyKind(plans.some((p) => highRiskReasons(p).length) ? "high" : "medium");
+  if (id !== kind.id || plans.some((p) => p.problems.length)) throw new HttpError(409, "Plan the role changes again.");
+  const hub = await call.systems();
+  const dv = dataverseReader(env.address, hub.use(DATAVERSE));
+  const solution = plans[0]?.solution;
+  if (solution) await checkSolution(dv, solution, env.name);
+  const { writer } = roleWriter(hub, call.store, env, call.ctx.principal.id, call.reason ?? "", await readCatalogue(dv), solution);
+  return { kind, items, writer: writer as Writer<unknown> };
+};
+
+/** Applies role plans: snapshots each role, then creates it or sets its privileges, and adds it to the solution. */
+async function applyRoles(hub: ConnectorHub, store: OrgStore, env: Environment, call: Parameters<RouteHandler>[0], b: { specs?: unknown; reason?: string; allowManaged?: unknown; solution?: unknown }) {
+  const dv = dataverseReader(env.address, hub.use(DATAVERSE));
+  const solution = typeof b.solution === "string" && b.solution ? b.solution : undefined;
+  if (solution) await checkSolution(dv, solution, env.name);
+  const { plans, catalogue } = await planRoles(dv, specsFrom(b.specs), { allowManaged: allowList(b.allowManaged) });
+  const blocked = plans.filter((p) => p.problems.length);
+  if (blocked.length) throw new HttpError(400, "Nothing was changed. " + blocked.map((p) => `${p.role}: ${p.problems.join(" ")}`).join(" "));
+  const todo = plans.filter((p) => p.create || p.changes.length);
+  if (!todo.length) return { status: "nothing-to-change" };
+  const risk: Risk = todo.some((p) => highRiskReasons(p).length) ? "high" : "medium";
+  const { writer, snapshot } = roleWriter(hub, store, env, call.ctx.principal.id, b.reason ?? "", catalogue, solution);
+  const items = todo.map((p) => ({ ...p, ...(solution ? { solution } : {}) }));
+  const result = await call.change(applyKind(risk), { environmentId: env.id, items, ...(b.reason ? { reason: b.reason } : {}) }, writer);
   return {
     ...result,
     risk,
@@ -301,7 +366,7 @@ export const ROLES_HANDLERS: Record<string, RouteHandler> = {
     return { plans: plans.map((p) => ({ ...p, highRisk: highRiskReasons(p) })) };
   },
   "POST /api/roles/apply": async (c) => {
-    const b = (c.body ?? {}) as { environment?: string; specs?: unknown; reason?: string; approvalId?: string; allowManaged?: unknown; solution?: unknown };
+    const b = (c.body ?? {}) as { environment?: string; specs?: unknown; reason?: string; allowManaged?: unknown; solution?: unknown };
     const env = dataverseEnv(await c.environment(b.environment));
     return applyRoles(await c.systems(), c.store, env, c, b);
   },
@@ -316,29 +381,11 @@ export const ROLES_HANDLERS: Record<string, RouteHandler> = {
     return { file: changeRecordCsv(s, env.name), type: "text/csv; charset=utf-8", name: `role-change-${env.name}-${s.at.slice(0, 10)}.csv` };
   },
   "POST /api/roles/undo": async (c) => {
-    const b = (c.body ?? {}) as { environment?: string; snapshot?: string; reason?: string; approvalId?: string };
+    const b = (c.body ?? {}) as { environment?: string; snapshot?: string; reason?: string };
     const env = dataverseEnv(await c.environment(b.environment));
-    const s = await c.store.getRecord<RoleSnapshot>(snapshots(env.id), typeof b.snapshot === "string" ? b.snapshot : "");
-    if (!s) throw new HttpError(404, "That change wasn't found for this environment.");
-    if (s.undoneAt) throw new HttpError(409, `That change was already undone on ${s.undoneAt.slice(0, 16).replace("T", " ")}.`);
-    const hub = await c.systems();
-    const dv = dataverseReader(env.address, hub.use(DATAVERSE));
-    const units = await dv.get<{ value: { businessunitid: string }[] }>("businessunits?$select=businessunitid&$filter=_parentbusinessunitid_value eq null");
-    const root = assertGuid(String(units.value[0]?.businessunitid ?? ""));
-    const holders = new Map((await listRoles(dv)).map((r) => [r.name.toLowerCase(), r.users + r.teams]));
-    const items = s.roles.filter((r) => r.roleId);
-    const result = await c.change(UNDO_KIND, { environmentId: env.id, items, ...(b.reason ? { reason: b.reason } : {}), ...(b.approvalId ? { approvalId: b.approvalId } : {}) }, async (r, _signal, ticket) => {
-      const w = hub.writer(ticket, DATAVERSE, dataverseBase(env.address));
-      const id = assertGuid(r.roleId);
-      if (r.created) {
-        if (holders.get(r.role.toLowerCase())) throw new Error(`${r.role} was made by this change but people or teams have it now, so it wasn't deleted.`);
-        await w.send("DELETE", `roles(${id})`);
-        return { before: { role: r.role, existed: true }, after: { role: r.role, deleted: true } };
-      }
-      await w.send("POST", `roles(${id})/Microsoft.Dynamics.CRM.ReplacePrivilegesRole`, { Privileges: Object.entries(r.before).map(([pid, d]) => rolePrivilege(pid, d, root)) });
-      return { before: { role: r.role, snapshot: s.id }, after: { role: r.role, restored: Object.keys(r.before).length } };
-    });
-    if (result.status === "applied" && result.results.every((x) => x.ok)) await c.store.putRecord(snapshots(env.id), s.id, { ...s, undoneAt: new Date().toISOString() });
+    const undo = await prepareUndo({ ctx: c.ctx, store: c.store, environment: env, systems: c.systems }, typeof b.snapshot === "string" ? b.snapshot : "");
+    const result = await c.change(undo.kind, { environmentId: env.id, items: undo.items, ...(b.reason ? { reason: b.reason } : {}) }, undo.writer);
+    if (result.status === "applied") await undo.after(result.results);
     return result;
   }
 };

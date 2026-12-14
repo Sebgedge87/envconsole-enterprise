@@ -280,6 +280,7 @@ export interface PrivilegeChange {
 
 /** What applying one role would do. */
 export interface RolePlan {
+  before: Record<string, Depth>;
   role: string;
   description?: string;
   /** The existing role's ID, when there is one. */
@@ -412,7 +413,7 @@ function managedRole(name: string, allowed: string[], problems: string[], warnin
     warnings.unshift(`Break-glass: ${name} comes from a managed solution, so this change adds an unmanaged layer on top of it. Afterwards, move the fix into the solution and remove the layer (the role's Solution layers › Remove active customizations).`);
     return;
   }
-  problems.push(`${name} comes from a managed solution, so it's locked. To change it in an emergency, turn on "Allow changes to managed roles" and type the role's name; otherwise make a separate role that people get alongside it.`);
+  problems.push(`${name} comes from a managed solution, so it's locked. To change it in an emergency, type the role's name exactly and review the change; otherwise make a separate role that people get alongside it.`);
 }
 
 /** The plan for one role. Reads only. */
@@ -423,8 +424,8 @@ async function planOne(dv: Reader, spec: RoleSpec, existing: RoleRecord | undefi
   const after = privilegesAfter(spec, current, want);
   const changes = differences(current, after, catalogue);
   const warnings = warningsFor(after, changes, catalogue);
-  if (existing?.managed && changes.length) managedRole(spec.name, allowManaged, problems, warnings);
-  return { role: spec.name, description: spec.description, roleId: existing?.id, create: !existing, managed: existing?.managed ?? false, mode: spec.mode, changes, after: Object.fromEntries(after), problems, warnings };
+  if (existing?.managed && changes.length) managedRole(existing.name, allowManaged, problems, warnings);
+  return { before: Object.fromEntries(current), role: existing?.name ?? spec.name, description: spec.description, roleId: existing?.id, create: !existing, managed: existing?.managed ?? false, mode: spec.mode, changes, after: Object.fromEntries(after), problems, warnings };
 }
 
 /**
