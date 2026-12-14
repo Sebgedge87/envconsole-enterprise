@@ -7,6 +7,7 @@ import type { AddressInfo } from "node:net";
 import type { Server } from "node:http";
 import { ADMIN_HANDLERS, ADMIN_MANIFEST } from "../platform/admin/admin.js";
 import { saveConnection } from "../platform/connect/connections.js";
+import type { ChangeRunner } from "../platform/changes/runners.js";
 import type { FetchLike } from "../platform/connect/contract.js";
 import { ConnectorHub } from "../platform/connect/hub.js";
 import { TokenCache } from "../platform/connect/tokens.js";
@@ -49,7 +50,7 @@ export const ENVS: Environment[] = [
 ];
 
 /** Starts a server with the admin module and the given modules. */
-export async function moduleServer(modules: { manifest: ModuleManifest; handlers: Record<string, RouteHandler> }[], ms: { fetch: FetchLike & typeof fetch }) {
+export async function moduleServer(modules: { manifest: ModuleManifest; handlers: Record<string, RouteHandler>; runners?: Record<string, ChangeRunner> }[], ms: { fetch: FetchLike & typeof fetch }) {
   const backend = new MemoryBackend();
   const sys = systemContext("org-a", undefined, "test");
   const dir = new Directory(new OrgStore(backend, sys), sys);
@@ -67,6 +68,7 @@ export async function moduleServer(modules: { manifest: ModuleManifest; handlers
     backend,
     registry: new ModuleRegistry(all.map((m) => m.manifest)),
     handlers: Object.assign({}, ...all.map((m) => m.handlers)),
+    runners: Object.assign({}, ...modules.map((m) => m.runners ?? {})),
     authenticate: async (req) => {
       const who = req.headers["x-test-user"];
       return typeof who === "string" ? { orgId: "org-a", principal: { id: who, kind: "staff" } } : undefined;

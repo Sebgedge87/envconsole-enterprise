@@ -3,7 +3,7 @@
  * and the audit log. It is part of the platform core, declared with a manifest like any module, so
  * its routes get the same checks. Nothing here touches a client system.
  */
-import { decideApproval, listApprovals } from "../changes/approvals.js";
+import { cancelApproval, decideApproval, listApprovals } from "../changes/approvals.js";
 import { ITEM_LIMITS, type Risk } from "../changes/changes.js";
 import { verifyAudit, writeAudit, type AuditEntry } from "../audit/audit.js";
 import { ConnectionError, getConnection, saveConnection, type Connection, type ConnectorState } from "../connect/connections.js";
@@ -48,7 +48,9 @@ export const ADMIN_MANIFEST: ModuleManifest = {
     get("connection", "client.read"),
     change("PUT", "connection", "client.manage"),
     get("approvals", "client.read"),
+    get("approvals/waiting", "client.read"),
     change("POST", "approvals/decide", "changes.approve"),
+    change("POST", "approvals/cancel", "client.read"),
     get("risk", "client.read"),
     change("PUT", "risk", "org.manage"),
     get("audit", "org.audit.read"),
@@ -204,7 +206,23 @@ export const ADMIN_HANDLERS: Record<string, RouteHandler> = {
     const clientId = needClient(ctx.clientId);
     return listApprovals(store, clientId);
   },
-  "POST /api/admin/approvals/decide": async ({ ctx, store, body }) => {
+  // How many requests wait for a decision, for the count beside Approvals in the menu.
+  "GET /api/admin/approvals/waiting": async ({ ctx, store }) => {
+    const clientId = needClient(ctx.clientId);
+    return { waiting: (await listApprovals(store, clientId)).filter((a) => a.status === "pending").length };
+  },
+  // The person who asked withdraws their request before it's decided.
+  "POST /api/admin/approvals/cancel": async ({ ctx, store, body }) => {
+    const b = obj(body);
+    const clientId = needClient(ctx.clientId);
+    const id = str(b, "id") as string;
+    if (!(await listApprovals(store, clientId)).some((a) => a.id === id)) throw new HttpError(404, "There's no such request for this client.");
+    const cancelled = await cancelApproval(store, ctx, id);
+    await writeAudit(store, ctx, { what: "approval.cancelled", clientId, environment: cancelled.environmentId, result: "ok", detail: { id, kind: cancelled.kind } });
+    return cancelled;
+  },
+  // Approving carries the change out at once (answer E), as the person who asked, and records how it went.
+  "POST /api/admin/approvals/decide": async ({ ctx, store, body, apply }) => {
     const b = obj(body);
     const clientId = needClient(ctx.clientId);
     const id = str(b, "id") as string;
@@ -213,7 +231,7 @@ export const ADMIN_HANDLERS: Record<string, RouteHandler> = {
     if (!mine) throw new HttpError(404, "There's no such request for this client.");
     const decided = await decideApproval(store, ctx, id, b.approve, str(b, "note", false));
     await writeAudit(store, ctx, { what: b.approve ? "approval.approved" : "approval.rejected", clientId, environment: decided.environmentId, result: "ok", detail: { id, kind: decided.kind } });
-    return decided;
+    return b.approve ? apply(decided) : decided;
   },
   "GET /api/admin/risk": async ({ store }) => ({ limits: ITEM_LIMITS, overrides: JSON.parse((await store.getState("risk-overrides")) ?? "{}") as Record<string, Risk> }),
   "PUT /api/admin/risk": async ({ ctx, store, body }) => {

@@ -10,7 +10,7 @@ import { can, type AccessModel } from "../identity/permissions.js";
 import type { EventBus } from "../kernel/events.js";
 import type { OrgStore } from "../storage/store.js";
 import { requireClient, type TenantContext } from "../tenancy/context.js";
-import { changeFingerprint, requestApproval, useApproval, type Approval } from "./approvals.js";
+import { changeFingerprint, requestApproval, useApproval, type Approval, type ApprovalPart } from "./approvals.js";
 import { withEnvironmentLock } from "./lock.js";
 
 /** How risky a kind of change is. */
@@ -29,6 +29,10 @@ export interface ChangeKind<I> {
   permission: string;
   /** Always needs a reason, whatever the environment's policy (roles and organisation settings). */
   alwaysReason?: boolean;
+  /** Always needs approval, whatever the risk and environment (a whole environment at once). */
+  alwaysApproval?: boolean;
+  /** Its own item limit, in place of the risk level's (a whole environment at once). */
+  maxItems?: number;
   /** One line describing one item, for previews, approvals and the audit log. */
   describe(item: I): string;
 }
@@ -78,6 +82,8 @@ export interface ChangeDeps {
   /** The organisation's stricter levels for some kinds (never looser than the kind's own). */
   riskOverrides?: Record<string, Risk>;
   events?: EventBus;
+  /** Who approved it, when the change is carried out on approval (named in each audit entry). */
+  approvedBy?: string;
 }
 
 /** The risk level in force for a kind: the stricter of its own and the organisation's. */
@@ -100,7 +106,7 @@ export async function runChange<I>(
   deps: ChangeDeps,
   ctx: TenantContext,
   kind: ChangeKind<I>,
-  req: { target: ChangeTarget; items: I[]; reason?: string; approvalId?: string },
+  req: { target: ChangeTarget; items: I[]; reason?: string; approvalId?: string; preApproved?: boolean },
   writer: Writer<I>
 ): Promise<ChangeResult> {
   const clientId = requireClient(ctx);
@@ -114,14 +120,16 @@ export async function runChange<I>(
   if (!deps.featureOn) return refuse("This isn't available for this client.");
   if (!can(ctx, deps.access, kind.permission)) return refuse(`You need the ${kind.permission} permission.`);
   if (!req.items.length) return refuse("There's nothing to change.", 400);
-  if (req.items.length > ITEM_LIMITS[risk]) return refuse(`At ${risk} risk, one change can cover at most ${ITEM_LIMITS[risk]} item(s); this has ${req.items.length}.`, 400);
+  const limit = kind.maxItems ?? ITEM_LIMITS[risk];
+  if (req.items.length > limit) return refuse(`At ${risk} risk, one change can cover at most ${limit} item(s); this has ${req.items.length}.`, 400);
   if (!reason && (kind.alwaysReason || risk === "high" || req.target.reasonRequired)) return refuse("Give a reason for this change.", 400);
 
-  if (needsApproval(risk, req.target)) {
+  // Approved and claimed already (carried out on approval): the approval stands in for useApproval.
+  if (!req.preApproved && (kind.alwaysApproval || needsApproval(risk, req.target))) {
     const fp = changeFingerprint(kind.id, req.target.id, req.items);
     if (!req.approvalId) {
       const summary = `${kind.name} in ${req.target.name}: ${req.items.slice(0, 3).map(kind.describe).join("; ")}${req.items.length > 3 ? ` and ${req.items.length - 3} more` : ""}`;
-      const approval = await requestApproval(deps.store, ctx, { environmentId: req.target.id, kind: kind.id, items: req.items, summary, ...(reason ? { reason } : {}) });
+      const approval = await requestApproval(deps.store, ctx, { environmentId: req.target.id, environmentName: req.target.name, kind: kind.id, items: req.items, summary, ...(reason ? { reason } : {}) });
       await writeAudit(deps.store, ctx, { what: `change.${kind.id}`, clientId, environment: req.target.id, ...(reason ? { reason } : {}), result: "ok", detail: { approvalRequested: approval.id } });
       return { status: "approval-needed", approval };
     }
@@ -145,7 +153,7 @@ export async function runChange<I>(
         try {
           const o = await writer(item, signal, ticket);
           out.push({ item: label, ok: true });
-          await writeAudit(deps.store, ctx, { what: `change.${kind.id}`, clientId, environment: req.target.id, ...(reason ? { reason } : {}), result: "ok", detail: { item: label, before: o.before, after: o.after, ...(req.approvalId ? { approvalId: req.approvalId } : {}) } });
+          await writeAudit(deps.store, ctx, { what: `change.${kind.id}`, clientId, environment: req.target.id, ...(reason ? { reason } : {}), result: "ok", detail: { item: label, before: o.before, after: o.after, ...(req.approvalId ? { approvalId: req.approvalId } : {}), ...(deps.approvedBy ? { approvedBy: deps.approvedBy } : {}) } });
         } catch (e) {
           const error = (e as Error).message;
           out.push({ item: label, ok: false, error });
@@ -159,4 +167,41 @@ export async function runChange<I>(
   });
   await deps.events?.publish(ctx.orgId, results.every((r) => r.ok) ? "change.applied" : "change.failed", { clientId, environmentId: req.target.id, kind: kind.id, items: results.length, failed: results.filter((r) => !r.ok).length });
   return { status: "applied", results };
+}
+
+/**
+ * Asks for one approval covering a change in several environments (or a whole environment at once).
+ * A batch always waits for approval, whatever the risk; each environment is checked against the
+ * same rules as a single change before the request is saved. Nothing is sent to a client system.
+ */
+export async function runBatch<I>(
+  deps: ChangeDeps,
+  ctx: TenantContext,
+  kind: ChangeKind<I>,
+  req: { targets: { target: ChangeTarget; items: I[] }[]; reason?: string }
+): Promise<{ status: "approval-needed"; approval: Approval }> {
+  const clientId = requireClient(ctx);
+  const risk = effectiveRisk(kind, deps.riskOverrides);
+  const reason = req.reason?.trim();
+  const refuse = async (message: string, status: 400 | 403 = 403): Promise<never> => {
+    await writeAudit(deps.store, ctx, { what: `change.${kind.id}`, clientId, ...(reason ? { reason } : {}), result: "refused", detail: { why: message, batch: req.targets.map((t) => t.target.id) } });
+    throw new ChangeRefused(message, status);
+  };
+  if (!deps.featureOn) return refuse("This isn't available for this client.");
+  if (!can(ctx, deps.access, kind.permission)) return refuse(`You need the ${kind.permission} permission.`);
+  const targets = req.targets.filter((t) => t.items.length);
+  if (!targets.length) return refuse("There's nothing to change.", 400);
+  if (new Set(targets.map((t) => t.target.id)).size !== targets.length) return refuse("Each environment can appear once in a batch.", 400);
+  const limit = kind.maxItems ?? ITEM_LIMITS[risk];
+  for (const t of targets) {
+    if (t.items.length > limit) return refuse(`At ${risk} risk, one change can cover at most ${limit} item(s) per environment; ${t.target.name} has ${t.items.length}.`, 400);
+    if (!reason && (kind.alwaysReason || risk === "high" || t.target.reasonRequired)) return refuse(`Give a reason for this change (${t.target.name} asks for one).`, 400);
+  }
+  const parts: ApprovalPart[] = targets.map((t) => ({ environmentId: t.target.id, environmentName: t.target.name, items: t.items }));
+  const count = targets.reduce((n, t) => n + t.items.length, 0);
+  const names = targets.map((t) => t.target.name);
+  const summary = `${kind.name} in ${names.length === 1 ? names[0] : `${names.length} environments (${names.join(", ")})`}: ${count} item${count === 1 ? "" : "s"}, ${targets[0]!.items.slice(0, 2).map(kind.describe).join("; ")}${count > 2 ? " and more" : ""}`;
+  const approval = await requestApproval(deps.store, ctx, { environmentId: targets[0]!.target.id, environmentName: targets[0]!.target.name, kind: kind.id, items: [], summary, ...(reason ? { reason } : {}), parts, batch: true });
+  await writeAudit(deps.store, ctx, { what: `change.${kind.id}`, clientId, environment: targets[0]!.target.id, ...(reason ? { reason } : {}), result: "ok", detail: { approvalRequested: approval.id, batch: names } });
+  return { status: "approval-needed", approval };
 }

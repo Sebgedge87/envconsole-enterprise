@@ -4,18 +4,31 @@
  * shared), and the menu groups by platform (docs/design/06-function-review.md).
  */
 import { CAPACITY_HANDLERS, CAPACITY_MANIFEST } from "../modules/dataverse/capacity/index.js";
-import { COMPONENTS_HANDLERS, COMPONENTS_MANIFEST } from "../modules/dataverse/components/index.js";
+import { COMPONENTS_HANDLERS, COMPONENTS_MANIFEST, COMPONENTS_RUNNER } from "../modules/dataverse/components/index.js";
 import { LICENCES_HANDLERS, LICENCES_MANIFEST } from "../modules/tenant/licences/index.js";
 import { ROLES_HANDLERS, ROLES_MANIFEST } from "../modules/dataverse/roles/index.js";
-import { VARIABLES_HANDLERS, VARIABLES_MANIFEST } from "../modules/dataverse/variables/index.js";
+import { VARIABLES_HANDLERS, VARIABLES_MANIFEST, VARIABLES_RUNNER } from "../modules/dataverse/variables/index.js";
+import type { ChangeRunner } from "../platform/changes/runners.js";
 import type { RouteHandler } from "../platform/http/server.js";
 import type { ModuleManifest } from "../platform/kernel/manifest.js";
 
+/** A module as the server loads it: its manifest, route handlers and, for modules that change client systems, how approved changes are carried out (by change-kind prefix). */
+export interface LoadedModule {
+  manifest: ModuleManifest;
+  handlers: Record<string, RouteHandler>;
+  runners?: Record<string, ChangeRunner>;
+}
+
+/** Every loaded module's runners, merged for the server. */
+export function runnersOf(modules: LoadedModule[]): Record<string, ChangeRunner> {
+  return Object.assign({}, ...modules.map((m) => m.runners ?? {}));
+}
+
 /** The core functions from pack 2. */
-export const CORE_MODULES: { manifest: ModuleManifest; handlers: Record<string, RouteHandler> }[] = [
+export const CORE_MODULES: LoadedModule[] = [
   // Dataverse & Power Platform
-  { manifest: COMPONENTS_MANIFEST, handlers: COMPONENTS_HANDLERS },
-  { manifest: VARIABLES_MANIFEST, handlers: VARIABLES_HANDLERS },
+  { manifest: COMPONENTS_MANIFEST, handlers: COMPONENTS_HANDLERS, runners: { "components.": COMPONENTS_RUNNER } },
+  { manifest: VARIABLES_MANIFEST, handlers: VARIABLES_HANDLERS, runners: { "variables.": VARIABLES_RUNNER } },
   { manifest: ROLES_MANIFEST, handlers: ROLES_HANDLERS },
   { manifest: CAPACITY_MANIFEST, handlers: CAPACITY_HANDLERS },
   // Tenant (Microsoft 365 / Entra)

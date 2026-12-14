@@ -6,12 +6,11 @@
 import type { AddressInfo } from "node:net";
 import { createServer, type Server } from "node:http";
 import { ADMIN_HANDLERS, ADMIN_MANIFEST } from "../../platform/admin/admin.js";
-import { CORE_MODULES } from "../modules.js";
+import { CORE_MODULES, runnersOf, type LoadedModule } from "../modules.js";
 import { Directory } from "../../platform/directory/directory.js";
 import { EventBus } from "../../platform/kernel/events.js";
-import type { ModuleManifest } from "../../platform/kernel/manifest.js";
 import { ModuleRegistry } from "../../platform/kernel/registry.js";
-import { createApiServer, type ServerOptions, type RouteHandler } from "../../platform/http/server.js";
+import { createApiServer, type ServerOptions } from "../../platform/http/server.js";
 import { FileBackend } from "../../platform/storage/filebackend.js";
 import { OrgStore, type Backend } from "../../platform/storage/store.js";
 import { systemContext, type Principal } from "../../platform/tenancy/context.js";
@@ -35,7 +34,7 @@ export interface LocalOptions {
   port?: number;
   staticDir?: string;
   /** The modules to load besides admin (default: the core functions). */
-  modules?: { manifest: ModuleManifest; handlers: Record<string, RouteHandler> }[];
+  modules?: LoadedModule[];
   /** How client systems are reached. Default: the person's own sign-in to each client (see signin.ts). */
   connect?: ServerOptions["connect"];
   /** The key that encrypts saved sign-ins (default: a key file in the data folder; a passed-in backend without a data folder gets a key for this run only). */
@@ -66,13 +65,14 @@ export async function startLocal(o: LocalOptions): Promise<{ server: Server; url
   await ensureLocalAdmin(backend);
   let port = o.port ?? 4850;
   const signIn = localSignIn({ backend, orgId: LOCAL_ORG, principal: LOCAL_PRINCIPAL, protector: aesProtector(o.signInKey ?? (o.backend && !o.dataDir ? randomBytes(32) : localKey(o.dataDir ?? ".data"))), port: () => port, ...(o.signInFetch ? { fetch: o.signInFetch, readFetch: o.signInFetch as unknown as FetchLike } : {}) });
-  const modules = [{ manifest: ADMIN_MANIFEST, handlers: ADMIN_HANDLERS }, signIn.module, ...(o.modules ?? CORE_MODULES)];
+  const modules: LoadedModule[] = [{ manifest: ADMIN_MANIFEST, handlers: ADMIN_HANDLERS }, signIn.module, ...(o.modules ?? CORE_MODULES)];
   const registry = new ModuleRegistry(modules.map((m) => m.manifest));
   const events = new EventBus((e) => console.error("Event handler failed:", e));
   const server = createApiServer({
     backend,
     registry,
     handlers: Object.assign({}, ...modules.map((m) => m.handlers)),
+    runners: runnersOf(modules),
     events,
     staticDir,
     ...(o.log ? { log: o.log } : {}),

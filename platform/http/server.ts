@@ -10,12 +10,13 @@ import { createServer, type IncomingMessage, type Server, type ServerResponse } 
 import { readFile } from "node:fs/promises";
 import { extname, join, normalize, sep } from "node:path";
 import { writeAudit } from "../audit/audit.js";
-import { ChangeRefused, runChange, type ChangeKind, type ChangeResult, type Risk, type Writer as ChangeWriter } from "../changes/changes.js";
+import { ChangeRefused, runBatch, runChange, type ChangeKind, type ChangeResult, type Risk, type Writer as ChangeWriter } from "../changes/changes.js";
+import { findRunner, type ChangeRunner } from "../changes/runners.js";
 import { ConnectorError } from "../connect/contract.js";
 import type { ConnectorHub } from "../connect/hub.js";
 import type { Environment } from "../directory/directory.js";
 import type { ClientEntitlement } from "../entitlements/entitlements.js";
-import { ApprovalError } from "../changes/approvals.js";
+import { ApprovalError, claimForApply, recordApplied, type Approval, type ApprovalPart } from "../changes/approvals.js";
 import { EnvironmentBusyError } from "../changes/lock.js";
 import { Directory, DirectoryError } from "../directory/directory.js";
 import { visibleClients, type AccessModel } from "../identity/permissions.js";
@@ -50,6 +51,14 @@ export interface RouteCall {
   environment: (id: string | null | undefined) => Promise<Environment>;
   /** Runs a change through the guarded change route, with permissions, approvals and audit. */
   change: <I>(kind: ChangeKind<I>, req: { environmentId: string; items: I[]; reason?: string; approvalId?: string }, writer: ChangeWriter<I>) => Promise<ChangeResult>;
+  /** Asks for one approval covering a change in several environments; it always waits for approval. */
+  batch: <I>(kind: ChangeKind<I>, req: { changes: { environmentId: string; items: I[] }[]; reason?: string }) => Promise<ChangeResult>;
+  /**
+   * Carries out an approved request at once, as the person who asked, environment by environment,
+   * and records how it went. A request whose kind has no runner is left approved, for the person
+   * who asked to use within the time allowed.
+   */
+  apply: (approval: Approval) => Promise<Approval>;
 }
 
 /** A handler's answer: JSON by default, or a file with its type. */
@@ -78,6 +87,16 @@ export interface ServerOptions {
   connect?: (ctx: TenantContext, store: OrgStore, entitlement: ClientEntitlement) => Promise<ConnectorHub>;
   /** Where unexpected errors are logged with their reference id. */
   log?: (ref: string, error: unknown) => void;
+  /** How each module carries out an approved change, by change-kind prefix (see changes/runners.ts). */
+  runners?: Record<string, ChangeRunner>;
+}
+
+/** A message that is safe to record on an approval: known errors say why, anything else gets a reference. */
+function safeMessage(e: unknown, log: (ref: string, error: unknown) => void): string {
+  if (e instanceof HttpError || e instanceof ChangeRefused || e instanceof ApprovalError || e instanceof EnvironmentBusyError || e instanceof ConnectorError || e instanceof DirectoryError) return e.message;
+  const ref = randomUUID().slice(0, 8);
+  log(ref, e);
+  return `Something went wrong. Reference ${ref}.`;
 }
 
 const MAX_BODY = 1_000_000;
@@ -180,6 +199,8 @@ export function createApiServer(o: ServerOptions): Server {
       if (!clientId) throw new HttpError(400, "Choose a client first.");
       return clientId;
     };
+    const overrides = async () => JSON.parse((await store.getState("risk-overrides")) ?? "{}") as Record<string, Risk>;
+    const target = (env: Environment) => ({ id: env.id, name: env.name, production: env.production, ...(env.reasonRequired ? { reasonRequired: true } : {}) });
     const environment = async (id: string | null | undefined) => {
       const env = id ? (await directory.environments(needClient())).find((e) => e.id === id) : undefined;
       if (!env) throw new HttpError(404, "That environment isn't one of this client's.");
@@ -200,8 +221,40 @@ export function createApiServer(o: ServerOptions): Server {
       },
       change: async (kind, r, writer) => {
         const env = await environment(r.environmentId);
-        const overrides = JSON.parse((await store.getState("risk-overrides")) ?? "{}") as Record<string, Risk>;
-        return runChange({ store, access, featureOn: true, riskOverrides: overrides, ...(o.events ? { events: o.events } : {}) }, ctx, kind, { target: { id: env.id, name: env.name, production: env.production, ...(env.reasonRequired ? { reasonRequired: true } : {}) }, items: r.items, ...(r.reason ? { reason: r.reason } : {}), ...(r.approvalId ? { approvalId: r.approvalId } : {}) }, writer);
+        return runChange({ store, access, featureOn: true, riskOverrides: await overrides(), ...(o.events ? { events: o.events } : {}) }, ctx, kind, { target: target(env), items: r.items, ...(r.reason ? { reason: r.reason } : {}), ...(r.approvalId ? { approvalId: r.approvalId } : {}) }, writer);
+      },
+      batch: async (kind, r) => {
+        const targets = await Promise.all(r.changes.map(async (c) => ({ target: target(await environment(c.environmentId)), items: c.items })));
+        return runBatch({ store, access, featureOn: true, riskOverrides: await overrides(), ...(o.events ? { events: o.events } : {}) }, ctx, kind, { targets, ...(r.reason ? { reason: r.reason } : {}) });
+      },
+      apply: async (a) => {
+        const runner = findRunner(o.runners ?? {}, a.kind);
+        if (!runner || !a.parts?.length || !a.clientId) return a;
+        await claimForApply(store, a.id);
+        // Carried out as the person who asked: their permission is checked again, and their sign-in is used.
+        const asker: TenantContext = checkContext({ orgId: base.orgId, principal: a.requester ?? { id: a.requestedBy, kind: "staff" }, clientId: a.clientId });
+        const askerEntitlement = await directory.entitlement(a.clientId);
+        let hub: Promise<ConnectorHub> | undefined;
+        const systems = () => {
+          if (!o.connect) return Promise.reject(new HttpError(503, "Client systems can't be reached from here yet: sign-in isn't set up."));
+          return (hub ??= o.connect(asker, store, askerEntitlement));
+        };
+        const envs = await directory.environments(a.clientId);
+        const parts: ApprovalPart[] = [];
+        for (const part of a.parts) {
+          try {
+            const env = envs.find((e) => e.id === part.environmentId);
+            if (!env) throw new HttpError(404, "That environment is no longer one of this client's.");
+            const r = await runner({ ctx: asker, store, environment: env, systems, ...(a.reason ? { reason: a.reason } : {}) }, a.kind, part.items);
+            const out = await runChange({ store, access, featureOn: true, riskOverrides: await overrides(), approvedBy: a.decidedBy ?? ctx.principal.id, ...(o.events ? { events: o.events } : {}) }, asker, r.kind, { target: target(env), items: r.items, ...(a.reason ? { reason: a.reason } : {}), approvalId: a.id, preApproved: true }, r.writer);
+            const results = out.status === "applied" ? out.results : [];
+            await r.after?.(results);
+            parts.push({ ...part, status: results.length && results.every((x) => x.ok) ? "applied" : "failed", results });
+          } catch (e) {
+            parts.push({ ...part, status: "failed", error: safeMessage(e, log) });
+          }
+        }
+        return recordApplied(store, a.id, parts);
       }
     });
     if (answer && typeof answer === "object" && "file" in answer && "type" in answer) {
