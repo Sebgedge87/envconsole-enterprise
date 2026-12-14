@@ -2,7 +2,7 @@
 
 A new, modular build of Env Console: many organisations, clients and modules switched on per client, and enterprise controls. It reuses the current console's logic (github.com/Sebgedge87/EnvironmentConsole), which keeps running until this build reaches parity.
 
-**Status: design.** No code yet. Packs 1–3 (the initial phase: platform core, connectors and core functions, health check) are approved, so building phase 1 can start once the go-ahead is given. Each later module gets its own design pack, and its code starts only once that pack is approved.
+**Status: building phase 1.** Packs 1–3 (the initial phase: platform core, connectors and core functions, health check) are approved, and phase 1 is being built. Each later module gets its own design pack, and its code starts only once that pack is approved.
 
 | Doc | Status |
 |---|---|
@@ -20,3 +20,19 @@ Rules carried over from the current console:
 - Read-only towards client systems; every change goes through one guarded route with a reason, a permission check and an audit entry.
 - Plain, user-facing language; examples use example.com and "Sam Example".
 - The internal brand guidelines PDF is never committed.
+
+## Code layout
+
+| Folder | What's in it | May import |
+|---|---|---|
+| `platform/` | Kernel (manifests, registry, events), tenancy, storage, identity, entitlements, audit | `platform/` only |
+| `connectors/` | One folder per client system (from pack 2) | `platform/` and its own folder |
+| `modules/` | One folder per module | `platform/`, `connectors/` and its own folder |
+| `apps/` | API, worker, CLI, web shell, local mode | anything |
+
+`test/boundaries.test.ts` enforces the "may import" column. See [ADR 0001](docs/adr/0001-one-build-with-folder-boundaries.md).
+
+```bash
+npm ci
+npm test
+```
