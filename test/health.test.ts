@@ -28,6 +28,7 @@ it("runs only for authorised clients, stores no raw evidence and never calls a d
   const rows = [{ workflowid: "private-record" }];
   const ms = fakeMicrosoft([
     ["GET", /workflows/, 200, { value: rows }],
+    ["GET", /solutions/, 200, { value: [] }],
     ["GET", /incidents/, 403, { error: { message: "private-failure" } }]
   ]);
   const s = await moduleServer([health], ms);
@@ -55,7 +56,7 @@ it("runs only for authorised clients, stores no raw evidence and never calls a d
   assert.deepEqual(saved.runs[0].model, defaultModel);
   assert.doesNotMatch(JSON.stringify(saved), /private-/);
   assert.equal((await s.call(history.replace("dev", "prod"))).json.runs.length, 0);
-  assert.ok(ms.sent.every((r) => r.method === "GET" && r.url.includes("$top=1")));
+  assert.ok(ms.sent.every((r) => r.method === "GET" && (!r.url.includes("incidents") || r.url.includes("$top=1"))));
 });
 
 it("stops between reads and excludes incomplete runs from comparisons", async (t) => {
@@ -104,4 +105,36 @@ it("does not close an earlier finding when the next read fails", async (t) => {
   assert.equal(unavailable.change, undefined);
   assert.equal((await next()).change, "Still open");
   assert.equal((await next()).change, "Fixed");
+});
+
+it("recognises all six retired product families and excludes Microsoft dialogs and default solutions", async (t) => {
+  const solutions = [
+    { uniquename: "Basic", friendlyname: "Social Engagement" },
+    { uniquename: "private-a", friendlyname: "Fundraising & Engagement" },
+    { uniquename: "msdyn_voc_private" }, { uniquename: "msdynpsa_private" },
+    { uniquename: "msdyncrm_marketing_private" }, { uniquename: "uii_private" }
+  ];
+  const ms = fakeMicrosoft([
+    ["GET", /workflows/, 200, { value: [{ solutionid: "MS" }] }],
+    ["GET", /solutions.*publisherid/, 200, { value: [{ solutionid: "ms", publisherid: { customizationprefix: "msdyn" } }] }],
+    ["GET", /solutions/, 200, { value: solutions }],
+    ["GET", /incidents/, 200, { value: [] }]
+  ]);
+  const s = await moduleServer([health], ms);
+  t.after(s.close);
+  const run = async () => (await s.call(path, "con", post)).json;
+  const first = await run();
+  assert.equal(first.version, 2);
+  assert.equal(first.findings[0].rating, "green");
+  assert.doesNotMatch(decodeURIComponent(ms.sent[0]!.url), /statecode/);
+  const products = first.findings[2];
+  assert.equal(products.rating, "amber");
+  for (const name of ["Fundraising and Engagement", "Voice of the Customer", "Project Service Automation", "Outbound marketing", "Unified Service Desk"])
+    assert.ok(products.detail.includes(name));
+  assert.doesNotMatch(JSON.stringify(first), /private|Social Engagement/);
+  solutions.splice(0, solutions.length, { uniquename: "private-b", friendlyname: "Social Engagement" });
+  assert.match((await run()).findings[2].detail, /Social Engagement/);
+  solutions.length = 0;
+  assert.equal((await run()).findings[2].change, "Fixed");
+  assert.ok(ms.sent.every((r) => r.method === "GET"));
 });

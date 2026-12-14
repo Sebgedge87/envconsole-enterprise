@@ -72,21 +72,21 @@ Carry-over step 2 is every environment side by side:
 
 - **Console usability:** successful local sign-in closes its tab where allowed. Environment lists support search and collapse. Personal palettes, organisation tint and alternating table rows work in both themes.
 
-- **Pack 3, first Dataverse check:** `modules/dataverse/health` reads active dialogs and cases with Responsible Contact as two parts of the deprecated products check. The page supports on-demand runs, Stop between reads, saved history and comparisons. `platform/health/score.ts` implements weighted areas, coverage and the security cap. Each run saves the default model. Coverage uses the planned 67 checks on Professional or 58 on Essentials. No overall score is available yet.
+- **Pack 3, first Dataverse check:** `modules/dataverse/health` checks all customer dialog definitions, cases with Responsible Contact and the six retired product families from EnvironmentConsole main 4ea6fbb. Version 2 keeps the shipped ID for history and scores in ALM and configuration. The case query checks for presence only. The page supports on-demand runs, Stop between reads, saved history and comparisons. `platform/health/score.ts` implements weighted areas, coverage and the security cap. Each run saves the default model. Coverage uses the planned 67 checks on Professional or 58 on Essentials. No overall score is available yet.
 
 - **Action dialogs:** variable editing now opens from Actions, scoped to editable environments and the selected client. Changes, approval decisions and administration use dialogs.
 
 - **Overview (#37 and 1.10)** opens on all accessible clients with a per-client view, moveable and resizable tiles, pending approvals and recent request history. Home reads stored data only. The cloud flow read saves failure counts for today (UTC) and seven days. Full health remains "Not checked yet" until more checks are ported. Connect Alerts when its source exists.
 - **Display** uses the design font stack across Fluent and charts, lighter unselected buttons and consistent gaps below actions. Overview and Licences support named column layouts stored per person in this browser.
 
-Tests: 140 pass.
+Tests: 141 pass.
 
 ## Next steps, in order
 Each step: plan it, agree anything new with the owner, build it, add tests, update `docs/USER-GUIDE.md` and this file, then commit.
 
 1. **Pack 3, a health check per platform** (`04-health-check-review.md`).
-   - Obtain the original console’s `src/core/health*.ts`, tests and fixtures. Verify the retired-feature queries and area against that source before mapping c0–c68 to stable IDs. Do not infer legacy positions from the design table.
-   - Continue porting the other checks, including other deprecated products. The first run currently runs within a request, with progress and cancellation held in the server process. Add the shared queue, events, organisation model editor, full trends and reports as described in pack 3.
+   - Complete the stable ID catalogue from the original source. The merged check covers c8, c28 and c38, verified against CHECK_NAMES and AREA_OF in src/core/health.ts. Verify remaining positions against the source and fixtures.
+   - Continue porting the remaining checks. The first run currently runs within a request, with progress and cancellation held in the server process. Add the shared queue, events, organisation model editor, full trends and reports as described in pack 3.
    - Run it as a job, keep findings records, and give each platform its own score.
    - Gap G (Advisor and Managed Environments recommendations) is one of its areas.
    - Areas folded into the health check can still be opened and run on their own at any time.

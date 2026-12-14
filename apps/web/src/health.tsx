@@ -41,7 +41,7 @@ function Results({ id, name }: { id: string; name: string }) {
     <>
       {review.dialog}
       <div className="row-form">
-        {data?.canRun && <Button appearance="primary" disabled={running} onClick={() => review.open({ title: "Run health check", detail: `Read active dialogs and cases in ${name}? No records will be changed.`, action: "Run", submit: async () => { void start.run(async () => {
+        {data?.canRun && <Button appearance="primary" disabled={running} onClick={() => review.open({ title: "Run health check", detail: `Check dialog definitions, cases and installed solutions in ${name}? No records will be changed.`, action: "Run", submit: async () => { void start.run(async () => {
           stop.clear();
           select("");
           try {
@@ -94,7 +94,7 @@ export function Health({ me, client }: PageProps) {
   return (
     <section>
       <Head crumb="Dataverse & Power Platform" title="Health check"
-        lede="Partial coverage. This first check looks for active dialogs and cases using Responsible Contact. It reads visible records without changing them." />
+        lede="Partial coverage. This first check looks for retired products, dialog definitions and cases using Responsible Contact. It reads visible records without changing them." />
       <State loading={loading} error={error} empty={!env && "No Dataverse environments yet."}>
         {picker}
         {env && <Results key={JSON.stringify([client, env.id])} id={env.id} name={env.name} />}

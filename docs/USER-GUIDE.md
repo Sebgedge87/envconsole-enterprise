@@ -95,7 +95,7 @@ Under **Your settings**, choose a colour palette independently of System, Light 
 
 ## Dataverse health check
 
-Under **Dataverse & Power Platform**, open **Health check** and choose an environment. **Run health check** reads Dataverse without changing it. It currently covers two signs of retired Microsoft features, active dialogs and cases using the Responsible Contact field. It checks for visible matches only. A green result is limited to what the signed-in account can read.
+Under **Dataverse & Power Platform**, open **Health check** and choose an environment. **Run health check** reads Dataverse without changing it. It checks customer dialog definitions (including inactive ones), cases using Responsible Contact and visible solutions for six retired or deprecated products. These are Fundraising and Engagement, Voice of the Customer, Project Service Automation, outbound marketing, Social Engagement and Unified Service Desk. It checks for visible matches only. A green result is limited to what the signed-in account can read.
 
 - **Amber** means a matching record was found. Review the migration advice.
 - **Not run** means a source could not be checked. Check the connection and read permissions.

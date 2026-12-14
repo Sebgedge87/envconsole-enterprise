@@ -1,21 +1,27 @@
 import { ConnectorError, type Reader } from "../../../platform/connect/contract.js";
 
-/** Two retired features form part of the same check. Only presence is retained. */
+/** Keep the shipped ID for history. The original c28 belongs to ALM and absorbs c8 and c38. */
 export const deprecated = {
   id: "process-design.deprecated-microsoft-products",
-  version: 1,
+  version: 2,
+  legacy: ["c8", "c28", "c38"],
   name: "Deprecated Microsoft products",
-  area: "design",
+  area: "configuration",
   probes: [
     {
-      id: "dialogs", title: "Active dialogs", permission: "Read access to processes",
-      path: "workflows?$select=workflowid&$filter=category eq 1 and statecode eq 1 and type eq 1&$top=1",
-      recommendation: "Replace active dialogs with a canvas app or a business process flow."
+      id: "dialogs", title: "Dialog definitions", permission: "Read access to processes",
+      path: "workflows?$select=solutionid&$filter=category eq 1 and type eq 1",
+      recommendation: "Rebuild dialogs as custom pages, canvas apps or model-driven forms before removing them."
     },
     {
       id: "responsible-contact", title: "Cases using Responsible Contact", permission: "Read access to cases",
       path: "incidents?$select=incidentid&$filter=_responsiblecontactid_value ne null&$top=1",
-      recommendation: "Review affected cases and migrate the retired lookup to Primary Contact."
+      recommendation: "Move the value to a custom lookup or the case contacts and update affected forms, views, flows and reports."
+    },
+    {
+      id: "deprecated-products", title: "Retired products in installed solutions", permission: "Read access to solutions",
+      path: "solutions?$select=uniquename,friendlyname&$filter=isvisible eq true",
+      recommendation: "Review dependencies before removing unused solutions. Plan migration for products still in use."
     }
   ]
 } as const;
@@ -28,15 +34,57 @@ export interface Finding {
   change?: "New" | "Still open" | "Fixed";
 }
 
-/** Check one source with a read-only connector. Never copy response data or raw errors to findings. */
-export async function inspect(reader: Pick<Reader, "get">, probe: typeof deprecated.probes[number]): Promise<Finding> {
+const MS_PUBLISHERS = new Set(["microsoftcorporation", "microsoftdynamics", "dynamics365", "msdynce", "microsoftfirstparty", "microsoftdynamicscrm"]);
+const MS_PREFIXES = new Set(["msdyn", "msdynce", "mspp", "msfp", "adx", "msa", "mspcat", "msdynmkt", "mserp"]);
+
+
+const DEPRECATED: [RegExp, string][] = [
+  [/fundraising\s*(and|&)\s*engagement|^msnfp/i, "Fundraising and Engagement (deprecated by Microsoft)"],
+  [/voice of the customer|^msdyn_?voc/i, "Voice of the Customer (retired, replaced by Customer Voice)"],
+  [/project service automation|^msdyn_?psa/i, "Project Service Automation (replaced by Project Operations)"],
+  [/outbound marketing|^msdyncrm_?marketing/i, "Outbound marketing (retired, replaced by Customer Insights – Journeys)"],
+  [/social engagement/i, "Social Engagement (retired)"],
+  [/unified service desk|^uii|dynamicsunifiedservicedesk|^msdyusd/i, "Unified Service Desk (deprecated, move to Customer Service workspace)"]
+];
+type Source = Pick<Reader, "get" | "all">;
+async function rows<T>(reader: Source, path: string) {
+  const records = await reader.all<T>(path, 20001);
+  if (records.length > 20000) throw new Error("Incomplete reading");
+  return records;
+}
+
+async function hasDialogs(reader: Source, path: string) {
+  const dialogs = await rows<{ solutionid?: string }>(reader, path);
+  if (!dialogs.length || dialogs.some((d) => !d.solutionid)) return !!dialogs.length;
+  const solutions = await rows<{ solutionid: string; publisherid?: {
+    uniquename?: string; friendlyname?: string; customizationprefix?: string
+  } }>(reader, "solutions?$select=solutionid&$expand=publisherid($select=uniquename,friendlyname,customizationprefix)");
+  const microsoft = new Set(solutions.filter(({ publisherid: p }) =>
+    MS_PUBLISHERS.has(p?.uniquename?.toLowerCase() ?? "") || MS_PREFIXES.has(p?.customizationprefix?.toLowerCase() ?? "") ||
+    /^microsoft\b/i.test(p?.friendlyname ?? "")).map((s) => s.solutionid.toLowerCase()));
+  return dialogs.some((d) => !microsoft.has(d.solutionid!.toLowerCase()));
+}
+
+/** Retain only fixed product descriptions and recommendations, never tenant solution names. */
+export async function inspect(reader: Source, probe: typeof deprecated.probes[number]): Promise<Finding> {
   const { id, title } = probe;
+  const clear: Finding = { id, title, rating: "green", detail: "No matching records visible to this account." };
+  const found: Finding = { id, title, rating: "amber", detail: probe.recommendation };
   try {
+    if (id === "dialogs") return await hasDialogs(reader, probe.path) ? found : clear;
+    if (id === "deprecated-products") {
+      const solutions = await rows<{ uniquename: string; friendlyname?: string }>(reader, probe.path);
+      const hits = new Set<string>();
+      for (const s of solutions) {
+        if (["Default", "Active", "Basic"].includes(s.uniquename)) continue;
+        const match = DEPRECATED.find(([re]) => re.test(s.friendlyname ?? "") || re.test(s.uniquename));
+        if (match) hits.add(match[1]);
+      }
+      return hits.size ? { ...found, detail: [...hits].join(". ") + ". " + found.detail } : clear;
+    }
     const response = await reader.get<{ value: unknown[] }>(probe.path);
     if (!Array.isArray(response.value)) throw new Error("Missing result");
-    return response.value.length
-      ? { id, title, rating: "amber", detail: probe.recommendation }
-      : { id, title, rating: "green", detail: "No matching records visible to this account." };
+    return response.value.length ? found : clear;
   } catch (e) {
     const reason = e instanceof ConnectorError && e.kind === "permission" ? "Access denied." : "Could not read this source.";
     return { id, title, rating: "not-run", detail: reason + " " + probe.permission + " is required. Check the connection and try again." };
