@@ -60,14 +60,14 @@ Each line becomes part of that function's spec.
 | 18, 19 | Support view, What changed | One incident timeline that links a change to the failures that started after it. |
 | 5, 8, 14 | Power Pages, Delete & update check, Dependency impact | No change. |
 
-## Area 3: Reviews (in review)
+## Area 3: Reviews (decided 14 Dec 2026)
 
 | # | Function | Decision | Notes for the spec |
 |---|---|---|---|
-| 20 | Health check | **Keep, separate per platform** (user, 14 Dec 2026) | Dataverse / Power Platform, Business Central and SharePoint each keep their own health check, score and report, because they are distinct platforms. Missing today: effort to fix each finding (for quoting); whether each finding is new, still open or fixed since the last run; client wording kept apart from internal notes. |
-| 21 | Risk & tech debt register | Proposed: **Keep**, linked to health check findings | Add an owner, a due date and a status (open, in hand, closed). Show the FAIR inputs, labelled as estimates and editable. |
-| 22 | Build checklist | Proposed: the practice's **own rule set inside the health check** | Fixes go through the change route (reason, approval). |
-| 23 | Monthly audits | Proposed: **Keep as the monthly record** behind the reports | Add the change from last month on each figure, and what we did for the client this month. |
-| 24 | Service report (client) | Proposed: **one client report and one technical report** | Drops the separate client summary and customer success messages. Add "What we did this month" and "What we recommend". |
-| 25 | Weekly digest | Proposed: **Keep**; Message Center merges into it | Show which of your clients each item affects. |
-| 26 | Release wave impact | Proposed: **Keep** | Add a rough effort to test each feature that turns on by itself. |
+| 20 | Health check | **Keep, separate per platform** (user, 14 Dec 2026) | Dataverse / Power Platform, Business Central, SharePoint and Azure each have their own health check, score and report, because they are distinct platforms (pack 3 amended). Missing today: effort to fix each finding (for quoting); whether each finding is new, still open or fixed since the last run; client wording kept apart from internal notes. |
+| 21 | Risk & tech debt register | **Keep**, linked to health check findings | Add an owner, a due date and a status (open, in hand, closed). Show the FAIR inputs, labelled as estimates and editable. |
+| 22 | Build checklist | the practice's **own rule set inside the health check** | Fixes go through the change route (reason, approval). |
+| 23 | Monthly audits | **Keep as the monthly record** behind the reports | Add the change from last month on each figure, and what we did for the client this month. |
+| 24 | Service report (client) | **one client report and one technical report** | Drops the separate client summary and customer success messages. Add "What we did this month" and "What we recommend". |
+| 25 | Weekly digest | **Keep**; Message Center merges into it | Show which of your clients each item affects. |
+| 26 | Release wave impact | **Keep** | Add a rough effort to test each feature that turns on by itself. |

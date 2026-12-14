@@ -1,6 +1,6 @@
 # Design pack 3: Health check review
 
-Status: **Approved, 14 December 2026**
+Status: **Approved, 14 December 2026**; amended 14 December 2026 (a separate health check per platform, agreed in the function review)
 
 Builds on: [02-platform-core.md](02-platform-core.md) and [03-connectors-core-functions.md](03-connectors-core-functions.md) (both approved). Editable copy: https://claude.ai/artifact/9unfzbwTwULKcChS8DNdV9
 
@@ -61,7 +61,7 @@ Score: each area starts at 100, loses 15 per red and 5 per amber; areas are weig
 
 1. **A check catalogue with stable IDs.** Each check is an entry with a lasting ID such as `security.system-admins`, its area, what it reads, how it's rated, its recommendation, effort, plan tag and version. A one-off map turns `c0`…`c68` into the new IDs, so overrides and history carry over.
 2. **One file per check, grouped by area,** in the Health & governance module. The run loop knows nothing about single checks.
-3. **One health check, one report, products as areas.** Dataverse areas always; Business Central and SharePoint as their own sections when the client has those add-ons; Azure as its own section whenever the client has Azure resources connected. Each product gets its own score, and the report shows them side by side.
+3. **A separate health check per platform** (amended 14 Dec 2026, function review #20). Dataverse / Power Platform, Business Central, SharePoint and Azure each have their own health check: own page, Run, findings, score, trend and report, because they are distinct platforms. Business Central and SharePoint run when the client has those add-ons; Azure whenever the client has Azure resources connected. They share one check catalogue, run engine, score model and finding records; each finding carries its `product`. A combined view for the client comes from the client service report, not from a combined health check.
 4. **Partial scores say so.** A run with checks that couldn't run shows "Score from 58 of 69 checks", and each not-run check says what permission it needs.
 5. **Score model per organisation, saved with each run,** so a change to the model never rewrites old scores.
 6. **Runs as a job:** queued, one environment per job, progress shown live, cancellable, read-only by construction (pack 2 readers).
@@ -70,7 +70,7 @@ Score: each area starts at 100, loses 15 per red and 5 per amber; areas are weig
 Two further changes, decided 14 Dec 2026:
 
 - **Retired features stay detectable.** The Dialogs and Deprecated Responsible Contact checks fold into the existing "Deprecated Microsoft products" check, which reports them (and any other retired feature still in use) as amber with a migration recommendation. Older systems still get told; the list drops to 67 checks.
-- **Azure becomes its own section,** like Business Central and SharePoint: the checks in today's `azure.ts` (resources behind webhooks, Service Bus, Key Vault expiry, storage, Logic Apps, Azure Advisor), with its own score. It's included in Essentials and Professional, and runs whenever the client has an Azure subscription connected.
+- **Azure becomes its own health check,** like Business Central and SharePoint: the checks in today's `azure.ts` (resources behind webhooks, Service Bus, Key Vault expiry, storage, Logic Apps, Azure Advisor), with its own score. It's included in Essentials and Professional, and runs whenever the client has an Azure subscription connected.
 
 ## 4. Approach detail
 
@@ -129,10 +129,10 @@ Business Central and SharePoint sections follow the client's add-ons, at the cli
 
 New boards on the shell canvas, in the approved soft style, light and phone:
 
-- **Health check:** score per product, area tiles with red and amber counts, the findings list (filter by area, rating, new or fixed), and Run.
+- **Health check, one page per platform** (Dataverse, Business Central, SharePoint, Azure): its score, area tiles with red and amber counts, the findings list (filter by area, rating, new or fixed), and Run.
 - **Run progress:** each area ticking through, Stop, and checks that couldn't run with their fix.
 - **Finding detail:** what was found, the rating rule, evidence, recommendation and effort, and its history across runs.
-- **Trend:** score over time per product, and what changed since the last run.
+- **Trend:** score over time per platform, and what changed since the last run.
 - **Admin › Health score:** weights, costs, security cap, per-check overrides, with a preview of how the last run would score.
 - **Client contact view:** the published report and findings, no internal evidence.
 - Empty state (never run), error state (no access), partial run.
@@ -159,7 +159,7 @@ The Word report keeps today's sections (summary with score and charts, each area
 5. A check that couldn't run is shown as not run, with the permission it needs, and never counts as green.
 6. The score says how many checks it's based on; below half, no score is shown.
 7. Each run stores the score model it used; changing the model doesn't change old scores.
-8. Business Central and SharePoint sections run only for clients with those add-ons; the Azure section runs on both plans whenever an Azure subscription is connected; Power Pages only on Professional. Each product has its own score; there is no combined number.
+8. Business Central and SharePoint health checks run only for clients with those add-ons; the Azure health check runs on both plans whenever an Azure subscription is connected; Power Pages only on Professional. Each platform has its own health check, score and report; there is no combined number or combined report.
 9. No finding stores a secret's value.
 10. A client contact sees only published reports for their client, and never internal evidence.
 11. New, fixed and still-open findings come from comparing finding records between runs.
@@ -181,10 +181,10 @@ The Word report keeps today's sections (summary with score and charts, each area
 
 1. **Retired checks. Decided 14 Dec 2026:** Dialogs and Deprecated Responsible Contact fold into the Deprecated Microsoft products check, so older systems that still use them are still told.
 2. **Microsoft health rule sets. Decided 14 Dec 2026:** shown and scored (weight 10).
-3. **Scores. Decided 14 Dec 2026:** one per product, side by side, no combined number.
+3. **Scores. Decided 14 Dec 2026:** one per platform, no combined number. **Amended 14 Dec 2026:** each platform is a separate health check with its own page and report.
 4. **Word layout. Decided 14 Dec 2026:** neutral layout with the organisation's branding, keeping today's sections.
 5. **Real-tenant check. Decided 14 Dec 2026:** yes, as part of testing (criterion 18).
-6. **Azure. Decided 14 Dec 2026:** its own section and score, like Business Central and SharePoint. It's included in Essentials and Professional whenever the client has Azure resources connected, not sold as an add-on.
+6. **Azure. Decided 14 Dec 2026:** its own health check and score (amended from "section" the same day), like Business Central and SharePoint. It's included in Essentials and Professional whenever the client has Azure resources connected, not sold as an add-on.
 7. **Risk:** the real-tenant run may show checks rating differently from stand-in data; time for fixes is in the estimate.
 
 ## 10. Size estimate
@@ -198,8 +198,8 @@ About 4.5 weeks (23 days), after packs 1 and 2:
 | Run as a job: queue, progress, stop | 2 days |
 | Finding records and run comparison | 2 days |
 | Score model per organisation, versioned, partial scores, rule sets scored | 1 day |
-| Business Central and SharePoint sections (add-on gated) | 2 days |
-| Azure section from `azure.ts` (runs when a subscription is connected) | 2 days |
+| Business Central and SharePoint health checks (add-on gated) | 2 days |
+| Azure health check from `azure.ts` (runs when a subscription is connected) | 2 days |
 | Reports: Word, HTML, Excel, risk register, Power BI, catalogue | 3 days |
 | Pages: health check, progress, finding, trend, score admin, client view | 3 days |
 | Moving the data | 1 day |
