@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { decideApproval, listApprovals, useApproval, changeFingerprint, requestApproval } from "../platform/changes/approvals.js";
+import { decideApproval, listApprovals, claimForApply, requestApproval } from "../platform/changes/approvals.js";
 import { ChangeRefused, effectiveRisk, ITEM_LIMITS, runChange, type ChangeKind, type ChangeTarget } from "../platform/changes/changes.js";
 import { EnvironmentBusyError, withEnvironmentLock } from "../platform/changes/lock.js";
 import { verifyAudit, type AuditEntry } from "../platform/audit/audit.js";
@@ -57,7 +57,7 @@ describe("guarded change route", () => {
     assert.equal((await verifyAudit(store, [month])).ok, true);
   });
 
-  it("asks for approval at medium in production, then applies once with it", async () => {
+  it("asks for approval at medium in production, and waits for the runner", async () => {
     const { deps, applied, writer, store } = setup();
     const first = await runChange(deps, c("sam"), mediumKind, { target: prod, items: ["plugin1"], reason: "noisy" }, writer);
     assert.equal(first.status, "approval-needed");
@@ -65,12 +65,10 @@ describe("guarded change route", () => {
     const id = first.status === "approval-needed" ? first.approval.id : "";
     await assert.rejects(decideApproval(store, c("sam"), id, true), /Someone else/);
     await decideApproval(store, c("alex"), id, true, "fine");
-    await assert.rejects(runChange(deps, c("sam"), mediumKind, { target: prod, items: ["plugin2"], reason: "noisy", approvalId: id }, writer), /isn't the change/);
-    const second = await runChange(deps, c("sam"), mediumKind, { target: prod, items: ["plugin1"], reason: "noisy", approvalId: id }, writer);
-    assert.equal(second.status, "applied");
-    await assert.rejects(runChange(deps, c("sam"), mediumKind, { target: prod, items: ["plugin1"], reason: "noisy", approvalId: id }, writer), /already been used/);
-    assert.deepEqual(applied, ["plugin1"]);
-    assert.equal((await listApprovals(store, "acme"))[0]?.status, "used");
+    const retry = await runChange(deps, c("sam"), mediumKind, { target: prod, items: ["plugin2"], reason: "noisy", approvalId: id }, writer);
+    assert.equal(retry.status, "approval-needed");
+    assert.deepEqual(applied, []);
+    assert.equal((await listApprovals(store, "acme")).find((a) => a.id === id)?.status, "approved");
   });
 
   it("doesn't ask for approval at medium outside production", async () => {
@@ -82,8 +80,7 @@ describe("guarded change route", () => {
     const { store } = setup();
     const a = await requestApproval(store, c("sam"), { environmentId: "env-prod", kind: "k", items: [1], summary: "s" });
     await decideApproval(store, c("alex"), a.id, true);
-    const fp = changeFingerprint("k", "env-prod", [1]);
-    const outcomes = await Promise.allSettled([useApproval(store, c("sam"), a.id, fp), useApproval(store, c("sam"), a.id, fp)]);
+    const outcomes = await Promise.allSettled([claimForApply(store, a.id), claimForApply(store, a.id)]);
     assert.equal(outcomes.filter((o) => o.status === "fulfilled").length, 1);
   });
 

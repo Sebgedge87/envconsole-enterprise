@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { after, before, describe, it } from "node:test";
-import { ROLES_HANDLERS, ROLES_MANIFEST } from "../modules/dataverse/roles/index.js";
+import { ROLES_HANDLERS, ROLES_MANIFEST, ROLES_RUNNER } from "../modules/dataverse/roles/index.js";
 import { fakeMicrosoft, moduleServer } from "./modulekit.js";
 import { buildXlsx, readXlsx } from "../platform/documents/xlsx.js";
 import { zipStore, zipFiles, ZIP_LIMITS } from "../platform/documents/zip.js";
@@ -8,6 +8,7 @@ import { deflateRawSync } from "node:zlib";
 
 const ROOT_BU = "99999999-0000-0000-0000-000000000001";
 const SALES = "22222222-0000-0000-0000-000000000001";
+const MANAGED = "22222222-0000-0000-0000-000000000003";
 const ADMIN = "22222222-0000-0000-0000-000000000002";
 const P = (n: number) => `33333333-0000-0000-0000-${String(n).padStart(12, "0")}`;
 const priv = (id: string, name: string, type: string) => ({ PrivilegeId: id, Name: name, PrivilegeType: type, CanBeBasic: true, CanBeLocal: true, CanBeDeep: true, CanBeGlobal: true });
@@ -17,17 +18,18 @@ describe("role builder", () => {
     ["GET", /EntityDefinitions\?/, 200, { value: [{ LogicalName: "account", DisplayName: { UserLocalizedLabel: { Label: "Account" } }, IsCustomEntity: false, Privileges: [priv(P(1), "prvCreateAccount", "Create"), priv(P(2), "prvReadAccount", "Read"), priv(P(3), "prvWriteAccount", "Write"), priv(P(4), "prvDeleteAccount", "Delete")] }] }],
     ["GET", /\/privileges\?/, 200, { value: [{ privilegeid: P(9), name: "prvExportToExcel", canbebasic: false, canbelocal: false, canbedeep: false, canbeglobal: true }] }],
     ["GET", /businessunits\?/, 200, { value: [{ businessunitid: ROOT_BU }] }],
-    ["GET", /roles\?\$select=roleid,name,ismanaged&\$filter=_parentroleid_value eq null&\$orderby/, 200, { value: [{ roleid: SALES, name: "Sales Person", ismanaged: false, systemuserroles_association: [{ systemuserid: "u1" }] }, { roleid: ADMIN, name: "System Administrator", ismanaged: true }] }],
-    ["GET", /roles\?\$select=roleid,name,ismanaged&\$filter=_parentroleid_value eq null$/, 200, { value: [{ roleid: SALES, name: "Sales Person", ismanaged: false }, { roleid: ADMIN, name: "System Administrator", ismanaged: true }] }],
+    ["GET", /roles\?\$select=roleid,name,ismanaged&\$filter=_parentroleid_value eq null&\$orderby/, 200, { value: [{ roleid: SALES, name: "Sales Person", ismanaged: false, systemuserroles_association: [{ systemuserid: "u1" }] }, { roleid: MANAGED, name: "Managed Sales", ismanaged: true }, { roleid: ADMIN, name: "System Administrator", ismanaged: true }] }],
+    ["GET", /roles\?\$select=roleid,name,ismanaged&\$filter=_parentroleid_value eq null$/, 200, { value: [{ roleid: SALES, name: "Sales Person", ismanaged: false }, { roleid: MANAGED, name: "Managed Sales", ismanaged: true }, { roleid: ADMIN, name: "System Administrator", ismanaged: true }] }],
     ["GET", /roles\?\$select=name&/, 200, { value: [] }],
     ["GET", new RegExp(`RetrieveRolePrivilegesRole\\(RoleId=${SALES}\\)`), 200, { RolePrivileges: [{ PrivilegeId: P(2), Depth: "Basic" }] }],
+    ["GET", new RegExp(MANAGED), 200, { RolePrivileges: [] }],
     ["POST", /Microsoft\.Dynamics\.CRM\.(Add|Replace|Remove)Privilege/, 204, undefined]
   ]);
   let s: Awaited<ReturnType<typeof moduleServer>>;
   const writes = () => ms.sent.filter((x) => x.method !== "GET");
   const spec = (levels: Record<string, string>, misc: { privilege: string; level: string }[] = [], name = "Sales Person") => ({ name, action: "Update", mode: "listed", tables: [{ table: "account", levels }], misc });
   before(async () => {
-    s = await moduleServer([{ manifest: ROLES_MANIFEST, handlers: ROLES_HANDLERS }], ms);
+    s = await moduleServer([{ manifest: ROLES_MANIFEST, handlers: ROLES_HANDLERS, runners: { "roles.": ROLES_RUNNER } }], ms);
   });
   after(() => s.close());
 
@@ -96,6 +98,32 @@ describe("role builder", () => {
     const r = await s.call("/api/roles/apply", "con", { method: "POST", body: { environment: "prod", reason: "Sales need to edit accounts", specs: [spec({ Write: "User" })] } });
     assert.equal(r.json.status, "approval-needed");
     assert.equal(r.json.risk, "medium");
+  });
+
+  it("requires the exact managed name and runs a change and undo once on approval", async () => {
+    const before = writes().length;
+    const ask = (name: string) => s.call("/api/roles/apply", "con", { method: "POST", body: {
+      environment: "dev", reason: "Emergency fix", specs: [spec({ Write: "User" }, [], "Managed Sales")], allowManaged: [name]
+    } });
+    const approve = (id: string) => s.call("/api/admin/approvals/decide", "alex", { method: "POST", body: { id, approve: true } });
+    assert.equal((await ask("managed sales")).status, 400);
+    const r = await ask("Managed Sales");
+    assert.equal(r.json.status, "approval-needed", JSON.stringify(r.json));
+    assert.equal(r.json.risk, "high");
+    assert.equal(writes().length, before);
+    const done = await approve(r.json.approval.id);
+    assert.equal(done.json.status, "applied", JSON.stringify(done.json));
+    assert.equal((await approve(r.json.approval.id)).status, 400);
+    assert.equal(writes().length, before + 1);
+    const snaps = await s.call("/api/roles/snapshots?environment=dev", "vic");
+    const snap = snaps.json.find((x: { reason: string }) => x.reason === "Emergency fix");
+    assert.equal(snap.actor, "con");
+    const undo = await s.call("/api/roles/undo", "con", { method: "POST", body: { environment: "dev", snapshot: snap.id, reason: "Restore" } });
+    assert.equal(undo.json.status, "approval-needed");
+    assert.equal(writes().length, before + 1);
+    const restored = await approve(undo.json.approval.id);
+    assert.equal(restored.json.status, "applied", JSON.stringify(restored.json));
+    assert.equal(writes().length, before + 2);
   });
 
   it("downloads roles as an Excel workbook and imports an edited one as a plan, sending nothing", async () => {

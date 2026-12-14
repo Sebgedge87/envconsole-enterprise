@@ -1,6 +1,6 @@
 # Hand-off: where the build is and what comes next
 
-Updated 14 December 2026. Branch `claude/phase1-skeleton` (main is at b48ee2f and stays there until the owner moves it).
+Updated 14 December 2026. Branch `claude/phase1-skeleton` (main moved to de44aaf at the owner’s request).
 
 ## What this is
 Env Console Enterprise is the modular, multi-organisation rebuild of Env Console. A partner (organisation) looks after client tenants. For each client it reads Dataverse / Power Platform, Business Central, SharePoint, Azure and Microsoft 365, checks their health, and makes guarded changes.
@@ -66,35 +66,32 @@ Carry-over step 2 is every environment side by side:
 - **Connections & variables:** owners, and which flows use what.
 - **Batches** always wait for approval and are applied once approved.
 - **Approvals page:** Applied or Failed per environment, the approver's note, cancel, and the waiting count.
+- **Approvals access:** everyone with client access sees requests and the waiting count. Only approvers can decide other people's requests. Requesters can cancel their own waiting requests, even as viewers.
 
-Tests: 130 pass.
+- **Carry-over step 3:** Licences planning and environment comparison, managed role confirmation, automatic role changes and undo on approval, Capacity Excel export. Original console access was unavailable during the port. Verify licence grouping against its source when available.
+
+- **Console usability:** successful local sign-in closes its tab where allowed. Environment lists support search and collapse. Personal palettes, organisation tint and alternating table rows work in both themes.
+
+- **Pack 3, first Dataverse check:** `modules/dataverse/health` reads active dialogs and cases with Responsible Contact as two parts of the deprecated products check. The page supports on-demand runs, Stop between reads, saved history and comparisons. `platform/health/score.ts` implements weighted areas, coverage and the security cap. Each run saves the default model. Coverage uses the planned 67 checks on Professional or 58 on Essentials. No overall score is available yet.
+
+Tests: 138 pass.
 
 ## Next steps, in order
 Each step: plan it, agree anything new with the owner, build it, add tests, update `docs/USER-GUIDE.md` and this file, then commit.
 
-1. **Approvals visible to everyone who can see the client** (decided by the owner).
-   - **What changes:**
-     - In `platform/admin/admin.ts`, the `#/admin/approvals` page's permission becomes `client.read`.
-     - On the page (`Approvals` in `apps/web/src/modules.tsx`), the Approve and Turn down buttons show only to people with `changes.approve`. To know who has it, return a `canDecide` flag from `GET /api/admin/approvals`.
-     - Everyone can cancel their own waiting request.
-     - The waiting count stays on the menu entry.
-   - **Done when:** a viewer sees the list and can cancel their own request but can't decide one; a test covers it.
-2. **Overview** (function #37, agreed in `06-function-review.md`).
+1. **Overview** (function #37, agreed in `06-function-review.md`).
    - **First screen:** all my clients, with what needs me today: red findings, new failures, alerts and approvals waiting. Then one client's overview. Every tile links to the page behind it.
    - **Tile arranging** (carry-over 1.10) comes with it: move and resize, kept per person.
    - **ECharts first:** move ECharts in the same step (see Libraries below).
-   - **Data:** it reads only what is already stored or read by existing modules. Until the health check exists, those tiles say "Not checked yet".
-3. **Carry-over step 3** (`05-carry-over.md`, answers B, D and E):
-   - **Licences:** carry over the current console's page in full. Licence costs stay in the browser (answer B).
-   - **Role builder:** break-glass always needs approval (D). Add a runner for role changes, so they're applied on approval like flows. Then drop the "use it yourself within 24 hours" path once no change kind needs it.
-   - **Capacity:** add an Excel export, using `platform/documents`.
-4. **Pack 3, a health check per platform** (`04-health-check-review.md`).
-   - Start with Dataverse: give each check a stable id and map it to the original's c0–c68; port the checks area by area from the current console's `src/core/health*.ts`.
+   - **Data:** it reads only what is already stored or read by existing modules. Until the health check has more checks, its tiles say "Not checked yet".
+2. **Pack 3, a health check per platform** (`04-health-check-review.md`).
+   - Obtain the original console’s `src/core/health*.ts`, tests and fixtures. Verify the retired-feature queries and area against that source before mapping c0–c68 to stable IDs. Do not infer legacy positions from the design table.
+   - Continue porting the other checks, including other deprecated products. The first run currently runs within a request, with progress and cancellation held in the server process. Add the shared queue, events, organisation model editor, full trends and reports as described in pack 3.
    - Run it as a job, keep findings records, and give each platform its own score.
    - Gap G (Advisor and Managed Environments recommendations) is one of its areas.
    - Areas folded into the health check can still be opened and run on their own at any time.
-5. **Hosted sign-in with Entra** (pack 1).
-6. **The remaining functions from the list of 54**, platform by platform. That includes gaps A–F (functions 49–54). Plan each one with the owner first.
+3. **Hosted sign-in with Entra** (pack 1).
+4. **The remaining functions from the list of 54**, platform by platform. That includes gaps A–F (functions 49–54). Plan each one with the owner first.
 
 ## Libraries (decided 14 Dec 2026)
 The rule: move a library from the current console only if it is worth it, and use a better option where there is one. Each library goes in only with the page or report that first needs it, pinned to an exact version.

@@ -27,26 +27,36 @@ export function useEnvironment(client: string): { env: Env | undefined; picker: 
   const key = `ece.env.${client}`;
   const [id, setId] = useState<string>(remembered(key) ?? "");
   const env = list.find((e) => e.id === id) ?? list[0];
-  const choose = (v: string) => (setId(v), remember(key, v));
+  const [filter, setFilter] = useState("");
+  const matching = list.filter((e) => e.name.toLowerCase().includes(filter.trim().toLowerCase()));
+  const choose = (v: string) => (setId(v), setFilter(""), remember(key, v));
   // The go-to search (Ctrl+K) can choose an environment too.
   useEffect(() => {
     const on = () => setId(remembered(key) ?? "");
     addEventListener("ece-env", on);
     return () => removeEventListener("ece-env", on);
   }, [key]);
-  const picker = !list.length ? null : list.length > 8 ? (
+  const options = !matching.length ? <p>No matching environments.</p> : matching.length > 8 ? (
     <Field label="Environment" className="env-select">
-      <Choice list label="Environment" value={env?.id ?? ""} onChange={choose} options={list.map((e) => ({ value: e.id, label: `${e.name}${e.production ? " (production)" : ""}` }))} />
+      <Choice list label="Environment" value={env?.id ?? ""} onChange={choose} options={matching.map((e) => ({ value: e.id, label: `${e.name}${e.production ? " (production)" : ""}` }))} />
     </Field>
   ) : (
     <div className="env-buttons" role="group" aria-label="Environment">
-      {list.map((e) => (
+      {matching.map((e) => (
         <Button key={e.id} appearance={e.id === env?.id ? "primary" : "secondary"} aria-pressed={e.id === env?.id} onClick={() => choose(e.id)}>
           {e.name}
           {e.production && <span className="prod-dot" title="Production" aria-label="(production)" />}
         </Button>
       ))}
     </div>
+  );
+  const picker = list.length <= 1 ? (list.length ? options : null) : (
+    <details open className="env-picker">
+      <summary>Environment · {env?.name}</summary>
+      <Input type="search" size="small" aria-label="Search environments" placeholder="Search environments"
+        value={filter} onChange={(_, d) => setFilter(d.value)} />
+      {options}
+    </details>
   );
   return { env, picker, loading, error };
 }
@@ -227,19 +237,15 @@ export function LineChart({ points, label, format, height = 170 }: { points: { a
 /** What the change route answers. */
 export type ChangeAnswer = { status: "applied"; results: { item: string; ok: boolean; error?: string }[] } | { status: "approval-needed"; approval: { id: string; summary: string } } | { status: "nothing-to-change" };
 
-/**
- * Sends a change and says how it went. With `appliesOnApproval`, a change that needs approval is
- * carried out as soon as someone approves it; otherwise the person sends it again with the approval.
- */
-export function useChange(path: string, done: () => void, o: { appliesOnApproval?: boolean } = {}) {
+/** Sends a change and shows the result or a link to the waiting request. */
+export function useChange(path: string, done: () => void) {
   const [answer, setAnswer] = useState<ChangeAnswer & { why?: string[] }>();
-  const [last, setLast] = useState<Record<string, unknown>>();
   const { run, note, busy } = useAction();
   const send = (body: Record<string, unknown>) =>
     run(async () => {
-      setLast(body);
       const a = await api<ChangeAnswer & { why?: string[] }>(path, { method: "POST", body });
       setAnswer(a);
+      if (a.status === "approval-needed") dispatchEvent(new Event("ece-approvals"));
       if (a.status === "applied") done();
     }, "Sent.");
   const outcome =
@@ -252,19 +258,8 @@ export function useChange(path: string, done: () => void, o: { appliesOnApproval
     ) : answer?.status === "approval-needed" ? (
       <MessageBar intent="info" className="note">
         <MessageBarBody>
-          {o.appliesOnApproval ? (
-            <>
-              Waiting for approval: nothing has changed yet. Once someone else approves it on <a href="#/admin/approvals">Approvals</a>, it's carried out straight away.
-            </>
-          ) : (
-            <>
-              This needs someone else's approval first (Approvals in the menu). Nothing has changed yet.
-              {answer.why?.length ? ` Why: ${answer.why.join(" ")}` : ""}{" "}
-              <Button size="small" disabled={busy} onClick={() => last && send({ ...last, approvalId: answer.approval.id })}>
-                Make the change now it's approved
-              </Button>
-            </>
-          )}
+          Waiting for approval. Nothing has changed yet. Once someone else approves it on <a href="#/admin/approvals">Approvals</a>, it is carried out straight away.
+          {answer.why?.length ? " " + answer.why.join(" ") : ""}
         </MessageBarBody>
       </MessageBar>
     ) : answer?.status === "nothing-to-change" ? (

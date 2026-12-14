@@ -10,7 +10,7 @@ import { can, type AccessModel } from "../identity/permissions.js";
 import type { EventBus } from "../kernel/events.js";
 import type { OrgStore } from "../storage/store.js";
 import { requireClient, type TenantContext } from "../tenancy/context.js";
-import { changeFingerprint, requestApproval, useApproval, type Approval, type ApprovalPart } from "./approvals.js";
+import { requestApproval, type Approval, type ApprovalPart } from "./approvals.js";
 import { withEnvironmentLock } from "./lock.js";
 
 /** How risky a kind of change is. */
@@ -98,8 +98,7 @@ export function needsApproval(risk: Risk, target: ChangeTarget): boolean {
 }
 
 /**
- * Runs a change. Without the approval it needs, saves a request and returns `approval-needed`; with
- * an approval, uses it (once) and applies the change. Throws ChangeRefused before anything is sent
+ * Runs a change. Without the approval it needs, saves a request and returns `approval-needed`; the runner applies a claimed request once. Throws ChangeRefused before anything is sent
  * when a check fails; refusals are in the audit log too.
  */
 export async function runChange<I>(
@@ -124,21 +123,12 @@ export async function runChange<I>(
   if (req.items.length > limit) return refuse(`At ${risk} risk, one change can cover at most ${limit} item(s); this has ${req.items.length}.`, 400);
   if (!reason && (kind.alwaysReason || risk === "high" || req.target.reasonRequired)) return refuse("Give a reason for this change.", 400);
 
-  // Approved and claimed already (carried out on approval): the approval stands in for useApproval.
   if (!req.preApproved && (kind.alwaysApproval || needsApproval(risk, req.target))) {
-    const fp = changeFingerprint(kind.id, req.target.id, req.items);
-    if (!req.approvalId) {
       const summary = `${kind.name} in ${req.target.name}: ${req.items.slice(0, 3).map(kind.describe).join("; ")}${req.items.length > 3 ? ` and ${req.items.length - 3} more` : ""}`;
-      const approval = await requestApproval(deps.store, ctx, { environmentId: req.target.id, environmentName: req.target.name, kind: kind.id, items: req.items, summary, ...(reason ? { reason } : {}) });
-      await writeAudit(deps.store, ctx, { what: `change.${kind.id}`, clientId, environment: req.target.id, ...(reason ? { reason } : {}), result: "ok", detail: { approvalRequested: approval.id } });
-      return { status: "approval-needed", approval };
-    }
-    try {
-      await useApproval(deps.store, ctx, req.approvalId, fp);
-    } catch (e) {
-      return refuse((e as Error).message);
-    }
-  }
+    const approval = await requestApproval(deps.store, ctx, { environmentId: req.target.id, environmentName: req.target.name, kind: kind.id, items: req.items, summary, ...(reason ? { reason } : {}) });
+    await writeAudit(deps.store, ctx, { what: `change.${kind.id}`, clientId, environment: req.target.id, ...(reason ? { reason } : {}), result: "ok", detail: { approvalRequested: approval.id } });
+    return { status: "approval-needed", approval };
+}
 
   const results = await withEnvironmentLock(deps.store, req.target.id, kind.name, async (signal) => {
     const out: ItemResult[] = [];

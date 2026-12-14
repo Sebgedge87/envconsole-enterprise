@@ -415,7 +415,7 @@ export const COMPONENTS_HANDLERS: Record<string, RouteHandler> = {
    * request that waits for approval. The single-environment shape (`environment`, `items`) still works.
    */
   "POST /api/components/state": async (c) => {
-    const b = (c.body ?? {}) as { environment?: string; kind?: unknown; on?: unknown; items?: unknown; changes?: unknown; reason?: string; approvalId?: string };
+    const b = (c.body ?? {}) as { environment?: string; kind?: unknown; on?: unknown; items?: unknown; changes?: unknown; reason?: string };
     const kind = kindOf(b.kind);
     if (typeof b.on !== "boolean") throw new HttpError(400, '"on" must be true or false.');
     const on = b.on;
@@ -426,7 +426,7 @@ export const COMPONENTS_HANDLERS: Record<string, RouteHandler> = {
     if (changes.length > 1) return c.batch(stateChange(kind, on), { changes: changes.map((x) => ({ environmentId: x.env.id, items: x.items })), ...reason });
     const { env, items } = changes[0]!;
     const write = stateWriter(await c.systems(), env, on);
-    return c.change(stateChange(kind, on), { environmentId: env.id, items, ...reason, ...(b.approvalId ? { approvalId: b.approvalId } : {}) }, (item, _signal, ticket) => write(item, kind, ticket));
+    return c.change(stateChange(kind, on), { environmentId: env.id, items, ...reason }, (item, _signal, ticket) => write(item, kind, ticket));
   },
   "GET /api/components/bulk/plan": async (c) => {
     const env = await dataverseEnv(c, c.query.get("environment"));

@@ -256,8 +256,10 @@ export function localSignIn(o: { backend: Backend; orgId: string; principal: Pri
     const isCallback = (url.pathname === "/" || url.pathname === "/signin/callback") && url.searchParams.has("state") && (url.searchParams.has("code") || url.searchParams.has("error"));
     if (!isCallback) return false;
     const answer = (status: number, title: string, text: string) => {
-      res.writeHead(status, { "content-type": "text/html; charset=utf-8", "content-security-policy": "default-src 'none'; style-src 'unsafe-inline'", "referrer-policy": "no-referrer", "cache-control": "no-store" });
-      res.end(html(title, text));
+      const nonce = status === 200 ? randomBytes(18).toString("base64") : "";
+      const script = nonce ? `<script nonce="${nonce}">window.close()</script>` : "";
+      res.writeHead(status, { "content-type": "text/html; charset=utf-8", "content-security-policy": `default-src 'none'; style-src 'unsafe-inline'${nonce ? "; script-src 'nonce-" + nonce + "'" : ""}`, "referrer-policy": "no-referrer", "cache-control": "no-store" });
+      res.end(html(title, text) + script);
       return true;
     };
     if (req.method !== "GET") return answer(405, "Not allowed", "This address only takes the sign-in coming back from Microsoft.");
@@ -270,7 +272,7 @@ export function localSignIn(o: { backend: Backend; orgId: string; principal: Pri
     try {
       const r = await finishSignIn(new OrgStore(o.backend, ctx), ctx, p, url.searchParams.get("code") ?? "", o.protector, { ...(o.fetch ? { fetch: o.fetch } : {}), now: now() });
       cache.clear();
-      return answer(200, "Signed in", `You're signed in${r.account ? ` as ${r.account}` : ""}. You can close this tab and go back to the console.`);
+      return answer(200, "Signed in", `You're signed in${r.account ? ` as ${r.account}` : ""}. If this tab stays open, close it and return to the console.`);
     } catch (e) {
       return answer(400, "Sign-in didn't finish", (e as Error).message);
     }

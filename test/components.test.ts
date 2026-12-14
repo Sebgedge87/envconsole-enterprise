@@ -1,7 +1,8 @@
 import assert from "node:assert/strict";
 import { after, before, describe, it } from "node:test";
-import { COMPONENTS_HANDLERS, COMPONENTS_MANIFEST, stateRisk } from "../modules/dataverse/components/index.js";
+import { COMPONENTS_HANDLERS, COMPONENTS_MANIFEST, COMPONENTS_RUNNER, stateRisk } from "../modules/dataverse/components/index.js";
 import { LICENCES_HANDLERS, LICENCES_MANIFEST, enough } from "../modules/tenant/licences/index.js";
+import { requestApproval } from "../platform/changes/approvals.js";
 import { fakeMicrosoft, moduleServer } from "./modulekit.js";
 
 const FLOW = "bbbbbbbb-0000-0000-0000-000000000001";
@@ -17,7 +18,7 @@ describe("flows and plug-ins", () => {
   ]);
   let s: Awaited<ReturnType<typeof moduleServer>>;
   before(async () => {
-    s = await moduleServer([{ manifest: COMPONENTS_MANIFEST, handlers: COMPONENTS_HANDLERS }], ms);
+    s = await moduleServer([{ manifest: COMPONENTS_MANIFEST, handlers: COMPONENTS_HANDLERS, runners: { "components.": COMPONENTS_RUNNER } }], ms);
   });
   after(() => s.close());
 
@@ -48,6 +49,17 @@ describe("flows and plug-ins", () => {
     assert.deepEqual(writes[0]!.body, { statecode: 0, statuscode: 1 });
   });
 
+  it("a viewer can see and cancel their own waiting request", async () => {
+    const { id } = await requestApproval(s.store, { ...s.ctx, principal: { id: "vic", kind: "staff" } }, {
+      environmentId: "prod", kind: "flow", items: [{ id: FLOW }], summary: "Pause notifications"
+    });
+    const list = await s.call("/api/admin/approvals", "vic");
+    assert.equal(list.json.canDecide, false);
+    assert.ok(list.json.approvals.some((a: { id: string }) => a.id === id));
+    const cancelled = await s.call("/api/admin/approvals/cancel", "vic", { method: "POST", body: { id } });
+    assert.equal(cancelled.json.status, "cancelled");
+  });
+
   it("in PROD asks for a reason, then an approval by someone else, and only then changes", async () => {
     const body = { environment: "prod", kind: "flow", on: false, items: [{ id: FLOW, name: "Notify" }] };
     const before = ms.sent.filter((x) => x.method !== "GET").length;
@@ -56,13 +68,13 @@ describe("flows and plug-ins", () => {
     assert.equal(asked.json.status, "approval-needed");
     assert.equal(ms.sent.filter((x) => x.method !== "GET").length, before);
     const list = await s.call("/api/admin/approvals", "vic");
-    assert.equal(list.json[0].status, "pending");
+    assert.equal(list.json.approvals.find((a: { id: string }) => a.id === asked.json.approval.id).status, "pending");
     assert.equal((await s.call("/api/admin/approvals/decide", "vic", { method: "POST", body: { id: asked.json.approval.id, approve: true } })).status, 403);
+    assert.equal(list.json.canDecide, false);
+    assert.equal((await s.call("/api/admin/approvals", "alex")).json.canDecide, true);
     const ok = await s.call("/api/admin/approvals/decide", "alex", { method: "POST", body: { id: asked.json.approval.id, approve: true } });
-    assert.equal(ok.json.status, "approved");
-    const done = await s.call("/api/components/state", "con", { method: "POST", body: { ...body, reason: "Duplicate emails to account owners", approvalId: asked.json.approval.id } });
-    assert.equal(done.json.status, "applied");
-    assert.deepEqual(done.json.results.map((x: { ok: boolean }) => x.ok), [true]);
+    assert.equal(ok.json.status, "applied", JSON.stringify(ok.json));
+    assert.deepEqual(ok.json.parts[0].results.map((x: { ok: boolean }) => x.ok), [true]);
     assert.equal(ms.sent.filter((x) => x.method !== "GET").length, before + 1);
   });
 
@@ -76,6 +88,9 @@ describe("flows and plug-ins", () => {
 describe("licences", () => {
   const SKU = "eeeeeeee-0000-0000-0000-000000000001";
   const ms = fakeMicrosoft([
+    ["GET", /acme-dev.*systemusers/, 200, { value: [
+      { islicensed: true, userlicensetype: 2 }, { islicensed: false }, { accessmode: 4 }, { applicationid: "app" }
+    ] }],
     ["GET", /graph\.microsoft\.com\/v1\.0\/subscribedSkus/, 200, { value: [
       { skuId: SKU, skuPartNumber: "DYN365_ENTERPRISE_SALES", prepaidUnits: { enabled: 20, warning: 0 }, consumedUnits: 17, capabilityStatus: "Enabled", appliesTo: "User" },
       { skuId: "eeeeeeee-0000-0000-0000-000000000002", skuPartNumber: "SPE_E3", prepaidUnits: { enabled: 50 }, consumedUnits: 50, appliesTo: "User" },
@@ -88,6 +103,15 @@ describe("licences", () => {
     s = await moduleServer([{ manifest: LICENCES_MANIFEST, handlers: LICENCES_HANDLERS }], ms);
   });
   after(() => s.close());
+
+  it("separates people and service accounts and keeps partial results", async () => {
+    const r = await s.call("/api/licences/environments", "vic");
+    const envs = r.json.environments;
+    assert.deepEqual(envs.find((e: { id: string }) => e.id === "dev").counts,
+      { "Enabled people": 2, "Using a licence": 1, "Other accounts": 2, "Licence: 2": 1 });
+    assert.ok(envs.find((e: { id: string }) => e.id === "prod").error);
+    assert.ok(ms.sent.every((x) => x.method === "GET"));
+  });
 
   it("reads bought, assigned and spare from Graph, Dynamics first", async () => {
     const r = await s.call("/api/licences/summary", "vic");

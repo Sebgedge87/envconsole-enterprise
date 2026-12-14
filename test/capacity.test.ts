@@ -1,3 +1,4 @@
+import { readXlsx } from "../platform/documents/xlsx.js";
 import assert from "node:assert/strict";
 import { after, before, describe, it } from "node:test";
 import { CAPACITY_HANDLERS, CAPACITY_MANIFEST, capacityGrowth, type CapacityReading } from "../modules/dataverse/capacity/index.js";
@@ -53,6 +54,17 @@ describe("capacity", () => {
     } finally {
       s2.close();
     }
+  });
+
+  it("exports the client's readings and table counts with GET only", async () => {
+    const r = await s.call("/api/capacity/workbook?environment=prod", "vic");
+    assert.equal(r.status, 200);
+    const sheets = readXlsx(r.bytes);
+    assert.deepEqual(sheets.map((x) => x.name), ["Capacity", "Readings", "Largest tables"]);
+    assert.match(JSON.stringify(sheets[1]), /2560/);
+    assert.match(JSON.stringify(sheets[2]), /contact/);
+    assert.ok(ms.sent.every((x) => x.method === "GET"));
+    assert.equal((await s.call("/api/capacity/workbook?environment=nope", "vic")).status, 404);
   });
 
   it("refuses an environment that isn't the client's", async () => {

@@ -11,7 +11,7 @@ import { DirectoryError, type Environment } from "../directory/directory.js";
 import { placesUsed, type ClientEntitlement } from "../entitlements/entitlements.js";
 import type { RouteHandler } from "../http/server.js";
 import { HttpError } from "../http/server.js";
-import { visibleClients, type Assignment, type Role } from "../identity/permissions.js";
+import { can, visibleClients, type Assignment, type Role } from "../identity/permissions.js";
 import type { ModuleManifest, RouteDef } from "../kernel/manifest.js";
 
 const F = "admin";
@@ -63,7 +63,7 @@ export const ADMIN_MANIFEST: ModuleManifest = {
     { route: "#/admin/people", title: "Users & groups", group: "Admin", permission: "org.users.manage", feature: F },
     { route: "#/admin/modules", title: "Modules", group: "Admin", permission: "modules.manage", feature: F },
     { route: "#/admin/branding", title: "Branding", group: "Admin", permission: "org.branding.manage", feature: F },
-    { route: "#/admin/approvals", title: "Approvals", group: "Admin", permission: "changes.approve", feature: F },
+    { route: "#/admin/approvals", title: "Approvals", group: "Admin", permission: "client.read", feature: F },
     { route: "#/admin/audit", title: "Audit log", group: "Admin", permission: "org.audit.read", feature: F },
     { route: "#/admin/billing", title: "Licences & billing", group: "Admin", permission: "org.billing.read", feature: F }
   ],
@@ -202,9 +202,9 @@ export const ADMIN_HANDLERS: Record<string, RouteHandler> = {
     await directory.assign(a);
     return a;
   },
-  "GET /api/admin/approvals": async ({ ctx, store }) => {
+  "GET /api/admin/approvals": async ({ ctx, store, access }) => {
     const clientId = needClient(ctx.clientId);
-    return listApprovals(store, clientId);
+    return { approvals: await listApprovals(store, clientId), canDecide: can(ctx, access, "changes.approve") };
   },
   // How many requests wait for a decision, for the count beside Approvals in the menu.
   "GET /api/admin/approvals/waiting": async ({ ctx, store }) => {

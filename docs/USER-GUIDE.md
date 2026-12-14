@@ -44,15 +44,47 @@ Tick **Only problems** to see just missing values, references with no connection
 
 ## Approvals
 Menu: Approvals, with a count of requests waiting for a decision.
+Anyone who can see the client can open this page and see all its requests. Only approvers see **Approve** and **Turn down** on other people’s waiting requests.
 
 A request is needed for:
-- role changes;
+- managed role changes and undo, and high-risk privileges in any environment;
 - medium-risk changes in production;
 - high-risk changes anywhere;
 - every change in two or more environments (a batch);
 - every whole-environment change.
 
 - **To approve or turn down:** add a note if you like, then click **Approve** or **Turn down**. You can't decide your own request.
-- **Flows, plug-ins and variables** are carried out as soon as they're approved. Each environment shows **Applied**, or **Failed** with what went wrong. After a failure, the person can ask again.
-- **Other changes** (for example role changes) are made by the person who asked, once, within 24 hours of approval.
+- **Approved changes** are carried out as soon as they're approved. Each environment shows **Applied**, or **Failed** with what went wrong. After a failure, the person can ask again.
 - **The person who asked** can click **Cancel my request** while it's still waiting.
+
+## Licences
+Use **Show all licences** to include products outside Dynamics 365 and Power Platform. Enter extra people under **People needing it** to compare demand with spare seats. Demand and unit costs stay in this browser for this user and client. **Show** lists holders and marks accounts that are turned off.
+
+**In each environment** uses Dataverse account data. Application and non-interactive accounts appear separately. A dash means the count was unavailable. **Refresh** reads the figures again.
+
+## Role builder
+For an emergency change to a managed role, preview the change, type the exact role name and choose **Review managed changes**. Check the warning about the unmanaged layer, give a reason and ask for approval. Once the fix is in the solution, remove the active customisation from the role’s solution layers. Protected roles remain locked.
+
+Approving a request runs it once as the requester. Check **Approvals** for the outcome. If privileges changed while waiting, review the role and plan again. Use **Changes made here** to download the record or undo a change. Undoing a managed role change also requires approval.
+
+## Capacity
+Choose the environment and **Download Excel** to get the latest capacity, growth projections when available, saved readings and largest tables. Storage figures are in MB.
+
+## Sign-in and environments
+After a successful Microsoft sign-in the tab tries to close itself. If the browser keeps it open, close it manually. Errors stay visible.
+
+In **Clients**, search discovered environments by tenant, name or address. Click the count to collapse or expand a tenant’s list. While searching, ticking a tenant changes only the matching environments. Clear the search to review all selections before adding them. Saved environments also have a collapsible list and a row filter. On Capacity and Role builder, search the environment picker or collapse it to leave just the current name.
+
+## Appearance
+Under **Your settings**, choose a colour palette independently of System, Light or Dark. Choose **Organisation** to follow the shared branding again. Personal colours stay in this browser. Tables have alternating row backgrounds.
+
+## Dataverse health check
+
+Under **Dataverse & Power Platform**, open **Health check** and choose an environment. **Run health check** reads Dataverse without changing it. It currently covers two signs of retired Microsoft features, active dialogs and cases using the Responsible Contact field. It checks for visible matches only. A green result is limited to what the signed-in account can read.
+
+- **Amber** means a matching record was found. Review the migration advice.
+- **Not run** means a source could not be checked. Check the connection and read permissions.
+- **Stop** takes effect between reads. A stopped run is saved as incomplete and excluded from comparisons.
+- **Recent runs** lets you reopen the last 30 runs. A previous amber finding becomes **Fixed** only after a successful read finds no matches. A failed read leaves its previous state unresolved.
+
+Anyone with health read access can see history. Running and stopping require health run access. Both sources belong to one check. No platform score appears until at least half the checks in the plan have run.
