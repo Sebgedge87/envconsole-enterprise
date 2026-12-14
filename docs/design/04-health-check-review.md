@@ -1,6 +1,6 @@
 # Design pack 3: Health check review
 
-Status: **Draft, awaiting approval**
+Status: **Approved, 14 December 2026**
 
 Builds on: [02-platform-core.md](02-platform-core.md) and [03-connectors-core-functions.md](03-connectors-core-functions.md) (both approved). Editable copy: https://claude.ai/artifact/9unfzbwTwULKcChS8DNdV9
 

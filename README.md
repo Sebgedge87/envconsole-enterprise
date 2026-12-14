@@ -2,7 +2,7 @@
 
 A new, modular build of Env Console: many organisations, clients and modules switched on per client, and enterprise controls. It reuses the current console's logic (github.com/Sebgedge87/EnvironmentConsole), which keeps running until this build reaches parity.
 
-**Status: design.** No code yet. Each module gets a design pack, and its code starts only once that pack is approved.
+**Status: design.** No code yet. Packs 1–3 (the initial phase: platform core, connectors and core functions, health check) are approved, so building phase 1 can start once the go-ahead is given. Each later module gets its own design pack, and its code starts only once that pack is approved.
 
 | Doc | Status |
 |---|---|
@@ -10,7 +10,8 @@ A new, modular build of Env Console: many organisations, clients and modules swi
 | [Design direction](docs/design/01-design-direction.md) | Approved, 13 December 2026 |
 | [Design pack 1: Platform core](docs/design/02-platform-core.md) | Approved, 13 December 2026 |
 | [Design pack 2: Connectors and core functions](docs/design/03-connectors-core-functions.md) | Approved, 13 December 2026 |
-| [Design pack 3: Health check review](docs/design/04-health-check-review.md) | Draft, awaiting approval |
+| [Design pack 3: Health check review](docs/design/04-health-check-review.md) | Approved, 14 December 2026 |
+| Design pack 4: Monitoring & alerts | Next |
 
 Order of packs: platform core, connectors and core functions (capacity, licences, role builder, environment variables, components), health check review, then Health & governance, Monitoring & alerts, Change & release, Usage & value, Reports & documents, Assistant & MCP.
 
