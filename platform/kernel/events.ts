@@ -10,6 +10,7 @@ export interface CoreEvents {
   "client.removed": { clientId: string };
   "environment.added": { clientId: string; environmentId: string };
   "environment.removed": { clientId: string; environmentId: string };
+  "environment.changed": { clientId: string; environmentId: string };
   "entitlement.changed": { clientId?: string };
   "role.assigned": { principal: string; roleId: string };
   "role.removed": { principal: string; roleId: string };

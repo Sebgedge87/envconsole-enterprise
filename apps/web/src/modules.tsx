@@ -3,44 +3,16 @@
  * the Role builder, and Admin › Approvals. Reads come straight from the client's systems through the
  * API; every change goes through the change route, so a page shows "applied" or "waiting for approval".
  */
-import { Button, Checkbox, Field, Input, MessageBar, MessageBarBody, Select, Table, TableBody, TableCell, TableHeader, TableHeaderCell, TableRow, Textarea } from "@fluentui/react-components";
+import { Button, Checkbox, Field, Input, MessageBar, MessageBarBody, Table, TableBody, TableCell, TableHeader, TableHeaderCell, TableRow, Textarea } from "@fluentui/react-components";
 import { ArrowDownload20Regular, ArrowUndo20Regular } from "@fluentui/react-icons";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { api, download, remember, remembered } from "./api.js";
 import { Head, NeedClient, State, useAction, useData, type PageProps } from "./pages.js";
+import { Choice } from "./choice.js";
+import { DataTable, LineChart, Section, useEnvironment, type Column } from "./kit.js";
 
-interface Env {
-  id: string;
-  name: string;
-  kind: string;
-  production: boolean;
-}
-
-const gb = (mb: number) => (mb >= 1024 ? `${(mb / 1024).toFixed(2)} GB` : `${Math.round(mb)} MB`);
 const num = (n: number) => n.toLocaleString();
 const when = (iso: string) => new Date(iso).toLocaleString(undefined, { day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" });
-
-/** Picks one of the client's Dataverse environments, remembered per client in this browser. */
-function useEnvironment(client: string): { env: Env | undefined; picker: ReactNode; loading: boolean; error: string } {
-  const { data, loading, error } = useData<Env[]>(client ? "/api/admin/environments" : null);
-  const list = useMemo(() => (data ?? []).filter((e) => e.kind === "dataverse"), [data]);
-  const key = `ece.env.${client}`;
-  const [id, setId] = useState<string>(remembered(key) ?? "");
-  const env = list.find((e) => e.id === id) ?? list[0];
-  const picker = list.length ? (
-    <Field label="Environment">
-      <Select value={env?.id ?? ""} onChange={(_, d) => (setId(d.value), remember(key, d.value))}>
-        {list.map((e) => (
-          <option key={e.id} value={e.id}>
-            {e.name}
-            {e.production ? " (production)" : ""}
-          </option>
-        ))}
-      </Select>
-    </Field>
-  ) : null;
-  return { env, picker, loading, error };
-}
 
 type ChangeAnswer = { status: "applied"; results: { item: string; ok: boolean; error?: string }[] } | { status: "approval-needed"; approval: { id: string; summary: string } } | { status: "nothing-to-change" };
 
@@ -96,82 +68,165 @@ interface Reading {
   databaseMb: number;
   fileMb: number;
   logMb: number;
+  updatedOn?: string;
 }
+interface CapacityAnswer {
+  current?: Reading;
+  error?: string;
+  history: Reading[];
+  growth?: { basisDays: number; readings: number; perMonthMb: Record<"database" | "file" | "log", number>; projectedMb: { months: number; database: number; file: number; log: number }[] };
+  tables: { table: string; name: string; records: number }[];
+  tablesError?: string;
+}
+const size = (mb: number) => (Math.abs(mb) >= 1024 ? `${(mb / 1024).toFixed(1)} GB` : `${Math.round(mb)} MB`);
+const signed = (mb: number) => `${mb >= 0 ? "+" : "−"}${size(Math.abs(mb))}`;
+const STORAGE = [
+  ["database", "databaseMb", "Database"],
+  ["file", "fileMb", "File"],
+  ["log", "logMb", "Log"]
+] as const;
+const TABLE_COLUMNS: Column<{ table: string; name: string; records: number }>[] = [
+  { key: "name", label: "Table", value: (t) => t.name, head: true },
+  { key: "table", label: "Logical name", value: (t) => t.table, mono: true },
+  { key: "records", label: "Records", value: (t) => t.records, numeric: true, width: "140px" }
+];
 
 function Capacity({ me, client }: PageProps) {
   const { env, picker, loading, error } = useEnvironment(client);
-  const report = useData<{ current?: Reading; error?: string; history: Reading[]; growth?: { perMonthMb: Record<string, number>; projectedMb: { months: number; database: number; file: number; log: number }[] }; tables: { table: string; name: string; records: number }[]; tablesError?: string }>(env ? `/api/capacity/report?environment=${env.id}` : null);
+  const report = useData<CapacityAnswer>(env ? `/api/capacity/report?environment=${env.id}` : null);
   if (!client) return <NeedClient me={me} />;
   const r = report.data;
+  const g = r?.growth;
+  const last = r?.current ?? r?.history.at(-1);
   return (
     <section>
-      <Head crumb="Usage" title="Capacity" lede="Database, file and log storage, how fast it's growing, and the tables with the most records. Read only: nothing is changed." />
+      <Head crumb="Usage" title="Capacity" lede="How much database, file and log storage each environment uses, how fast it's growing, and where it would be at that rate. A reading is kept each day the page is opened (and on each daily run), so growth builds up over time. Read only: nothing is changed." />
       <State loading={loading} error={error} empty={!env && "This client has no Dataverse environments yet."}>
         {picker}
-        <State loading={report.loading} error={report.error}>
+        <State loading={report.loading && !r} error={report.error}>
           {r?.error && (
             <MessageBar intent="warning" className="note">
-              <MessageBarBody>{r.error}</MessageBarBody>
+              <MessageBarBody>
+                Capacity now couldn't be read: {r.error}
+                {r.history.length ? " The saved readings are shown." : ""}
+              </MessageBarBody>
             </MessageBar>
           )}
-          {r?.current && (
-            <div className="tiles">
-              {(["databaseMb", "fileMb", "logMb"] as const).map((k) => (
-                <div className="tile" key={k}>
-                  <div className="tile-label">{{ databaseMb: "Database", fileMb: "File", logMb: "Log" }[k]}</div>
-                  <div className="tile-value">{gb(r.current![k])}</div>
-                  {r.growth && <div className="tile-sub">{`${r.growth.perMonthMb[k.replace("Mb", "")]! >= 0 ? "+" : ""}${gb(r.growth.perMonthMb[k.replace("Mb", "")]!)} a month`}</div>}
-                </div>
-              ))}
-            </div>
-          )}
-          {r && !r.growth && <p className="empty">Growth shows once readings are a week apart ({r.history.length} kept so far, one a day).</p>}
-          {r?.growth && (
+          {last && (
             <>
-              <h2 className="h2">If it keeps growing like this</h2>
-              <Table size="small" aria-label="Projected storage">
-                <TableHeader>
-                  <TableRow>
-                    <TableHeaderCell>In</TableHeaderCell>
-                    <TableHeaderCell>Database</TableHeaderCell>
-                    <TableHeaderCell>File</TableHeaderCell>
-                    <TableHeaderCell>Log</TableHeaderCell>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {r.growth.projectedMb.map((p) => (
-                    <TableRow key={p.months}>
-                      <TableCell>{p.months} months</TableCell>
-                      <TableCell>{gb(p.database)}</TableCell>
-                      <TableCell>{gb(p.file)}</TableCell>
-                      <TableCell>{gb(p.log)}</TableCell>
-                    </TableRow>
-                  ))}
-                </TableBody>
-              </Table>
+              <div className="tiles cards" aria-label="Capacity now">
+                {STORAGE.map(([kind, key, label]) => (
+                  <div className="tile" key={kind}>
+                    <div className="tile-label">{label}</div>
+                    <div className="tile-value">{size(last[key])}</div>
+                    <div className="tile-sub">{g ? `${signed(g.perMonthMb[kind])} a month · ${size(g.projectedMb.find((p) => p.months === 12)?.[kind] ?? last[key])} in a year` : "growth: needs a week of readings"}</div>
+                  </div>
+                ))}
+              </div>
+              <p className="small muted fine">
+                {r!.current ? "Read now" : `Latest saved reading: ${last.date}`}
+                {last.updatedOn ? `; Microsoft last updated these figures ${new Date(last.updatedOn).toLocaleString()}` : ""}. Capacity is pooled across the tenant: compare with the tenant's entitlement in the Power Platform admin centre (Resources › Capacity).
+              </p>
             </>
           )}
-          <h2 className="h2">Tables with the most records</h2>
-          <State loading={false} error={r?.tablesError ?? ""} empty={r && !r.tables.length && "No record counts yet."}>
-            <Table size="small" aria-label="Largest tables">
-              <TableHeader>
-                <TableRow>
-                  <TableHeaderCell>Table</TableHeaderCell>
-                  <TableHeaderCell>Records</TableHeaderCell>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {(r?.tables ?? []).map((t) => (
-                  <TableRow key={t.table}>
-                    <TableCell>
-                      {t.name} <span className="mono">{t.table}</span>
-                    </TableCell>
-                    <TableCell>{num(t.records)}</TableCell>
-                  </TableRow>
+          {g && last && (
+            <Section title="At this rate" sub={`A straight line through ${g.readings} readings over the last ${g.basisDays} days. A projection, not a promise: clean-ups, imports and new features change it.`} flush>
+              <div className="scroll">
+                <table className="dt-table" aria-label="Projected storage">
+                  <thead>
+                    <tr>
+                      <th scope="col"></th>
+                      {STORAGE.map(([k, , l]) => (
+                        <th key={k} scope="col" className="num">
+                          {l}
+                        </th>
+                      ))}
+                    </tr>
+                  </thead>
+                  <tbody>
+                    <tr>
+                      <th scope="row">Now</th>
+                      {STORAGE.map(([k, key]) => (
+                        <td key={k} className="num">
+                          {size(last[key])}
+                        </td>
+                      ))}
+                    </tr>
+                    <tr>
+                      <th scope="row">Growth a month</th>
+                      {STORAGE.map(([k]) => (
+                        <td key={k} className="num">
+                          {signed(g.perMonthMb[k])}
+                        </td>
+                      ))}
+                    </tr>
+                    {g.projectedMb.map((p) => (
+                      <tr key={p.months}>
+                        <th scope="row">In {p.months} months</th>
+                        {STORAGE.map(([k]) => (
+                          <td key={k} className="num">
+                            {size(p[k])}
+                          </td>
+                        ))}
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </Section>
+          )}
+          {!!r?.history.length && (
+            <Section title="Over time">
+              <div className="cap-charts">
+                {STORAGE.map(([k, key, label]) => (
+                  <figure className="cap-fig" key={k}>
+                    <figcaption>{label}</figcaption>
+                    <LineChart points={r.history.map((x) => ({ at: x.date, v: x[key] }))} label={`${label} use`} format={size} />
+                  </figure>
                 ))}
-              </TableBody>
-            </Table>
-          </State>
+              </div>
+              <details>
+                <summary>Every saved reading ({r.history.length})</summary>
+                <div className="scroll">
+                  <table className="dt-table" aria-label="Saved readings">
+                    <thead>
+                      <tr>
+                        <th scope="col">Date</th>
+                        {STORAGE.map(([k, , l]) => (
+                          <th key={k} scope="col" className="num">
+                            {l}
+                          </th>
+                        ))}
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {[...r.history].reverse().map((x) => (
+                        <tr key={x.date}>
+                          <th scope="row">{x.date}</th>
+                          {STORAGE.map(([k, key]) => (
+                            <td key={k} className="num">
+                              {size(x[key])}
+                            </td>
+                          ))}
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </details>
+            </Section>
+          )}
+          {r && (
+            <Section title="Tables with the most records" sub="Where database space is most likely going (record counts are Dataverse's daily figures). Notes and email attachments count towards file capacity; audit and plug-in trace logs towards log capacity.">
+              {r.tablesError ? (
+                <MessageBar intent="warning">
+                  <MessageBarBody>Record counts couldn't be read: {r.tablesError}</MessageBarBody>
+                </MessageBar>
+              ) : (
+                <DataTable rows={r.tables} columns={TABLE_COLUMNS} label="Tables with the most records" rowKey={(t) => t.table} initialSort={{ key: "records", desc: true }} empty="No record counts returned." />
+              )}
+            </Section>
+          )}
         </State>
       </State>
     </section>
@@ -189,48 +244,51 @@ function Licences({ me, client }: PageProps) {
     <section>
       <Head crumb="Usage" title="Licences" lede="What the tenant has bought, assigned and has spare, from Microsoft Graph. Dynamics 365 and Power Platform first." />
       <State loading={loading} error={error} empty={data && !data.licences.length && "The tenant has no user licences."}>
-        <p className="lede">{data?.spare ? `${num(data.spare)} Dynamics 365 and Power Platform licence(s) spare.` : "No spare Dynamics 365 or Power Platform licences."}</p>
-        <Table size="small" aria-label="Licences">
-          <TableHeader>
-            <TableRow>
-              <TableHeaderCell>Licence</TableHeaderCell>
-              <TableHeaderCell>Bought</TableHeaderCell>
-              <TableHeaderCell>Assigned</TableHeaderCell>
-              <TableHeaderCell>Spare</TableHeaderCell>
-              <TableHeaderCell>Who has it</TableHeaderCell>
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {(data?.licences ?? []).map((l) => (
-              <TableRow key={l.skuId}>
-                <TableCell>
-                  {l.name}
-                  {l.warning ? <span className="chip">{l.warning} expiring</span> : null}
-                </TableCell>
-                <TableCell>{num(l.purchased)}</TableCell>
-                <TableCell>{num(l.assigned)}</TableCell>
-                <TableCell>{num(l.spare)}</TableCell>
-                <TableCell>
-                  <Button size="small" appearance="subtle" onClick={() => setSku(l.skuId)}>
-                    Show
-                  </Button>
-                </TableCell>
-              </TableRow>
-            ))}
-          </TableBody>
-        </Table>
+        <div className="tiles cards">
+          <div className="tile">
+            <div className="tile-label">Dynamics 365 and Power Platform spare</div>
+            <div className="tile-value">{num(data?.spare ?? 0)}</div>
+            <div className="tile-sub">bought but not assigned</div>
+          </div>
+          <div className="tile">
+            <div className="tile-label">Licence types</div>
+            <div className="tile-value">{num(data?.licences.length ?? 0)}</div>
+          </div>
+          <div className="tile">
+            <div className="tile-label">Expiring soon</div>
+            <div className="tile-value">{num((data?.licences ?? []).reduce((n, l) => n + l.warning, 0))}</div>
+            <div className="tile-sub">in warning state at Microsoft</div>
+          </div>
+        </div>
+        <Section title="Licences in the tenant" sub="Dynamics 365 and Power Platform first. Choose Show to see who has one.">
+          <DataTable
+            rows={[...(data?.licences ?? [])].sort((x, y) => Number(y.dynamics) - Number(x.dynamics))}
+            label="Licences"
+            rowKey={(l) => l.skuId}
+            columns={[
+              { key: "name", label: "Licence", head: true, value: (l) => l.name, render: (l) => (<>{l.name}{l.dynamics && <span className="chip">Dynamics 365 / Power Platform</span>}{l.warning ? <span className="chip warn">{l.warning} expiring</span> : null}</>) },
+              { key: "purchased", label: "Bought", numeric: true, value: (l) => l.purchased },
+              { key: "assigned", label: "Assigned", numeric: true, value: (l) => l.assigned },
+              { key: "spare", label: "Spare", numeric: true, value: (l) => l.spare },
+              { key: "who", label: "Who has it", value: () => "", render: (l) => <Button size="small" appearance={sku === l.skuId ? "primary" : "subtle"} onClick={() => setSku(l.skuId)}>Show</Button>, width: "110px" }
+            ]}
+          />
+        </Section>
         {sku && (
           <>
             <h2 className="h2">Who has {data?.licences.find((l) => l.skuId === sku)?.name}</h2>
             <State loading={holders.loading} error={holders.error} empty={holders.data && !holders.data.holders.length && "Nobody."}>
-              <ul className="wrap">
-                {(holders.data?.holders ?? []).map((h) => (
-                  <li key={h.login}>
-                    {h.name} <span className="mono">{h.login}</span>
-                    {h.enabled ? "" : " (account turned off)"}
-                  </li>
-                ))}
-              </ul>
+              <DataTable
+                rows={holders.data?.holders ?? []}
+                label="People with this licence"
+                rowKey={(h) => h.login}
+                initialSort={{ key: "name" }}
+                columns={[
+                  { key: "name", label: "Name", head: true, value: (h) => h.name },
+                  { key: "login", label: "Sign-in", mono: true, value: (h) => h.login },
+                  { key: "enabled", label: "Account", value: (h) => (h.enabled ? "On" : "Turned off"), render: (h) => (<><span className={`dot ${h.enabled ? "good" : "grey"}`} aria-hidden="true" />{h.enabled ? "On" : "Turned off"}</>) }
+                ]}
+              />
             </State>
           </>
         )}
@@ -258,45 +316,29 @@ function Components({ me, client }: PageProps) {
     <section>
       <Head crumb="Solutions" title="Flows & plug-ins" lede="Your own flows, workflows, business rules and plug-in steps, and whether each is on. Turning them on or off is logged; in production it needs a reason and someone else's approval." />
       <State loading={loading} error={error} empty={!env && "This client has no Dataverse environments yet."}>
-        <div className="row-form">
-          {picker}
-          <Field label="Show">
-            <Select value={kind} onChange={(_, d) => setKind(d.value)}>
-              {Object.entries(KIND_NAMES).map(([k, v]) => (
-                <option key={k} value={k}>
-                  {v}
-                </option>
-              ))}
-            </Select>
-          </Field>
+        {picker}
+        <div className="seg" role="group" aria-label="Show">
+          {Object.entries(KIND_NAMES).map(([k, v]) => (
+            <Button key={k} size="small" appearance={kind === k ? "primary" : "subtle"} aria-pressed={kind === k} onClick={() => setKind(k)}>
+              {v}
+            </Button>
+          ))}
         </div>
         <State loading={list.loading} error={list.error} empty={list.data && !items.length && `No ${KIND_NAMES[kind]?.toLowerCase()} of your own here.`}>
-          <Table size="small" aria-label={KIND_NAMES[kind]}>
-            <TableHeader>
-              <TableRow>
-                <TableHeaderCell style={{ width: 48 }}>
-                  <span className="sr">Choose</span>
-                </TableHeaderCell>
-                <TableHeaderCell>Name</TableHeaderCell>
-                <TableHeaderCell>On</TableHeaderCell>
-                <TableHeaderCell>Runs on</TableHeaderCell>
-                <TableHeaderCell>Solution</TableHeaderCell>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {items.map((i) => (
-                <TableRow key={i.id}>
-                  <TableCell>
-                    <Checkbox aria-label={`Choose ${i.name}`} checked={picked.has(i.id)} onChange={(_, d) => setPicked((s) => { const n = new Set(s); if (d.checked) n.add(i.id); else n.delete(i.id); return n; })} />
-                  </TableCell>
-                  <TableCell>{i.name}</TableCell>
-                  <TableCell>{i.on ? "On" : "Off"}</TableCell>
-                  <TableCell className="wrap">{i.target}</TableCell>
-                  <TableCell>{i.solution ?? ""}</TableCell>
-                </TableRow>
-              ))}
-            </TableBody>
-          </Table>
+          <DataTable
+            rows={items}
+            label={KIND_NAMES[kind] ?? "Components"}
+            rowKey={(i) => i.id}
+            initialSort={{ key: "name" }}
+            toolbar={<span className="dt-count">{items.filter((i) => i.on).length} on, {items.filter((i) => !i.on).length} off</span>}
+            columns={[
+              { key: "pick", label: "Choose", value: (i) => (picked.has(i.id) ? 1 : 0), width: "64px", render: (i) => <Checkbox aria-label={`Choose ${i.name}`} checked={picked.has(i.id)} onChange={(_, d) => setPicked((s) => { const n = new Set(s); if (d.checked) n.add(i.id); else n.delete(i.id); return n; })} /> },
+              { key: "name", label: "Name", head: true, value: (i) => i.name },
+              { key: "on", label: "State", value: (i) => (i.on ? "On" : "Off"), render: (i) => (<><span className={`dot ${i.on ? "good" : "grey"}`} aria-hidden="true" />{i.on ? "On" : "Off"}</>), width: "90px" },
+              { key: "target", label: "Runs on", value: (i) => i.target },
+              { key: "solution", label: "Solution", value: (i) => i.solution ?? "" }
+            ]}
+          />
           <div className="stack-form">
             <Reason value={reason} onChange={setReason} production={env?.production} />
             <div className="row-form">
@@ -332,39 +374,22 @@ function Variables({ me, client }: PageProps) {
       <State loading={loading} error={error} empty={!env && "This client has no Dataverse environments yet."}>
         {picker}
         <State loading={vars.loading} error={vars.error} empty={vars.data && !list.length && "No environment variables here."}>
-          <Table size="small" aria-label="Environment variables">
-            <TableHeader>
-              <TableRow>
-                <TableHeaderCell>Variable</TableHeaderCell>
-                <TableHeaderCell>Type</TableHeaderCell>
-                <TableHeaderCell>Value here</TableHeaderCell>
-                <TableHeaderCell>Default</TableHeaderCell>
-                <TableHeaderCell>
-                  <span className="sr">Set</span>
-                </TableHeaderCell>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {list.map((v) => (
-                <TableRow key={v.definitionId}>
-                  <TableCell>
-                    {v.displayName} <span className="mono">{v.schemaName}</span>
-                    {v.missing ? <span className="chip">Missing</span> : null}
-                  </TableCell>
-                  <TableCell>{v.type}</TableCell>
-                  <TableCell className="mono wrap">{v.secret ? "In Key Vault" : (v.currentValue ?? "")}</TableCell>
-                  <TableCell className="mono wrap">{v.secret ? "" : (v.defaultValue ?? "")}</TableCell>
-                  <TableCell>
-                    {!v.secret && (
-                      <Button size="small" appearance="subtle" onClick={() => setEditing({ schemaName: v.schemaName, value: v.currentValue ?? v.defaultValue ?? "" })}>
-                        Set
-                      </Button>
-                    )}
-                  </TableCell>
-                </TableRow>
-              ))}
-            </TableBody>
-          </Table>
+          <Section title="Variables" sub={`${list.filter((v) => v.missing).length} missing a value here.`} flush>
+            <DataTable
+              rows={list}
+              label="Environment variables"
+              rowKey={(v) => v.definitionId}
+              initialSort={{ key: "name" }}
+              columns={[
+                { key: "name", label: "Variable", head: true, value: (v) => v.displayName, render: (v) => (<>{v.displayName}{v.missing ? <span className="chip warn">Missing</span> : null}</>) },
+                { key: "schema", label: "Schema name", mono: true, value: (v) => v.schemaName },
+                { key: "type", label: "Type", value: (v) => v.type },
+                { key: "value", label: "Value here", mono: true, value: (v) => (v.secret ? "In Key Vault" : (v.currentValue ?? "")) },
+                { key: "default", label: "Default", mono: true, value: (v) => (v.secret ? "" : (v.defaultValue ?? "")) },
+                { key: "set", label: "Set", value: () => "", width: "80px", render: (v) => (!v.secret ? <Button size="small" appearance="subtle" onClick={() => setEditing({ schemaName: v.schemaName, value: v.currentValue ?? v.defaultValue ?? "" })}>Set</Button> : null) }
+              ]}
+            />
+          </Section>
           {editing && (
             <div className="stack-form">
               <h2 className="h2">Set {editing.schemaName}</h2>
@@ -382,16 +407,21 @@ function Variables({ me, client }: PageProps) {
           )}
           {change.outcome}
         </State>
-        <h2 className="h2">Connection references</h2>
+        <Section title="Connection references" sub="Which connections flows here use. One with no connection stops its flows running." flush>
         <State loading={refs.loading} error={refs.error} empty={refs.data && !refs.data.connections.length && "No connection references here."}>
-          <ul className="wrap">
-            {(refs.data?.connections ?? []).map((c) => (
-              <li key={c.id}>
-                {c.displayName} ({c.connector}): {c.connected ? "connected" : <strong>no connection</strong>}
-              </li>
-            ))}
-          </ul>
+          <DataTable
+            rows={refs.data?.connections ?? []}
+            label="Connection references"
+            rowKey={(c) => c.id}
+            initialSort={{ key: "connected" }}
+            columns={[
+              { key: "name", label: "Connection reference", head: true, value: (c) => c.displayName },
+              { key: "connector", label: "Connector", mono: true, value: (c) => c.connector },
+              { key: "connected", label: "Connection", value: (c) => (c.connected ? "Connected" : "None"), render: (c) => (<><span className={`dot ${c.connected ? "good" : "red"}`} aria-hidden="true" />{c.connected ? "Connected" : "No connection"}</>) }
+            ]}
+          />
         </State>
+        </Section>
       </State>
     </section>
   );
@@ -401,6 +431,7 @@ function Variables({ me, client }: PageProps) {
 
 const LEVELS = ["None", "User", "Business unit", "Parent: child business units", "Organisation"];
 const SHORT: Record<string, string> = { None: "None", User: "User", "Business unit": "Business unit", "Parent: child business units": "Parent: child units", Organisation: "Organisation" };
+const LEVEL_OPTIONS = LEVELS.map((l) => ({ value: l, label: SHORT[l] ?? l }));
 const ACTIONS = ["Create", "Read", "Write", "Delete", "Append", "AppendTo", "Assign", "Share"];
 interface Spec {
   name: string;
@@ -462,15 +493,7 @@ function RoleBuilder({ me, client }: PageProps) {
         <State loading={roles.loading} error={roles.error}>
           <div className="row-form">
             <Field label="Start from">
-              <Select value={from} onChange={(_, d) => setFrom(d.value)}>
-                <option value="">Choose…</option>
-                <option value="custom-tables">A new role with every custom table</option>
-                {(roles.data?.roles ?? []).map((r) => (
-                  <option key={r.id} value={r.name}>
-                    {r.name} ({r.users} people, {r.teams} teams{r.managed ? ", managed" : ""})
-                  </option>
-                ))}
-              </Select>
+              <Choice value={from} onChange={setFrom} placeholder="Choose…" options={[{ value: "custom-tables", label: "A new role with every custom table" }, ...(roles.data?.roles ?? []).map((r) => ({ value: r.name, label: `${r.name} (${r.users} people, ${r.teams} teams${r.managed ? ", managed" : ""})`, group: "Start from a role" }))]} />
             </Field>
             <Button disabled={!from || load.busy} onClick={() => start(from)}>
               Open
@@ -500,10 +523,7 @@ function RoleBuilder({ me, client }: PageProps) {
                   <Input value={spec.name} onChange={(_, d) => setSpec({ ...spec, name: d.value })} maxLength={100} />
                 </Field>
                 <Field label="Make">
-                  <Select value={spec.action} onChange={(_, d) => setSpec({ ...spec, action: d.value as Spec["action"] })}>
-                    <option value="Update">Changes to this role</option>
-                    <option value="Create">A new role</option>
-                  </Select>
+                  <Choice value={spec.action} onChange={(v) => setSpec({ ...spec, action: v as Spec["action"] })} options={[{ value: "Update", label: "Changes to this role" }, { value: "Create", label: "A new role" }]} />
                 </Field>
               </div>
               <div className="scroll">
@@ -522,13 +542,7 @@ function RoleBuilder({ me, client }: PageProps) {
                         <TableCell className="mono" style={{ whiteSpace: "nowrap" }}>{t.table}</TableCell>
                         {ACTIONS.map((a) => (
                           <TableCell key={a}>
-                            <Select size="small" aria-label={`${t.table} ${a}`} value={t.levels[a] ?? "None"} onChange={(_, d) => setLevel(t.table, a, d.value)}>
-                              {LEVELS.map((l) => (
-                                <option key={l} value={l}>
-                                  {SHORT[l]}
-                                </option>
-                              ))}
-                            </Select>
+                            <Choice list size="small" className="level" label={`${t.table} ${a}`} value={t.levels[a] ?? "None"} onChange={(v) => setLevel(t.table, a, v)} options={LEVEL_OPTIONS} />
                           </TableCell>
                         ))}
                       </TableRow>
@@ -592,46 +606,43 @@ function RoleBuilder({ me, client }: PageProps) {
             </div>
           )}
         </State>
-        <h2 className="h2">Changes made here</h2>
+        <Section title="Changes made here" sub="Every role change applied from this page, with its record and an undo." flush>
         <State loading={snaps.loading} error={snaps.error} empty={snaps.data && !snaps.data.length && "No role changes yet."}>
-          <Table size="small" aria-label="Role changes">
-            <TableHeader>
-              <TableRow>
-                <TableHeaderCell>When</TableHeaderCell>
-                <TableHeaderCell>Who</TableHeaderCell>
-                <TableHeaderCell>Roles</TableHeaderCell>
-                <TableHeaderCell>Reason</TableHeaderCell>
-                <TableHeaderCell>
-                  <span className="sr">Actions</span>
-                </TableHeaderCell>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {(snaps.data ?? []).map((s) => (
-                <TableRow key={s.id}>
-                  <TableCell>{when(s.at)}</TableCell>
-                  <TableCell>{s.actor}</TableCell>
-                  <TableCell>{s.roles.map((r) => r.role).join(", ")}</TableCell>
-                  <TableCell className="wrap">{s.reason}</TableCell>
-                  <TableCell>
-                    <Button size="small" appearance="subtle" icon={<ArrowDownload20Regular />} onClick={() => download(`/api/roles/record?environment=${env!.id}&snapshot=${s.id}`, "role-change.csv")}>
+          <DataTable
+            rows={snaps.data ?? []}
+            label="Role changes"
+            rowKey={(x) => x.id}
+            initialSort={{ key: "when", desc: true }}
+            columns={[
+              { key: "when", label: "When", width: "190px", value: (x) => x.at, render: (x) => when(x.at) },
+              { key: "who", label: "Who", value: (x) => x.actor },
+              { key: "roles", label: "Roles", value: (x) => x.roles.map((r) => r.role).join(", ") },
+              { key: "reason", label: "Reason", value: (x) => x.reason },
+              {
+                key: "actions",
+                label: "Record and undo",
+                value: () => "",
+                render: (x) => (
+                  <>
+                    <Button size="small" appearance="subtle" icon={<ArrowDownload20Regular />} onClick={() => download(`/api/roles/record?environment=${env!.id}&snapshot=${x.id}`, "role-change.csv")}>
                       Record
                     </Button>
-                    {s.undoneAt ? (
+                    {x.undoneAt ? (
                       <span className="chip">Undone</span>
                     ) : (
-                      <Button size="small" appearance="subtle" icon={<ArrowUndo20Regular />} disabled={undo.busy || reason.trim().length < 3} title={reason.trim().length < 3 ? "Give a reason above first" : undefined} onClick={() => undo.send({ environment: env!.id, snapshot: s.id, reason })}>
+                      <Button size="small" appearance="subtle" icon={<ArrowUndo20Regular />} disabled={undo.busy || reason.trim().length < 3} title={reason.trim().length < 3 ? "Give a reason above first" : undefined} onClick={() => undo.send({ environment: env!.id, snapshot: x.id, reason })}>
                         Undo
                       </Button>
                     )}
-                  </TableCell>
-                </TableRow>
-              ))}
-            </TableBody>
-          </Table>
+                  </>
+                )
+              }
+            ]}
+          />
           {!plans && <Reason value={reason} onChange={setReason} production />}
           {undo.outcome}
         </State>
+        </Section>
       </State>
     </section>
   );
@@ -649,44 +660,34 @@ function Approvals({ me, client }: PageProps) {
       <Head crumb="Home" title="Approvals" lede="Changes waiting for someone else's go-ahead: role changes and medium-risk changes in production, and high-risk changes anywhere. Approvals last 24 hours and work once." />
       {note}
       <State loading={loading} error={error} empty={data && !data.length && "Nothing has been asked for."}>
-        <Table size="small" aria-label="Approval requests">
-          <TableHeader>
-            <TableRow>
-              <TableHeaderCell>Change</TableHeaderCell>
-              <TableHeaderCell>Asked by</TableHeaderCell>
-              <TableHeaderCell>Status</TableHeaderCell>
-              <TableHeaderCell>
-                <span className="sr">Decide</span>
-              </TableHeaderCell>
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {(data ?? []).map((a) => (
-              <TableRow key={a.id}>
-                <TableCell className="wrap">
-                  {a.summary}
-                  {a.reason ? <div className="tile-sub">Reason: {a.reason}</div> : null}
-                </TableCell>
-                <TableCell>
-                  {a.requestedBy}, {when(a.requestedAt)}
-                </TableCell>
-                <TableCell>{a.status}{a.decidedBy ? ` by ${a.decidedBy}` : ""}</TableCell>
-                <TableCell>
-                  {a.status === "pending" && a.requestedBy !== me.principal.id && (
-                    <>
-                      <Button size="small" appearance="primary" disabled={busy} onClick={() => decide(a.id, true)}>
-                        Approve
-                      </Button>{" "}
-                      <Button size="small" disabled={busy} onClick={() => decide(a.id, false)}>
-                        Turn down
-                      </Button>
-                    </>
-                  )}
-                </TableCell>
-              </TableRow>
-            ))}
-          </TableBody>
-        </Table>
+        <DataTable
+          rows={data ?? []}
+          label="Approval requests"
+          rowKey={(a) => a.id}
+          initialSort={{ key: "asked", desc: true }}
+          columns={[
+            { key: "change", label: "Change", head: true, value: (a) => a.summary, render: (a) => (<>{a.summary}{a.reason ? <div className="tile-sub">Reason: {a.reason}</div> : null}</>) },
+            { key: "by", label: "Asked by", value: (a) => a.requestedBy },
+            { key: "asked", label: "Asked", width: "180px", value: (a) => a.requestedAt, render: (a) => when(a.requestedAt) },
+            { key: "status", label: "Status", value: (a) => a.status, render: (a) => (<><span className={`dot ${a.status === "pending" ? "amber" : a.status === "approved" ? "good" : "grey"}`} aria-hidden="true" />{a.status}{a.decidedBy ? ` by ${a.decidedBy}` : ""}</>) },
+            {
+              key: "decide",
+              label: "Decide",
+              value: () => "",
+              render: (a) =>
+                a.status === "pending" && a.requestedBy !== me.principal.id ? (
+                  <>
+                    <Button size="small" appearance="primary" disabled={busy} onClick={() => decide(a.id, true)}>
+                      Approve
+                    </Button>{" "}
+                    <Button size="small" disabled={busy} onClick={() => decide(a.id, false)}>
+                      Turn down
+                    </Button>
+                  </>
+                ) : null
+            }
+          ]}
+        />
       </State>
     </section>
   );

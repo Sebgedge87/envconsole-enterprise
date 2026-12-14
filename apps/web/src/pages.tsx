@@ -1,7 +1,9 @@
 /** Home and the admin pages. Each reads and writes through the admin module's API routes. */
-import { Button, Checkbox, Field, Input, MessageBar, MessageBarBody, Radio, RadioGroup, Select, Spinner, Switch, Table, TableBody, TableCell, TableHeader, TableHeaderCell, TableRow, Textarea } from "@fluentui/react-components";
+import { Button, Checkbox, Field, Input, MessageBar, MessageBarBody, Radio, RadioGroup, Spinner, Switch, Table, TableBody, TableCell, TableHeader, TableHeaderCell, TableRow, Textarea } from "@fluentui/react-components";
 import { Add20Regular, ArrowDownload20Regular, CheckmarkCircle20Regular, Delete20Regular } from "@fluentui/react-icons";
 import { useCallback, useEffect, useState, type FormEvent, type ReactNode } from "react";
+import { Choice } from "./choice.js";
+import { DataTable, Section } from "./kit.js";
 import { api, contrastWithWhite, currentClientId, download, type Branding, type Me } from "./api.js";
 
 /** What every page gets. */
@@ -177,6 +179,7 @@ function Clients({ me, client, reload }: PageProps) {
     <section>
       <Head title="Clients" lede="The organisations you look after, and their environments." />
       <FindClients reload={reload} onAdded={() => (list.again(), envs.again())} />
+      <Section title="Your clients" sub="Add a client yourself when you can't sign in to it from here. The one chosen in the switcher at the top is marked.">
       {a.note}
       <form className="row-form" onSubmit={add}>
         <Field label="Client name" required>
@@ -188,29 +191,20 @@ function Clients({ me, client, reload }: PageProps) {
         </Button>
       </form>
       <State loading={list.loading} error={list.error} empty={list.data?.length === 0 && "No clients yet."}>
-        <Table aria-label="Clients" size="small" className="grid">
-          <TableHeader>
-            <TableRow>
-              <TableHeaderCell>Name</TableHeaderCell>
-              <TableHeaderCell>Id</TableHeaderCell>
-              <TableHeaderCell>Added</TableHeaderCell>
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {list.data?.map((c) => (
-              <TableRow key={c.id}>
-                <TableCell>
-                  {c.name}
-                  {c.isTest && <span className="chip">Test</span>}
-                </TableCell>
-                <TableCell className="mono">{c.id}</TableCell>
-                <TableCell>{day(c.createdAt)}</TableCell>
-              </TableRow>
-            ))}
-          </TableBody>
-        </Table>
+        <DataTable
+          rows={list.data ?? []}
+          label="Clients"
+          rowKey={(c) => c.id}
+          initialSort={{ key: "name" }}
+          columns={[
+            { key: "name", label: "Name", head: true, value: (c) => c.name, render: (c) => (<>{c.name}{c.isTest && <span className="chip">Test</span>}{c.id === client && <span className="chip">Chosen</span>}</>) },
+            { key: "id", label: "Id", mono: true, value: (c) => c.id },
+            { key: "added", label: "Added", value: (c) => c.createdAt, render: (c) => day(c.createdAt), width: "160px" }
+          ]}
+        />
       </State>
-      <h2 className="h2">Environments{current ? ` of ${current.name}` : ""}</h2>
+      </Section>
+      <Section title={`Environments${current ? ` of ${current.name}` : ""}`} sub="Rename an environment or mark it as production here. This changes the console's record only; nothing at Microsoft changes.">
       {!client ? (
         <NeedClient me={me} />
       ) : (
@@ -220,12 +214,7 @@ function Clients({ me, client, reload }: PageProps) {
               <Input value={env.name} onChange={(_, d) => setEnv({ ...env, name: d.value })} placeholder="PROD" />
             </Field>
             <Field label="Kind">
-              <Select value={env.kind} onChange={(_, d) => setEnv({ ...env, kind: d.value })}>
-                <option value="dataverse">Dataverse</option>
-                <option value="business-central">Business Central</option>
-                <option value="sharepoint">SharePoint site</option>
-                <option value="azure">Azure subscription</option>
-              </Select>
+              <Choice value={env.kind} onChange={(v) => setEnv({ ...env, kind: v })} options={Object.entries(KINDS).map(([value, label]) => ({ value, label }))} />
             </Field>
             <Field label="Address" required>
               <Input value={env.address} onChange={(_, d) => setEnv({ ...env, address: d.value })} placeholder="https://example.crm11.dynamics.com" />
@@ -236,33 +225,62 @@ function Clients({ me, client, reload }: PageProps) {
             </Button>
           </form>
           <State loading={envs.loading} error={envs.error} empty={envs.data?.length === 0 && "No environments yet."}>
-            <Table aria-label="Environments" size="small" className="grid">
-              <TableHeader>
-                <TableRow>
-                  <TableHeaderCell>Name</TableHeaderCell>
-                  <TableHeaderCell>Kind</TableHeaderCell>
-                  <TableHeaderCell>Address</TableHeaderCell>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {envs.data?.map((e) => (
-                  <TableRow key={e.id}>
-                    <TableCell>
-                      <span className={`dot ${e.production ? "amber" : "grey"}`} aria-hidden="true" />
-                      {e.name}
-                      {e.production && <span className="chip">Production</span>}
-                    </TableCell>
-                    <TableCell>{KINDS[e.kind] ?? e.kind}</TableCell>
-                    <TableCell className="mono wrap">{e.address}</TableCell>
-                  </TableRow>
-                ))}
-              </TableBody>
-            </Table>
+            <DataTable
+              rows={envs.data ?? []}
+              label="Environments"
+              rowKey={(e) => e.id}
+              initialSort={{ key: "name" }}
+              columns={[
+                { key: "name", label: "Name", head: true, value: (e) => e.name, render: (e) => <EnvName env={e} onSaved={envs.again} /> },
+                { key: "kind", label: "Kind", value: (e) => KINDS[e.kind] ?? e.kind, width: "170px" },
+                { key: "address", label: "Address", mono: true, value: (e) => e.address },
+                { key: "production", label: "Production", value: (e) => (e.production ? 1 : 0), width: "130px", render: (e) => <Switch aria-label={`${e.name} is production`} checked={e.production} onChange={async (_, d) => (await api("/api/admin/environments", { method: "PATCH", body: { id: e.id, production: d.checked } }), envs.again())} /> }
+              ]}
+            />
           </State>
-          <ConnectionSection client={client} />
         </>
       )}
+      </Section>
+      {client && <ConnectionSection client={client} />}
+      {client && <YourSignIn client={client} />}
     </section>
+  );
+}
+
+/** An environment's name, with a Rename that saves it in place (the console's record only). */
+function EnvName({ env, onSaved }: { env: Env; onSaved: () => void }) {
+  const [editing, setEditing] = useState<string | null>(null);
+  const [error, setError] = useState("");
+  if (editing === null)
+    return (
+      <span className="env-name-cell">
+        {env.name}
+        <Button size="small" appearance="transparent" onClick={() => setEditing(env.name)} aria-label={`Rename ${env.name}`}>
+          Rename
+        </Button>
+      </span>
+    );
+  const save = async (e: FormEvent) => {
+    e.preventDefault();
+    try {
+      await api("/api/admin/environments", { method: "PATCH", body: { id: env.id, name: editing } });
+      setEditing(null);
+      onSaved();
+    } catch (x) {
+      setError((x as Error).message);
+    }
+  };
+  return (
+    <form className="rename" onSubmit={save}>
+      <Input size="small" value={editing} onChange={(_, d) => setEditing(d.value)} aria-label="New name" autoFocus />
+      <Button size="small" appearance="primary" type="submit" disabled={!editing.trim()}>
+        Save
+      </Button>
+      <Button size="small" appearance="subtle" onClick={() => (setEditing(null), setError(""))}>
+        Cancel
+      </Button>
+      {error && <span className="err">{error}</span>}
+    </form>
   );
 }
 
@@ -289,9 +307,7 @@ function ConnectionSection({ client }: { client: string }) {
     if (await a.run(() => api("/api/admin/connection", { method: "PUT", body }), "Connection saved.")) info.again();
   };
   return (
-    <>
-      <h2 className="h2">Connection</h2>
-      <p className="lede">How the console signs in to this client's tenant. Secrets and certificates stay in your Key Vault; only their names are kept here.</p>
+    <Section title="Connection" sub="How the console signs in to this client's tenant. Secrets and certificates stay in your Key Vault; only their names are kept here.">
       {a.note}
       <State loading={info.loading} error={info.error}>
         <form className="stack-form" onSubmit={save}>
@@ -314,10 +330,7 @@ function ConnectionSection({ client }: { client: string }) {
                 <Input value={f.credentialName} onChange={(_, d) => setF({ ...f, credentialName: d.value })} />
               </Field>
               <Field label="It holds">
-                <Select value={f.credentialKind} onChange={(_, d) => setF({ ...f, credentialKind: d.value })}>
-                  <option value="certificate">A certificate</option>
-                  <option value="secret">A secret</option>
-                </Select>
+                <Choice value={f.credentialKind} onChange={(v) => setF({ ...f, credentialKind: v })} options={[{ value: "certificate", label: "A certificate" }, { value: "secret", label: "A secret" }]} />
               </Field>
             </>
           )}
@@ -358,8 +371,7 @@ function ConnectionSection({ client }: { client: string }) {
           <p className="empty">Not checked yet. The daily connection check fills this in.</p>
         )}
       </State>
-      <YourSignIn client={client} />
-    </>
+    </Section>
   );
 }
 
@@ -402,9 +414,7 @@ function YourSignIn(_: { client: string }) {
   const tab = useSignInTab(st.again, !!c?.signedIn);
   if (/nothing here/i.test(st.error)) return null;
   return (
-    <>
-      <h2 className="h2">Your sign-in to this client</h2>
-      <p className="lede">On this PC the console reads the client's systems with your own Microsoft account, so you see only what you can see in their tenant. Nothing is changed by signing in; your sign-in is kept encrypted on this PC.</p>
+    <Section title="Your sign-in to this client" sub="On this PC the console reads the client's systems with your own Microsoft account, so you see only what you can see in their tenant. Nothing is changed by signing in; your sign-in is kept encrypted on this PC.">
       {a.note}
       <State loading={st.loading} error={st.error}>
         {c && !c.connected && <p className="empty">Save the client's tenant above first.</p>}
@@ -422,7 +432,7 @@ function YourSignIn(_: { client: string }) {
           </div>
         )}
       </State>
-    </>
+    </Section>
   );
 }
 
@@ -487,7 +497,7 @@ function FindClients({ reload, onAdded }: { reload: () => void; onAdded: () => v
       for (const t of found.data!.tenants) {
         const prev = old[t.tenantId];
         const envs: Pick["envs"] = {};
-        for (const e of t.environments) envs[e.url] = prev?.envs[e.url] ?? { on: false, name: e.suggestedName, production: e.production };
+        for (const e of t.environments) envs[e.url] = prev?.envs[e.url] ?? { on: false, name: e.friendlyName, production: e.production };
         next[t.tenantId] = { on: prev?.on ?? false, name: prev?.name ?? t.name, envs };
       }
       return next;
@@ -522,8 +532,8 @@ function FindClients({ reload, onAdded }: { reload: () => void; onAdded: () => v
   const setEnv = (id: string, url: string, change: Partial<Pick["envs"][string]>) => setPicks((x) => ({ ...x, [id]: { ...x[id]!, envs: { ...x[id]!.envs, [url]: { ...x[id]!.envs[url]!, ...change } } } }));
   const signIn = (body: { tenant?: string }) => (setOpened(body.tenant ?? "organizations"), a.run(() => tab.open(body), "A Microsoft sign-in has opened in a new tab. Come back here when it says you're signed in."));
   return (
-    <div className="find">
-      <h2 className="h2 first">Sign in with Microsoft</h2>
+    <Section title="Sign in with Microsoft" sub="The quickest way to add clients: the console finds the tenants and environments your work account can reach.">
+      <div className="find">
       {a.note}
       <State loading={st.loading} error={st.error}>
         {d && !d.signedIn && (
@@ -629,7 +639,7 @@ function FindClients({ reload, onAdded }: { reload: () => void; onAdded: () => v
                               <span className="chip">Added</span>
                             ) : (
                               <>
-                                <Input size="small" className="env-short" aria-label={`Short name for ${e.friendlyName}`} value={pe.name} onChange={(_, v) => setEnv(t.tenantId, e.url, { name: v.value })} />
+                                <Input size="small" className="env-short" aria-label={`Name for ${e.friendlyName}`} value={pe.name} onChange={(_, v) => setEnv(t.tenantId, e.url, { name: v.value })} />
                                 <Switch label="Production" checked={pe.production} onChange={(_, v) => setEnv(t.tenantId, e.url, { production: !!v.checked })} />
                               </>
                             )}
@@ -665,9 +675,8 @@ function FindClients({ reload, onAdded }: { reload: () => void; onAdded: () => v
           </div>
         </State>
       )}
-      <h2 className="h2">Or add a client yourself</h2>
-      <p className="lede">For a client you can't sign in to from here.</p>
-    </div>
+      </div>
+    </Section>
   );
 }
 
@@ -695,29 +704,20 @@ function Roles(_: PageProps) {
     <section>
       <Head title="Roles & permissions" lede="Built-in roles can't be changed. Make your own from permissions; * covers everything, health.* a whole module, *.read every read." />
       {a.note}
+      <Section title="Roles" sub="Built-in roles first, then your own." flush>
       <State loading={roles.loading} error={roles.error}>
-        <Table aria-label="Roles" size="small" className="grid">
-          <TableHeader>
-            <TableRow>
-              <TableHeaderCell>Role</TableHeaderCell>
-              <TableHeaderCell>Permissions</TableHeaderCell>
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {roles.data?.map((x) => (
-              <TableRow key={x.id}>
-                <TableCell>
-                  {x.name}
-                  {x.builtIn && <span className="chip">Built in</span>}
-                  {x.clientOnly && <span className="chip">One client</span>}
-                </TableCell>
-                <TableCell className="mono wrap">{x.permissions.join(", ")}</TableCell>
-              </TableRow>
-            ))}
-          </TableBody>
-        </Table>
+        <DataTable
+          rows={roles.data ?? []}
+          label="Roles"
+          rowKey={(x) => x.id}
+          columns={[
+            { key: "name", label: "Role", head: true, width: "280px", value: (x) => x.name, render: (x) => (<>{x.name}{x.builtIn && <span className="chip">Built in</span>}{x.clientOnly && <span className="chip">One client</span>}</>) },
+            { key: "permissions", label: "Permissions", mono: true, value: (x) => x.permissions.join(", ") }
+          ]}
+        />
       </State>
-      <h2 className="h2">New role</h2>
+      </Section>
+      <Section title="New role" sub="Pick the permissions it gives. People get it in Users & groups.">
       <form className="stack-form" onSubmit={save}>
         <Field label="Name" required>
           <Input value={r.name} onChange={(_, d) => setR({ ...r, name: d.value })} placeholder="Release manager" />
@@ -732,6 +732,7 @@ function Roles(_: PageProps) {
           </Button>
         </div>
       </form>
+      </Section>
     </section>
   );
 }
@@ -768,53 +769,28 @@ function People({ me }: PageProps) {
           <Input value={f.principal} onChange={(_, d) => setF({ ...f, principal: d.value })} placeholder="sam.example" />
         </Field>
         <Field label="Role">
-          <Select value={f.roleId} onChange={(_, d) => setF({ ...f, roleId: d.value })}>
-            {roles.data?.map((r) => (
-              <option key={r.id} value={r.id}>
-                {r.name}
-              </option>
-            ))}
-          </Select>
+          <Choice value={f.roleId} onChange={(v) => setF({ ...f, roleId: v })} options={(roles.data ?? []).map((r) => ({ value: r.id, label: r.name }))} />
         </Field>
         <Field label="For">
-          <Select value={f.clientId} onChange={(_, d) => setF({ ...f, clientId: d.value })}>
-            <option value="">Whole organisation</option>
-            {me.clients.map((c) => (
-              <option key={c.id} value={c.id}>
-                {c.name}
-              </option>
-            ))}
-          </Select>
+          <Choice value={f.clientId} onChange={(v) => setF({ ...f, clientId: v })} options={[{ value: "", label: "Whole organisation" }, ...me.clients.map((c) => ({ value: c.id, label: c.name }))]} />
         </Field>
         <Button appearance="primary" type="submit" icon={<Add20Regular />} disabled={!f.principal.trim() || a.busy}>
           Give role
         </Button>
       </form>
       <State loading={list.loading} error={list.error} empty={list.data?.length === 0 && "Nobody has a role yet."}>
-        <Table aria-label="Roles given" size="small" className="grid">
-          <TableHeader>
-            <TableRow>
-              <TableHeaderCell>Person</TableHeaderCell>
-              <TableHeaderCell>Role</TableHeaderCell>
-              <TableHeaderCell>For</TableHeaderCell>
-              <TableHeaderCell>
-                <span className="sr">Actions</span>
-              </TableHeaderCell>
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {list.data?.map((x) => (
-              <TableRow key={`${x.principal}|${x.roleId}|${x.clientId ?? ""}`}>
-                <TableCell className="mono">{x.principal}</TableCell>
-                <TableCell>{roleName(x.roleId)}</TableCell>
-                <TableCell>{clientName(x.clientId)}</TableCell>
-                <TableCell>
-                  <Button appearance="subtle" size="small" icon={<Delete20Regular />} aria-label={`Take ${roleName(x.roleId)} away from ${x.principal}`} disabled={x.principal === me.principal.id && x.roleId === "org-admin"} onClick={() => void remove(x)} />
-                </TableCell>
-              </TableRow>
-            ))}
-          </TableBody>
-        </Table>
+        <DataTable
+          rows={list.data ?? []}
+          label="Roles given"
+          rowKey={(x) => `${x.principal}|${x.roleId}|${x.clientId ?? ""}`}
+          initialSort={{ key: "person" }}
+          columns={[
+            { key: "person", label: "Person", head: true, mono: true, value: (x) => x.principal },
+            { key: "role", label: "Role", value: (x) => roleName(x.roleId) },
+            { key: "for", label: "For", value: (x) => clientName(x.clientId) },
+            { key: "remove", label: "Take away", width: "100px", value: () => "", render: (x) => <Button appearance="subtle" size="small" icon={<Delete20Regular />} aria-label={`Take ${roleName(x.roleId)} away from ${x.principal}`} disabled={x.principal === me.principal.id && x.roleId === "org-admin"} onClick={() => void remove(x)} /> }
+          ]}
+        />
       </State>
     </section>
   );
@@ -848,18 +824,20 @@ function Modules({ me, client, reload }: PageProps) {
         <NeedClient me={me} />
       ) : (
         <State loading={ent.loading} error={ent.error}>
-          <h2 className="h2">Modules</h2>
+          <Section title="Modules" sub="Each module's pages, jobs and reports for this client.">
           <div className="checks">
             {me.modules.map((m) => (
               <Switch key={m.id} label={m.name} checked={!off.includes(m.id)} disabled={m.id === "admin"} onChange={(_, d) => setOff(toggle(off, m.id, !d.checked))} />
             ))}
           </div>
-          <h2 className="h2">Add-ons</h2>
+          </Section>
+          <Section title="Add-ons" sub="Bought separately from the plan.">
           <div className="checks">
             {ADDONS.map(([id, name]) => (
               <Switch key={id} label={name} checked={addOns.includes(id as string)} onChange={(_, d) => setAddOns(toggle(addOns, id as string, d.checked))} />
             ))}
           </div>
+          </Section>
           <Button appearance="primary" onClick={() => void save()} disabled={a.busy}>
             Save
           </Button>
@@ -984,30 +962,19 @@ function Audit(_: PageProps) {
         </Button>
       </div>
       <State loading={list.loading} error={list.error} empty={list.data?.length === 0 && "Nothing was recorded this month."}>
-        <Table aria-label="Audit entries" size="small" className="grid">
-          <TableHeader>
-            <TableRow>
-              <TableHeaderCell>When</TableHeaderCell>
-              <TableHeaderCell>Who</TableHeaderCell>
-              <TableHeaderCell>What</TableHeaderCell>
-              <TableHeaderCell>Client</TableHeaderCell>
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {list.data?.map((e) => (
-              <TableRow key={e.seq}>
-                <TableCell>
-                  <span className={`dot ${e.result === "ok" ? "good" : e.result === "refused" ? "amber" : "red"}`} title={e.result} />
-                  <span className="sr">{e.result} </span>
-                  {when(e.at)}
-                </TableCell>
-                <TableCell className="mono">{e.who}</TableCell>
-                <TableCell className="wrap">{e.what}</TableCell>
-                <TableCell>{e.clientId ?? ""}</TableCell>
-              </TableRow>
-            ))}
-          </TableBody>
-        </Table>
+        <DataTable
+          rows={list.data ?? []}
+          label="Audit entries"
+          rowKey={(e) => String(e.seq)}
+          initialSort={{ key: "when", desc: true }}
+          columns={[
+            { key: "when", label: "When", width: "200px", value: (e) => e.at, render: (e) => (<><span className={`dot ${e.result === "ok" ? "good" : e.result === "refused" ? "amber" : "red"}`} title={e.result} /><span className="sr">{e.result} </span>{when(e.at)}</>) },
+            { key: "who", label: "Who", mono: true, value: (e) => e.who },
+            { key: "what", label: "What", value: (e) => e.what },
+            { key: "result", label: "Result", value: (e) => e.result, width: "100px" },
+            { key: "client", label: "Client", value: (e) => e.clientId ?? "" }
+          ]}
+        />
       </State>
     </section>
   );
@@ -1031,10 +998,7 @@ function Billing({ me, reload }: PageProps) {
         </div>
       </div>
       <Field label="Plan">
-        <Select value={me.plan.plan} onChange={(_, d) => void setPlan(d.value)}>
-          <option value="essentials">Essentials</option>
-          <option value="professional">Professional</option>
-        </Select>
+        <Choice value={me.plan.plan} onChange={(v) => void setPlan(v)} options={[{ value: "essentials", label: "Essentials" }, { value: "professional", label: "Professional" }]} />
       </Field>
     </section>
   );

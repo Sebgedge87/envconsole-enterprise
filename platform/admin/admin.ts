@@ -31,6 +31,7 @@ export const ADMIN_MANIFEST: ModuleManifest = {
     change("POST", "clients", "client.create"),
     get("environments", "client.read"),
     change("POST", "environments", "client.manage"),
+    change("PATCH", "environments", "client.manage"),
     get("roles", "org.roles.manage"),
     change("PUT", "roles", "org.roles.manage"),
     get("assignments", "org.users.manage"),
@@ -150,6 +151,10 @@ export const ADMIN_HANDLERS: Record<string, RouteHandler> = {
     return directory.createClient({ id: str(b, "id") as string, name: str(b, "name") as string, ...(str(b, "tenantId", false) ? { tenantId: str(b, "tenantId") as string } : {}), isTest: b.isTest === true });
   },
   "GET /api/admin/environments": async ({ ctx, directory }) => directory.environments(needClient(ctx.clientId)),
+  "PATCH /api/admin/environments": async ({ ctx, directory, body }) => {
+    const b = obj(body);
+    return directory.updateEnvironment(needClient(ctx.clientId), str(b, "id") as string, { ...(str(b, "name", false) ? { name: str(b, "name") as string } : {}), ...(typeof b.production === "boolean" ? { production: b.production } : {}) });
+  },
   "POST /api/admin/environments": async ({ ctx, directory, body }) => {
     const b = obj(body);
     const kind = str(b, "kind") as Environment["kind"];

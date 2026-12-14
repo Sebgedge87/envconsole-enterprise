@@ -123,6 +123,21 @@ export class Directory {
     return env;
   }
 
+  /** Renames an environment or changes whether it's production (the console's own record; nothing in the client's systems changes). */
+  async updateEnvironment(clientId: string, id: string, change: { name?: string; production?: boolean }): Promise<Environment> {
+    assertId(clientId, "client");
+    assertId(id, "environment");
+    const env = await this.store.getRecord<Environment>(`env/${clientId}`, id);
+    if (!env) throw new DirectoryError("There's no such environment.");
+    const name = change.name === undefined ? env.name : change.name.trim().slice(0, 80);
+    if (!name) throw new DirectoryError("An environment needs a name.");
+    const next: Environment = { ...env, name, production: change.production === undefined ? env.production : !!change.production };
+    await this.store.putRecord(`env/${clientId}`, id, next);
+    await this.audit("environment.changed", { id, from: { name: env.name, production: env.production }, to: { name: next.name, production: next.production } }, clientId);
+    await this.events?.publish(this.ctx.orgId, "environment.changed", { clientId, environmentId: id });
+    return next;
+  }
+
   /** The roles: built-in and the organisation's own. */
   async roles(): Promise<Role[]> {
     return [...BUILT_IN_ROLES, ...(await this.store.listRecords<Role>("role")).map((r) => r.data)];

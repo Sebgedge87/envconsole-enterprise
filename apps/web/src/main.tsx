@@ -3,12 +3,13 @@
  * pages the person may open, for features the client has), and one white panel for the page.
  * Fluent UI React v9 for controls; the soft shell look from design direction 01.
  */
-import { Button, FluentProvider, MessageBar, MessageBarBody, OverlayDrawer, DrawerBody, DrawerHeader, DrawerHeaderTitle, Select, Spinner, webDarkTheme, webLightTheme, Tooltip } from "@fluentui/react-components";
-import { ArrowLeft20Regular, Settings20Regular, Apps20Regular, Checkmark20Regular, DataUsage20Regular, Key20Regular, Flow20Regular, Braces20Regular, PersonLock20Regular, Building20Regular, Dismiss20Regular, History20Regular, Home20Regular, Navigation20Regular, PaintBrush20Regular, People20Regular, Receipt20Regular, ShieldPerson20Regular, Document20Regular } from "@fluentui/react-icons";
+import { Button, FluentProvider, MessageBar, MessageBarBody, OverlayDrawer, DrawerBody, DrawerHeader, DrawerHeaderTitle, Spinner, webDarkTheme, webLightTheme, Tooltip } from "@fluentui/react-components";
+import { DarkTheme20Regular, WeatherMoon20Regular, WeatherSunny20Regular, ArrowLeft20Regular, Settings20Regular, Apps20Regular, Checkmark20Regular, DataUsage20Regular, Key20Regular, Flow20Regular, Braces20Regular, PersonLock20Regular, Building20Regular, Dismiss20Regular, History20Regular, Home20Regular, Navigation20Regular, PaintBrush20Regular, People20Regular, Receipt20Regular, ShieldPerson20Regular, Document20Regular } from "@fluentui/react-icons";
 import { StrictMode, useCallback, useEffect, useMemo, useState, type ReactElement } from "react";
 import { createRoot } from "react-dom/client";
 import { api, remember, remembered, setClient, type Me, type MenuPage } from "./api.js";
 import { PAGES, Home } from "./pages.js";
+import { Choice } from "./choice.js";
 import { MODULE_PAGES } from "./modules.js";
 
 const ICONS: Record<string, ReactElement> = {
@@ -37,15 +38,38 @@ function useHash(): string {
   return hash;
 }
 
-function useDark(): boolean {
+type ThemeChoice = "system" | "light" | "dark";
+const THEMES: ThemeChoice[] = ["system", "light", "dark"];
+const THEME_NAMES: Record<ThemeChoice, string> = { system: "Same as Windows", light: "Light", dark: "Dark" };
+
+/** The person's light or dark choice (kept in this browser), and whether the page is dark now. */
+function useTheme(): { choice: ThemeChoice; dark: boolean; next: () => void } {
   const q = useMemo(() => matchMedia("(prefers-color-scheme: dark)"), []);
-  const [dark, setDark] = useState(q.matches);
+  const [system, setSystem] = useState(q.matches);
+  const [choice, setChoice] = useState<ThemeChoice>(() => {
+    try {
+      const v = localStorage.getItem("ece.theme");
+      return THEMES.includes(v as ThemeChoice) ? (v as ThemeChoice) : "system";
+    } catch {
+      return "system";
+    }
+  });
   useEffect(() => {
-    const on = () => setDark(q.matches);
+    const on = () => setSystem(q.matches);
     q.addEventListener("change", on);
     return () => q.removeEventListener("change", on);
   }, [q]);
-  return dark;
+  useEffect(() => {
+    if (choice === "system") delete document.documentElement.dataset.theme;
+    else document.documentElement.dataset.theme = choice;
+    try {
+      localStorage.setItem("ece.theme", choice);
+    } catch {
+      /* private window: the choice lasts until the page closes */
+    }
+  }, [choice]);
+  const next = () => setChoice(THEMES[(THEMES.indexOf(choice) + 1) % THEMES.length] ?? "system");
+  return { choice, dark: choice === "dark" || (choice === "system" && system), next };
 }
 
 function useNarrow(): boolean {
@@ -70,26 +94,18 @@ function ClientSwitcher({ me, value, onChange }: { me: Me; value: string; onChan
   const byId = new Map(me.clients.map((c) => [c.id, c]));
   const recents = recent.filter((id) => byId.has(id)).slice(0, 5);
   return (
-    <Select aria-label="Client" className="switcher" value={value} onChange={(_, d) => onChange(d.value)}>
-      <option value="">All clients</option>
-      {recents.length > 0 && (
-        <optgroup label="Recent">
-          {recents.map((id) => (
-            <option key={`r-${id}`} value={id}>
-              {byId.get(id)?.name}
-            </option>
-          ))}
-        </optgroup>
-      )}
-      <optgroup label="All clients, A to Z">
-        {me.clients.map((c) => (
-          <option key={c.id} value={c.id}>
-            {c.name}
-            {c.isTest ? " (test)" : ""}
-          </option>
-        ))}
-      </optgroup>
-    </Select>
+    <Choice
+      list
+      label="Client"
+      className="switcher"
+      value={value}
+      onChange={onChange}
+      options={[
+        { value: "", label: "All clients" },
+        ...recents.map((id) => ({ value: id, label: byId.get(id)?.name ?? id, group: "Recent" })),
+        ...me.clients.map((c) => ({ value: c.id, label: `${c.name}${c.isTest ? " (test)" : ""}`, group: "All clients, A to Z" }))
+      ]}
+    />
   );
 }
 
@@ -138,7 +154,8 @@ function Menu({ pages, hash, settings, onPick }: { pages: MenuPage[]; hash: stri
 
 function App() {
   const hash = useHash();
-  const dark = useDark();
+  const theme = useTheme();
+  const dark = theme.dark;
   const narrow = useNarrow();
   const [me, setMe] = useState<Me | null>(null);
   const [error, setError] = useState<string>("");
@@ -226,6 +243,9 @@ function App() {
             <Button as="a" href="#/admin" appearance={settings ? "secondary" : "subtle"} icon={<Settings20Regular />} aria-current={settings ? "page" : undefined} />
           </Tooltip>
         )}
+        <Tooltip content={`Appearance: ${THEME_NAMES[theme.choice]}. Click for ${THEME_NAMES[THEMES[(THEMES.indexOf(theme.choice) + 1) % 3] ?? "system"]}.`} relationship="label">
+          <Button appearance="subtle" icon={theme.choice === "dark" ? <WeatherMoon20Regular /> : theme.choice === "light" ? <WeatherSunny20Regular /> : <DarkTheme20Regular />} onClick={theme.next} />
+        </Tooltip>
         <Tooltip content={`Signed in as ${me.principal.name ?? me.principal.id}`} relationship="description">
           <span className="person" aria-label={`Signed in as ${me.principal.name ?? me.principal.id}`}>{(me.principal.name ?? me.principal.id).slice(0, 1).toUpperCase()}</span>
         </Tooltip>

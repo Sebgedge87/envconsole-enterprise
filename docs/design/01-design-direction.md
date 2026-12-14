@@ -21,11 +21,26 @@ The first concept used a solid brand-colour header, a white menu with borders an
 
 - **One background for header and menu.** The header and menu sit on a light tint of the brand colour, with no lines between them.
 - **One white panel for the page.** The page content sits on a single white panel with rounded corners (radius 12) and a very light shadow.
-- **No boxes around sections.** Space and headings separate them. Key figures sit in soft grey tiles (radius 10). The tinted "value" tile uses a light tint of the brand colour.
+- **Sections in light cards** (changed 14 Dec 2026, see below). Key figures sit in tiles with a thin border and a line under the figure. The tinted "value" tile uses a light tint of the brand colour.
 - **Tables:** no outer box, light lines between rows only, small grey column headers, and a status dot inside the first cell instead of a status column.
 - **Controls:** pill-shaped filter chips and search, borderless minor buttons, and one Fluent-blue main button per page.
 - **The selected menu item** is white, with a small shadow and a blue icon.
 - **Status:** small dots (red, amber, green), always with the word next to them or in a tooltip, never colour alone.
+
+## Carried over from the current console (14 December 2026)
+
+The user compared the first enterprise Capacity page with the current console's and called it "a step back": the enterprise page had lost the environment buttons, the growth line under each figure, the charts, the saved readings and the table people can sort and filter, and it used plain browser drop-downs. The user asked for these to be **design principles that flow through every page**, not a fix to one page. They are built once in `apps/web/src/kit.tsx` and `apps/web/src/choice.tsx`, and every page uses them.
+
+1. **A page carries everything the current console's page shows, or more.** Before a page is ported, list what the current console's version shows (figures, sub-lines, charts, history, notes on where the numbers come from, export) and keep every item. A port that shows less is not done.
+2. **Environments are buttons, named as Microsoft names them** (`useEnvironment`): a row of buttons for up to eight environments, a drop-down beyond that. Production carries a small amber dot. Environment names come from Microsoft's display name, and can be renamed in Settings › Clients.
+3. **No native browser drop-downs.** Every choice list is `Choice` (Fluent's Dropdown: a styled list under the field, type to find, groups with headings). A test fails if `<Select` comes back.
+4. **Every list of records is a `DataTable`:** a filter box, a row count, sortable column headers (numbers sort largest first), the record's name as the row heading, numbers right-aligned, technical names in their own monospace column. A test fails if a page uses Fluent's bare `<Table`, except the role builder's level grid.
+5. **Sections sit in light cards** (`Section`): a thin border, a title, and a line under the title saying where the figures come from or what to do with them.
+6. **Key figures are tiles with a sub-line:** the figure, then what it means (growth a month, "needs a week of readings", "bought but not assigned").
+7. **Anything kept over time gets a small chart and the readings behind it** (`LineChart` with a hover readout and arrow keys, and an "Every saved reading" table under a disclosure). With one reading, the chart says when it will appear rather than disappearing.
+8. **Say where the numbers come from** in a fine-print line under the figures (read now or last saved, when Microsoft last updated them, what to compare them with).
+
+Charts are drawn in SVG by `LineChart` for now; ECharts comes in when a page needs more than a line.
 
 ## Branding
 
