@@ -117,3 +117,15 @@ Each health check area can be opened and run on its own at any time, reading liv
 | 47 | Tenant environments & DLP | **Keep** | Environments the console isn't watching (shadow or trial), with "add this environment"; each environment's owner and when it was last used; connectors a DLP policy blocks against those flows actually use. |
 | 48 | Licences | **Keep, as Licences & activity** (already ported) | User activity (#46) merged in: licences against real use by month. Licence costs stay in the browser (answer B). |
 | 49 | Capacity | **Keep** (already ported) | Optional price per GB, so the storage that could be cleaned up shows in money; a "runs out in about N months" estimate at the current growth. Both labelled as estimates. |
+
+## Rule: each platform has its own functions (user, 14 Dec 2026)
+"All applications should be separate functions": Dataverse and Power Platform as one, Business Central, SharePoint and Azure each have their own functions. Where two platforms have the same kind of function (a health check, a compare, users and permissions), each platform still gets its own. How this applies to functions that read across platforms (Overview, Alerts, reports, Value delivered, Expiring & broken, Licences) and to the module structure is being agreed (see the questions after area 8).
+
+## Area 8: Business Central (decided 14 Dec 2026)
+
+| # | Function | Decision | Notes for the spec, with the information check |
+|---|---|---|---|
+| 50 | BC environments & apps | **Keep**, as the BC overview | Update window set or not and when the update lands; apps that block the next update or are out of support; who published each app. |
+| 51 | BC health check | **Keep**, the Business Central health check | As #20: effort to fix; new, still open or fixed; client wording apart from internal notes. |
+| 52 | BC users & permissions | **Keep** | Last sign-in per user (unused users cost licences); users whose Entra account is turned off; permission sets per company side by side. |
+| 53 | Compare BC environments | **Keep, as a Business Central function** (user: platforms stay separate) | Not merged into Environment compare. Differences that would break a move to production marked apart from cosmetic ones, as for #11. |
