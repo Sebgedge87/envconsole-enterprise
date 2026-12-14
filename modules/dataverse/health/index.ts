@@ -6,7 +6,8 @@ import { workflowFindings, workflowChecks } from "./workflow.js";
 import { randomUUID } from "node:crypto";
 import { dataverseReader, DATAVERSE } from "../../../connectors/dataverse/index.js";
 import { effectivePlan } from "../../../platform/entitlements/entitlements.js";
-import { defaultModel, scoreChecks } from "../../../platform/health/score.js";
+import { writeAudit } from "../../../platform/audit/audit.js";
+import { defaultModel, scoreChecks, parseModel, type CheckResult, type ScoreModel } from "../../../platform/health/score.js";
 import { HttpError, type RouteCall, type RouteHandler } from "../../../platform/http/server.js";
 import { RunLimiter } from "../../../platform/jobs/runlimit.js";
 import type { ModuleManifest } from "../../../platform/kernel/manifest.js";
@@ -26,11 +27,15 @@ const feature = "health-check";
 export const HEALTH_MANIFEST: ModuleManifest = {
   id: "health", name: "Dataverse health check", version: "1.0.0", dependsOn: [],
   permissions: [
+    { id: "health.model.manage", name: "Manage health scores", description: "Change scoring for the whole organisation." },
     { id: "health.read", name: "Read health", description: "Read saved health checks." },
     { id: "health.run", name: "Run health", description: "Run or stop a health check." }
   ],
   features: [{ id: feature, name: "Health check", plan: "essentials", useCases: ["health", "healthtrend"] }],
   routes: [
+    { method: "GET", path: "/api/health/model", permission: "health.model.manage", feature },
+    { method: "PUT", path: "/api/health/model", permission: "health.model.manage", changesClientSystem: false, feature },
+    { method: "POST", path: "/api/health/preview", permission: "health.model.manage", changesClientSystem: false, feature },
     { method: "GET", path: "/api/health/workbook", permission: "health.read", feature },
     { method: "GET", path: "/api/health/word", permission: "health.read", feature },
     { method: "GET", path: "/api/health/trend", permission: "health.read", feature },
@@ -38,7 +43,8 @@ export const HEALTH_MANIFEST: ModuleManifest = {
     { method: "POST", path: "/api/health/run", permission: "health.run", changesClientSystem: false, feature },
     { method: "POST", path: "/api/health/stop", permission: "health.run", changesClientSystem: false, feature }
   ],
-  pages: [{ route: "#/health", title: "Health check", group: "Dataverse & Power Platform", permission: "health.read", feature }],
+  pages: [{ route: "#/admin/health-score", title: "Health score", group: "Admin", permission: "health.model.manage", feature },
+    { route: "#/health", title: "Health check", group: "Dataverse & Power Platform", permission: "health.read", feature }],
   jobs: [], reports: [], mcpTools: [], useCases: ["health", "healthtrend"]
 };
 
@@ -51,7 +57,7 @@ interface Run {
   incomplete: boolean;
   subset: boolean;
   findings: Finding[];
-  model: typeof defaultModel;
+  model: ScoreModel;
   coverage: ReturnType<typeof scoreChecks>;
 }
 
@@ -81,7 +87,41 @@ function options(c: RouteCall) {
 }
 
 /** Read history and run one job per environment, stopping between reads. */
+const modelKey = "health-score-dataverse";
+function requireManager(c: RouteCall) {
+  if (!can({ ...c.ctx, clientId: undefined }, c.access, "health.model.manage"))
+    throw new HttpError(403, "Organisation-wide permission is required.");
+}
+async function currentModel(c: RouteCall): Promise<ScoreModel> {
+  const saved = await c.store.getState(modelKey);
+  return saved ? JSON.parse(saved) : defaultModel;
+}
+function submitted(c: RouteCall) {
+  requireManager(c);
+  try { return parseModel(c.body, new Set(catalogue.map(check => check.id))); }
+  catch (error) { throw new HttpError(400, (error as Error).message); }
+}
+
 export const HEALTH_HANDLERS: Record<string, RouteHandler> = {
+  "GET /api/health/model": async c => {
+    requireManager(c);
+    return { model: await currentModel(c), catalogue, defaults: defaultModel };
+  },
+  "PUT /api/health/model": async c => {
+    const model = submitted(c);
+    await c.store.putState(modelKey, JSON.stringify(model));
+    await writeAudit(c.store, c.ctx, { what: "health.model.changed", result: "ok", detail: { model } });
+    return model;
+  },
+  "POST /api/health/preview": async c => {
+    const model = submitted(c);
+    if (!can(c.ctx, c.access, "health.read")) throw new HttpError(403, "Health read access is required.");
+    const { history } = await scope(c);
+    const run = (await history()).find(r => !r.incomplete && !r.subset && r.checks?.length &&
+      r.checks.every(check => "rating" in check && "area" in check));
+    if (!run) throw new HttpError(404, "No recent complete review with check ratings.");
+    return { at: run.at, saved: run.coverage.score, preview: scoreChecks(run.checks as (CheckResult & {version:number})[], run.coverage.total, model).score };
+  },
   "GET /api/health/word": savedReport("word"),
   "GET /api/health/workbook": savedReport("excel"),
   "GET /api/health/trend": async (c) => {
@@ -111,6 +151,7 @@ export const HEALTH_HANDLERS: Record<string, RouteHandler> = {
     if (!Array.isArray(ids) || !ids.length || ids.some((id) => !available.some((check) => check.id === id)))
       throw new HttpError(400, "Choose at least one available check.");
     const selected = new Set<string>(ids);
+    const model = await currentModel(c);
     const retired = selected.has(deprecated.id) ? deprecated.probes : [];
     const workflows = workflowChecks.some((check) => selected.has(check.id));
     const reads = sources.filter((s) => s.ids.some((id) => selected.has(id)));
@@ -150,8 +191,8 @@ export const HEALTH_HANDLERS: Record<string, RouteHandler> = {
       });
       const run: Run = {
         id: job.id, at: new Date().toISOString(), product: "dataverse", checks: results,
-        version: 7, subset: selected.size < available.length, incomplete: job.stop, model: defaultModel, findings,
-        coverage: scoreChecks(results, eligible.length)
+        version: 7, subset: selected.size < available.length, incomplete: job.stop, model, findings,
+        coverage: scoreChecks(results, eligible.length, model)
       };
       // Reverse time keys keep the most recent records first on every storage backend.
       await c.store.putRecord(collection, `${9999999999999 - Date.parse(run.at)}-${run.id}`, run);

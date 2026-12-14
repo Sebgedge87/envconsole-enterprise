@@ -160,3 +160,11 @@ Use **Settings** and **Licences & billing** to review the console plan and clien
 
 ## Help
 Choose **Help** on a page to open its guide section. Use **Search the guide** to find matching sections or choose a topic from the contents. Use your browser’s Back button to return to the previous page.
+
+## Health score
+
+Open **Admin › Health score** with organisation-wide permission to manage health scores. Changes apply to future Dataverse checks across all clients. Each review keeps the rules used at the time.
+
+Set weights, red and amber deductions and the maximum score allowed with a red security finding. Leave the cap blank for no limit. Enter a deduction against a check to override the usual cost. Clear it to inherit the default. Excluded checks and zero-weight areas still appear in findings and coverage but do not affect the score or security cap.
+
+Choose an environment and **Preview score** to compare the latest complete review in recent history against your proposed settings. You need health read access. If fewer than half the checks ran or no weighted areas were measured, the score is unavailable. Preview makes no changes. **Restore defaults** changes the form only. Choose **Save scoring rules** and confirm to apply your changes.

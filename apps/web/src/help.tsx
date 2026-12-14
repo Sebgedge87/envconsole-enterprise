@@ -14,6 +14,7 @@ const topics: Record<string, string> = {
   "#/roles": "role-builder",
   "#/licences": "licences",
   "#/health": "dataverse-health-check",
+  "#/admin/health-score": "health-score",
   "#/admin/clients": "sign-in-and-environments",
   "#/admin/roles": "roles-and-permissions",
   "#/admin/people": "users-and-groups",

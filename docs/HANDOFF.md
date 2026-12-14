@@ -3,6 +3,7 @@
 Updated 14 December 2026. Branch `claude/phase1-skeleton` (main moved to de44aaf at the owner’s request).
 
 Branch `codex/dataverse-health-reports` adds Word export for individual saved Dataverse reviews with an ECharts ratings chart rendered by resvg. Excel findings and Word scoring details are also available. Area 1 remains in progress.
+Admin › Health score supports organisation settings, individual deductions and exclusions, the security cap and a preview against a recent complete run.
 ## What this is
 Env Console Enterprise is the modular, multi-organisation rebuild of Env Console. A partner (organisation) looks after client tenants. For each client it reads Dataverse / Power Platform, Business Central, SharePoint, Azure and Microsoft 365, checks their health, and makes guarded changes.
 

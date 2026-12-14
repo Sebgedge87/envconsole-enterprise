@@ -27,6 +27,7 @@ const ICONS: Record<string, ReactElement> = {
   "#/overview": <Apps20Regular />,
   "#/help": <QuestionCircle20Regular />,
   "#/health": <HeartPulse20Regular />,
+  "#/admin/health-score": <HeartPulse20Regular />,
   "#/capacity": <DataUsage20Regular />,
   "#/licences": <Key20Regular />,
   "#/components": <Flow20Regular />,

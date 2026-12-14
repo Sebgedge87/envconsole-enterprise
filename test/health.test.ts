@@ -285,6 +285,12 @@ it("rates all 35 implemented checks, excluding platform activity and retaining o
   assert.equal(run.coverage.ran, 35);
   assert.equal(run.coverage.total, 67);
   assert.equal(typeof run.coverage.score, "number");
+  const proposed = { ...defaultModel, securityCap: null, red: 0, amber: 0 };
+  const reads = ms.sent.length;
+  const preview = await s.call("/api/health/preview?environment=dev", "alex", { method: "POST", body: proposed });
+  assert.deepEqual(preview.json, { at: run.at, saved: run.coverage.score, preview: 100 });
+  assert.equal(ms.sent.length, reads);
+  assert.deepEqual((await s.call("/api/health/model")).json.model, defaultModel);
   const ratings = new Map(run.checks.map((c: CheckResult) => [c.id, c.rating]));
   for (const [rating, keys] of Object.entries({
     red: [0, 2, 5, 13, 15, 26, 37, 39, 40, 53, 52, 55],
@@ -401,4 +407,30 @@ it("keeps schema reads bounded and excludes incomplete results and system owners
   assert.equal(ms.sent.filter((r) => r.url.includes("/Attributes")).length, 6);
   assert.ok(!ms.sent.some((r) => r.url.includes("wrong")));
   assert.doesNotMatch(JSON.stringify(run), /Sam Example|private|ex_item/);
+});
+
+it("applies check costs and keeps unscored checks in coverage without applying the security cap", () => {
+  const rows: CheckResult[] = [
+    {id:"one", area:"security", rating:"red"}, {id:"two", area:"design", rating:"amber"}
+  ];
+  assert.deepEqual(scoreChecks(rows, 2, {...defaultModel, checks:{one:{off:true}, two:{amber:12}}}), {ran:2,total:2,score:88});
+  assert.equal(scoreChecks(rows, 2, {...defaultModel, securityCap:null, red:0, amber:0}).score, 100);
+  assert.equal(scoreChecks(rows, 2, {...defaultModel, weights:{...defaultModel.weights, security:0}}).score, 95);
+});
+
+it("restricts model changes to organisation managers and preserves previous settings on saved runs", async t => {
+  const s = await moduleServer([health], fakeMicrosoft([["GET", /workflows/, 200, {value:[]}]]));
+  t.after(s.close);
+  const model = "/api/health/model";
+  const save = (body: unknown, user = "alex") => s.call(model, user, {method:"PUT", body});
+  assert.equal((await save(defaultModel, "vic")).status, 403);
+  assert.equal((await save({...defaultModel, red:101})).status, 400);
+  assert.equal((await save({...defaultModel, checks:{unknown:{off:true}}})).status, 400);
+  const id = legacyIds.get("c28")!;
+  const run = () => s.call(path, "con", {method:"POST", body:{checks:[id]}});
+  await run();
+  const edited = {...defaultModel, red:20, checks:{[id]:{amber:1}}};
+  assert.equal((await save(edited)).status, 200);
+  assert.deepEqual((await run()).json.model, edited);
+  assert.deepEqual((await s.call(history, "vic")).json.runs[1].model, defaultModel);
 });

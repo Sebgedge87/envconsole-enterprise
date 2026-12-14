@@ -4,12 +4,12 @@ import type { Finding } from "./deprecated.js";
 
 import type { Branding } from "../../../platform/directory/directory.js";
 import { buildXlsx } from "../../../platform/documents/xlsx.js";
-import type { defaultModel } from "../../../platform/health/score.js";
+import type { ScoreModel } from "../../../platform/health/score.js";
 import { catalogue } from "./catalogue.js";
 import { deprecated } from "./deprecated.js";
 
 interface SavedReview {
-  model?: typeof defaultModel;
+  model?: ScoreModel;
   at: string;
   incomplete: boolean;
   subset: boolean;
@@ -49,8 +49,12 @@ export function healthDocument(environment: string, run: SavedReview, brand: Bra
     { kind: "p", runs: ["Only measured areas count. A score requires at least half the catalogue to have run. The chart counts findings, so one check can contribute several readings."] });
   if (run.model) {
     const { red, amber, securityCap, weights } = run.model;
-    blocks.push({ kind: "p", runs: [`Each area starts at 100. Each red check deducts ${red} points and each amber deducts ${amber}, down to zero. A red security check caps the weighted score at ${securityCap}.`] },
+    blocks.push({ kind: "p", runs: [`Each area starts at 100. Each red check deducts ${red} points and each amber deducts ${amber}, down to zero. ${securityCap === null ? "No security cap applies." : "A red security check caps the weighted score at " + securityCap + "."} Zero-weight areas are excluded.`] },
       { kind: "table", header: ["Area", "Relative weight"], rows: Object.entries(weights).map(([area, weight]) => [[area], [String(weight)]]) });
+  }
+  for (const [id, rule] of Object.entries(run.model?.checks ?? {})) {
+    const name = catalogue.find(c => c.id === id)?.name ?? id;
+    blocks.push({ kind: "p", runs: [name + " – " + (rule.off ? "Excluded from scoring" : `Red: ${rule.red ?? run.model!.red}, amber: ${rule.amber ?? run.model!.amber}`)] });
   }
   return buildDocx(blocks, { title, author: brand.productName, footer: brand.productName });
 }

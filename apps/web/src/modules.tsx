@@ -1,3 +1,4 @@
+import { HealthScore } from "./healthScore.js";
 /**
  * The core functions' pages (pack 2b): Capacity, Licences, Flows & plug-ins, Connections & variables (in sidebyside.tsx),
  * the Role builder, and Admin › Approvals. Reads come straight from the client's systems through the
@@ -675,6 +676,7 @@ function Approvals({ me, client }: PageProps) {
 /** The pages this file adds, by route. */
 export const MODULE_PAGES: Record<string, { component: (p: PageProps) => ReactNode }> = {
   "#/health": { component: Health },
+  "#/admin/health-score": { component: HealthScore },
   "#/capacity": { component: Capacity },
   "#/licences": { component: Licences },
   "#/components": { component: Components },
