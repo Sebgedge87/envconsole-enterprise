@@ -95,3 +95,14 @@ Each line becomes part of that function's spec.
 | 38 | Alerts | **Keep**; the page carries over now, full detail in pack 4 | Add who has acknowledged an alert, rules per client, and where it posts (Teams or email) per client. |
 | 39 | Manage environments | **Done elsewhere** | Admin › Clients (environments, production switch, rename) and Sign in with Microsoft. |
 | 40 | Area overviews | **Drop as pages** | Each page's one-line description goes into Ctrl+K and the menu tooltips. |
+
+## Area 6: Security & users (decided 14 Dec 2026)
+
+| # | Function | Decision | Notes for the spec, with the information check |
+|---|---|---|---|
+| 41 | Security roles | **Keep** | Who has System Administrator and since when; people whose account is turned off but still hold roles; roles given straight to users rather than through teams. Role differences link to Environment compare. |
+| 42 | Role builder | **Keep, as built** | Add a "what will change" preview (privileges added or removed, per role) before approval. Break-glass in carry-over step 3. |
+| 43 | User settings | **Keep**, as a batch through the change route | Show users' current settings first. Reason, item limits, approval in production. |
+| 44 | Audit | **Fold into the Dataverse health check, and open any time** (user) | The auditing view can be opened whenever it's needed, reading live, without running a full health check (it runs just the auditing checks). Turning auditing on stays a change, from the finding. |
+| 45 | Audit explorer | **Keep** | Search by record (paste a link); before and after values side by side. Feeds the support view's "who changed it". |
+| 46 | User activity | **Merge with Licences (#48)** into one Licences & activity page | As the original's page group already does. |
