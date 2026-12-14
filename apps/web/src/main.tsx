@@ -1,0 +1,231 @@
+/**
+ * The web shell: header with the client switcher, a menu built from the modules' manifests (only
+ * pages the person may open, for features the client has), and one white panel for the page.
+ * Fluent UI React v9 for controls; the soft shell look from design direction 01.
+ */
+import { Button, FluentProvider, MessageBar, MessageBarBody, OverlayDrawer, DrawerBody, DrawerHeader, DrawerHeaderTitle, Select, Spinner, webDarkTheme, webLightTheme, Tooltip } from "@fluentui/react-components";
+import { Apps20Regular, Building20Regular, Dismiss20Regular, History20Regular, Home20Regular, Navigation20Regular, PaintBrush20Regular, People20Regular, Receipt20Regular, ShieldPerson20Regular, Document20Regular } from "@fluentui/react-icons";
+import { StrictMode, useCallback, useEffect, useMemo, useState, type ReactElement } from "react";
+import { createRoot } from "react-dom/client";
+import { api, remember, remembered, setClient, type Me, type MenuPage } from "./api.js";
+import { PAGES, Home } from "./pages.js";
+
+const ICONS: Record<string, ReactElement> = {
+  "#/admin/clients": <Building20Regular />,
+  "#/admin/roles": <ShieldPerson20Regular />,
+  "#/admin/people": <People20Regular />,
+  "#/admin/modules": <Apps20Regular />,
+  "#/admin/branding": <PaintBrush20Regular />,
+  "#/admin/audit": <History20Regular />,
+  "#/admin/billing": <Receipt20Regular />
+};
+
+function useHash(): string {
+  const [hash, setHash] = useState(() => location.hash || "#/");
+  useEffect(() => {
+    const on = () => setHash(location.hash || "#/");
+    addEventListener("hashchange", on);
+    return () => removeEventListener("hashchange", on);
+  }, []);
+  return hash;
+}
+
+function useDark(): boolean {
+  const q = useMemo(() => matchMedia("(prefers-color-scheme: dark)"), []);
+  const [dark, setDark] = useState(q.matches);
+  useEffect(() => {
+    const on = () => setDark(q.matches);
+    q.addEventListener("change", on);
+    return () => q.removeEventListener("change", on);
+  }, [q]);
+  return dark;
+}
+
+function useNarrow(): boolean {
+  const q = useMemo(() => matchMedia("(max-width: 760px)"), []);
+  const [n, setN] = useState(q.matches);
+  useEffect(() => {
+    const on = () => setN(q.matches);
+    q.addEventListener("change", on);
+    return () => q.removeEventListener("change", on);
+  }, [q]);
+  return n;
+}
+
+/** Recently used clients first (up to five), then every client A to Z. */
+function ClientSwitcher({ me, value, onChange }: { me: Me; value: string; onChange: (id: string) => void }) {
+  let recent: string[] = [];
+  try {
+    recent = JSON.parse(remembered("ece.recentClients") ?? "[]") as string[];
+  } catch {
+    recent = [];
+  }
+  const byId = new Map(me.clients.map((c) => [c.id, c]));
+  const recents = recent.filter((id) => byId.has(id)).slice(0, 5);
+  return (
+    <Select aria-label="Client" className="switcher" value={value} onChange={(_, d) => onChange(d.value)}>
+      <option value="">All clients</option>
+      {recents.length > 0 && (
+        <optgroup label="Recent">
+          {recents.map((id) => (
+            <option key={`r-${id}`} value={id}>
+              {byId.get(id)?.name}
+            </option>
+          ))}
+        </optgroup>
+      )}
+      <optgroup label="All clients, A to Z">
+        {me.clients.map((c) => (
+          <option key={c.id} value={c.id}>
+            {c.name}
+            {c.isTest ? " (test)" : ""}
+          </option>
+        ))}
+      </optgroup>
+    </Select>
+  );
+}
+
+function Menu({ pages, hash, onPick }: { pages: MenuPage[]; hash: string; onPick?: () => void }) {
+  const groups = new Map<string, MenuPage[]>();
+  for (const p of pages) groups.set(p.group ?? "", [...(groups.get(p.group ?? "") ?? []), p]);
+  const item = (route: string, title: string, icon: ReactElement) => (
+    <a key={route} href={route} className={`nav-item${hash === route ? " on" : ""}`} aria-current={hash === route ? "page" : undefined} onClick={onPick}>
+      {icon}
+      <span>{title}</span>
+    </a>
+  );
+  return (
+    <nav aria-label="Menu" className="nav">
+      {item("#/", "Home", <Home20Regular />)}
+      {[...groups.entries()].map(([g, list]) => (
+        <div key={g} className="nav-group">
+          {g && <div className="nav-label">{g}</div>}
+          {list.map((p) => item(p.route, p.title, ICONS[p.route] ?? <Document20Regular />))}
+        </div>
+      ))}
+    </nav>
+  );
+}
+
+function App() {
+  const hash = useHash();
+  const dark = useDark();
+  const narrow = useNarrow();
+  const [me, setMe] = useState<Me | null>(null);
+  const [error, setError] = useState<string>("");
+  const [client, setClientState] = useState<string>(() => remembered("ece.client") ?? "");
+  const [drawer, setDrawer] = useState(false);
+
+  const load = useCallback(async (c: string) => {
+    setClient(c || null);
+    try {
+      const m = await api<Me>("/api/me");
+      if (c && !m.clients.some((x) => x.id === c)) {
+        setClient(null);
+        setClientState("");
+        setMe(await api<Me>("/api/me"));
+      } else setMe(m);
+      setError("");
+    } catch (e) {
+      setError((e as Error).message);
+    }
+  }, []);
+
+  useEffect(() => {
+    void load(client);
+  }, [client, load]);
+
+  const pick = (id: string) => {
+    remember("ece.client", id);
+    if (id) {
+      let recent: string[] = [];
+      try {
+        recent = JSON.parse(remembered("ece.recentClients") ?? "[]") as string[];
+      } catch {
+        recent = [];
+      }
+      remember("ece.recentClients", JSON.stringify([id, ...recent.filter((x) => x !== id)].slice(0, 5)));
+    }
+    setClientState(id);
+  };
+
+  if (!me)
+    return (
+      <FluentProvider theme={dark ? webDarkTheme : webLightTheme}>
+        <div className="boot">
+        {error ? (
+          <MessageBar intent="error">
+            <MessageBarBody>{error}</MessageBarBody>
+          </MessageBar>
+        ) : (
+          <Spinner label="Opening the console…" />
+        )}
+        </div>
+      </FluentProvider>
+    );
+
+  const b = me.branding;
+  const page = PAGES[hash.split("?")[0] as string];
+  const allowed = hash === "#/" || me.menu.some((p) => p.route === hash.split("?")[0]);
+  const Page = page && allowed ? page.component : null;
+  const initials = b.productName.split(/\s+/).map((w) => w[0]).join("").slice(0, 2).toUpperCase();
+
+  return (
+    <FluentProvider theme={dark ? webDarkTheme : webLightTheme} style={{ ["--brand" as string]: b.colour }}>
+      <div className={`shell lvl-${b.level}`}>
+      <a className="skip" href="#main">Skip to the page</a>
+      <header className="top">
+        {narrow && <Button appearance="subtle" icon={<Navigation20Regular />} aria-label="Open the menu" onClick={() => setDrawer(true)} />}
+        <a href="#/" className="brand">
+          {b.logo ? <img src={b.logo} alt="" className="logo" /> : <span className="logo mark" aria-hidden="true">{initials}</span>}
+          <span className="product">{b.productName}</span>
+        </a>
+        <ClientSwitcher me={me} value={client} onChange={pick} />
+        <span className="spacer" />
+        <Tooltip content={`Signed in as ${me.principal.name ?? me.principal.id}`} relationship="description">
+          <span className="person" aria-label={`Signed in as ${me.principal.name ?? me.principal.id}`}>{(me.principal.name ?? me.principal.id).slice(0, 1).toUpperCase()}</span>
+        </Tooltip>
+      </header>
+      <div className="body">
+        {narrow ? (
+          <OverlayDrawer open={drawer} onOpenChange={(_, d) => setDrawer(d.open)}>
+            <DrawerHeader>
+              <DrawerHeaderTitle action={<Button appearance="subtle" aria-label="Close the menu" icon={<Dismiss20Regular />} onClick={() => setDrawer(false)} />}>{b.productName}</DrawerHeaderTitle>
+            </DrawerHeader>
+            <DrawerBody>
+              <Menu pages={me.menu} hash={hash} onPick={() => setDrawer(false)} />
+            </DrawerBody>
+          </OverlayDrawer>
+        ) : (
+          <Menu pages={me.menu} hash={hash} />
+        )}
+        <main id="main" className="panel" tabIndex={-1}>
+          {error && (
+            <MessageBar intent="error">
+              <MessageBarBody>{error}</MessageBarBody>
+            </MessageBar>
+          )}
+          {hash === "#/" ? <Home me={me} client={client} /> : Page ? <Page me={me} client={client} reload={() => load(client)} /> : <NotHere />}
+        </main>
+      </div>
+      </div>
+    </FluentProvider>
+  );
+}
+
+function NotHere() {
+  return (
+    <section>
+      <h1 className="title">There's nothing here</h1>
+      <p className="lede">The page doesn't exist, or it isn't available to you or this client.</p>
+      <a href="#/">Go to Home</a>
+    </section>
+  );
+}
+
+createRoot(document.getElementById("root") as HTMLElement).render(
+  <StrictMode>
+    <App />
+  </StrictMode>
+);

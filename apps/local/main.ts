@@ -44,6 +44,8 @@ export async function ensureLocalAdmin(backend: Backend): Promise<void> {
 /** Starts local mode and resolves once it's listening. */
 export async function startLocal(o: LocalOptions): Promise<{ server: Server; url: string; events: EventBus }> {
   const backend = o.backend ?? new FileBackend(o.dataDir ?? ".data");
+  // The built web shell is in dist/web (from dist/apps/local/main.js: up to dist, then web).
+  const staticDir = o.staticDir ?? resolve(fileURLToPath(import.meta.url), "../../../web");
   await ensureLocalAdmin(backend);
   const modules = [{ manifest: ADMIN_MANIFEST, handlers: ADMIN_HANDLERS }, ...(o.modules ?? [])];
   const registry = new ModuleRegistry(modules.map((m) => m.manifest));
@@ -54,7 +56,7 @@ export async function startLocal(o: LocalOptions): Promise<{ server: Server; url
     registry,
     handlers: Object.assign({}, ...modules.map((m) => m.handlers)),
     events,
-    ...(o.staticDir ? { staticDir: o.staticDir } : {}),
+    staticDir,
     ...(o.log ? { log: o.log } : {}),
     authenticate: async (req) => {
       const host = req.headers.host ?? "";

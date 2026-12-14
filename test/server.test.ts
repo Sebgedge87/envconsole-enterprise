@@ -211,6 +211,14 @@ describe("local mode", () => {
       const { request } = await import("node:http");
       const status = await new Promise<number>((done) => request({ host: "127.0.0.1", port, path: "/api/me", headers: { host: "attacker.example.com" } }, (res) => done(res.statusCode ?? 0)).end());
       assert.equal(status, 401);
+      // The built shell is served with the security headers, unknown pages get the shell, and paths can't escape.
+      const home = await fetch(`${url}/`);
+      assert.match(await home.text(), /<div id="root">/);
+      assert.match(home.headers.get("content-security-policy") ?? "", /script-src 'self'/);
+      assert.match(await (await fetch(`${url}/admin/clients`)).text(), /<div id="root">/);
+      assert.equal((await fetch(`${url}/app.js`)).headers.get("content-type"), "text/javascript; charset=utf-8");
+      const sneaky = await new Promise<number>((done) => request({ host: "127.0.0.1", port, path: "/..%2f..%2fpackage.json", headers: { host: `127.0.0.1:${port}` } }, (res) => done(res.statusCode ?? 0)).end());
+      assert.equal(sneaky, 404);
     } finally {
       server.close();
     }

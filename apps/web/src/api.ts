@@ -1,0 +1,106 @@
+/** Talks to the console's API: JSON in and out, the chosen client in the x-client header. */
+
+/** A page in the menu, from the modules' manifests. */
+export interface MenuPage {
+  route: string;
+  title: string;
+  group?: string;
+  module: string;
+}
+
+/** How the shell looks. */
+export interface Branding {
+  productName: string;
+  colour: string;
+  level: "tinted" | "header" | "neutral";
+  supportUrl?: string;
+  logo?: string;
+}
+
+/** What /api/me returns. */
+export interface Me {
+  principal: { id: string; name?: string; kind: string };
+  orgId: string;
+  clients: { id: string; name: string; isTest: boolean }[];
+  client: string | null;
+  menu: MenuPage[];
+  branding: Branding;
+  plan: { plan: "essentials" | "professional"; trialEndsAt?: string };
+  modules: { id: string; name: string }[];
+}
+
+let currentClient: string | null = null;
+
+/** Sets the client sent with every request. */
+export function setClient(id: string | null): void {
+  currentClient = id;
+}
+
+/** An error the API answered with, carrying its plain message. */
+export class ApiError extends Error {
+  constructor(readonly status: number, message: string) {
+    super(message);
+  }
+}
+
+/** Calls the API and returns its JSON answer. */
+export async function api<T>(path: string, init: { method?: string; body?: unknown } = {}): Promise<T> {
+  const r = await fetch(path, {
+    method: init.method ?? "GET",
+    headers: { ...(currentClient ? { "x-client": currentClient } : {}), ...(init.body !== undefined ? { "content-type": "application/json" } : {}) },
+    ...(init.body !== undefined ? { body: JSON.stringify(init.body) } : {})
+  });
+  const text = await r.text();
+  let data: unknown = undefined;
+  try {
+    data = text ? JSON.parse(text) : undefined;
+  } catch {
+    data = text;
+  }
+  if (!r.ok) throw new ApiError(r.status, (data as { error?: string } | undefined)?.error ?? `The console answered ${r.status}.`);
+  return data as T;
+}
+
+/** Downloads a file from the API (sent with the client header) and saves it. */
+export async function download(path: string, fallbackName: string): Promise<void> {
+  const r = await fetch(path, { headers: currentClient ? { "x-client": currentClient } : {} });
+  if (!r.ok) throw new ApiError(r.status, ((await r.json().catch(() => ({}))) as { error?: string }).error ?? "The download failed.");
+  const name = /filename="([^"]+)"/.exec(r.headers.get("content-disposition") ?? "")?.[1] ?? fallbackName;
+  const url = URL.createObjectURL(await r.blob());
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = name;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(url), 10_000);
+}
+
+/** White-text contrast for a hex colour (the same sum the server uses). */
+export function contrastWithWhite(hex: string): number {
+  const m = /^#?([0-9a-f]{6})$/i.exec(hex.trim());
+  if (!m) return 0;
+  const n = parseInt(m[1] as string, 16);
+  const lin = (c: number) => {
+    const s = c / 255;
+    return s <= 0.03928 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4;
+  };
+  const L = 0.2126 * lin((n >> 16) & 255) + 0.7152 * lin((n >> 8) & 255) + 0.0722 * lin(n & 255);
+  return 1.05 / (L + 0.05);
+}
+
+/** Reads a value kept in this browser (never throws). */
+export function remembered(key: string): string | null {
+  try {
+    return localStorage.getItem(key);
+  } catch {
+    return null;
+  }
+}
+
+/** Keeps a value in this browser (never throws). */
+export function remember(key: string, value: string): void {
+  try {
+    localStorage.setItem(key, value);
+  } catch {
+    // Private windows can refuse; the shell works without it.
+  }
+}

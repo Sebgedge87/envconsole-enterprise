@@ -142,7 +142,7 @@ export function createApiServer(o: ServerOptions): Server {
 
     if (req.method === "GET" && url.pathname === "/api/me") {
       const clients = (await directory.clients()).filter((c) => visible.includes(c.id)).map((c) => ({ id: c.id, name: c.name, isTest: !!c.isTest }));
-      return send(res, 200, { principal: who.principal, orgId: who.orgId, clients, client: clientId ?? null, menu: o.registry.menu(ctx, access, entitled), branding: await directory.branding(), plan: entitled.org });
+      return send(res, 200, { principal: who.principal, orgId: who.orgId, clients, client: clientId ?? null, menu: o.registry.menu(ctx, access, entitled), branding: await directory.branding(), plan: entitled.org, modules: o.registry.list().map((m) => ({ id: m.id, name: m.name })) });
     }
 
     const decision = o.registry.authorise(ctx, access, entitled, req.method ?? "GET", url.pathname);

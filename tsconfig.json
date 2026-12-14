@@ -13,5 +13,6 @@
     "skipLibCheck": true,
     "types": ["node"]
   },
-  "include": ["platform/**/*.ts", "connectors/**/*.ts", "modules/**/*.ts", "apps/**/*.ts", "test/**/*.ts"]
+  "include": ["platform/**/*.ts", "connectors/**/*.ts", "modules/**/*.ts", "apps/**/*.ts", "test/**/*.ts"],
+  "exclude": ["apps/web/**"]
 }
