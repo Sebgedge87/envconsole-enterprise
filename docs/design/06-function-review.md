@@ -119,7 +119,11 @@ Each health check area can be opened and run on its own at any time, reading liv
 | 49 | Capacity | **Keep** (already ported) | Optional price per GB, so the storage that could be cleaned up shows in money; a "runs out in about N months" estimate at the current growth. Both labelled as estimates. |
 
 ## Rule: each platform has its own functions (user, 14 Dec 2026)
-"All applications should be separate functions": Dataverse and Power Platform as one, Business Central, SharePoint and Azure each have their own functions. Where two platforms have the same kind of function (a health check, a compare, users and permissions), each platform still gets its own. How this applies to functions that read across platforms (Overview, Alerts, reports, Value delivered, Expiring & broken, Licences) and to the module structure is being agreed (see the questions after area 8).
+"All applications should be separate functions": Dataverse and Power Platform as one, Business Central, SharePoint and Azure each have their own functions. Where two platforms have the same kind of function (a health check, a compare, users and permissions), each platform still gets its own. Agreed the same day:
+- **Shared functions:** Overview, Alerts, the client service report, Value delivered, the weekly digest and Approvals read every platform the client has; each item shows its platform, with a platform filter.
+- **Tenant (Microsoft 365 / Entra) group:** Tenant environments & DLP, Licences & activity, app registration secrets and certificates, guest users.
+- **Modules and menu by platform** (pack 1 amended, part 12). The built functions move under Dataverse & Power Platform or Tenant, with no change in behaviour (about half a day).
+- **Earlier decisions changed:** #31 Usage & performance becomes two pages (Dataverse & Power Platform, with Power Pages; Business Central under BC). #34 Expiring & broken splits by platform (connections and trials under Dataverse & Power Platform, Key Vault under Azure, app registration secrets under Tenant), with a shared "everything expiring" view in Alerts. #52 BC keeps its own unused-users view; Licences & activity covers Microsoft 365 and Dataverse licences.
 
 ## Area 8: Business Central (decided 14 Dec 2026)
 

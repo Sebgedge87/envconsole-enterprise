@@ -279,4 +279,6 @@ These functions need the Dataverse connector, so the connectors pack comes next 
 
 **Order of packs from here:** 2. Connectors and core functions · 3. Health check review · then Monitoring & alerts, Change & release, Usage & value, Reports & documents, Assistant & MCP.
 
+**Amended 14 December 2026 (function review, `06-function-review.md`): modules by platform.** Each platform has its own functions: Dataverse & Power Platform, Business Central, SharePoint and Azure, plus a small Tenant (Microsoft 365 / Entra) group for tenant environments and DLP, licences, app registration secrets and guests. Functions that read across platforms (Overview, Alerts, Reports and the client service report, Value delivered, the weekly digest, Approvals) are shared: they read every platform the client has, and each item shows its platform, with a platform filter. The menu is grouped the same way. Packs after pack 3 are written per platform rather than per job; the plan split in part 11 is redrawn per platform when it's worked through. The functions already built (capacity, licences, roles, variables, components) move under Dataverse & Power Platform or Tenant, with no change in behaviour.
+
 **Phase 1 estimate**, updated: platform core about 7–9 weeks, plus about 2 weeks for the Dataverse connector and the core functions. The health check is sized in its own pack.
