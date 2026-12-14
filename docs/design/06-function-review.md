@@ -141,3 +141,38 @@ Each health check area can be opened and run on its own at any time, reading liv
 | 54 | Sites & storage | **Keep**, as the SharePoint overview | Growth per month and when storage runs out; sites nobody has opened in 6 months; each site's owner. |
 | 55 | Access & sharing | **Keep** | Who created each link and when it expires; guests with no sign-in for 90 days; sharing settings per site against the tenant's. Removing a link or guest goes through the change route. |
 | 56 | SharePoint health check | **Keep**, the SharePoint health check | As #20: effort to fix; new, still open or fixed; client wording apart from internal notes. |
+
+## Area 10: Console (decided 14 Dec 2026)
+
+| # | Function | Decision | Notes for the spec, with the information check |
+|---|---|---|---|
+| 57 | Reports | **Keep**, shared | Grouped by platform plus the shared reports; scheduled delivery (plan split). |
+| 58 | Console activity | **Done elsewhere**: Admin › Audit log | A client-facing "what we changed" goes into the client report. |
+| 59 | Approvals | **Keep** | Apply on approval, approver's note, cancel and waiting count (carry-over step 3). |
+| 60 | Console access | **Done elsewhere**: the audit log | A saved "sign-ins only" filter. |
+| 61 | CLI page | **Drop as a page** | `pcx` stays for local mode and automation; commands never run from the hosted site's browser. |
+| 62 | Help | **Keep** | The user guide written page by page (answer F); each page links to its section. |
+| 63 | Settings | **Done elsewhere**: Your settings and Admin | Schedules (#35) and Admin › Health score (pack 3) go here. |
+| 64 | Old register address | **Drop** | No old links in a new product. |
+
+## Area 11: Add-ons (decided 14 Dec 2026)
+
+| # | Function | Decision | Notes for the spec, with the information check |
+|---|---|---|---|
+| 65 | Assistant panel | **Keep**, the paid add-on | Answers only from the platforms and clients the person can see. |
+| 66 | Message Center | **Merged into the weekly digest** (#25) | |
+| 67 | MCP connector | **Keep**, with the assistant add-on | Same permission and client limits as the console. |
+| 68 | Demo mode | **Keep** | Demo data covers every platform, built alongside each platform's functions. |
+| 69 | Page-open test | **Keep, local mode only** | Under Dataverse & Power Platform usage. |
+
+## Summary (review complete, 14 Dec 2026)
+
+| Outcome | Count | Functions |
+|---|---|---|
+| Keep (some reshaped) | 44 | 1, 2, 4, 6, 8, 10, 11, 14, 19, 20, 21, 23, 24, 25, 26, 27, 28, 29, 31, 33, 34, 37, 38, 41, 42, 43, 45, 47, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 59, 62, 65, 67, 68, 69 |
+| Merged into another function | 12 | 7, 9, 12, 15, 16, 17, 18, 30, 32, 36, 46, 66 |
+| Folded into a health check (open any time) | 5 | 3, 5, 13, 22, 44 |
+| Done elsewhere already | 4 | 39, 58, 60, 63 |
+| Dropped as a page | 4 | 35, 40, 61, 64 |
+
+Rules agreed along the way: carry over what works; every function also gets the information check; each platform (Dataverse & Power Platform, Business Central, SharePoint, Azure) has its own functions, with a Tenant group and shared cross-platform pages; folded health check areas can be opened any time; changes to client systems go through the change route.
