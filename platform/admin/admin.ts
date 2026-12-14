@@ -25,7 +25,7 @@ export const ADMIN_MANIFEST: ModuleManifest = {
   name: "Admin",
   dependsOn: [],
   permissions: [],
-  features: [{ id: F, name: "Organisation admin", plan: "essentials", useCases: ["overview", "environments", "approvals", "activity"] }],
+  features: [{ id: F, name: "Organisation admin", plan: "essentials", useCases: ["overview", "environments", "approvals", "activity", "help"] }],
   routes: [
     get("clients", "client.read"),
     change("POST", "clients", "client.create"),
@@ -59,6 +59,7 @@ export const ADMIN_MANIFEST: ModuleManifest = {
   ],
   pages: [
     { route: "#/overview", title: "Overview", permission: "client.read", feature: F },
+    { route: "#/help", title: "Help", group: "Shared", permission: "client.read", feature: F },
     { route: "#/admin/clients", title: "Clients", group: "Admin", permission: "client.create", feature: F },
     { route: "#/admin/roles", title: "Roles & permissions", group: "Admin", permission: "org.roles.manage", feature: F },
     { route: "#/admin/people", title: "Users & groups", group: "Admin", permission: "org.users.manage", feature: F },
@@ -71,7 +72,7 @@ export const ADMIN_MANIFEST: ModuleManifest = {
   jobs: [],
   reports: [],
   mcpTools: [],
-  useCases: ["overview", "environments", "approvals", "activity"]
+  useCases: ["overview", "environments", "approvals", "activity", "help"]
 };
 
 type Body = Record<string, unknown>;

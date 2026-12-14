@@ -279,3 +279,16 @@ a.person:hover, a.person.on { outline: 2px solid var(--link); outline-offset: 1p
 .health-pick { display: flex; flex-direction: column; }
 .health-pick > :first-child label { font-weight: 600; }
 .health-pick > :not(:first-child) { margin-left: 22px; }
+
+.page-help { float: right; margin-left: 8px; }
+.guide-layout { display: grid; grid-template-columns: minmax(170px, 220px) minmax(0, 1fr); gap: 24px; margin-top: 20px; overflow-wrap: anywhere; }
+.guide-layout nav { display: flex; flex-direction: column; gap: 8px; }
+.guide-layout nav a { color: var(--link); }
+.guide-layout nav [aria-current] { color: var(--text); font-weight: 600; }
+.guide-layout .card { max-width: 85ch; line-height: 1.55; }
+.guide-layout li + li { margin-top: 6px; }
+@media (max-width: 760px) {
+  .guide-layout { display: flex; flex-direction: column-reverse; gap: 16px; }
+  .guide-layout nav { border-top: 1px solid var(--line); padding-top: 12px; }
+}
+.guide { scroll-margin-top: 20px; }

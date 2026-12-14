@@ -29,3 +29,13 @@ describe("web shell: design principles flow through every page", () => {
     assert.deepEqual(bad, []);
   });
 });
+
+it("links every console page to an existing section in the shipped guide", () => {
+  const guide = readFileSync("docs/USER-GUIDE.md", "utf8");
+  const topics = new Set([...guide.matchAll(/^## (.+)$/gm)].map(([, title]) =>
+    title!.toLowerCase().replace(/['’]/g, "").split(/[^a-z0-9]+/).filter(Boolean).join("-")));
+  const links = new Map([...source("help.tsx").matchAll(/"(#\/[^"]*)": "([^"]+)"/g)].map((m) => [m[1], m[2]]));
+  const pages = [...(source("pages.tsx") + source("modules.tsx")).matchAll(/"(#\/[^"]+)": \{ component:/g)];
+  for (const route of ["#/", "#/overview", "#/me", ...pages.map((m) => m[1])])
+    assert.ok(topics.has(links.get(route) ?? ""), route);
+});

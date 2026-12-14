@@ -6,6 +6,7 @@ await mkdir("dist/web", { recursive: true });
 await build({
   entryPoints: ["apps/web/src/main.tsx"],
   bundle: true,
+  loader: { ".md": "text" },
   minify: true,
   format: "esm",
   target: "es2022",

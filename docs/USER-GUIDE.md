@@ -136,3 +136,24 @@ Anyone with health read access can see history. Running and stopping require hea
 Choose an environment and open **Trend** inside **Health check**. Switch between red findings, amber findings and scores. The table shows coverage and the worst measured rating in each area. A dash means no reading. Check coverage when comparing reviews, particularly after an upgrade.
 
 **What changed** compares the two latest eligible reviews by finding ID. A red or amber finding without a previous reading says **Not checked before**. A missing current reading cannot count as an improvement. The trend uses the last 100 saved runs and excludes stopped, targeted and wholly unreadable reviews. Opening Trend reads saved data only.
+
+## Roles and permissions
+Open **Settings** and choose **Roles & permissions** to see which console permissions each role grants. Choose **New role** to define a role. Assign it in **Users & groups**. For Dataverse security roles, use **Role builder** instead.
+
+## Users and groups
+Open **Settings** and choose **Users & groups**. Check the scope of each assignment. An organisation role applies across clients. Choose one client when someone needs access only to that client.
+
+## Modules
+Choose a client, then open **Settings** and choose **Modules**. Review its add-ons and enabled modules before saving. A disabled module is unavailable across that client’s menu, pages, jobs, tools and reports. To hide a page only for yourself, use **Your settings**.
+
+## Branding
+Open **Settings** and choose **Branding**. Review the product name, colour and layout in the preview before saving for the organisation. A personal palette in **Your settings** can override the colour you see.
+
+## Audit log
+Choose a month to review changes and refusals. **Check the chain** verifies the links between saved entries. Choose **Export CSV** for a copy of that month’s log. Keep the download somewhere appropriate for client information.
+
+## Licences and billing
+Use **Settings** and **Licences & billing** to review the console plan and client places in use. Test clients and clients with only non-production environments use no places. To review Microsoft subscriptions for a client, open **Licences** in the work menu.
+
+## Help
+Choose **Help** on a page to open its guide section. Use **Search the guide** to find matching sections or choose a topic from the contents. Use your browser’s Back button to return to the previous page.

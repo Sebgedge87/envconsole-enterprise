@@ -1,6 +1,6 @@
 # Original console comparison
 
-Compared 69 original use cases with enterprise module manifests. 58 have no declared owner. A manifest match alone does not prove functional parity.
+Compared 69 original use cases with enterprise module manifests. 57 have no declared owner. A manifest match alone does not prove functional parity.
 
 See the [function review](design/06-function-review.md) for each decision. An unmapped use case may be merged, covered elsewhere, or deliberately dropped. Keep those decisions visible until reviewed. Additional functions 49–54 and gaps F–H are listed separately in the review.
 
@@ -61,7 +61,6 @@ Do not retire the original console until all gaps are closed and the owner signs
 | Console | Reports | `reports` | Keep · #37 Reports (Shared) | Unmapped |
 | Console | Console access | `access` | Elsewhere · Audit log, sign-ins filter still needed | Unmapped |
 | Console | CLI | `cli` | Drop page · Local CLI only | Unmapped |
-| Console | Help | `help` | Keep · #45 Help (Shared) | Unmapped |
 | Console | Settings | `settings` | Elsewhere · Your settings and Admin, schedules and scoring still needed | Unmapped |
 | Reviews | Tech debt register (old address) | `register` | Drop page · Retire old address | Unmapped |
 | Add-on | Assistant panel | `assistant` | Keep · #46 Assistant panel (Add-on) | Unmapped |
@@ -84,3 +83,4 @@ Do not retire the original console until all gaps are closed and the owner signs
 | Tenant | Capacity | `capacity` | Keep · #20 Capacity (Dataverse & Power Platform) | capacity |
 | Console | Console activity | `activity` | Elsewhere · Admin → Audit log | admin |
 | Console | Approvals | `approvals` | Keep · #44 Approvals (Shared) | admin |
+| Console | Help | `help` | Keep · #45 Help (Shared) | admin |

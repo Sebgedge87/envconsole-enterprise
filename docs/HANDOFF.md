@@ -96,7 +96,9 @@ Carry-over step 2 is every environment side by side:
 
 - **Multi-environment health reviews** use the original sequential selection flow with per-environment progress, Stop, saved runs and a comparison matrix. The browser coordinates the requests. Closing the page abandons pending environments. This is still awaiting the shared job queue.
 
-Tests: 149 pass.
+- **Help** is in Shared and linked from each current page. The build bundles the same guide as docs/USER-GUIDE.md. Add a section and a route in apps/web/src/help.tsx with each new page. Search and section links work locally. The comparison now has 57 original use cases without a declared owner, including merges and retired pages.
+
+Tests: 150 pass.
 
 ## Next steps, in order
 Each step: plan it, agree anything new with the owner, build it, add tests, update `docs/USER-GUIDE.md` and this file, then commit.
