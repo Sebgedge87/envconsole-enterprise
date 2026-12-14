@@ -239,7 +239,9 @@ function App() {
       </FluentProvider>
     );
 
-  const b = me.branding;
+  const b = prefs.palette
+    ? { ...me.branding, colour: prefs.palette, level: me.branding.level === "neutral" ? "tinted" : me.branding.level }
+    : me.branding;
   const settingsPages = me.menu.filter(isSettings);
   const settings = inSettingsArea(hash) && settingsPages.length > 0;
   // #/admin on its own opens the first settings page the person can see.

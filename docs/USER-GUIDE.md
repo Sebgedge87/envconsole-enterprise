@@ -69,3 +69,11 @@ Approving a request runs it once as the requester. Check **Approvals** for the o
 
 ## Capacity
 Choose the environment and **Download Excel** to get the latest capacity, growth projections when available, saved readings and largest tables. Storage figures are in MB.
+
+## Sign-in and environments
+After a successful Microsoft sign-in the tab tries to close itself. If the browser keeps it open, close it manually. Errors stay visible.
+
+In **Clients**, search discovered environments by tenant, name or address. Click the count to collapse or expand a tenant’s list. While searching, ticking a tenant changes only the matching environments. Clear the search to review all selections before adding them. Saved environments also have a collapsible list and a row filter. On Capacity and Role builder, search the environment picker or collapse it to leave just the current name.
+
+## Appearance
+Under **Your settings**, choose a colour palette independently of System, Light or Dark. Choose **Organisation** to follow the shared branding again. Personal colours stay in this browser. Tables have alternating row backgrounds.

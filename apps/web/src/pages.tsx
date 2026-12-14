@@ -4,7 +4,7 @@ import { Add20Regular, ArrowDownload20Regular, CheckmarkCircle20Regular, Delete2
 import { useCallback, useEffect, useState, type FormEvent, type ReactNode } from "react";
 import { Choice } from "./choice.js";
 import { DataTable, Section } from "./kit.js";
-import { PinButton } from "./prefs.js";
+import { PALETTES, PinButton } from "./prefs.js";
 import { api, contrastWithWhite, currentClientId, download, type Branding, type Me } from "./api.js";
 
 /** What every page gets. */
@@ -229,6 +229,8 @@ function Clients({ me, client, reload }: PageProps) {
               Add environment
             </Button>
           </form>
+          <details open>
+          <summary>Saved environments ({envs.data?.length ?? 0})</summary>
           <State loading={envs.loading} error={envs.error} empty={envs.data?.length === 0 && "No environments yet."}>
             <DataTable
               rows={envs.data ?? []}
@@ -243,6 +245,7 @@ function Clients({ me, client, reload }: PageProps) {
               ]}
             />
           </State>
+          </details>
         </>
       )}
       </Section>
@@ -430,7 +433,7 @@ function YourSignIn(_: { client: string }) {
               {c.signedIn ? (c.own ? `Signed in to this tenant${c.account ? ` as ${c.account}` : ""}.` : `Read with your sign-in${c.account ? ` as ${c.account}` : ""}. If this tenant asks for its own sign-in (for example multi-factor), sign in to it below.`) : tab.waiting ? "Waiting for the sign-in to finish in the other tab…" : "Not signed in. Sign in with Microsoft at the top of this page, or to this tenant on its own."}
             </p>
             <div className="row-form">
-              <Button appearance={c.signedIn ? "secondary" : "primary"} disabled={a.busy} onClick={() => a.run(() => tab.open({ forClient: true }), "A Microsoft sign-in has opened in a new tab. Come back here when it says you're signed in.")}>
+              <Button appearance={c.signedIn ? "secondary" : "primary"} disabled={a.busy} onClick={() => a.run(() => tab.open({ forClient: true }), "A Microsoft sign-in has opened in a new tab. The tab will close after sign-in.")}>
                 Sign in to this tenant
               </Button>
             </div>
@@ -475,6 +478,8 @@ type Pick = { on: boolean; name: string; envs: Record<string, { on: boolean; nam
 function FindClients({ reload, onAdded }: { reload: () => void; onAdded: () => void }) {
   const st = useData<SignInStatus>("/api/signin/status");
   const signedIn = !!st.data?.signedIn;
+  const [search, setSearch] = useState("");
+  const query = search.trim().toLowerCase();
   const found = useData<Discovery>(signedIn ? "/api/signin/discover" : null);
   const a = useAction();
   // Which sign-in is open in the other tab: the home one ("organizations") or one tenant's own.
@@ -535,7 +540,7 @@ function FindClients({ reload, onAdded }: { reload: () => void; onAdded: () => v
     }, `Added. Pick a client in the switcher at the top to start.`);
   const setTenant = (id: string, change: Partial<Pick>) => setPicks((x) => ({ ...x, [id]: { ...x[id]!, ...change } }));
   const setEnv = (id: string, url: string, change: Partial<Pick["envs"][string]>) => setPicks((x) => ({ ...x, [id]: { ...x[id]!, envs: { ...x[id]!.envs, [url]: { ...x[id]!.envs[url]!, ...change } } } }));
-  const signIn = (body: { tenant?: string }) => (setOpened(body.tenant ?? "organizations"), a.run(() => tab.open(body), "A Microsoft sign-in has opened in a new tab. Come back here when it says you're signed in."));
+  const signIn = (body: { tenant?: string }) => (setOpened(body.tenant ?? "organizations"), a.run(() => tab.open(body), "A Microsoft sign-in has opened in a new tab. The tab will close after sign-in."));
   return (
     <Section title="Sign in with Microsoft" sub="The quickest way to add clients: the console finds the tenants and environments your work account can reach.">
       <div className="find">
@@ -588,20 +593,29 @@ function FindClients({ reload, onAdded }: { reload: () => void; onAdded: () => v
       {signedIn && (
         <State loading={found.loading && !found.data} error={found.error}>
           {found.data?.note && <p className="lede">{found.data.note}</p>}
+          <Field label="Search environments">
+            <Input type="search" placeholder="Tenant, environment name or address" value={search} onChange={(_, d) => setSearch(d.value)} />
+          </Field>
+          {query && <p>Ticking a tenant selects only matching environments. Earlier selections are kept.</p>}
           <div className="tenants">
             {found.data?.tenants.map((t) => {
               const p = picks[t.tenantId];
               if (!p) return null;
-              const fresh = t.environments.filter((e) => !e.added);
+              const visible = t.environments.filter((e) =>
+                [t.name, p.name, e.friendlyName, e.url, p.envs[e.url]?.name].some((v) => v?.toLowerCase().includes(query)));
+              if (query && !visible.length) return null;
+              const fresh = visible.filter((e) => !e.added);
+              const selected = fresh.filter((e) => p.envs[e.url]?.on).length;
               return (
                 <div key={t.tenantId} className="tenant">
                   <div className="tenant-head">
                     <Checkbox
-                      checked={p.on || Object.values(p.envs).some((e) => e.on)}
+                      checked={fresh.length ? (selected === fresh.length || (selected ? "mixed" : false)) : p.on}
                       disabled={!fresh.length && !!t.clientId}
                       onChange={(_, v) => {
                         const on = !!v.checked;
-                        const envs = Object.fromEntries(Object.entries(p.envs).map(([u, e]) => [u, { ...e, on: on && !t.environments.find((x) => x.url === u)?.added }]));
+                        const envs = { ...p.envs };
+                        for (const e of fresh) envs[e.url] = { ...envs[e.url]!, on };
                         setTenant(t.tenantId, { on, envs });
                       }}
                       aria-label={`Add ${t.name}`}
@@ -630,8 +644,10 @@ function FindClients({ reload, onAdded }: { reload: () => void; onAdded: () => v
                   ) : !t.environments.length ? (
                     <p className="lede indent">No Dataverse environments you can reach here.</p>
                   ) : (
+                    <details key={query ? "search" : "all"} open>
+                      <summary>{visible.length} of {t.environments.length} environments · {Object.values(p.envs).filter((e) => e.on).length} selected</summary>
                     <ul className="envs">
-                      {t.environments.map((e) => {
+                      {visible.map((e) => {
                         const pe = p.envs[e.url]!;
                         return (
                           <li key={e.url} className="env">
@@ -652,10 +668,12 @@ function FindClients({ reload, onAdded }: { reload: () => void; onAdded: () => v
                         );
                       })}
                     </ul>
+                    </details>
                   )}
                 </div>
               );
             })}
+            {query && <p className="no-env-match">No environments match your search.</p>}
           </div>
           {!!found.data?.more && <p className="lede">{found.data.more} more tenants aren't shown. Add one by its address below.</p>}
           <form
@@ -851,15 +869,6 @@ function Modules({ me, client, reload }: PageProps) {
     </section>
   );
 }
-
-const PALETTES: [string, string][] = [
-  ["Navy", "#1b3a5c"],
-  ["Ocean", "#0f548c"],
-  ["Berry", "#8a1538"],
-  ["Forest", "#0b5a2e"],
-  ["Plum", "#5c2d91"],
-  ["Charcoal", "#242424"]
-];
 
 function BrandingPage({ me, reload }: PageProps) {
   const a = useAction();

@@ -86,9 +86,14 @@ describe("local mode: Sign in with Microsoft finds your clients", () => {
     assert.doesNotMatch(await (await fetch(`${url}/`)).text(), /Signed in/);
     const back = await fetch(`${url}/?code=the-code&state=${state}&session_state=x`);
     assert.equal(back.status, 200);
-    assert.match(await back.text(), /signed in as sam@example\.com/);
+    const success = await back.text();
+    const nonce = success.match(/<script nonce="([^"]+)">window\.close\(\)/)?.[1];
+    assert.ok(nonce && back.headers.get("content-security-policy")?.includes("script-src 'nonce-" + nonce + "'"));
+    assert.match(success, /signed in as sam@example\.com/);
     assert.equal((await fetch(`${url}/?code=again&state=${state}`)).status, 400, "a sign-in can't be used twice");
-    assert.equal((await fetch(`${url}/?code=x&state=made-up`)).status, 400);
+    const bad = await fetch(`${url}/?code=x&state=made-up`);
+    assert.equal(bad.status, 400);
+    assert.doesNotMatch(await bad.text(), /window\.close/);
     const all = JSON.stringify([...((backend as unknown as { data: Map<string, unknown> }).data ?? [])]);
     assert.ok(!all.includes("refresh-one"), "the refresh token isn't stored in plain text");
     const now = await call("/api/signin/status");

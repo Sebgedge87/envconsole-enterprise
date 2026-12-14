@@ -18,15 +18,25 @@ export const THEME_OPTIONS: { value: ThemeChoice; label: string }[] = [
   { value: "dark", label: "Dark" }
 ];
 
+export const PALETTES: [string, string][] = [
+  ["Navy", "#1b3a5c"],
+  ["Ocean", "#0f548c"],
+  ["Berry", "#8a1538"],
+  ["Forest", "#0b5a2e"],
+  ["Plum", "#5c2d91"],
+  ["Charcoal", "#242424"]
+];
+
 /** A person's settings as kept in this browser. */
 export interface Prefs {
   theme: ThemeChoice;
+  palette: string;
   pinned: string[];
   hidden: string[];
   recent: string[];
 }
 
-const KEYS = { theme: "ece.theme", pinned: "ece.pinned", hidden: "ece.hiddenPages", recent: "ece.recent" } as const;
+const KEYS = { palette: "ece.palette", theme: "ece.theme", pinned: "ece.pinned", hidden: "ece.hiddenPages", recent: "ece.recent" } as const;
 const EVENT = "ece-prefs";
 
 const list = (key: string): string[] => {
@@ -41,7 +51,8 @@ const list = (key: string): string[] => {
 /** Reads the settings now. */
 export function readPrefs(): Prefs {
   const t = remembered(KEYS.theme);
-  return { theme: t === "light" || t === "dark" ? t : "system", pinned: list(KEYS.pinned), hidden: list(KEYS.hidden), recent: list(KEYS.recent) };
+  const colour = remembered(KEYS.palette);
+  return { palette: PALETTES.find(([, c]) => c === colour)?.[1] ?? "", theme: t === "light" || t === "dark" ? t : "system", pinned: list(KEYS.pinned), hidden: list(KEYS.hidden), recent: list(KEYS.recent) };
 }
 
 /** Changes one setting and tells every part of the shell that uses it. */
@@ -108,6 +119,15 @@ export function YourSettings({ me }: { me: Me }) {
       <p className="lede">How the console looks and what your menu shows. Kept in this browser, for you only.</p>
       <Section title="Appearance" sub="System follows your Windows setting.">
         <Choice label="Theme" value={p.theme} onChange={(v) => setPref("theme", v as ThemeChoice)} options={THEME_OPTIONS} />
+        <fieldset className="swatches personal">
+          <legend>Colour palette</legend>
+          {[[ "Organisation", "" ], ...PALETTES].map(([name, colour = ""]) => (
+            <button key={name} type="button" className={`swatch${p.palette === colour ? " on" : ""}`}
+              aria-pressed={p.palette === colour} onClick={() => setPref("palette", colour)}>
+              <span style={{ background: colour || me.branding.colour }} aria-hidden="true" />{name}
+            </button>
+          ))}
+        </fieldset>
       </Section>
       <Section title="Pinned pages" sub="Pinned pages sit at the top of the menu. Pin a page with the pin by its title, or from Ctrl+K.">
         {p.pinned.length === 0 ? (

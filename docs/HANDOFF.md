@@ -70,6 +70,8 @@ Carry-over step 2 is every environment side by side:
 
 - **Carry-over step 3:** Licences planning and environment comparison, managed role confirmation, automatic role changes and undo on approval, Capacity Excel export. Original console access was unavailable during the port. Verify licence grouping against its source when available.
 
+- **Console usability:** successful local sign-in closes its tab where allowed. Environment lists support search and collapse. Personal palettes, organisation tint and alternating table rows work in both themes.
+
 Tests: 134 pass.
 
 ## Next steps, in order
