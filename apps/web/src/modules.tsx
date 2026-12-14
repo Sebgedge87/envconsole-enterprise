@@ -518,7 +518,7 @@ function Parts({ a }: { a: ApprovalRow }) {
 }
 
 function Approvals({ me, client }: PageProps) {
-  const { data, loading, error, again } = useData<ApprovalRow[]>(client ? "/api/admin/approvals" : null);
+  const { data, loading, error, again } = useData<{ approvals: ApprovalRow[]; canDecide: boolean }>(client ? "/api/admin/approvals" : null);
   const { run, note, busy } = useAction();
   const [notes, setNotes] = useState<Record<string, string>>({});
   if (!client) return <NeedClient me={me} />;
@@ -534,9 +534,9 @@ function Approvals({ me, client }: PageProps) {
     <section>
       <Head crumb="Home" title="Approvals" lede="Changes waiting for someone else's go-ahead: role changes and medium-risk changes in production, high-risk changes anywhere, and every change across several environments or a whole environment at once. Flows, plug-ins and variables are carried out as soon as they're approved; other changes can be made once, within 24 hours." />
       {note}
-      <State loading={loading} error={error} empty={data && !data.length && "Nothing has been asked for."}>
+      <State loading={loading} error={error} empty={data && !data.approvals.length && "Nothing has been asked for."}>
         <DataTable
-          rows={data ?? []}
+          rows={data?.approvals ?? []}
           label="Approval requests"
           rowKey={(a) => a.id}
           initialSort={{ key: "asked", desc: true }}
@@ -568,7 +568,7 @@ function Approvals({ me, client }: PageProps) {
                   <Button size="small" disabled={busy} onClick={() => cancel(a.id)}>
                     Cancel my request
                   </Button>
-                ) : (
+                ) : data?.canDecide ? (
                   <div className="decide">
                     <Input size="small" placeholder="Note (optional)" aria-label={`Note for ${a.summary}`} value={notes[a.id] ?? ""} onChange={(_, d) => setNotes({ ...notes, [a.id]: d.value })} maxLength={500} />
                     <div>
@@ -580,7 +580,7 @@ function Approvals({ me, client }: PageProps) {
                       </Button>
                     </div>
                   </div>
-                )
+                ) : null
             }
           ]}
         />

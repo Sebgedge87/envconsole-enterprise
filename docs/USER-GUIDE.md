@@ -44,6 +44,7 @@ Tick **Only problems** to see just missing values, references with no connection
 
 ## Approvals
 Menu: Approvals, with a count of requests waiting for a decision.
+Anyone who can see the client can open this page and see all its requests. Only approvers see **Approve** and **Turn down** on other people’s waiting requests.
 
 A request is needed for:
 - role changes;

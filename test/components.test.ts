@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { after, before, describe, it } from "node:test";
 import { COMPONENTS_HANDLERS, COMPONENTS_MANIFEST, stateRisk } from "../modules/dataverse/components/index.js";
 import { LICENCES_HANDLERS, LICENCES_MANIFEST, enough } from "../modules/tenant/licences/index.js";
+import { requestApproval } from "../platform/changes/approvals.js";
 import { fakeMicrosoft, moduleServer } from "./modulekit.js";
 
 const FLOW = "bbbbbbbb-0000-0000-0000-000000000001";
@@ -48,6 +49,17 @@ describe("flows and plug-ins", () => {
     assert.deepEqual(writes[0]!.body, { statecode: 0, statuscode: 1 });
   });
 
+  it("a viewer can see and cancel their own waiting request", async () => {
+    const { id } = await requestApproval(s.store, { ...s.ctx, principal: { id: "vic", kind: "staff" } }, {
+      environmentId: "prod", kind: "flow", items: [{ id: FLOW }], summary: "Pause notifications"
+    });
+    const list = await s.call("/api/admin/approvals", "vic");
+    assert.equal(list.json.canDecide, false);
+    assert.ok(list.json.approvals.some((a: { id: string }) => a.id === id));
+    const cancelled = await s.call("/api/admin/approvals/cancel", "vic", { method: "POST", body: { id } });
+    assert.equal(cancelled.json.status, "cancelled");
+  });
+
   it("in PROD asks for a reason, then an approval by someone else, and only then changes", async () => {
     const body = { environment: "prod", kind: "flow", on: false, items: [{ id: FLOW, name: "Notify" }] };
     const before = ms.sent.filter((x) => x.method !== "GET").length;
@@ -56,8 +68,10 @@ describe("flows and plug-ins", () => {
     assert.equal(asked.json.status, "approval-needed");
     assert.equal(ms.sent.filter((x) => x.method !== "GET").length, before);
     const list = await s.call("/api/admin/approvals", "vic");
-    assert.equal(list.json[0].status, "pending");
+    assert.equal(list.json.approvals.find((a: { id: string }) => a.id === asked.json.approval.id).status, "pending");
     assert.equal((await s.call("/api/admin/approvals/decide", "vic", { method: "POST", body: { id: asked.json.approval.id, approve: true } })).status, 403);
+    assert.equal(list.json.canDecide, false);
+    assert.equal((await s.call("/api/admin/approvals", "alex")).json.canDecide, true);
     const ok = await s.call("/api/admin/approvals/decide", "alex", { method: "POST", body: { id: asked.json.approval.id, approve: true } });
     assert.equal(ok.json.status, "approved");
     const done = await s.call("/api/components/state", "con", { method: "POST", body: { ...body, reason: "Duplicate emails to account owners", approvalId: asked.json.approval.id } });

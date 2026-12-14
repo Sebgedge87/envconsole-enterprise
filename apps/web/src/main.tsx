@@ -92,7 +92,7 @@ function ClientSwitcher({ me, value, onChange }: { me: Me; value: string; onChan
   );
 }
 
-/** Admin pages live behind the Settings button, not in the work menu; Approvals is work for approvers, so it stays. */
+/** Admin pages live behind the Settings button, not in the work menu; Approvals is available to everyone with client access, so it stays. */
 const isSettings = (p: MenuPage) => p.group === "Admin" && p.route !== "#/admin/approvals";
 const inSettingsArea = (hash: string) => hash === "#/admin" || (hash.startsWith("#/admin/") && hash.split("?")[0] !== "#/admin/approvals");
 

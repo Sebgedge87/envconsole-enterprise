@@ -66,19 +66,13 @@ Carry-over step 2 is every environment side by side:
 - **Connections & variables:** owners, and which flows use what.
 - **Batches** always wait for approval and are applied once approved.
 - **Approvals page:** Applied or Failed per environment, the approver's note, cancel, and the waiting count.
+- **Approvals access:** everyone with client access sees requests and the waiting count. Only approvers can decide other people's requests. Requesters can cancel their own waiting requests, even as viewers.
 
-Tests: 130 pass.
+Tests: 131 pass.
 
 ## Next steps, in order
 Each step: plan it, agree anything new with the owner, build it, add tests, update `docs/USER-GUIDE.md` and this file, then commit.
 
-1. **Approvals visible to everyone who can see the client** (decided by the owner).
-   - **What changes:**
-     - In `platform/admin/admin.ts`, the `#/admin/approvals` page's permission becomes `client.read`.
-     - On the page (`Approvals` in `apps/web/src/modules.tsx`), the Approve and Turn down buttons show only to people with `changes.approve`. To know who has it, return a `canDecide` flag from `GET /api/admin/approvals`.
-     - Everyone can cancel their own waiting request.
-     - The waiting count stays on the menu entry.
-   - **Done when:** a viewer sees the list and can cancel their own request but can't decide one; a test covers it.
 2. **Carry-over step 3** (`05-carry-over.md`, answers B, D and E):
    - **Licences:** carry over the current console's page in full. Licence costs stay in the browser (answer B).
    - **Role builder:** break-glass always needs approval (D). Add a runner for role changes, so they're applied on approval like flows. Then drop the "use it yourself within 24 hours" path once no change kind needs it.
