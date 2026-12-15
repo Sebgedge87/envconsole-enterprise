@@ -9,6 +9,7 @@ import { defaultModel, scoreChecks } from "../../../platform/health/score.js";
 import { HttpError, type RouteCall, type RouteHandler } from "../../../platform/http/server.js";
 import { RunLimiter } from "../../../platform/jobs/runlimit.js";
 import type { ModuleManifest } from "../../../platform/kernel/manifest.js";
+import type { TileWork } from "../../../platform/kernel/tiles.js";
 import { can } from "../../../platform/identity/permissions.js";
 import { deprecated, inspect, type Finding } from "./deprecated.js";
 
@@ -43,6 +44,7 @@ export const HEALTH_MANIFEST: ModuleManifest = {
     { method: "PUT", path: "/api/health/model", permission: "client.manage", changesClientSystem: false, feature }
   ],
   pages: [{ route: "#/health", title: "Health check", group: "Dataverse & Power Platform", permission: "health.read", feature }],
+  tiles: [{ id: "score", name: "Health score", route: "#/health", permission: "health.read", feature }],
   jobs: [], reports: [], mcpTools: [], useCases: ["health", "healthtrend"]
 };
 
@@ -218,5 +220,32 @@ export const HEALTH_HANDLERS: Record<string, RouteHandler> = {
     } finally {
       active.delete(key);
     }
+  }
+};
+
+/** The overview tile: the lowest latest health score across the client's Dataverse environments, from kept runs. */
+export const HEALTH_TILES: Record<string, TileWork> = {
+  score: async ({ ctx, store, environments }) => {
+    const latest: { env: string; run: Run; trend: { at: string; v: number }[] }[] = [];
+    for (const env of environments.filter((e) => e.kind === "dataverse")) {
+      const runs = (await store.listRecords<Run>(`client/${ctx.clientId}/health/dataverse/${env.id}`, 20)).map((r) => r.data).filter((r) => !r.incomplete && !r.subset);
+      if (!runs.length) continue;
+      const trend = runs.filter((r) => r.coverage?.score != null).slice(0, 10).reverse().map((r) => ({ at: r.at.slice(0, 10), v: r.coverage.score as number }));
+      latest.push({ env: env.name, run: runs[0]!, trend });
+    }
+    if (!latest.length) return undefined;
+    const scored = latest.filter((x) => x.run.coverage?.score != null).sort((a, b) => (a.run.coverage.score as number) - (b.run.coverage.score as number));
+    const red = (r: Run) => r.findings.filter((f) => f.rating === "red").length;
+    const amber = (r: Run) => r.findings.filter((f) => f.rating === "amber").length;
+    const worst = scored[0];
+    const reds = latest.reduce((n, x) => n + red(x.run), 0);
+    return {
+      value: worst ? (worst.run.coverage.score as number) : "Not scored",
+      sub: worst ? `Lowest, in ${worst.env}. ${reds} red finding${reds === 1 ? "" : "s"} in all.` : "Too few checks ran for a score.",
+      tone: !worst ? "neutral" : (worst.run.coverage.score as number) < 60 ? "bad" : (worst.run.coverage.score as number) < 80 ? "warn" : "good",
+      ...(worst && worst.trend.length > 1 ? { trend: worst.trend } : {}),
+      parts: latest.flatMap((x) => [{ name: x.env, group: "Red", v: red(x.run), tone: "bad" as const }, { name: x.env, group: "Amber", v: amber(x.run), tone: "warn" as const }]),
+      partsLabel: "Findings by environment"
+    };
   }
 };

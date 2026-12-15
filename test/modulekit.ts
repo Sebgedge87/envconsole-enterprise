@@ -4,6 +4,7 @@
  * the API as an org admin or a viewer.
  */
 import type { JobWork } from "../platform/jobs/schedules.js";
+import type { TileWork } from "../platform/kernel/tiles.js";
 import type { AddressInfo } from "node:net";
 import type { Server } from "node:http";
 import { ADMIN_HANDLERS, ADMIN_MANIFEST } from "../platform/admin/admin.js";
@@ -51,7 +52,7 @@ export const ENVS: Environment[] = [
 ];
 
 /** Starts a server with the admin module and the given modules. */
-export async function moduleServer(modules: { manifest: ModuleManifest; handlers: Record<string, RouteHandler>; runners?: Record<string, ChangeRunner>; jobs?: Record<string, JobWork> }[], ms: { fetch: FetchLike & typeof fetch }, opts: { selfApprove?: boolean } = {}) {
+export async function moduleServer(modules: { manifest: ModuleManifest; handlers: Record<string, RouteHandler>; runners?: Record<string, ChangeRunner>; jobs?: Record<string, JobWork>; tiles?: Record<string, TileWork> }[], ms: { fetch: FetchLike & typeof fetch }, opts: { selfApprove?: boolean } = {}) {
   const backend = new MemoryBackend();
   const sys = systemContext("org-a", undefined, "test");
   const dir = new Directory(new OrgStore(backend, sys), sys);
@@ -80,7 +81,8 @@ export async function moduleServer(modules: { manifest: ModuleManifest; handlers
     },
     log: (_ref, e) => console.error(e),
     ...(opts.selfApprove ? { selfApprove: true } : {}),
-    jobs: Object.fromEntries(modules.flatMap((m) => Object.entries(m.jobs ?? {}).map(([id, w]) => [`${m.manifest.id}/${id}`, w])))
+    jobs: Object.fromEntries(modules.flatMap((m) => Object.entries(m.jobs ?? {}).map(([id, w]) => [`${m.manifest.id}/${id}`, w]))),
+    tiles: Object.fromEntries(modules.flatMap((m) => Object.entries(m.tiles ?? {}).map(([id, w]) => [`${m.manifest.id}/${id}`, w])))
   });
   await new Promise<void>((done) => server.listen(0, "127.0.0.1", done));
   const base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;

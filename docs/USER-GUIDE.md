@@ -11,7 +11,18 @@ Home lists the clients you can see. Choose a tile to filter the list, a client n
 - **New flow failures** counts failed cloud flows started since midnight UTC, up to the last reading. Open **Flows & plug-ins** to update it. The environment table shows seven days of failures.
 - **Red findings** shows confirmed red findings. With no confirmed reds it shows **Not checked yet** while coverage is partial. The table includes red and amber findings from the latest completed Dataverse checks. Alerts have no data source yet.
 
-Use **Arrange tiles** to change the order and choose **Wide** for a two-column tile where space allows. Save each layout separately for Home and the client view.
+With a client chosen, the Overview also shows a tile from each page that keeps results. Each tile reads only what the console has already kept, so opening the Overview never contacts the client's systems. A tile shows **Not run yet** until its page has been run once, and says so if it can't be read; the others still show.
+
+- **Health score**: the lowest score from the latest complete check in each Dataverse environment, with its trend and the number of red findings.
+- **Failed flow runs**: failed cloud flow runs over the last seven days, from the last read on Flows & plug-ins.
+- **Database storage**: database storage across environments, with the trend and growth a month, from the daily capacity readings.
+- **Changes this week**: customisation changes over the last seven days, from What changed.
+- **Page load**: the time 95% of pages load in, for the slowest environment in the latest month read on Usage & performance.
+- **Expiring & broken**: what has ended, stopped working or ends within 30 days, from the latest check.
+
+Under the tiles, a chart for each breakdown: findings by environment (red and amber stacked), failed runs, storage and page load by environment, and what is expiring. **Open →** goes to the page.
+
+Use **Arrange tiles** to change the order, choose **Wide** for a two-column tile where space allows, and choose **Shown** or **Hidden** for each tile. Save each layout separately for Home and the client view. You see only the tiles for pages you may open.
 
 ## Table views
 On Overview and Licences, choose **Columns**, give the view a name, move columns with the arrows and adjust widths with the sliders. **Save view** applies it. Reopen **Columns** to switch views, update or delete the active view, or restore **Standard layout**. Layouts are personal to this browser. Saved views keep column order and widths only.

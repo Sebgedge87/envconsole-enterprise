@@ -5,6 +5,7 @@
 import { Button, Checkbox, Input, Field, MessageBar, MessageBarBody } from "@fluentui/react-components";
 import { useTableViews } from "./tableViews.js";
 import { ReadingChart, type SeriesProps } from "./charts.js";
+export { BarChart, DonutChart, Sparkline, StackedColumns, type Tone } from "./charts.js";
 import { Choice } from "./choice.js";
 import { ArrowSortDown16Regular, ArrowSortUp16Regular } from "@fluentui/react-icons";
 import { useEffect, useMemo, useState, type ReactNode } from "react";

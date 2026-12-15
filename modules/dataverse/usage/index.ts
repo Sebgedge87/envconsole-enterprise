@@ -21,6 +21,7 @@ import { legacyClient, legacyEnv, legacyStore } from "../../../platform/legacy/b
 import type { RouteCall, RouteHandler } from "../../../platform/http/server.js";
 import { HttpError } from "../../../platform/http/server.js";
 import type { ModuleManifest } from "../../../platform/kernel/manifest.js";
+import type { TileWork } from "../../../platform/kernel/tiles.js";
 import type { OrgStore } from "../../../platform/storage/store.js";
 import { everyDataverse } from "../shared/every.js";
 
@@ -43,6 +44,7 @@ export const USAGE_MANIFEST: ModuleManifest = {
     { method: "GET", path: "/api/usage/powerpages/compare", permission: "usage.read", feature: F }
   ],
   pages: [{ route: "#/usage", title: "Usage & performance", group: "Dataverse & Power Platform", permission: "usage.read", feature: F }],
+  tiles: [{ id: "pageload", name: "Page load", route: "#/usage", permission: "usage.read", feature: F }],
   jobs: [],
   reports: [],
   mcpTools: [],
@@ -186,5 +188,26 @@ export const USAGE_HANDLERS: Record<string, RouteHandler> = {
     const sites = { a: ra!.sites.map((s) => s.name), b: rb!.sites.map((s) => s.name) };
     if (!sa || !sb) return { a: ea.name, b: eb.name, sites, differences: null, missing: !sa ? ea.name : eb.name };
     return { a: ea.name, b: eb.name, sites, site: sa.name, models: { a: sa.model, b: sb.model }, differences: compareSites(sa, sb) };
+  }
+};
+
+/** The overview tile: the slowest 95th-percentile page load in the latest month read, from the months kept. */
+export const USAGE_TILES: Record<string, TileWork> = {
+  pageload: async ({ store, environments }) => {
+    const rows: { name: string; m: PerfMonth[] }[] = [];
+    for (const env of environments.filter((e) => e.kind === "dataverse")) {
+      const m = await keptLoads(store, env);
+      if (m.length) rows.push({ name: env.name, m });
+    }
+    if (!rows.length) return undefined;
+    const worst = rows.sort((a, b) => b.m.at(-1)!.p95Ms - a.m.at(-1)!.p95Ms)[0]!;
+    const last = worst.m.at(-1)!;
+    const s = (ms: number) => `${(ms / 1000).toFixed(1)} s`;
+    return {
+      value: s(last.p95Ms), sub: `95% of pages in ${worst.name}, ${last.month}. ${last.views.toLocaleString("en-GB")} page views.`,
+      tone: last.p95Ms > 6000 ? "bad" : last.p95Ms > 3000 ? "warn" : "good",
+      ...(worst.m.length > 1 ? { trend: worst.m.slice(-12).map((x) => ({ at: x.month, v: Math.round(x.p95Ms) })) } : {}),
+      parts: rows.map((r) => ({ name: r.name, v: Math.round(r.m.at(-1)!.p95Ms) })), partsLabel: "Page load, 95% of pages (ms)"
+    };
   }
 };

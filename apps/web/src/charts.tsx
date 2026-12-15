@@ -1,10 +1,116 @@
 import { useEffect, useRef, useState } from "react";
 import { init, use, type ECharts } from "echarts/core";
-import { LineChart as Line } from "echarts/charts";
-import { GridComponent, TooltipComponent, DataZoomComponent } from "echarts/components";
+import { BarChart as Bar, LineChart as Line, PieChart as Pie } from "echarts/charts";
+import { GridComponent, TooltipComponent, DataZoomComponent, LegendComponent, GraphicComponent } from "echarts/components";
 import { SVGRenderer } from "echarts/renderers";
+import type { EChartsCoreOption } from "echarts/core";
 
-use([Line, GridComponent, TooltipComponent, DataZoomComponent, SVGRenderer]);
+use([Line, Bar, Pie, GridComponent, TooltipComponent, DataZoomComponent, LegendComponent, GraphicComponent, SVGRenderer]);
+
+/** What a mark means: the brand accent, a status, or quiet. Status colours are kept for status. */
+export type Tone = "accent" | "bad" | "warn" | "good" | "muted";
+const TONE_TOKEN: Record<Tone, string> = { accent: "--link", bad: "--red", warn: "--amber", good: "--good", muted: "--text3" };
+
+/** Reads the page's colour tokens where the chart is drawn (they follow the branding and light or dark). */
+type Tokens = { tone: (t: Tone) => string; text: string; line: string; panel: string; font: string };
+
+/**
+ * Draws an ECharts chart into a div, with the console's fonts and colours, and redraws when the size,
+ * the theme or the branding colour changes. `build` gets the colour tokens and returns the options.
+ */
+function useEChart(build: (t: Tokens) => EChartsCoreOption, deps: unknown[]) {
+  const host = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const el = host.current!;
+    const instance = init(el, undefined, { renderer: "svg" });
+    const draw = () => {
+      const css = getComputedStyle(el);
+      const token = (key: string) => css.getPropertyValue(key).trim();
+      const tokens: Tokens = { tone: (t) => token(TONE_TOKEN[t]), text: token("--text2"), line: token("--line-head"), panel: token("--panel"), font: css.fontFamily };
+      instance.setOption({ animation: false, textStyle: { fontFamily: tokens.font }, ...build(tokens) }, true);
+    };
+    draw();
+    const resize = new ResizeObserver(() => instance.resize());
+    resize.observe(el);
+    const theme = new MutationObserver(draw);
+    theme.observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
+    const provider = el.closest(".fui-FluentProvider");
+    if (provider) theme.observe(provider, { attributes: true, attributeFilter: ["style"] });
+    const media = matchMedia("(prefers-color-scheme: dark)");
+    media.addEventListener("change", draw);
+    return () => { resize.disconnect(); theme.disconnect(); media.removeEventListener("change", draw); instance.dispose(); };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, deps);
+  return host;
+}
+
+const tooltip = (t: Tokens) => ({ renderMode: "richText", confine: true, backgroundColor: t.panel, borderColor: t.line, textStyle: { color: t.text, fontSize: 12 } });
+const plain = (n: number) => n.toLocaleString("en-GB");
+
+/** One bar per named thing, longest first, with its value at the end. Horizontal, so long names fit. */
+export function BarChart({ rows, label, format = plain, height }: { rows: { name: string; v: number; tone?: Tone }[]; label: string; format?: (v: number) => string; height?: number }) {
+  const sorted = [...rows].sort((a, b) => b.v - a.v);
+  const host = useEChart((t) => ({
+    grid: { top: 4, bottom: 4, left: 8, right: 48, containLabel: true },
+    tooltip: { ...tooltip(t), trigger: "item", valueFormatter: format },
+    xAxis: { type: "value", show: false },
+    yAxis: { type: "category", inverse: true, data: sorted.map((r) => r.name), axisLine: { show: false }, axisTick: { show: false }, axisLabel: { color: t.text, fontSize: 12, width: 140, overflow: "truncate" } },
+    series: [{ type: "bar", name: label, barMaxWidth: 18, data: sorted.map((r) => ({ value: r.v, itemStyle: { color: t.tone(r.tone ?? "accent"), borderRadius: [0, 4, 4, 0] } })),
+      label: { show: true, position: "right", color: t.text, fontSize: 12, formatter: (p: { value: number }) => format(p.value) } }]
+  }), [JSON.stringify(sorted), label]);
+  if (!rows.length) return <div className="chart-empty" style={{ height: height ?? 120 }}>Nothing to show yet.</div>;
+  return <div className="chart" role="img" aria-label={`${label}: ${sorted.map((r) => `${r.name} ${format(r.v)}`).join(", ")}`}>
+    <div ref={host} style={{ height: height ?? Math.max(90, sorted.length * 30 + 10), width: "100%" }} />
+  </div>;
+}
+
+/** Columns stacked by kind for each category (for example failures per day by kind), with a legend. */
+export function StackedColumns({ categories, series, label, format = plain, height = 200 }: { categories: string[]; series: { name: string; tone: Tone; values: number[] }[]; label: string; format?: (v: number) => string; height?: number }) {
+  const host = useEChart((t) => ({
+    grid: { top: 30, bottom: 4, left: 8, right: 8, containLabel: true },
+    legend: { top: 0, left: 0, itemWidth: 10, itemHeight: 10, textStyle: { color: t.text, fontSize: 12 } },
+    tooltip: { ...tooltip(t), trigger: "axis", valueFormatter: format },
+    xAxis: { type: "category", data: categories, axisTick: { show: false }, axisLabel: { color: t.text, fontSize: 11, hideOverlap: true }, axisLine: { lineStyle: { color: t.line } } },
+    yAxis: { type: "value", minInterval: 1, axisLabel: { color: t.text, fontSize: 11, formatter: format }, splitLine: { lineStyle: { color: t.line } } },
+    series: series.map((s, i) => ({ type: "bar", name: s.name, stack: "all", barMaxWidth: 28, data: s.values,
+      itemStyle: { color: t.tone(s.tone), borderColor: t.panel, borderWidth: 1, borderRadius: i === series.length - 1 ? [4, 4, 0, 0] : 0 } }))
+  }), [JSON.stringify([categories, series]), label]);
+  const total = series.reduce((n, s) => n + s.values.reduce((a, b) => a + b, 0), 0);
+  return <div className="chart" role="img" aria-label={`${label}: ${total} in all. ${series.map((s) => `${s.name} ${s.values.reduce((a, b) => a + b, 0)}`).join(", ")}`}>
+    <div ref={host} style={{ height, width: "100%" }} />
+  </div>;
+}
+
+/** Parts of a whole as a ring, with the total in the middle and a legend. */
+export function DonutChart({ parts, label, format = plain, height = 200 }: { parts: { name: string; v: number; tone: Tone }[]; label: string; format?: (v: number) => string; height?: number }) {
+  const shown = parts.filter((p) => p.v > 0);
+  const total = shown.reduce((n, p) => n + p.v, 0);
+  const host = useEChart((t) => ({
+    tooltip: { ...tooltip(t), trigger: "item", valueFormatter: format },
+    legend: { orient: "vertical", right: 0, top: "middle", itemWidth: 10, itemHeight: 10, textStyle: { color: t.text, fontSize: 12 } },
+    graphic: { type: "text", left: "28%", top: "middle", style: { text: format(total), fill: t.text, fontSize: 20, fontWeight: 600, align: "center" } },
+    series: [{ type: "pie", name: label, radius: ["55%", "80%"], center: ["32%", "50%"], label: { show: false }, avoidLabelOverlap: true,
+      itemStyle: { borderColor: t.panel, borderWidth: 2 }, data: shown.map((p) => ({ name: p.name, value: p.v, itemStyle: { color: t.tone(p.tone) } })) }]
+  }), [JSON.stringify(shown), label]);
+  if (!total) return <div className="chart-empty" style={{ height }}>Nothing to show yet.</div>;
+  return <div className="chart" role="img" aria-label={`${label}: ${shown.map((p) => `${p.name} ${format(p.v)}`).join(", ")}`}>
+    <div ref={host} style={{ height, width: "100%" }} />
+  </div>;
+}
+
+/** A small trend line with no axes, for a tile. */
+export function Sparkline({ points, label, tone = "accent", height = 36 }: { points: { at: string; v: number }[]; label: string; tone?: Tone; height?: number }) {
+  const host = useEChart((t) => ({
+    grid: { top: 4, bottom: 4, left: 2, right: 2 },
+    xAxis: { type: "category", show: false, data: points.map((p) => p.at), boundaryGap: false },
+    yAxis: { type: "value", show: false, scale: true },
+    series: [{ type: "line", data: points.map((p) => p.v), showSymbol: false, lineStyle: { width: 2, color: t.tone(tone) }, areaStyle: { color: t.tone(tone), opacity: 0.12 } }]
+  }), [JSON.stringify(points), tone]);
+  if (points.length < 2) return null;
+  return <div className="sparkline" role="img" aria-label={`${label}: from ${points[0]!.v} on ${points[0]!.at} to ${points.at(-1)!.v} on ${points.at(-1)!.at}`}>
+    <div ref={host} style={{ height, width: "100%" }} />
+  </div>;
+}
 
 export interface SeriesProps {
   points: { at: string; v: number }[];

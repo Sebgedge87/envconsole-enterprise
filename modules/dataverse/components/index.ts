@@ -14,6 +14,7 @@ import type { OrgStore } from "../../../platform/storage/store.js";
 import type { RouteCall, RouteHandler } from "../../../platform/http/server.js";
 import { HttpError } from "../../../platform/http/server.js";
 import type { ModuleManifest } from "../../../platform/kernel/manifest.js";
+import type { TileWork } from "../../../platform/kernel/tiles.js";
 import { DATAVERSE, dataverseBase, dataverseReader } from "../../../connectors/dataverse/index.js";
 
 const F = "components";
@@ -38,6 +39,7 @@ export const COMPONENTS_MANIFEST: ModuleManifest = {
     { method: "POST", path: "/api/components/bulk", permission: "components.change", feature: F, changesClientSystem: true }
   ],
   pages: [{ route: "#/components", title: "Flows & plug-ins", group: "Dataverse & Power Platform", permission: "components.read", feature: F }],
+  tiles: [{ id: "failures", name: "Failed flow runs", route: "#/components", permission: "components.read", feature: F }],
   jobs: [],
   reports: [],
   mcpTools: [],
@@ -469,5 +471,23 @@ export const COMPONENTS_HANDLERS: Record<string, RouteHandler> = {
     const plan = await bulkPlan(dataverseReader(env.address, (await c.systems()).use(DATAVERSE)), c.store, env, mode);
     if (!plan.items.length) throw new HttpError(400, mode === "restore" ? "There's nothing to turn back on." : `Everything is already ${mode}.`);
     return c.batch(bulkChange(mode), { changes: [{ environmentId: env.id, items: plan.items }], ...(b.reason ? { reason: b.reason } : {}) });
+  }
+};
+
+/** The overview tile: failed cloud flow runs in the last seven days, from the last read kept. */
+export const COMPONENTS_TILES: Record<string, TileWork> = {
+  failures: async ({ ctx, store, environments, now }) => {
+    const snap = await store.getRecord<{ at: string; counts: Record<string, number | null>; today?: Record<string, number> }>(`client/${ctx.clientId}`, "flow-failures");
+    if (!snap) return undefined;
+    const envs = environments.filter((e) => e.kind === "dataverse" && snap.counts[e.id] != null);
+    const total = envs.reduce((n, e) => n + (snap.counts[e.id] ?? 0), 0);
+    const today = snap.at.slice(0, 10) === now.toISOString().slice(0, 10) ? envs.reduce((n, e) => n + (snap.today?.[e.id] ?? 0), 0) : undefined;
+    return {
+      value: total,
+      sub: `Last 7 days${today !== undefined ? `, ${today} today` : ""}. Read ${snap.at.slice(0, 16).replace("T", " ")}.`,
+      tone: total ? "bad" : "good",
+      parts: envs.map((e) => ({ name: e.name, v: snap.counts[e.id] ?? 0, tone: "bad" as const })),
+      partsLabel: "Failed flow runs by environment, last 7 days"
+    };
   }
 };

@@ -15,6 +15,7 @@ import type { Environment } from "../../../platform/directory/directory.js";
 import type { RouteHandler } from "../../../platform/http/server.js";
 import { HttpError } from "../../../platform/http/server.js";
 import type { ModuleManifest } from "../../../platform/kernel/manifest.js";
+import type { TileWork } from "../../../platform/kernel/tiles.js";
 import type { OrgStore } from "../../../platform/storage/store.js";
 import { DATAVERSE, dataverseReader } from "../../../connectors/dataverse/index.js";
 import { POWER_AUTOMATE, adminReader } from "../../../connectors/power-automate/index.js";
@@ -35,6 +36,7 @@ export const CAPACITY_MANIFEST: ModuleManifest = {
     { method: "GET", path: "/api/capacity/history", permission: "capacity.read", feature: F }
   ],
   pages: [{ route: "#/capacity", title: "Capacity", group: "Dataverse & Power Platform", permission: "capacity.read", feature: F }],
+  tiles: [{ id: "database", name: "Database storage", route: "#/capacity", permission: "capacity.read", feature: F }],
   jobs: [{ id: "capacity.daily", schedule: "daily", name: "Capacity: daily reading", description: "Reads each Dataverse environment's database, file and log storage and keeps the day's reading, for the growth chart. Reads only.", permission: "capacity.read", feature: F }],
   reports: [{ id: "capacity.workbook", name: "Capacity", audience: "internal", formats: ["xlsx"], feature: F }],
   mcpTools: [],
@@ -270,5 +272,31 @@ export const CAPACITY_HANDLERS: Record<string, RouteHandler> = {
     const env = await c.environment(c.query.get("environment"));
     const history = await capacityHistory(c.store, env);
     return { environmentId: env.id, name: env.name, history, growth: capacityGrowth(history) };
+  }
+};
+
+/** The overview tile: database storage across the client's Dataverse environments, from the daily readings kept. */
+export const CAPACITY_TILES: Record<string, TileWork> = {
+  database: async ({ store, environments }) => {
+    const byDate = new Map<string, number>();
+    const parts: { name: string; v: number }[] = [];
+    let growth = 0;
+    for (const env of environments.filter((e) => e.kind === "dataverse")) {
+      const h = await capacityHistory(store, env);
+      if (!h.length) continue;
+      parts.push({ name: env.name, v: Math.round(h.at(-1)!.databaseMb) });
+      for (const r of h.slice(-60)) byDate.set(r.date, (byDate.get(r.date) ?? 0) + r.databaseMb);
+      growth += capacityGrowth(h)?.perMonthMb.database ?? 0;
+    }
+    if (!parts.length) return undefined;
+    const total = parts.reduce((n, p) => n + p.v, 0);
+    const gb = (mb: number) => `${(mb / 1024).toFixed(mb >= 10240 ? 0 : 1)} GB`;
+    return {
+      value: gb(total),
+      sub: growth ? `${growth > 0 ? "+" : ""}${gb(growth)} a month` : "Growth needs a week of readings",
+      tone: "neutral",
+      trend: [...byDate].sort(([a], [b]) => a.localeCompare(b)).map(([at, v]) => ({ at, v: Math.round(v) })),
+      parts, partsLabel: "Database storage by environment (MB)"
+    };
   }
 };

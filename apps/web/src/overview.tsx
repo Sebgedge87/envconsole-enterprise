@@ -3,7 +3,7 @@ import { useState } from "react";
 import { remember, remembered, type Me } from "./api.js";
 import { Choice } from "./choice.js";
 import { ActionDialog } from "./dialog.js";
-import { DataTable, LineChart, Section } from "./kit.js";
+import { BarChart, DataTable, LineChart, Section, Sparkline, StackedColumns, type Tone } from "./kit.js";
 import { Head, State, useData } from "./pages.js";
 
 interface Environment {
@@ -40,18 +40,45 @@ const healthLabel = (e: Environment) => !e.health ? "Not run" :
   `${e.health.red} red · ${e.health.amber} amber${e.health.missed ? " · incomplete reads" : ""}`;
 
 interface Tile {
+  /** The layout key: a module tile's id, or the route of a built-in tile. */
+  key: string;
   label: string;
   count: number | string;
   sub: string;
   route: string;
+  tone?: "bad" | "warn" | "good" | "neutral";
+  trend?: { at: string; v: number }[];
   wide?: boolean;
+  hidden?: boolean;
 }
 
-function OverviewTiles({ selected, rows, me, filter }: {
-  selected?: ClientSummary; rows: ClientSummary[]; me: Me; filter: (route: string) => void;
+/** A tile a module adds, as `/api/overview/tiles` gives it. */
+interface ModuleTile {
+  id: string;
+  name: string;
+  route: string;
+  value?: number | string;
+  sub?: string;
+  tone?: "bad" | "warn" | "good" | "neutral";
+  trend?: { at: string; v: number }[];
+  parts?: { name: string; v: number; tone?: Tone; group?: string }[];
+  partsLabel?: string;
+  empty?: boolean;
+  error?: string;
+}
+
+const fromModule = (t: ModuleTile): Tile => ({
+  key: t.id, label: t.name, route: t.route, tone: t.tone, trend: t.trend,
+  count: t.error ? "Couldn't read" : t.empty ? "Not run yet" : t.value ?? "—",
+  sub: t.error ?? (t.empty ? "Nothing kept yet. Open the page to run it." : t.sub ?? "")
+});
+const sparkTone = (t?: Tile["tone"]): Tone => t === "bad" ? "bad" : t === "warn" ? "warn" : "accent";
+
+function OverviewTiles({ selected, rows, me, filter, extra }: {
+  selected?: ClientSummary; rows: ClientSummary[]; me: Me; filter: (route: string) => void; extra: ModuleTile[];
 }) {
   const key = JSON.stringify(["ece.tiles", me.orgId, me.principal.id, selected ? "client" : "all"]);
-  const [layout, setLayout] = useState<{ route: string; wide: boolean }[]>(() => {
+  const [layout, setLayout] = useState<{ route: string; wide: boolean; hidden?: boolean }[]>(() => {
     try {
       const saved = JSON.parse(remembered(key) ?? "[]");
       return Array.isArray(saved) ? saved.filter((t) => typeof t?.route === "string") : [];
@@ -62,21 +89,29 @@ function OverviewTiles({ selected, rows, me, filter }: {
   const sources = clients.filter((c) => c.routes.includes("#/components")).flatMap((c) => c.environments.filter((e) => e.kind === "dataverse"));
   const read = sources.filter((e) => e.newFailures != null).length;
   const tiles: Tile[] = [
-    { label: "Approvals waiting", count: total(clients.map((c) => c.waiting)) ?? "—",
+    { key: "#/admin/approvals", label: "Approvals waiting", count: total(clients.map((c) => c.waiting)) ?? "—",
       sub: selected ? "Open approvals" : "Clients awaiting decisions", route: "#/admin/approvals" },
-    { label: "New flow failures", count: total(sources.map((e) => e.newFailures)) ?? "Not read",
-      sub: `Today (UTC) · ${read} of ${sources.length} environments read`, route: "#/components" },
-    { label: "Red findings", count: total(clients.map(reds)) || "Not checked yet", sub: "Dataverse · partial checks only", route: "#/health" },
-    ...(selected ? [{ label: "Environments", count: selected.environments.length,
+    // With a client chosen, the modules' own tiles cover flows and health in more depth.
+    ...(selected ? [] : [
+      { key: "#/components", label: "New flow failures", count: total(sources.map((e) => e.newFailures)) ?? "Not read",
+        sub: `Today (UTC) · ${read} of ${sources.length} environments read`, route: "#/components" },
+      { key: "#/health", label: "Red findings", count: total(clients.map(reds)) || "Not checked yet", sub: "Dataverse · partial checks only", route: "#/health" }
+    ]),
+    ...extra.map(fromModule),
+    ...(selected ? [{ key: "#/admin/clients", label: "Environments", count: selected.environments.length,
       sub: `${selected.environments.filter((e) => e.production).length} production`, route: "#/admin/clients" }]
-      : [{ label: "My clients", count: rows.length, sub: "Show every client", route: "all" }])
+      : [{ key: "all", label: "My clients", count: rows.length, sub: "Show every client", route: "all" }])
   ];
   const rank = (t: Tile) => {
-    const index = layout.findIndex((x) => x.route === t.route);
+    const index = layout.findIndex((x) => x.route === t.key);
     return index === -1 ? layout.length : index;
   };
-  const visible = tiles.filter((t) => t.route === "all" || clients.some((c) => c.routes.includes(t.route)))
-    .map((t) => ({ ...t, wide: layout.find((x) => x.route === t.route)?.wide })).sort((a, b) => rank(a) - rank(b));
+  const all = tiles.filter((t) => t.route === "all" || t.key !== t.route || clients.some((c) => c.routes.includes(t.route)))
+    .map((t) => {
+      const saved = layout.find((x) => x.route === t.key);
+      return { ...t, wide: saved?.wide, hidden: saved?.hidden };
+    }).sort((a, b) => rank(a) - rank(b));
+  const visible = all.filter((t) => !t.hidden);
   const move = (i: number, delta: number) => {
     const next = [...draft!];
     next.splice(i + delta, 0, ...next.splice(i, 1));
@@ -85,40 +120,70 @@ function OverviewTiles({ selected, rows, me, filter }: {
   return <>
     <div className="tiles cards overview-tiles">
       {visible.map((t) => {
+        const words = typeof t.count === "string" && !/\d/.test(t.count);
         const content = <>
           <span className="tile-label">{t.label} →</span>
-          <span className={`tile-value${typeof t.count === "string" ? " unavailable" : ""}`}>{t.count}</span>
+          <span className={`tile-value${words ? " unavailable" : ""}${t.tone && t.tone !== "neutral" ? " tone-" + t.tone : ""}`}>{t.count}</span>
           <span className="tile-sub">{t.sub}</span>
+          {t.trend && t.trend.length > 1 && <Sparkline points={t.trend} label={`${t.label} trend`} tone={sparkTone(t.tone)} />}
         </>;
         const style = t.wide ? "tile wide" : "tile";
-        return selected ? <a key={t.route} href={t.route} className={style}>{content}</a>
-          : <button key={t.route} type="button" onClick={() => filter(t.route)} className={style}>{content}</button>;
+        return selected || t.key !== t.route ? <a key={t.key} href={t.route} className={style}>{content}</a>
+          : <button key={t.key} type="button" onClick={() => filter(t.route)} className={style}>{content}</button>;
       })}
     </div>
     <div className="overview-tools">
       <span className="tile-sub">Alerts · No alert source connected</span>
-      {!!visible.length && <Button appearance="subtle" onClick={() => setDraft(visible)}>Arrange tiles</Button>}
+      {!!all.length && <Button appearance="subtle" onClick={() => setDraft(all)}>Arrange tiles</Button>}
     </div>
     {draft && <ActionDialog title="Arrange tiles" close={() => setDraft(undefined)}
       actions={<Button appearance="primary" onClick={() => {
-        const saved = draft.map(({ route, wide }) => ({ route, wide: !!wide }));
+        const saved = draft.map(({ key: route, wide, hidden }) => ({ route, wide: !!wide, ...(hidden ? { hidden: true } : {}) }));
         setLayout(saved);
         remember(key, JSON.stringify(saved));
         setDraft(undefined);
       }}>Save layout</Button>}>
-      <p>Move tiles up or down and choose their width. Wide tiles use two columns when there is room.</p>
-      {draft.map((t, i) => <div className="tile-order" key={t.route}>
+      <p>Move tiles up or down, choose their width, and hide the ones you don't need. Wide tiles use two columns when there is room.</p>
+      {draft.map((t, i) => <div className="tile-order" key={t.key}>
         <span>{t.label}</span>
         <Button aria-label={`Move ${t.label} up`} disabled={!i} onClick={() => move(i, -1)}>↑</Button>
         <Button aria-label={`Move ${t.label} down`} disabled={i === draft.length - 1} onClick={() => move(i, 1)}>↓</Button>
         <Button aria-label={`Wide ${t.label}`} aria-pressed={!!t.wide} appearance={t.wide ? "primary" : "secondary"}
           onClick={() => setDraft(draft.map((x) => x === t ? { ...x, wide: !x.wide } : x))}>Wide</Button>
+        <Button aria-label={`Show ${t.label}`} aria-pressed={!t.hidden} appearance={t.hidden ? "secondary" : "primary"}
+          onClick={() => setDraft(draft.map((x) => x === t ? { ...x, hidden: !x.hidden } : x))}>{t.hidden ? "Hidden" : "Shown"}</Button>
       </div>)}
     </ActionDialog>}
   </>;
 }
 
 const number = (n: number) => n.toLocaleString("en-GB");
+
+/** One tile's breakdown: stacked columns when its parts are grouped (red and amber per environment), else bars. */
+function PartsChart({ t }: { t: ModuleTile }) {
+  const parts = t.parts!;
+  const label = t.partsLabel ?? t.name;
+  if (parts.some((p) => p.group)) {
+    const categories = [...new Set(parts.map((p) => p.name))];
+    const groups = [...new Set(parts.map((p) => p.group ?? ""))];
+    return <StackedColumns categories={categories} label={label} height={200} series={groups.map((g) => ({
+      name: g, tone: parts.find((p) => p.group === g)?.tone ?? "accent",
+      values: categories.map((c) => parts.find((p) => p.name === c && p.group === g)?.v ?? 0)
+    }))} />;
+  }
+  return <BarChart rows={parts.filter((p) => p.v)} label={label} height={Math.max(80, parts.length * 34 + 16)} />;
+}
+
+/** Charts from the modules' tiles: each breakdown with something to compare, next to a link to its page. */
+function TileCharts({ tiles }: { tiles: ModuleTile[] }) {
+  const charted = tiles.filter((t) => t.parts && t.parts.filter((p) => p.v).length > 1);
+  if (!charted.length) return null;
+  return <div className="overview-charts">
+    {charted.map((t) => <Section key={t.id} title={t.partsLabel ?? t.name} actions={<a className="open-link" href={t.route} aria-label={`Open ${t.name}`}>Open →</a>}>
+      <PartsChart t={t} />
+    </Section>)}
+  </div>;
+}
 function Activity({ clients }: { clients: ClientSummary[] }) {
   const points = new Map<string, number>();
   for (const c of clients) for (const p of c.requests ?? []) points.set(p.at, (points.get(p.at) ?? 0) + p.v);
@@ -139,6 +204,7 @@ function Activity({ clients }: { clients: ClientSummary[] }) {
 /** Home shows the clients a person can see, then a selected client's saved readings. */
 export function Home({ me, client, pick, detail }: { me: Me; client: string; pick: (id: string) => void; detail: boolean }) {
   const { data, error, loading, again } = useData<ClientSummary[]>("/api/me?overview=1");
+  const moduleTiles = useData<ModuleTile[]>(detail && client ? "/api/overview/tiles" : null);
   const [kind, setKind] = useState("");
   const [filter, setFilter] = useState("all");
   const selected = detail ? data?.find((c) => c.id === client) : undefined;
@@ -151,7 +217,7 @@ export function Home({ me, client, pick, detail }: { me: Me; client: string; pic
     location.hash = route;
   };
   const kinds = [...new Set(selected?.environments.map((e) => e.kind))];
-  const refresh = <Button size="small" onClick={again}>Refresh</Button>;
+  const refresh = <Button size="small" onClick={() => { again(); moduleTiles.again(); }}>Refresh</Button>;
   const caption = selected ? "Saved results for this client. Open a tile to review its source."
     : "See what needs attention today. Open a client for its environments or choose a count to review the details.";
   return <section>
@@ -161,9 +227,10 @@ export function Home({ me, client, pick, detail }: { me: Me; client: string; pic
         <strong>No clients available.</strong>
         {me.menu.some((p) => p.route === "#/admin/clients") && <a className="callout-link" href="#/admin/clients">Find your clients</a>}
       </div>}
-      {!!rows.length && <OverviewTiles key={selected?.id ?? "all"} selected={selected} me={me} rows={rows} filter={setFilter} />}
+      {!!rows.length && <OverviewTiles key={(selected?.id ?? "all") + (moduleTiles.data ? "+" : "")} selected={selected} me={me} rows={rows} filter={setFilter} extra={selected ? moduleTiles.data ?? [] : []} />}
       {selected ? <>
         <div className="row-form"><Button onClick={() => open("", "#/")}>← All clients</Button>{refresh}</div>
+        <TileCharts tiles={moduleTiles.data ?? []} />
 
         <Section title="Environments" sub={`Health checks cover part of the Dataverse catalogue. ${selected.flowReadAt ? "Cloud flows last read " + stamp(selected.flowReadAt) : "Open Flows & plug-ins to read cloud flows."}`}>
           {kinds.length > 1 && <Choice label="Platform" value={kind} onChange={setKind}

@@ -22,6 +22,7 @@ import type { RouteHandler } from "../../../platform/http/server.js";
 import { HttpError } from "../../../platform/http/server.js";
 import type { JobWork } from "../../../platform/jobs/schedules.js";
 import type { ModuleManifest } from "../../../platform/kernel/manifest.js";
+import type { TileWork } from "../../../platform/kernel/tiles.js";
 import type { OrgStore } from "../../../platform/storage/store.js";
 import { powerPlatformId } from "../capacity/index.js";
 import { toConnection, type PowerConnection } from "../handover/index.js";
@@ -48,6 +49,7 @@ export const EXPIRING_MANIFEST: ModuleManifest = {
     { method: "GET", path: "/api/expiring/workbook", permission: "expiring.read", feature: F }
   ],
   pages: [{ route: "#/expiring", title: "Expiring & broken", group: "Dataverse & Power Platform", permission: "expiring.read", feature: F }],
+  tiles: [{ id: "due", name: "Expiring & broken", route: "#/expiring", permission: "expiring.read", feature: F }],
   jobs: [{ id: "expiring.daily", schedule: "daily", name: "Expiring & broken: daily check", description: "Checks trial environments and connections, keeps the result and works out which reminders are due. Reads only.", permission: "expiring.read", feature: F }],
   reports: [{ id: "expiring.workbook", name: "Expiring & broken", audience: "internal", formats: ["xlsx"], feature: F }],
   mcpTools: [],
@@ -321,5 +323,24 @@ export const EXPIRING_HANDLERS: Record<string, RouteHandler> = {
     const r = await loadReport(c.store, c.ctx.clientId);
     if (!r) throw new HttpError(404, "Nothing checked yet. Choose Check now first.");
     return { file: expiringWorkbook(r, (await c.directory.branding()).colour), type: XLSX, name: `expiring-${r.checkedAt.slice(0, 10)}.xlsx` };
+  }
+};
+
+/** The overview tile: what has ended, stopped working or ends within 30 days, from the latest check kept. */
+export const EXPIRING_TILES: Record<string, TileWork> = {
+  due: async ({ ctx, store }) => {
+    const r = await loadReport(store, ctx.clientId);
+    if (!r) return undefined;
+    const ended = r.items.filter((i) => i.status === "expired").length;
+    const broken = r.items.filter((i) => i.status === "broken").length;
+    const soon = r.items.filter((i) => i.status === "soon").length;
+    const n = ended + broken + soon;
+    return {
+      value: n,
+      sub: n ? [broken && `${broken} not working`, ended && `${ended} ended`, soon && `${soon} within 30 days`].filter(Boolean).join(", ") : "Nothing due",
+      tone: ended || broken ? "bad" : soon ? "warn" : "good",
+      parts: [{ name: "Not working", v: broken, tone: "bad" as const }, { name: "Ended", v: ended, tone: "bad" as const }, { name: "Within 30 days", v: soon, tone: "warn" as const }].filter((p) => p.v),
+      partsLabel: "Expiring and broken"
+    };
   }
 };

@@ -17,6 +17,7 @@ import { writeAudit } from "../../../platform/audit/audit.js";
 import type { RouteCall, RouteHandler } from "../../../platform/http/server.js";
 import { HttpError } from "../../../platform/http/server.js";
 import type { ModuleManifest } from "../../../platform/kernel/manifest.js";
+import type { TileWork } from "../../../platform/kernel/tiles.js";
 import type { JobWork } from "../../../platform/jobs/schedules.js";
 import { DATAVERSE } from "../../../connectors/dataverse/index.js";
 
@@ -43,6 +44,7 @@ export const WHATCHANGED_MANIFEST: ModuleManifest = {
     { method: "POST", path: "/api/whatchanged/snapshot", permission: "whatchanged.run", feature: F, changesClientSystem: false }
   ],
   pages: [{ route: "#/whatchanged", title: "What changed", group: "Dataverse & Power Platform", permission: "whatchanged.read", feature: F }],
+  tiles: [{ id: "week", name: "Changes this week", route: "#/whatchanged", permission: "whatchanged.read", feature: F }],
   jobs: [{ id: "whatchanged.daily", schedule: "daily", name: "What changed: daily picture", description: "Takes a picture of each Dataverse environment and records what changed since the day before. Reads only.", permission: "whatchanged.read", feature: F }],
   reports: [{ id: "whatchanged.workbook", name: "What changed", audience: "internal", formats: ["xlsx"], feature: F }],
   mcpTools: [],
@@ -122,5 +124,35 @@ export const WHATCHANGED_HANDLERS: Record<string, RouteHandler> = {
     const saved = await new SnapshotRepository(legacyStore(c.store, c.ctx)).save(snap);
     await writeAudit(c.store, c.ctx, { what: "whatchanged.snapshot", clientId: c.ctx.clientId, environment: e.id, result: "ok", detail: { changes: saved.changes.length } });
     return { capturedAt: saved.snapshot.capturedAt, changes: saved.changes, first: !saved.previous };
+  }
+};
+
+/** The overview tile: customisation changes over the last seven days, from the daily records kept. */
+export const WHATCHANGED_TILES: Record<string, TileWork> = {
+  week: async ({ ctx, store, environments, now }) => {
+    const days: string[] = [];
+    for (let i = 6; i >= 0; i--) days.push(new Date(now.getTime() - i * 86400000).toISOString().slice(0, 10));
+    const months = [...new Set(days.map((d) => d.slice(0, 7)))];
+    const perDay = new Map(days.map((d) => [d, 0]));
+    const parts: { name: string; v: number }[] = [];
+    let seen = false;
+    for (const env of environments.filter((e) => e.kind === "dataverse")) {
+      let n = 0;
+      for (const m of months) {
+        for (const r of await monthDays(legacyStore(store, ctx), legacyEnv(env).url, m) as DayRecord[]) {
+          seen = true;
+          if (!perDay.has(r.id)) continue;
+          perDay.set(r.id, perDay.get(r.id)! + r.counts.total);
+          n += r.counts.total;
+        }
+      }
+      parts.push({ name: env.name, v: n });
+    }
+    if (!seen) return undefined;
+    const total = parts.reduce((a, p) => a + p.v, 0);
+    return {
+      value: total, sub: total ? `Across ${parts.filter((p) => p.v).length} environment${parts.filter((p) => p.v).length === 1 ? "" : "s"}, last 7 days` : "Nothing changed in the last 7 days",
+      tone: "neutral", trend: days.map((at) => ({ at, v: perDay.get(at)! })), parts: parts.filter((p) => p.v), partsLabel: "Changes by environment, last 7 days"
+    };
   }
 };

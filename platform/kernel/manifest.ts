@@ -63,6 +63,16 @@ export interface ReportDef {
   feature: string;
 }
 
+/** A tile a module adds to the client's overview, filled from what the console has kept (never a live read). */
+export interface TileDef {
+  id: string;
+  name: string;
+  /** The page the tile opens. */
+  route: string;
+  permission: string;
+  feature: string;
+}
+
 /** A tool offered to the assistant and MCP clients. */
 export interface McpToolDef {
   name: string;
@@ -82,6 +92,8 @@ export interface ModuleManifest {
   pages: PageDef[];
   jobs: JobDef[];
   reports: ReportDef[];
+  /** Tiles for the client overview. Optional. */
+  tiles?: TileDef[];
   mcpTools: McpToolDef[];
   useCases: string[];
 }
@@ -126,6 +138,10 @@ export function manifestProblems(m: ModuleManifest, known: ReadonlySet<string> =
   for (const x of m.pages) check(`page ${x.route}`, x.permission, x.feature);
   for (const x of m.jobs) check(`job ${x.id}`, x.permission, x.feature);
   for (const x of m.reports) if (!features.has(x.feature)) p.push(`${m.id}: report ${x.id} names no feature of this module.`);
+  for (const x of m.tiles ?? []) {
+    check(`tile ${x.id}`, x.permission, x.feature);
+    if (!m.pages.some((pg) => pg.route === x.route)) p.push(`${m.id}: tile ${x.id} opens ${x.route}, which isn't one of its pages.`);
+  }
   for (const x of m.mcpTools) check(`tool ${x.name}`, x.permission, x.feature);
   return p;
 }

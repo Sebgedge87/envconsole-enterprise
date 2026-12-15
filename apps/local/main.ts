@@ -6,7 +6,7 @@
 import type { AddressInfo } from "node:net";
 import { createServer, type Server } from "node:http";
 import { ADMIN_HANDLERS, ADMIN_MANIFEST } from "../../platform/admin/admin.js";
-import { CORE_MODULES, jobsOf, runnersOf, type LoadedModule } from "../modules.js";
+import { CORE_MODULES, jobsOf, tilesOf, runnersOf, type LoadedModule } from "../modules.js";
 import { startScheduleTimer } from "../../platform/jobs/schedules.js";
 import { Directory } from "../../platform/directory/directory.js";
 import { EventBus } from "../../platform/kernel/events.js";
@@ -95,6 +95,7 @@ export async function startLocal(o: LocalOptions): Promise<{ server: Server; url
     // One person at this PC: they approve their own changes, with a reason where needed, and the audit log says so.
     selfApprove: true,
     jobs: jobsOf(modules),
+    tiles: tilesOf(modules),
     ...(o.log ? { log: o.log } : {}),
     connect: o.connect ?? signIn.connect,
     outside: async (req, res, url) => {

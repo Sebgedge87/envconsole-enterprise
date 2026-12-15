@@ -7,6 +7,7 @@
  */
 import { randomUUID } from "node:crypto";
 import { overview } from "./overview.js";
+import { readTiles, type TileWork } from "../kernel/tiles.js";
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
 import { readFile } from "node:fs/promises";
 import { extname, join, normalize, sep } from "node:path";
@@ -20,7 +21,7 @@ import type { ClientEntitlement } from "../entitlements/entitlements.js";
 import { ApprovalError, claimForApply, recordApplied, type Approval, type ApprovalPart } from "../changes/approvals.js";
 import { EnvironmentBusyError } from "../changes/lock.js";
 import { Directory, DirectoryError } from "../directory/directory.js";
-import { visibleClients, type AccessModel } from "../identity/permissions.js";
+import { can, visibleClients, type AccessModel } from "../identity/permissions.js";
 import type { EventBus } from "../kernel/events.js";
 import type { ModuleRegistry, Entitled } from "../kernel/registry.js";
 import { RunLimitError } from "../jobs/runlimit.js";
@@ -98,6 +99,8 @@ export interface ServerOptions {
   selfApprove?: boolean;
   /** The work of each module's jobs, by `module/job` (see jobs/schedules.ts). */
   jobs?: Record<string, JobWork>;
+  /** The work of each module's overview tiles, by `module/tile` (see kernel/tiles.ts). */
+  tiles?: Record<string, TileWork>;
 }
 
 /** A message that is safe to record on an approval: known errors say why, anything else gets a reference. */
@@ -197,6 +200,12 @@ export function createApiServer(o: ServerOptions): Server {
       const clients = (await directory.clients()).filter((c) => visible.includes(c.id)).map((c) => ({ id: c.id, name: c.name, isTest: !!c.isTest }));
       if (url.searchParams.get("overview") === "1") return send(res, 200, await overview(base, clients, directory, store, access, o.registry));
       return send(res, 200, { principal: who.principal, orgId: who.orgId, clients, client: clientId ?? null, menu: o.registry.menu(ctx, access, entitled), branding: await directory.branding(), plan: entitled.org, modules: o.registry.list().map((m) => ({ id: m.id, name: m.name })), selfApprove: !!o.selfApprove });
+    }
+
+    if (req.method === "GET" && url.pathname === "/api/overview/tiles") {
+      if (!clientId) throw new HttpError(400, "Choose a client first.");
+      if (!can(ctx, access, "client.read")) throw new HttpError(403, "Needs the client.read permission.");
+      return send(res, 200, await readTiles(o.registry, o.tiles ?? {}, { ...ctx, clientId }, access, entitled, store, await directory.environments(clientId)));
     }
 
     const decision = o.registry.authorise(ctx, access, entitled, req.method ?? "GET", url.pathname);

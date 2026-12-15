@@ -3,8 +3,8 @@
  * platform folder (modules/dataverse, modules/tenant, later business-central, sharepoint, azure and
  * shared), and the menu groups by platform (docs/design/06-function-review.md).
  */
-import { HEALTH_HANDLERS, HEALTH_MANIFEST } from "../modules/dataverse/health/index.js";
-import { CAPACITY_HANDLERS, CAPACITY_JOBS, CAPACITY_MANIFEST } from "../modules/dataverse/capacity/index.js";
+import { HEALTH_TILES, HEALTH_HANDLERS, HEALTH_MANIFEST } from "../modules/dataverse/health/index.js";
+import { CAPACITY_TILES, CAPACITY_HANDLERS, CAPACITY_JOBS, CAPACITY_MANIFEST } from "../modules/dataverse/capacity/index.js";
 import { JOBS_HANDLERS, JOBS_MANIFEST } from "../modules/dataverse/jobs/index.js";
 import { APPS_HANDLERS, APPS_MANIFEST, SOLUTIONS_HANDLERS, SOLUTIONS_MANIFEST } from "../modules/dataverse/solutions/index.js";
 import { RUNS_HANDLERS, RUNS_MANIFEST } from "../modules/dataverse/runs/index.js";
@@ -12,16 +12,16 @@ import { ENVCOMPARE_HANDLERS, ENVCOMPARE_MANIFEST } from "../modules/dataverse/e
 import { DEPENDENCIES_HANDLERS, DEPENDENCIES_MANIFEST } from "../modules/dataverse/dependencies/index.js";
 import { DATAMODEL_HANDLERS, DATAMODEL_MANIFEST } from "../modules/dataverse/datamodel/index.js";
 import { CASCADE_HANDLERS, CASCADE_MANIFEST } from "../modules/dataverse/cascade/index.js";
-import { USAGE_HANDLERS, USAGE_MANIFEST } from "../modules/dataverse/usage/index.js";
-import { EXPIRING_HANDLERS, EXPIRING_JOBS, EXPIRING_MANIFEST } from "../modules/dataverse/expiring/index.js";
+import { USAGE_TILES, USAGE_HANDLERS, USAGE_MANIFEST } from "../modules/dataverse/usage/index.js";
+import { EXPIRING_TILES, EXPIRING_HANDLERS, EXPIRING_JOBS, EXPIRING_MANIFEST } from "../modules/dataverse/expiring/index.js";
 import { AUDITEXPLORER_HANDLERS, AUDITEXPLORER_MANIFEST } from "../modules/dataverse/auditexplorer/index.js";
 import { USERSETTINGS_HANDLERS, USERSETTINGS_MANIFEST, USERSETTINGS_RUNNER } from "../modules/dataverse/usersettings/index.js";
 import { SECURITY_HANDLERS, SECURITY_MANIFEST, SECURITY_RUNNER } from "../modules/dataverse/security/index.js";
 import { HANDOVER_HANDLERS, HANDOVER_MANIFEST, HANDOVER_RUNNER } from "../modules/dataverse/handover/index.js";
 import { SUPPORTVIEW_HANDLERS, SUPPORTVIEW_JOBS, SUPPORTVIEW_MANIFEST } from "../modules/dataverse/supportview/index.js";
-import { WHATCHANGED_HANDLERS, WHATCHANGED_JOBS, WHATCHANGED_MANIFEST } from "../modules/dataverse/whatchanged/index.js";
+import { WHATCHANGED_TILES, WHATCHANGED_HANDLERS, WHATCHANGED_JOBS, WHATCHANGED_MANIFEST } from "../modules/dataverse/whatchanged/index.js";
 import { READINESS_HANDLERS, READINESS_MANIFEST, SOLUTIONCOMPARE_HANDLERS, SOLUTIONCOMPARE_MANIFEST } from "../modules/dataverse/solutioncompare/index.js";
-import { COMPONENTS_HANDLERS, COMPONENTS_MANIFEST, COMPONENTS_RUNNER } from "../modules/dataverse/components/index.js";
+import { COMPONENTS_TILES, COMPONENTS_HANDLERS, COMPONENTS_MANIFEST, COMPONENTS_RUNNER } from "../modules/dataverse/components/index.js";
 import { LICENCES_HANDLERS, LICENCES_MANIFEST } from "../modules/tenant/licences/index.js";
 import { ROLES_HANDLERS, ROLES_MANIFEST, ROLES_RUNNER } from "../modules/dataverse/roles/index.js";
 import { VARIABLES_HANDLERS, VARIABLES_MANIFEST, VARIABLES_RUNNER } from "../modules/dataverse/variables/index.js";
@@ -31,6 +31,7 @@ import type { ModuleManifest } from "../platform/kernel/manifest.js";
 
 /** A module as the server loads it: its manifest, route handlers and, for modules that change client systems, how approved changes are carried out (by change-kind prefix). */
 import type { JobWork } from "../platform/jobs/schedules.js";
+import type { TileWork } from "../platform/kernel/tiles.js";
 
 /** A module as the apps load it: its manifest, route handlers, change runners and job work. */
 export interface LoadedModule {
@@ -39,6 +40,13 @@ export interface LoadedModule {
   runners?: Record<string, ChangeRunner>;
   /** The work of each job the manifest declares, by job id. */
   jobs?: Record<string, JobWork>;
+  /** The work of each overview tile the manifest declares, by tile id. */
+  tiles?: Record<string, TileWork>;
+}
+
+/** Every loaded module's tile work, by `module/tile`, for the overview. */
+export function tilesOf(modules: LoadedModule[]): Record<string, TileWork> {
+  return Object.fromEntries(modules.flatMap((m) => Object.entries(m.tiles ?? {}).map(([id, w]) => [`${m.manifest.id}/${id}`, w])));
 }
 
 /** Every loaded module's job work, by `module/job`, for the schedules. */
@@ -54,11 +62,11 @@ export function runnersOf(modules: LoadedModule[]): Record<string, ChangeRunner>
 /** The core functions from pack 2. */
 export const CORE_MODULES: LoadedModule[] = [
   // Dataverse & Power Platform
-  { manifest: HEALTH_MANIFEST, handlers: HEALTH_HANDLERS },
-  { manifest: COMPONENTS_MANIFEST, handlers: COMPONENTS_HANDLERS, runners: { "components.": COMPONENTS_RUNNER } },
+  { manifest: HEALTH_MANIFEST, handlers: HEALTH_HANDLERS, tiles: HEALTH_TILES },
+  { manifest: COMPONENTS_MANIFEST, handlers: COMPONENTS_HANDLERS, tiles: COMPONENTS_TILES, runners: { "components.": COMPONENTS_RUNNER } },
   { manifest: VARIABLES_MANIFEST, handlers: VARIABLES_HANDLERS, runners: { "variables.": VARIABLES_RUNNER } },
   { manifest: ROLES_MANIFEST, handlers: ROLES_HANDLERS, runners: { "roles.": ROLES_RUNNER } },
-  { manifest: CAPACITY_MANIFEST, handlers: CAPACITY_HANDLERS, jobs: CAPACITY_JOBS },
+  { manifest: CAPACITY_MANIFEST, handlers: CAPACITY_HANDLERS, tiles: CAPACITY_TILES, jobs: CAPACITY_JOBS },
   { manifest: JOBS_MANIFEST, handlers: JOBS_HANDLERS },
   { manifest: RUNS_MANIFEST, handlers: RUNS_HANDLERS },
   { manifest: SOLUTIONS_MANIFEST, handlers: SOLUTIONS_HANDLERS },
@@ -66,7 +74,7 @@ export const CORE_MODULES: LoadedModule[] = [
   { manifest: ENVCOMPARE_MANIFEST, handlers: ENVCOMPARE_HANDLERS },
   { manifest: SOLUTIONCOMPARE_MANIFEST, handlers: SOLUTIONCOMPARE_HANDLERS },
   { manifest: READINESS_MANIFEST, handlers: READINESS_HANDLERS },
-  { manifest: WHATCHANGED_MANIFEST, handlers: WHATCHANGED_HANDLERS, jobs: WHATCHANGED_JOBS },
+  { manifest: WHATCHANGED_MANIFEST, handlers: WHATCHANGED_HANDLERS, tiles: WHATCHANGED_TILES, jobs: WHATCHANGED_JOBS },
   { manifest: SUPPORTVIEW_MANIFEST, handlers: SUPPORTVIEW_HANDLERS, jobs: SUPPORTVIEW_JOBS },
   { manifest: DEPENDENCIES_MANIFEST, handlers: DEPENDENCIES_HANDLERS },
   { manifest: DATAMODEL_MANIFEST, handlers: DATAMODEL_HANDLERS },
@@ -74,8 +82,8 @@ export const CORE_MODULES: LoadedModule[] = [
   { manifest: SECURITY_MANIFEST, handlers: SECURITY_HANDLERS, runners: { "security.": SECURITY_RUNNER } },
   { manifest: USERSETTINGS_MANIFEST, handlers: USERSETTINGS_HANDLERS, runners: { "usersettings.": USERSETTINGS_RUNNER } },
   { manifest: AUDITEXPLORER_MANIFEST, handlers: AUDITEXPLORER_HANDLERS },
-  { manifest: USAGE_MANIFEST, handlers: USAGE_HANDLERS },
-  { manifest: EXPIRING_MANIFEST, handlers: EXPIRING_HANDLERS, jobs: EXPIRING_JOBS },
+  { manifest: USAGE_MANIFEST, handlers: USAGE_HANDLERS, tiles: USAGE_TILES },
+  { manifest: EXPIRING_MANIFEST, handlers: EXPIRING_HANDLERS, tiles: EXPIRING_TILES, jobs: EXPIRING_JOBS },
   { manifest: HANDOVER_MANIFEST, handlers: HANDOVER_HANDLERS, runners: { "handover.": HANDOVER_RUNNER } },
   // Tenant (Microsoft 365 / Entra)
   { manifest: LICENCES_MANIFEST, handlers: LICENCES_HANDLERS }
