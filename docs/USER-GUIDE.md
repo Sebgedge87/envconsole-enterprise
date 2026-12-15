@@ -118,6 +118,10 @@ The two workflow checks count active customer workflows, excluding Microsoft sol
 
 Auditing off is red in production and amber elsewhere. Unmanaged solutions are red in production and informational elsewhere. These rules use the Enterprise production flag. There is no separate test-environment flag.
 
+**Cascade deletes** reviews custom relationships between different tables. A child table with at least one million rows is amber, rising to red at five million. Missing counts or more than 200 affected child tables give **Not run**. The review does not delete records.
+
+**Plug-in step configuration** flags disabled run-as users in red. Named accounts, inactive or duplicate steps, retained successful jobs, synchronous changes on busy tables and images taking every column are amber. The review does not retrieve configuration text.
+
 **Custom role checks** compare the privilege count with System Administrator. A role is red if it has at least 80% of that count and at least half its privileges apply across the organisation. The separate high-risk check rates impersonation red and flags role management, bulk deletion, customisation and organisation-wide deletion on core tables as amber. Both checks show **Not run** above 60 custom root roles. Missing administrator access can prevent comparison without blocking the high-risk check.
 
 **Plug-ins and integrations** includes service endpoints and webhooks. Retired ACS authentication or unencrypted addresses are red. Keys in addresses are amber. Under **Security and access**, review public custom APIs without an execute privilege and check SQL access, attachment blocking and production inactivity timeouts. Reports contain summary counts and recommendations without endpoint addresses or role names.
@@ -143,7 +147,7 @@ The results show red findings first, then amber findings, checks that could not 
 - **Stop** takes effect between reads. A stopped run is saved as incomplete and excluded from comparisons.
 - **Recent runs** lets you reopen the last 30 runs. A previous red or amber finding becomes **Fixed** only after a successful read finds no matches. A failed read leaves its previous state unresolved.
 
-Anyone with health read access can see history. Running and stopping require health run access. The three retired feature results count as one check. Up to 48 checks can currently run. No platform score appears until at least half the checks in the plan have run.
+Anyone with health read access can see history. Running and stopping require health run access. The three retired feature results count as one check. Up to 50 checks can currently run. No platform score appears until at least half the checks in the plan have run.
 
 ### Health trends
 Choose an environment and open **Trend** inside **Health check**. Switch between red findings, amber findings and scores. The table shows coverage and the worst measured rating in each area. A dash means no reading. Check coverage when comparing reviews, particularly after an upgrade.

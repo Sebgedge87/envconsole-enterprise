@@ -1,3 +1,4 @@
+import { stepConfiguration } from "./steps.js";
 import { governanceSources } from "./governance.js";
 import { inventorySources } from "./inventory.js";
 import { findingsWorkbook, healthDocument } from "./report.js";
@@ -23,7 +24,7 @@ import { storageSources } from "./storage.js";
 import { operationSources } from "./operations.js";
 import { flowSources } from "./flows.js";
 
-const sources = [...accessSources, ...operationSources, ...flowSources, ...configurationSources, ...storageSources, ...performanceSources, ...schemaSources, ...inventorySources, ...governanceSources];
+const sources = [...accessSources, ...operationSources, ...flowSources, ...configurationSources, ...storageSources, ...performanceSources, ...schemaSources, ...inventorySources, ...governanceSources, stepConfiguration];
 const feature = "health-check";
 /** Dataverse health is available on both plans. Run and Stop only affect console jobs. */
 export const HEALTH_MANIFEST: ModuleManifest = {
@@ -193,7 +194,7 @@ export const HEALTH_HANDLERS: Record<string, RouteHandler> = {
       });
       const run: Run = {
         id: job.id, at: new Date().toISOString(), product: "dataverse", checks: results,
-        version: 9, subset: selected.size < available.length, incomplete: job.stop, model, findings,
+        version: 10, subset: selected.size < available.length, incomplete: job.stop, model, findings,
         coverage: scoreChecks(results, eligible.length, model)
       };
       // Reverse time keys keep the most recent records first on every storage backend.

@@ -1,7 +1,7 @@
 import type { Reader } from "../../../platform/connect/contract.js";
 import { msPrefix } from "./configuration.js";
 import { microsoftPublisher, type Publisher } from "./deprecated.js";
-import { list, result, source, type RunContext } from "./source.js";
+import { list, result, source, unavailable, type RunContext } from "./source.js";
 
 // Shared only inside one run. Validate metadata before using it in an OData path.
 const identifier = /^[a-z0-9_]+$/i;
@@ -21,11 +21,11 @@ async function batches<T>(items: T[], size: number, context: RunContext, read: (
   }
 }
 
-async function recordCounts(reader: Reader, context: RunContext, stopAfter = Infinity) {
-  const custom = await tables(reader, context);
+async function recordCounts(reader: Reader, context: RunContext, stopAfter = Infinity, requested?: string[]) {
+  const custom = requested ?? await tables(reader, context);
   const counts = context.counts ??= new Map<string, number>();
   const remaining = custom.filter(name => !counts.has(name));
-  let used = [...counts.values()].filter(Boolean).length;
+  let used = custom.filter(name => counts.get(name)).length;
   for (let i = 0; i < remaining.length && used < stopAfter; i += 50) {
     if (context.stopped()) throw new Error("Stopped");
     const group = remaining.slice(i, i + 50);
@@ -38,7 +38,7 @@ async function recordCounts(reader: Reader, context: RunContext, stopAfter = Inf
       if (count) used++;
     }
   }
-  return counts;
+  return new Map(custom.filter(name => counts.has(name)).map(name => [name, counts.get(name)!]));
 }
 
 const inventory = source(["storage.custom-tables"], "custom table metadata and counts", async (reader, _, context) => {
@@ -110,4 +110,27 @@ const forms = source(["design.heavy-forms"], "active main forms, table metadata 
     "Collapse rarely used grids, split large forms by role and combine on-load handlers.", heavy > 0, red > 0)];
 });
 
-export const schemaSources = [names, forms, wide, inventory];
+interface Relationship {
+  ReferencedEntity: string;
+  ReferencingEntity: string;
+  IsCustomRelationship: boolean;
+  CascadeConfiguration?: { Delete?: string };
+}
+
+const cascade = source(["storage.cascade-deletes-into-very-large-tables"], "relationship metadata and child table counts",
+  async (reader, _, context) => {
+    const rows = await list<Relationship>(reader,
+      "RelationshipDefinitions/Microsoft.Dynamics.CRM.OneToManyRelationshipMetadata?$select=ReferencedEntity,ReferencingEntity,IsCustomRelationship,CascadeConfiguration");
+    const links = rows.filter(r => r.IsCustomRelationship && r.CascadeConfiguration?.Delete === "Cascade" &&
+      r.ReferencingEntity !== r.ReferencedEntity);
+    const children = [...new Set(links.map(r => r.ReferencingEntity))];
+    if (children.length > 200) return [unavailable("More than 200 child tables have cascading deletes. The review would be incomplete.")];
+    if (children.some(name => !name || !identifier.test(name))) return [unavailable("A child table name could not be validated.")];
+    const counts = await recordCounts(reader, context, Infinity, children);
+    const large = links.filter(r => counts.get(r.ReferencingEntity)! >= 1_000_000);
+    const veryLarge = large.filter(r => counts.get(r.ReferencingEntity)! >= 5_000_000);
+    return [result(`${large.length} of ${links.length} custom cascade relationships affect tables with at least one million rows. ${veryLarge.length} affect tables with at least five million.`,
+      "Review the effect of deleting a parent. Consider Remove Link or Restrict where the data model allows it.", large.length > 0, veryLarge.length > 0)];
+  });
+
+export const schemaSources = [names, forms, wide, inventory, cascade];

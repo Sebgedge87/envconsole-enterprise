@@ -222,7 +222,7 @@ it("rates customer workflows at both thresholds and preserves open findings acro
   assert.ok(ms.sent.every((r) => r.method === "GET"));
 });
 
-it("rates all 48 implemented checks, excluding platform activity and retaining only summaries", async (t) => {
+it("rates all 50 implemented checks, excluding platform activity and retaining only summaries", async (t) => {
   const admin = { _roletemplateid_value: "627090FF-40A3-4053-8790-584EDC5BE201" };
   const roles = { systemuserroles_association: [admin, {}, {}, {}, {}] };
   const privateId = "private-sample";
@@ -235,6 +235,7 @@ it("rates all 48 implemented checks, excluding platform activity and retaining o
     ["GET", /RetrieveTotalRecordCount/, 200, { EntityRecordCountCollection: {
       Keys: ["principalobjectaccess", "asyncoperation", "incident", "ex_item"], Values: [1000000, 1000000, 2000000, 1]
     } }],
+    ["GET", /sdkmessageprocessingsteps.*asyncautodelete/, 200, {value:[]}],
     ["GET", /sdkmessageprocessingsteps/, 200, { value: [
       ...Array(9).fill({ sdkmessageid: { name: "Update" } }),
       { sdkmessageid: { name: "Update" }, plugintypeid: { typename: "Microsoft.Test" } },
@@ -285,7 +286,7 @@ it("rates all 48 implemented checks, excluding platform activity and retaining o
   const s = await moduleServer([health], ms);
   t.after(s.close);
   const run = (await s.call(path, "con", post)).json;
-  assert.equal(run.coverage.ran, 48);
+  assert.equal(run.coverage.ran, 50);
   assert.equal(run.coverage.total, 67);
   assert.equal(typeof run.coverage.score, "number");
   const proposed = { ...defaultModel, securityCap: null, red: 0, amber: 0 };
@@ -341,7 +342,7 @@ it("runs only selected sources and prevents partial reviews from replacing overv
   const s = await moduleServer([health], ms);
   t.after(s.close);
   const choose = (checks: string[]) => s.call(path, "con", { method: "POST", body: { checks } });
-  assert.equal((await s.call(history, "con")).json.available.length, 48);
+  assert.equal((await s.call(history, "con")).json.available.length, 50);
   assert.equal((await choose([])).status, 400);
   assert.equal((await choose(["unknown"])).status, 400);
   assert.equal(ms.sent.length, 0);
@@ -578,4 +579,52 @@ it("does not award a pass when organisation settings are incomplete", async t =>
   assert.equal(review.findings[0].rating, "not-run");
   assert.equal(review.coverage.ran, 0);
   assert.equal(ms.sent.length, 1);
+});
+
+it("rates only custom cross-table cascades and never reports missing counts as green", async t => {
+  const link = {ReferencedEntity:"ex_member", ReferencingEntity:"ex_payment", IsCustomRelationship:true, CascadeConfiguration:{Delete:"Cascade"}};
+  const counts = {Keys:["ex_payment"], Values:[6_000_000]};
+  const ms = fakeMicrosoft([
+    ["GET", /RelationshipDefinitions/, 200, {value:[link,
+      {...link, ReferencingEntity:"ex_note", CascadeConfiguration:{Delete:"RemoveLink"}},
+      {...link, ReferencingEntity:"ex_member"}, {...link, ReferencingEntity:"excluded", IsCustomRelationship:false}]}],
+    ["GET", /RetrieveTotalRecordCount/, 200, {EntityRecordCountCollection:counts}]
+  ]);
+  const s = await moduleServer([health], ms);
+  t.after(s.close);
+  const run = async () => (await s.call(path,"con",{method:"POST",body:{checks:[legacyIds.get("c41")]}})).json.findings[0];
+  for (const [size, rating] of [[6_000_000,"red"], [5_000_000,"red"], [1_000_000,"amber"], [999_999,"green"]] as const) {
+    counts.Values[0] = size;
+    assert.equal((await run()).rating, rating);
+  }
+  counts.Values.length = 0;
+  assert.equal((await run()).rating, "not-run");
+  assert.ok(ms.sent.every(r => r.method === "GET" && !/ex_note|excluded|ex_member/.test(r.url)));
+});
+
+it("reviews plug-in registrations without reading configuration values or saving names", async t => {
+  const step = {sdkmessageprocessingstepid:"s1",mode:0,stage:40,statecode:0,sdkmessageid:{name:"Update"},
+    sdkmessagefilterid:{primaryobjecttypecode:"email"},plugintypeid:{typename:"private-sample"}};
+  const steps = [step,{...step,sdkmessageprocessingstepid:"s2"},
+    {...step,sdkmessageprocessingstepid:"s3",impersonatinguserid:{fullname:"private-sample",isdisabled:true}},
+    {...step,plugintypeid:{typename:"Microsoft.Example"}}];
+  const images = [{attributes:"",_sdkmessageprocessingstepid_value:"S1"}];
+  const ms = fakeMicrosoft([
+    ["GET", /sdkmessageprocessingsteps\?/, 200, {value:steps}],
+    ["GET", /sdkmessageprocessingstepimages/, 200, {value:images}]
+  ]);
+  const s = await moduleServer([health], ms);
+  t.after(s.close);
+  const run = async () => (await s.call(path,"con",{method:"POST",body:{checks:[legacyIds.get("c46")]}})).json.findings[0];
+  const finding = await run();
+  assert.equal(finding.rating,"red");
+  assert.match(finding.detail,/duplicate registrations: 3/);
+  assert.match(finding.detail,/images with every column: 1/);
+  assert.doesNotMatch(JSON.stringify(finding),/private-sample/);
+  steps.length = 1;
+  assert.equal((await run()).rating,"amber");
+  step.sdkmessagefilterid.primaryobjecttypecode = "account";
+  images[0]!.attributes = "name";
+  assert.equal((await run()).rating,"green");
+  assert.ok(ms.sent.every(r => r.method === "GET" && !/configuration|secureconfig/i.test(r.url)));
 });
