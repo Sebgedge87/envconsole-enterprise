@@ -102,6 +102,12 @@ Which Microsoft apps (Sales, Customer Service, Field Service and so on) each env
 ## Environment compare
 Pick two environments and the sections to compare, then **Compare**. Each section is read from both: settings, Microsoft and model-driven apps, solutions, processes on or off, the data model column by column, security roles and their privileges, environment variables, connection references and Power Pages sites. The tiles show how many differences each section has; click one to jump to it. **Show** narrows to what's only in one environment or set differently. A section that couldn't be read says why; the others still show. **Download CSV** saves every difference. Read only.
 
+## Solution compare
+Pick the two environments (**From** and **To**) and a solution, then **Compare**. Every component of the solution is matched between the two: forms, views, scripts, flows and the rest are compared line by line where they can be. The tiles count what is different, what was changed directly in a managed environment (an unmanaged change, which hides what the next import brings), what is only in one environment, and what is the same. **Show** narrows the table; **View diff** opens one component's definition, with lines only in **From** in red and lines only in **To** in green. **Download CSV** saves the list. Microsoft's own solutions are left out of the list unless you tick the box. Environment compare links here with both environments chosen. Read only: removing an unmanaged change will be offered through Approvals.
+
+## Deployment readiness
+Pick the environment you're deploying to and **Check**. The console looks for connection references with no connection (blocked), environment variables with no value, unmanaged changes that could override the deployment, and unmanaged solutions in a managed environment. To check a particular deployment, also pick the source environment and one of its solutions: the check then compares the solution's version, the other solutions it needs, and any new environment variables and connection references. A check that couldn't be completed says so, and the result isn't a full go-ahead. Microsoft still checks everything again during import. Read only.
+
 ## Sign-in and environments
 After a successful Microsoft sign-in the tab tries to close itself. If the browser keeps it open, close it manually. Errors stay visible.
 

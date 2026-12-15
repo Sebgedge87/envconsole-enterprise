@@ -16,6 +16,8 @@ const topics: Record<string, string> = {
   "#/solutions": "solutions",
   "#/appsfeatures": "apps-features",
   "#/envcompare": "environment-compare",
+  "#/solutioncompare": "solution-compare",
+  "#/readiness": "deployment-readiness",
   "#/roles": "role-builder",
   "#/licences": "licences",
   "#/health": "dataverse-health-check",

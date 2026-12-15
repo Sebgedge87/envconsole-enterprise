@@ -1,6 +1,7 @@
 /**
  * Dataverse pages wired through the bridge to the original console's code: Run history (13),
- * Solutions (9) and Apps & features (10). Content and behaviour follow the original's
+ * Solutions (9), Apps & features (10), Environment compare (8), Solution compare (11) and
+ * Deployment readiness (12). Content and behaviour follow the original's
  * public/pages/runs.js, solutions.js and appsfeatures.js; the layout uses the Fluent kit.
  */
 import { Button, Checkbox, Link } from "@fluentui/react-components";
@@ -263,6 +264,16 @@ export function AppsFeaturesPage({ me, client }: PageProps) {
   );
 }
 
+/** A Choice with its label shown above it (the pills otherwise carry it only for screen readers). */
+function Labelled(props: Parameters<typeof Choice>[0] & { label: string }) {
+  return (
+    <div className="picked">
+      <div className="picked-label" aria-hidden="true">{props.label}</div>
+      <Choice {...props} />
+    </div>
+  );
+}
+
 /* ------------------------------------------------------------------ Environment compare */
 
 interface Difference { kind: "onlyA" | "onlyB" | "different"; group: string; name: string; a?: string; b?: string }
@@ -303,8 +314,8 @@ export function EnvCompare({ me, client }: PageProps) {
       <Head crumb={CRUMB} title="Environment compare" lede="Two environments side by side on everything the console reads: settings, Microsoft and model-driven apps, solutions, processes on or off, the data model column by column, security roles, environment variables, connection references and Power Pages. Read only." />
       <State loading={loading || sections.loading} error={error || sections.error} empty={envs.length < 2 && "Add a second Dataverse environment to this client to compare."}>
         <Section title="What to compare">
-          <Choice label="Compare" value={A} onChange={(v) => { setA(v); if (v === B) setB(envs.find((e) => e.id !== v)?.id ?? ""); reset(); }} options={opts} />
-          <Choice label="With" value={B} onChange={(v) => { setB(v); reset(); }} options={opts.filter((o) => o.value !== A)} />
+          <Labelled label="Compare" value={A} onChange={(v) => { setA(v); if (v === B) setB(envs.find((e) => e.id !== v)?.id ?? ""); reset(); }} options={opts} />
+          <Labelled label="With" value={B} onChange={(v) => { setB(v); reset(); }} options={opts.filter((o) => o.value !== A)} />
           <div className="checks inline-checks" role="group" aria-label="Sections">
             {all.map((s) => (
               <Checkbox key={s.id} label={s.name} checked={picked.has(s.id)} onChange={(_, d) => { const n = new Set(picked); if (d.checked) n.add(s.id); else n.delete(s.id); setChosen(n); reset(); }} />
@@ -321,7 +332,7 @@ export function EnvCompare({ me, client }: PageProps) {
           <State loading={result.loading} error={result.error}>
             {r && (
               <>
-                <p><strong>{r.total === 1 ? "1 difference" : `${r.total} differences`}</strong> between {r.a} and {r.b}.</p>
+                <p><strong>{r.total === 1 ? "1 difference" : `${r.total} differences`}</strong> between {r.a} and {r.b}. Look closer at <Link href={`#/solutioncompare?a=${A}&b=${B}`}>one solution, component by component</Link>, or check <Link href={`#/readiness?env=${B}&source=${A}`}>whether {r.b} is ready for a deployment from {r.a}</Link>.</p>
                 <div className="tiles cards" aria-label="Summary">
                   {r.sections.map((s) => (
                     <a key={s.id} className="tile" href={`#ec-${s.id}`} onClick={(e) => { e.preventDefault(); document.getElementById(`ec-${s.id}`)?.scrollIntoView({ behavior: "smooth" }); }}>
@@ -331,7 +342,7 @@ export function EnvCompare({ me, client }: PageProps) {
                     </a>
                   ))}
                 </div>
-                <Choice label="Show" value={show} onChange={setShow} options={[{ value: "all", label: "Every difference" }, { value: "onlyA", label: `Only in ${r.a}` }, { value: "onlyB", label: `Only in ${r.b}` }, { value: "different", label: "Different" }]} />
+                <Labelled label="Show" value={show} onChange={setShow} options={[{ value: "all", label: "Every difference" }, { value: "onlyA", label: `Only in ${r.a}` }, { value: "onlyB", label: `Only in ${r.b}` }, { value: "different", label: "Different" }]} />
                 {r.sections.map((s) => {
                   const rows = s.differences.filter((d) => show === "all" || d.kind === show);
                   return (
@@ -342,6 +353,178 @@ export function EnvCompare({ me, client }: PageProps) {
                     </div>
                   );
                 })}
+              </>
+            )}
+          </State>
+        )}
+      </State>
+    </section>
+  );
+}
+
+/* ------------------------------------------------------------------ Solution compare */
+
+type CmpStatus = "same" | "different" | "layer" | "onlyA" | "onlyB" | "present";
+interface CmpRow { objectId: string; idA?: string; idB?: string; type: number; typeName: string; name: string; parent?: string; inA: boolean; inB: boolean; layerA: boolean; layerB: boolean; status: CmpStatus; diffable: boolean }
+interface CmpResult { solution: string; a: { env: string; version?: string; installed: boolean }; b: { env: string; version?: string; installed: boolean }; rows: CmpRow[]; counts: Record<CmpStatus, number>; contentLimited: boolean; note?: string }
+interface DiffResult { lines: { t: "ctx" | "add" | "del" | "skip"; text: string }[]; changed: boolean; tooLarge?: boolean; supported: boolean }
+interface SolChoice { uniqueName: string; friendlyName: string; version: string; isManaged: boolean; microsoft: boolean }
+
+const hashParams = () => new URLSearchParams(location.hash.split("?")[1] ?? "");
+const CMP_CHIP: Record<CmpStatus, string> = { layer: " warn", different: " warn", onlyA: " bad", onlyB: " bad", present: "", same: " ok" };
+
+/** The Solution compare page: one solution in two environments, component by component, with a line-by-line diff. */
+export function SolutionCompare({ me, client }: PageProps) {
+  const { list: envs, loading, error } = useEnvironment(client);
+  const start = useMemo(hashParams, []);
+  const [a, setA] = useState(start.get("a") ?? "");
+  const [b, setB] = useState(start.get("b") ?? "");
+  const [solution, setSolution] = useState(start.get("solution") ?? "");
+  const [ms, setMs] = useState(false);
+  const [ask, setAsk] = useState<string | null>(null);
+  const [show, setShow] = useState("changes");
+  const [sel, setSel] = useState<CmpRow | null>(null);
+  const csv = useAction();
+  const A = a && envs.some((e) => e.id === a) ? a : envs[0]?.id ?? "";
+  const B = b && b !== A && envs.some((e) => e.id === b) ? b : envs.find((e) => e.id !== A)?.id ?? "";
+  const sols = useData<{ solutions: SolChoice[] }>(client && A && B ? `/api/solutioncompare/solutions?a=${A}&b=${B}` : null);
+  const result = useData<CmpResult>(ask);
+  const q = `a=${A}&b=${B}&solution=${encodeURIComponent(solution)}`;
+  const diff = useData<DiffResult>(sel ? `/api/solutioncompare/diff?a=${A}&b=${B}&type=${sel.type}&id=${sel.idA ?? sel.objectId}&idB=${sel.idB ?? sel.objectId}` : null);
+  if (!client) return <NeedClient me={me} />;
+  const r = ask ? result.data : undefined;
+  const reset = () => { setAsk(null); setSel(null); };
+  const nameOf = (id: string) => envs.find((e) => e.id === id)?.name ?? id;
+  const label = (s: CmpStatus) => (s === "onlyA" ? `Only in ${r?.a.env}` : s === "onlyB" ? `Only in ${r?.b.env}` : { layer: "Unmanaged change", different: "Different", present: "In both", same: "Same" }[s]);
+  const opts = envs.map((e) => ({ value: e.id, label: e.name }));
+  const solOpts = (sols.data?.solutions ?? []).filter((s) => ms || !s.microsoft || s.uniqueName === solution).map((s) => ({ value: s.uniqueName, label: `${s.friendlyName} (${s.uniqueName})` }));
+  const rows = r ? r.rows.filter((x) => show === "all" || (show === "changes" ? ["layer", "different", "onlyA", "onlyB"].includes(x.status) : x.status === show)) : [];
+  const columns: Column<CmpRow>[] = [
+    { key: "status", label: "Status", value: (x) => label(x.status), render: (x) => <span className={`chip${CMP_CHIP[x.status]}`}>{label(x.status)}</span> },
+    { key: "typeName", label: "Type", value: (x) => x.typeName },
+    { key: "name", label: "Name", value: (x) => x.name },
+    { key: "parent", label: "Belongs to", value: (x) => x.parent ?? "" },
+    { key: "diff", label: "", value: () => "", render: (x) => (x.diffable && x.inA && x.inB ? <Button size="small" onClick={() => { setSel(x); setTimeout(() => document.getElementById("sc-diff")?.scrollIntoView({ behavior: "smooth", block: "nearest" }), 50); }}>View diff</Button> : null) }
+  ];
+  return (
+    <section>
+      <Head crumb={CRUMB} title="Solution compare" lede="Compares every component of a solution between two environments: what is missing, what differs, and what was changed directly in a managed environment. Read only." />
+      <State loading={loading} error={error} empty={envs.length < 2 && "Add a second Dataverse environment to this client to compare."}>
+        <Section title="What to compare">
+          <Labelled label="From" value={A} onChange={(v) => { setA(v); if (v === B) setB(envs.find((e) => e.id !== v)?.id ?? ""); reset(); }} options={opts} />
+          <Labelled label="To" value={B} onChange={(v) => { setB(v); reset(); }} options={opts.filter((o) => o.value !== A)} />
+          <Labelled label="Solution" value={solution} onChange={(v) => { setSolution(v); reset(); }} options={solOpts} placeholder={sols.loading ? "Loading solutions…" : "Choose a solution…"} />
+          <Checkbox label="Include Microsoft solutions in the list" checked={ms} onChange={(_, d) => setMs(!!d.checked)} />
+          {sols.error && <p className="tile-sub">Solutions couldn't be listed: {sols.error}</p>}
+          <div className="row-form">
+            <Button appearance="primary" disabled={!solution || !A || !B || (!!ask && result.loading)} onClick={() => { setSel(null); setAsk(`/api/solutioncompare/run?${q}&t=${Date.now()}`); }}>{ask && result.loading ? "Comparing…" : "Compare"}</Button>
+            <Button icon={<ArrowDownload20Regular />} disabled={!r || csv.busy} onClick={() => csv.run(() => download(`/api/solutioncompare/csv?${q}`, `${solution}-compare.csv`), "Downloaded.")}>Download CSV</Button>
+          </div>
+          {csv.note}
+          {!ask && <p className="tile-sub">Large solutions can take a minute: forms, views, scripts and other definitions are read from both environments.</p>}
+        </Section>
+        {ask && (
+          <State loading={result.loading} error={result.error}>
+            {r && (
+              <>
+                <p>
+                  <strong>{r.solution}</strong>: {r.a.env} {r.a.installed ? r.a.version : "not installed"} → {r.b.env} {r.b.installed ? r.b.version : "not installed"}.{" "}
+                  <Link href={`#/readiness?env=${B}&source=${A}&solution=${encodeURIComponent(r.solution)}`}>Is {nameOf(B)} ready for it?</Link>
+                </p>
+                <div className="tiles cards" aria-label="Summary">
+                  {([["different", "Different"], ["layer", "Unmanaged changes"], ["onlyA", `Only in ${r.a.env}`], ["onlyB", `Only in ${r.b.env}`], ["same", "Same"], ["present", "In both, not compared"]] as [CmpStatus, string][]).map(([k, t]) => (
+                    <div className="tile" key={k}>
+                      <div className="tile-label">{t}</div>
+                      <div className="tile-value">{r.counts[k]}</div>
+                    </div>
+                  ))}
+                </div>
+                {r.note && <p className="tile-sub">{r.note}</p>}
+                {r.contentLimited && <p className="tile-sub">This solution is large: only the first 400 components were compared line by line. The rest show as "In both".</p>}
+                <Labelled label="Show" value={show} onChange={setShow} options={[{ value: "changes", label: "Differences" }, { value: "layer", label: "Unmanaged changes" }, { value: "onlyA", label: `Only in ${r.a.env}` }, { value: "onlyB", label: `Only in ${r.b.env}` }, { value: "same", label: "Same" }, { value: "all", label: "All" }]} />
+                <Section title="Components" sub={n(rows.length, "component")} flush>
+                  <DataTable rows={rows} columns={columns} viewOwner={me} label="Solution compare" rowKey={(x) => `${x.type}:${x.objectId}`} empty={show === "changes" ? "No differences. The two environments match for this solution." : "Nothing in this view."} />
+                </Section>
+                {sel && (
+                  <div id="sc-diff">
+                    <Section title={sel.name} sub={`${sel.typeName}${sel.parent ? ` · ${sel.parent}` : ""}. Red lines are only in ${r.a.env}, green only in ${r.b.env}.`} actions={<Button size="small" onClick={() => setSel(null)}>Close</Button>}>
+                      {(sel.layerA || sel.layerB) && <p className="tile-sub">Someone changed this directly in {sel.layerA ? r.a.env : r.b.env}, which is managed. That hides what the next import brings. Removing the change will be offered through Approvals.</p>}
+                      <State loading={diff.loading} error={diff.error}>
+                        {diff.data && (diff.data.tooLarge ? <p>These definitions are too large to show line by line, but they are different.</p>
+                          : !diff.data.changed ? <p>The definitions are identical.</p>
+                          : <div className="code diff" role="region" aria-label="Line differences">{diff.data.lines.map((l, i) => <div key={i} className={l.t === "ctx" ? "" : l.t}>{(l.t === "add" ? "+ " : l.t === "del" ? "- " : l.t === "skip" ? "" : "  ") + l.text}</div>)}</div>)}
+                      </State>
+                    </Section>
+                  </div>
+                )}
+              </>
+            )}
+          </State>
+        )}
+      </State>
+    </section>
+  );
+}
+
+/* ------------------------------------------------------------------ Deployment readiness */
+
+interface Finding { severity: "blocked" | "warning" | "info"; category: string; name: string; detail: string }
+interface Readiness { environment: string; checkedAt: string; status: "blocked" | "warnings" | "ready"; findings: Finding[]; source?: { environment: string; solution: string }; counts: { blocked: number; warnings: number; info: number } }
+
+const CATEGORY: Record<string, string> = { connections: "Connection reference", variables: "Environment variable", layers: "Unmanaged change", solutions: "Solution", inspection: "Couldn't check", source: "From the source" };
+const SEVERITY: Record<string, [string, string]> = { blocked: ["Blocked", " bad"], warning: ["Check", " warn"], info: ["Note", ""] };
+const VERDICT: Record<string, string> = { blocked: "Blocked", warnings: "Ready, with things to check", ready: "Ready" };
+
+/** The Deployment readiness page: a read-only preflight of one environment, optionally against a solution from another. */
+export function ReadinessPage({ me, client }: PageProps) {
+  const { list: envs, loading, error } = useEnvironment(client);
+  const start = useMemo(hashParams, []);
+  const [env, setEnv] = useState(start.get("env") ?? "");
+  const [source, setSource] = useState(start.get("source") ?? "");
+  const [solution, setSolution] = useState(start.get("solution") ?? "");
+  const [ask, setAsk] = useState<string | null>(null);
+  const E = env && envs.some((e) => e.id === env) ? env : envs[envs.length - 1]?.id ?? "";
+  const S = source && source !== E && envs.some((e) => e.id === source) ? source : "";
+  const sols = useData<{ solutions: SolChoice[] }>(client && S ? `/api/readiness/solutions?env=${S}` : null);
+  const result = useData<Readiness>(ask);
+  if (!client) return <NeedClient me={me} />;
+  const r = ask ? result.data : undefined;
+  const q = `env=${E}${S && solution ? `&source=${S}&solution=${encodeURIComponent(solution)}` : ""}`;
+  const opts = envs.map((e) => ({ value: e.id, label: e.name }));
+  const columns: Column<Finding>[] = [
+    { key: "severity", label: "Result", value: (f) => ["blocked", "warning", "info"].indexOf(f.severity).toString(), render: (f) => <span className={`chip${SEVERITY[f.severity]?.[1] ?? ""}`}>{SEVERITY[f.severity]?.[0] ?? f.severity}</span> },
+    { key: "category", label: "What", value: (f) => CATEGORY[f.category] ?? f.category },
+    { key: "name", label: "Name", value: (f) => f.name },
+    { key: "detail", label: "Detail", value: (f) => f.detail, render: (f) => <span className="small">{f.detail}</span> }
+  ];
+  return (
+    <section>
+      <Head crumb={CRUMB} title="Deployment readiness" lede="Read-only checks for missing connections, environment variables and unmanaged changes, and optionally a solution from a source environment. Microsoft still checks everything again during import." />
+      <State loading={loading} error={error} empty={!envs.length && "Add a Dataverse environment to this client first."}>
+        <Section title="What to check">
+          <Labelled label="Environment to deploy to" value={E} onChange={(v) => { setEnv(v); if (v === S) setSource(""); setAsk(null); }} options={opts} />
+          <Labelled label="Compare with a solution from (optional)" value={S} onChange={(v) => { setSource(v); setSolution(""); setAsk(null); }} options={[{ value: "", label: "No source" }, ...opts.filter((o) => o.value !== E)]} />
+          {S && <Labelled label="Solution" value={solution} onChange={(v) => { setSolution(v); setAsk(null); }} options={(sols.data?.solutions ?? []).filter((s) => !s.microsoft).map((s) => ({ value: s.uniqueName, label: `${s.friendlyName} ${s.version}` }))} placeholder={sols.loading ? "Loading solutions…" : "Choose a solution…"} />}
+          {sols.error && <p className="tile-sub">Solutions couldn't be listed: {sols.error}</p>}
+          <div className="row-form">
+            <Button appearance="primary" icon={<ArrowClockwise20Regular />} disabled={!E || (!!S && !solution) || (!!ask && result.loading)} onClick={() => setAsk(`/api/readiness/check?${q}&t=${Date.now()}`)}>{ask && result.loading ? "Checking…" : "Check"}</Button>
+          </div>
+          {S && <p className="tile-sub">With a source, the check also compares the solution's version, the other solutions it needs, and its new environment variables and connection references.</p>}
+        </Section>
+        {ask && (
+          <State loading={result.loading} error={result.error}>
+            {r && (
+              <>
+                <div className="tiles cards" aria-label="Summary">
+                  <div className="tile"><div className="tile-label">Result</div><div className="tile-value">{VERDICT[r.status]}</div><div className="tile-sub">{r.environment}{r.source ? `, for ${r.source.solution} from ${r.source.environment}` : ""}</div></div>
+                  <div className="tile"><div className="tile-label">Blocked</div><div className="tile-value">{r.counts.blocked}</div><div className="tile-sub">fix before deploying</div></div>
+                  <div className="tile"><div className="tile-label">To check</div><div className="tile-value">{r.counts.warnings}</div><div className="tile-sub">review first</div></div>
+                  <div className="tile"><div className="tile-label">Notes</div><div className="tile-value">{r.counts.info}</div><div className="tile-sub">for information</div></div>
+                </div>
+                {r.findings.some((f) => f.category === "inspection") && <p><strong>Some checks couldn't be completed.</strong> Don't read this as a full go-ahead.</p>}
+                <Section title="Findings" sub={`Checked ${when(r.checkedAt)}.`} flush>
+                  <DataTable rows={r.findings} columns={columns} viewOwner={me} label="Deployment readiness" rowKey={(f) => `${f.severity}:${f.category}:${f.name}:${f.detail}`} initialSort={{ key: "severity" }} empty="Nothing found. Nothing here stops the deployment." />
+                </Section>
               </>
             )}
           </State>

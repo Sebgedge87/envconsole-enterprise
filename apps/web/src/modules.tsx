@@ -14,7 +14,7 @@ import { Components, Variables } from "./sidebyside.js";
 import { useReview } from "./dialog.js";
 import { Health } from "./health.js";
 import { Jobs } from "./jobs.js";
-import { AppsFeaturesPage, EnvCompare, Runs, Solutions } from "./dataversearea.js";
+import { AppsFeaturesPage, EnvCompare, ReadinessPage, SolutionCompare, Runs, Solutions } from "./dataversearea.js";
 
 const num = (n: number) => n.toLocaleString();
 const when = (iso: string) => new Date(iso).toLocaleString(undefined, { day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" });
@@ -683,6 +683,8 @@ export const MODULE_PAGES: Record<string, { component: (p: PageProps) => ReactNo
   "#/solutions": { component: Solutions },
   "#/appsfeatures": { component: AppsFeaturesPage },
   "#/envcompare": { component: EnvCompare },
+  "#/solutioncompare": { component: SolutionCompare },
+  "#/readiness": { component: ReadinessPage },
   "#/licences": { component: Licences },
   "#/components": { component: Components },
   "#/variables": { component: Variables },
