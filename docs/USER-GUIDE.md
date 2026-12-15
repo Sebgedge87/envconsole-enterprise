@@ -204,7 +204,7 @@ In **Clients**, search discovered environments by tenant, name or address. Click
 ## Appearance
 Your name is at the top right. Click it to switch between **System**, **Light** and **Dark** from any page, open **Your settings** or **Help**, sign out of Microsoft, or see which version is running. Before you sign in to Microsoft it shows "You".
 
-Under **Your settings**, choose a colour palette independently of System, Light or Dark. Choose **Organisation** to follow the shared branding again. Personal colours stay in this browser. Tables have alternating row backgrounds.
+Under **Your settings**, choose a colour palette independently of System, Light or Dark. It changes buttons, links and highlights straight away. Choose **Organisation** to follow the shared branding again. Personal colours stay in this browser. Tables have alternating row backgrounds.
 
 ## Dataverse health check
 
@@ -262,7 +262,7 @@ Open **Settings** and choose **Users & groups**. Check the scope of each assignm
 Choose a client, then open **Settings** and choose **Modules**. Review its add-ons and enabled modules before saving. A disabled module is unavailable across that client’s menu, pages, jobs, tools and reports. To hide a page only for yourself, use **Your settings**.
 
 ## Branding
-Open **Settings** and choose **Branding**. Review the product name, colour and layout in the preview before saving for the organisation. A personal palette in **Your settings** can override the colour you see.
+Open **Settings** and choose **Branding**. Review the product name, colour and layout in the preview before saving for the organisation. The colour is used for buttons, selected choices, links, highlights and charts; in dark mode a lighter shade of it is used for text and links so they stay readable. **Tinted menu** also tints the background, **Brand colour header** colours the top bar, and **Neutral** keeps the background grey while buttons and links still use the colour. A personal palette in **Your settings** can override the colour you see.
 
 ## Schedules
 Settings › Schedules (for client admins) lists the jobs that run by themselves for the client you've chosen: a daily picture of each Dataverse environment for **What changed**, a daily reading for **Capacity**, and a daily discovery snapshot for **Support view**. More are added as pages need them. For each job you see how often it runs, whether it's on, the hour it runs from, how the last run went (with what it found, or why it failed) and when it runs next. You can turn a job off or on, change its hour, or **Run now**. Each change is kept in the audit log. Jobs only read the client's systems. Everyone else sees the same line on the page each job feeds.

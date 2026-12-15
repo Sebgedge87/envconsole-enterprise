@@ -52,6 +52,9 @@ export function ReadingChart({ points, label, format, integer, height = 170 }: S
     resize.observe(el);
     const theme = new MutationObserver(draw);
     theme.observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
+    // The brand colour (and its dark-mode accent) is set on the shell's provider: redraw when it changes.
+    const provider = el.closest(".fui-FluentProvider");
+    if (provider) theme.observe(provider, { attributes: true, attributeFilter: ["style"] });
     const media = matchMedia("(prefers-color-scheme: dark)");
     media.addEventListener("change", draw);
     return () => {

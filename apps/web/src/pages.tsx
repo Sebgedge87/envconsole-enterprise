@@ -1,6 +1,7 @@
 import { ActionDialog, useReview } from "./dialog.js";
 /** Home and the admin pages. Each reads and writes through the admin module's API routes. */
-import { Button, Checkbox, Field, Input, MessageBar, MessageBarBody, Radio, RadioGroup, Spinner, Switch, Table, TableBody, TableCell, TableHeader, TableHeaderCell, TableRow, Textarea } from "@fluentui/react-components";
+import { accentFor, brandThemes } from "./brandtheme.js";
+import { Button, Checkbox, Field, FluentProvider, Input, MessageBar, MessageBarBody, Radio, RadioGroup, Spinner, Switch, Table, TableBody, TableCell, TableHeader, TableHeaderCell, TableRow, Textarea } from "@fluentui/react-components";
 import { Add20Regular, ArrowDownload20Regular, CheckmarkCircle20Regular, Delete20Regular } from "@fluentui/react-icons";
 import { useCallback, useEffect, useState, type FormEvent, type ReactNode } from "react";
 import { Choice } from "./choice.js";
@@ -878,12 +879,15 @@ function BrandingPage({ me, reload }: PageProps) {
   const [b, setB] = useState<Branding>(me.branding);
   const ratio = contrastWithWhite(b.colour);
   const ok = ratio >= 4.5;
+  const shown = ok ? b.colour : me.branding.colour;
+  const root = document.documentElement.dataset.theme;
+  const pageDark = root === "dark" || (!root && matchMedia("(prefers-color-scheme: dark)").matches);
   const save = async () => {
     if (await a.run(() => api("/api/admin/branding", { method: "PUT", body: b }))) reload();
   };
   return (
     <section>
-      <Head title="Branding" lede="How the console looks for everyone in your organisation. Buttons and links stay blue so they always look clickable." />
+      <Head title="Branding" lede="How the console looks for everyone in your organisation. The colour is used for buttons, links, highlights and charts, so it needs 4.5:1 contrast with white text. In dark mode a lighter shade of it is used for text and links." />
       {review.dialog}
       {a.note}
       <div className="split">
@@ -919,7 +923,7 @@ function BrandingPage({ me, reload }: PageProps) {
             </Button>
           </div>
         </div>
-        <div className={`preview lvl-${b.level}`} style={{ ["--brand" as string]: ok ? b.colour : me.branding.colour }} aria-label="Preview">
+        <div className={`preview lvl-${b.level}`} style={{ ["--brand" as string]: shown }} aria-label="Preview">
           <div className="pv-top">
             <span className="logo mark">{initials(b.productName)}</span>
             {b.productName || "Env Console"}
@@ -935,6 +939,10 @@ function BrandingPage({ me, reload }: PageProps) {
               <b />
               <span />
               <span />
+              <FluentProvider theme={brandThemes(shown)[pageDark ? "dark" : "light"]} className="pv-sample" style={{ ["--link" as string]: accentFor(shown, pageDark) }}>
+                <Button appearance="primary" size="small" tabIndex={-1}>Save</Button>
+                <a href="#/admin/branding" tabIndex={-1} onClick={(e) => e.preventDefault()}>A link</a>
+              </FluentProvider>
             </div>
           </div>
         </div>

@@ -78,8 +78,8 @@ body { font: 14px/1.45 "Segoe UI Variable", "Segoe UI", Inter, system-ui, sans-s
 .pv-nav i { display: block; height: 12px; border-radius: 4px; background: color-mix(in srgb, var(--text) 12%, transparent); }
 .pv-nav i.on { background: var(--panel); }
 .pv-panel { background: var(--panel); border-radius: 10px; padding: 14px; display: flex; flex-direction: column; gap: 10px; }
-.pv-panel b { height: 14px; width: 50%; border-radius: 4px; background: color-mix(in srgb, var(--text) 30%, transparent); }
-.pv-panel span { height: 10px; border-radius: 4px; background: color-mix(in srgb, var(--text) 10%, transparent); }
+.pv-panel > b { height: 14px; width: 50%; border-radius: 4px; background: color-mix(in srgb, var(--text) 30%, transparent); }
+.pv-panel > span { height: 10px; border-radius: 4px; background: color-mix(in srgb, var(--text) 10%, transparent); }
 @media (max-width: 760px) {
   .body { grid-template-columns: minmax(0, 1fr); padding: 0 12px 12px; }
   .top { padding: 8px 12px; gap: 8px; }
@@ -431,3 +431,7 @@ body { font: 14px/1.45 "Segoe UI Variable", "Segoe UI", Inter, system-ui, sans-s
 .stops { margin: 0; padding-left: 16px; }
 .stops li { margin: 0; }
 .reminders { overflow-wrap: anywhere; }
+.pv-sample { display: flex; align-items: center; gap: 12px; margin-top: 10px; background: transparent !important; }
+.pv-sample a { color: var(--link); font-size: 13px; }
+.nav-item { position: relative; }
+.nav-item.on::before { content: ""; position: absolute; left: 0; top: 8px; bottom: 8px; width: 3px; border-radius: 2px; background: var(--link); }

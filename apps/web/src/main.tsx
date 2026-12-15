@@ -4,7 +4,7 @@ import { Help, helpLink } from "./help.js";
  * pages the person may open, for features the client has), and one white panel for the page.
  * Fluent UI React v9 for controls; the soft shell look from design direction 01.
  */
-import { Button, FluentProvider, MessageBar, MessageBarBody, OverlayDrawer, DrawerBody, DrawerHeader, DrawerHeaderTitle, Spinner, webDarkTheme, webLightTheme, Tooltip } from "@fluentui/react-components";
+import { Button, FluentProvider, MessageBar, MessageBarBody, OverlayDrawer, DrawerBody, DrawerHeader, DrawerHeaderTitle, Spinner, Tooltip } from "@fluentui/react-components";
 import { QuestionCircle20Regular, HeartPulse20Regular, Pin20Regular, Search20Regular, ArrowLeft20Regular, Settings20Regular, Apps20Regular, Checkmark20Regular, DataUsage20Regular, Key20Regular, Flow20Regular, Braces20Regular, PersonLock20Regular, Building20Regular, Dismiss20Regular, History20Regular, Home20Regular, Navigation20Regular, PaintBrush20Regular, People20Regular, Receipt20Regular, ShieldPerson20Regular, Document20Regular, Clock20Regular, Pulse20Regular, Box20Regular, AppGeneric20Regular, ArrowSwap20Regular, BranchCompare20Regular, Rocket20Regular, CalendarLtr20Regular, CalendarClock20Regular, DatabaseSearch20Regular, BranchFork20Regular, DatabaseLink20Regular, DeleteDismiss20Regular, PersonSwap20Regular, ShieldKeyhole20Regular, PersonSettings20Regular, DocumentSearch20Regular, Gauge20Regular, CalendarError20Regular } from "@fluentui/react-icons";
 import { StrictMode, useCallback, useEffect, useMemo, useState, type ReactElement } from "react";
 import { createRoot } from "react-dom/client";
@@ -13,6 +13,7 @@ import { Home } from "./overview.js";
 import { PAGES } from "./pages.js";
 import { Choice } from "./choice.js";
 import { MODULE_PAGES } from "./modules.js";
+import { accentFor, brandThemes } from "./brandtheme.js";
 import { GoTo, YourSettings, noteRecent, usePrefs, type ThemeChoice } from "./prefs.js";
 import { PersonMenu } from "./person.js";
 
@@ -64,9 +65,8 @@ function useHash(): string {
   return hash === "#/?client" ? "#/overview" : hash;
 }
 
-const fontFamilyBase = '"Segoe UI Variable", "Segoe UI", Inter, system-ui, sans-serif';
-const consoleDark = { ...webDarkTheme, fontFamilyBase };
-const consoleLight = { ...webLightTheme, fontFamilyBase };
+/** The colour before the organisation's branding has loaded (Navy, the default). */
+const BOOT_COLOUR = "#1b3a5c";
 
 /** Applies the person's light or dark choice to the page, and says whether the page is dark now. */
 function useDark(choice: ThemeChoice): boolean {
@@ -255,7 +255,7 @@ function App() {
 
   if (!me)
     return (
-      <FluentProvider theme={dark ? consoleDark : consoleLight}>
+      <FluentProvider theme={brandThemes(BOOT_COLOUR)[dark ? "dark" : "light"]}>
         <div className="boot">
         {error ? (
           <MessageBar intent="error">
@@ -281,7 +281,7 @@ function App() {
   const initials = b.productName.split(/\s+/).map((w) => w[0]).join("").slice(0, 2).toUpperCase();
 
   return (
-    <FluentProvider theme={dark ? consoleDark : consoleLight} style={{ ["--brand" as string]: b.colour }}>
+    <FluentProvider theme={brandThemes(b.colour)[dark ? "dark" : "light"]} style={{ ["--brand" as string]: b.colour, ["--link" as string]: accentFor(b.colour, dark) }}>
       <div className={`shell lvl-${b.level}`}>
       <a className="skip" href="#main">Skip to the page</a>
       <header className="top">
