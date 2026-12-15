@@ -403,3 +403,11 @@ body { font: 14px/1.45 "Segoe UI Variable", "Segoe UI", Inter, system-ui, sans-s
 .model-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px 16px; margin-bottom: 16px; }
 .model-field { display: flex; flex-direction: column; gap: 4px; font-size: 13px; color: var(--text2); }
 .model-field .fui-Input { max-width: 140px; }
+.depth { display: inline-block; min-width: 44px; text-align: center; border-radius: 10px; padding: 1px 6px; font-size: 12px; background: var(--tile); color: var(--text2); }
+.depth.d1 { background: color-mix(in srgb, var(--good) 14%, var(--panel)); color: var(--text); }
+.depth.d2 { background: color-mix(in srgb, var(--good) 26%, var(--panel)); color: var(--text); }
+.depth.d3 { background: color-mix(in srgb, var(--amber) 26%, var(--panel)); color: var(--text); }
+.depth.d4 { background: color-mix(in srgb, var(--red) 20%, var(--panel)); color: var(--text); }
+.link-button { padding: 0; min-width: 0; text-align: left; justify-content: flex-start; font-weight: 400; color: var(--link, inherit); }
+.team-block { margin-bottom: 18px; }
+.team-block h3 { margin: 0 0 4px; font-size: 15px; }

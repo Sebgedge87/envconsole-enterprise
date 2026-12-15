@@ -24,6 +24,7 @@ const topics: Record<string, string> = {
   "#/datamodel": "data-model",
   "#/cascade": "delete-update-check",
   "#/handover": "connection-handover",
+  "#/security": "security-roles",
   "#/roles": "role-builder",
   "#/licences": "licences",
   "#/health": "dataverse-health-check",

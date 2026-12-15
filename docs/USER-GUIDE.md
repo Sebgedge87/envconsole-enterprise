@@ -157,6 +157,11 @@ The page lists each connector the person made a connection for, and the other ac
 
 **Handovers made here** lists earlier handovers. **Download** saves a handover's record as an Excel file. **Undo** puts the connection references, and the flows' definitions, owners and on/off state, back as they were; it needs a reason too.
 
+## Security roles
+See who has which security role in every Dataverse environment side by side. **People** lists each person's roles, given directly and through teams; tick **Only where roles differ** or **Only people with no role**. **Roles** lists each role with how many people and teams hold it; choose a role to compare its privileges (User, BU, Parent or Org) across environments. **Teams** lists owner teams and teams linked to Entra groups with the roles they give; choose a team to see its members, and **Show everyone in the Entra group** to read the whole group from Microsoft Graph.
+
+**Change roles** gives or takes away roles from a person (by sign-in name) or a team. Type the roles, one per line, tick the environments, and choose **Check what would change**: nothing changes yet, and the plan shows what each environment would do, with any role that doesn't exist there. Then give a reason and choose **Apply** in one environment at a time. It goes through the change route: it needs the **Change role assignments** permission, waits for approval in production, and logs every role. **Role changes made here** lists earlier changes; **Download** saves one as Excel and **Undo** reverses it (with a reason).
+
 ## Sign-in and environments
 After a successful Microsoft sign-in the tab tries to close itself. If the browser keeps it open, close it manually. Errors stay visible.
 
