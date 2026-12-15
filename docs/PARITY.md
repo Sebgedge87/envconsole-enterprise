@@ -1,6 +1,6 @@
 # Original console comparison
 
-Compared 69 original use cases with enterprise module manifests. 56 have no declared owner. A manifest match alone does not prove functional parity.
+Compared 69 original use cases with enterprise module manifests. 53 have no declared owner. A manifest match alone does not prove functional parity.
 
 **Code:** every original feature's logic and its core tests are already in `legacy/` (copied unchanged on 15 Dec 2026). "No declared owner" means no module wires it up yet, not that the code is missing. See "How to port" in [HANDOFF](HANDOFF.md).
 
@@ -14,7 +14,6 @@ Do not retire the original console until all gaps are closed and the owner signs
 |---|---|---|---|---|
 | Overview | Alerts | `alerts` | Keep · #36 Alerts (with everything expiring) (Shared) | Unmapped |
 | Overview | Area overviews | `area` | Drop page · Page descriptions | Unmapped |
-| Monitoring | Run history | `runs` | Keep · #13 Run history (with "for a record") (Dataverse & Power Platform) | Unmapped |
 | Monitoring | Flow runs for a record | `recordruns` | Keep · #13 Run history (with "for a record") (Dataverse & Power Platform) | Unmapped |
 | Monitoring | Usage & performance | `usage` | Keep · #15 Usage & performance (with Power Pages and the page-open test) (Dataverse & Power Platform), #26 BC usage & performance (Business Central) | Unmapped |
 | Monitoring | Improvements | `improvements` | Merged · #39 Value delivered (Shared) | Unmapped |
@@ -29,8 +28,6 @@ Do not retire the original console until all gaps are closed and the owner signs
 | Reviews | Weekly digest | `digest` | Keep · #42 Weekly digest (with Message Center) (Shared) | Unmapped |
 | Reviews | Release wave impact | `releasewave` | Keep · #43 Release wave impact (Shared) | Unmapped |
 | Add-on | Message Center | `messagecenter` | Merged · #42 Weekly digest (with Message Center) (Shared) | Unmapped |
-| Solutions | Installed solutions | `solutions` | Merged · #6 Solutions (Dataverse & Power Platform) | Unmapped |
-| Solutions | Apps & features | `appsfeatures` | Keep · #7 Apps & features (Dataverse & Power Platform) | Unmapped |
 | Solutions | Environment compare | `envcompare` | Keep · #8 Environment compare (Dataverse & Power Platform) | Unmapped |
 | Solutions | Solution compare | `compare` | Merged · #8 Environment compare (Dataverse & Power Platform) | Unmapped |
 | Solutions | Solution checker | `checker` | Folded · #12 Dataverse health check (Dataverse & Power Platform) | Unmapped |
@@ -75,9 +72,12 @@ Do not retire the original console until all gaps are closed and the owner signs
 |---|---|---|---|---|
 | Overview | Overview | `overview` | Keep · #35 Overview (all clients, then one client) (Shared) | admin · Missing alerts, reachability, changes, release and usage tiles, and failure history charts. |
 | Overview | Manage environments | `environments` | Elsewhere · Admin → Clients | admin |
+| Monitoring | Run history | `runs` | Keep · #13 Run history (with "for a record") (Dataverse & Power Platform) | runs |
 | Monitoring | Background jobs | `jobs` | Keep · #14 Background jobs (Dataverse & Power Platform) | jobs |
 | Monitoring | Health trends | `healthtrend` | Merged · #12 Dataverse health check (Dataverse & Power Platform) | health · Trend tab uses saved runs. Historical imports and real-tenant verification remain. |
 | Reviews | Health check | `health` | Keep · #12 Dataverse health check (Dataverse & Power Platform) | health · 35 of 67 checks implemented. Multi-environment runs and comparisons available. Full evidence and report exports remain. |
+| Solutions | Installed solutions | `solutions` | Merged · #6 Solutions (Dataverse & Power Platform) | solutions |
+| Solutions | Apps & features | `appsfeatures` | Keep · #7 Apps & features (Dataverse & Power Platform) | appsfeatures |
 | Solutions | Connections & variables | `config` | Keep · #2 Connections & variables (Dataverse & Power Platform) | variables |
 | Data & automation | Flows & plugins on/off | `components` | Keep · #1 Flows & plug-ins (Dataverse & Power Platform) | components |
 | Security & users | Role builder | `rolebuilder` | Keep · #17 Role builder (Dataverse & Power Platform) | roles |

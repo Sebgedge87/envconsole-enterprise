@@ -90,6 +90,15 @@ Choose the environment and **Download Excel** to get the latest capacity, growth
 ## Background jobs
 Choose the environment and the period (last day, 7 days or 30 days). The tiles count failed jobs, jobs waiting, jobs waiting over an hour and jobs running over two hours. The table lists each problem job with its type, when it was created and Microsoft's message; the job name opens it in Dataverse. **Download CSV** saves the list. The page only reads: cancelling or resuming a job is not offered yet.
 
+## Run history
+Choose the environment and period. The tiles show flow runs and how many succeeded, failed flow runs, plug-in errors, and whether the plug-in trace log is on (if it's off, plug-in errors aren't logged). **Failures per day** charts failed flow runs and plug-in errors together. **Failing most** ranks flows and plug-ins by failures, with the last error. The two tables list each flow run and plug-in log with the error behind it; untick **Failures only** to see everything. **Download CSV** saves the failures. Read only.
+
+## Solutions
+Every solution in every Dataverse environment of the client, side by side: the version, **M** (managed) or **U** (unmanaged), and when it was installed or last updated. Rows marked as differing aren't the same everywhere. Microsoft's solutions are hidden until you tick **Show Microsoft solutions**; pick publishers to narrow the list. **Download CSV** saves the table. Read only.
+
+## Apps & features
+Which Microsoft apps (Sales, Customer Service, Field Service and so on) each environment has and at what version, its model-driven apps, and which product features and settings are on. Use **Show** to switch between them. Tick **Only where environments differ** to find what's set up differently. **Download CSV** saves everything for every environment. Read only.
+
 ## Sign-in and environments
 After a successful Microsoft sign-in the tab tries to close itself. If the browser keeps it open, close it manually. Errors stay visible.
 
