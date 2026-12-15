@@ -71,9 +71,10 @@ export async function api<T>(path: string, init: { method?: string; body?: unkno
   return data as T;
 }
 
-/** Downloads a file from the API (sent with the client header) and saves it. */
-export async function download(path: string, fallbackName: string): Promise<void> {
-  const r = await fetch(path, { headers: currentClient ? { "x-client": currentClient } : {} });
+/** Downloads a file from the API (sent with the client header) and saves it; with `post`, it is asked for by POST with that JSON body. */
+export async function download(path: string, fallbackName: string, post?: unknown): Promise<void> {
+  const headers: Record<string, string> = currentClient ? { "x-client": currentClient } : {};
+  const r = await fetch(path, post === undefined ? { headers } : { method: "POST", headers: { ...headers, "content-type": "application/json" }, body: JSON.stringify(post) });
   if (!r.ok) throw new ApiError(r.status, ((await r.json().catch(() => ({}))) as { error?: string }).error ?? "The download failed.");
   const name = /filename="([^"]+)"/.exec(r.headers.get("content-disposition") ?? "")?.[1] ?? fallbackName;
   const url = URL.createObjectURL(await r.blob());

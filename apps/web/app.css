@@ -358,3 +358,25 @@ body { font: 14px/1.45 "Segoe UI Variable", "Segoe UI", Inter, system-ui, sans-s
   .impact-map { grid-template-columns: minmax(0, 1fr); }
   .impact-arrow { transform: rotate(90deg); justify-self: center; }
 }
+
+/* Data model */
+.chip.info { background: color-mix(in srgb, var(--link) 16%, var(--panel)); color: var(--text); }
+.tile-value.bad { color: var(--red); }
+.table-list textarea { font-family: ui-monospace, "Cascadia Code", Consolas, monospace; font-size: 13px; }
+.table-list { width: 100%; margin: 8px 0; }
+.file-pick { align-items: center; }
+.model-scroll { overflow-x: auto; max-width: 100%; border: 1px solid var(--line); border-radius: 8px; background: var(--tile); }
+.model-diagram { display: block; }
+.model-diagram .dm-node rect { fill: var(--panel); stroke: var(--line-head); stroke-width: 1.5; }
+.model-diagram .dm-node.custom rect { stroke: var(--link); }
+.model-diagram .dm-node.chosen rect { stroke: var(--link); stroke-width: 3; }
+.model-diagram .dm-node { cursor: pointer; outline: none; }
+.model-diagram .dm-node:focus-visible rect { stroke: var(--text); stroke-width: 3; }
+.model-diagram .dm-name { fill: var(--text); font-size: 13px; font-weight: 600; }
+.model-diagram .dm-logical { fill: var(--text2); font-size: 11px; font-family: ui-monospace, "Cascadia Code", Consolas, monospace; }
+.model-diagram .dm-edge path { fill: none; stroke: var(--text3); stroke-width: 1.5; }
+.model-diagram .dm-edge.nn path { stroke-dasharray: 5 4; }
+.model-diagram .dm-edge.lit path { stroke: var(--link); stroke-width: 2.2; }
+.model-diagram .dm-edge text { fill: var(--text2); font-size: 10.5px; paint-order: stroke; stroke: var(--tile); stroke-width: 4px; }
+.model-diagram .dm-arrowhead { fill: var(--text3); }
+.model-diagram .faded { opacity: .25; }

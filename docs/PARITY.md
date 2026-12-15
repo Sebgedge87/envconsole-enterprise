@@ -1,6 +1,6 @@
 # Original console comparison
 
-Compared 69 original use cases with enterprise module manifests. 45 have no declared owner. A manifest match alone does not prove functional parity.
+Compared 69 original use cases with enterprise module manifests. 44 have no declared owner. A manifest match alone does not prove functional parity.
 
 **Code:** every original feature's logic and its core tests are already in `legacy/` (copied unchanged on 15 Dec 2026). "No declared owner" means no module wires it up yet, not that the code is missing. See "How to port" in [HANDOFF](HANDOFF.md).
 
@@ -33,7 +33,6 @@ Do not retire the original console until all gaps are closed and the owner signs
 | Data & automation | Plugin & integration checks | `plugins` | Folded · #12 Dataverse health check (Dataverse & Power Platform) | Unmapped |
 | Data & automation | Power Pages sites | `powerpages` | Folded · #12 Dataverse health check (Dataverse & Power Platform) | Unmapped |
 | Data & automation | Connection handover | `handover` | Keep · #3 Connection handover (Dataverse & Power Platform) | Unmapped |
-| Data & automation | Data model | `datamodel` | Keep · #4 Data model (Dataverse & Power Platform) | Unmapped |
 | Data & automation | Delete & update check | `cascade` | Keep · #5 Delete & update check (Dataverse & Power Platform) | Unmapped |
 | Security & users | Security roles | `security` | Keep · #16 Security roles (Dataverse & Power Platform) | Unmapped |
 | Security & users | User settings | `usersettings` | Keep · #18 User settings (Dataverse & Power Platform) | Unmapped |
@@ -79,6 +78,7 @@ Do not retire the original console until all gaps are closed and the owner signs
 | Solutions | What changed | `changes` | Keep · #10 What changed (Dataverse & Power Platform) | whatchanged |
 | Solutions | Connections & variables | `config` | Keep · #2 Connections & variables (Dataverse & Power Platform) | variables |
 | Data & automation | Flows & plugins on/off | `components` | Keep · #1 Flows & plug-ins (Dataverse & Power Platform) | components |
+| Data & automation | Data model | `datamodel` | Keep · #4 Data model (Dataverse & Power Platform) | datamodel |
 | Data & automation | Data model drift | `drift` | Merged · #8 Environment compare (Dataverse & Power Platform) | envcompare |
 | Security & users | Role builder | `rolebuilder` | Keep · #17 Role builder (Dataverse & Power Platform) | roles |
 | Tenant | Licences & activity (licences to reclaim) | `licences` | Keep · #33 Licences & activity (Tenant) | licences · Counts and planning available. Reclaim and downgrade analysis still outstanding. |

@@ -133,6 +133,16 @@ Pick an environment and a solution. The page checks each of the solution's compo
 - **What would stop it being removed:** components outside the solution that use something in it. Change or remove those first.
 
 Under **One component**, choose any component of the solution to see what uses it and what it uses, drawn as three columns with the same links in tables underneath. Use it before deleting or changing a column, form or flow. A large solution takes a minute, as each component is checked in turn. It only reads the environment.
+
+## Data model
+Check a list of tables against an environment. Type or paste one table per line (logical name, schema name or display name), or choose **Import Excel or CSV…** and pick the sheet and the column that holds the table names. The console reads the file and keeps nothing; only the table names are checked.
+
+**Check tables** shows:
+- which tables are there, with their plural name for the Web API, whether they're custom, activity or unmanaged, their ownership and how many relationships each has; for any that aren't found, the closest names in the environment;
+- **How your tables connect:** a diagram with parents on the left and the tables that look them up to the right. Arrows point to the many side and carry the lookup column; many-to-many is dashed. Click a table to pick out its relationships;
+- **Relationships:** each with its cardinality, lookup column and what happens to the children when the parent is deleted, assigned, shared or re-parented.
+
+**Download Excel** saves a data dictionary (summary, tables, relationships and a matrix). **Download diagram** saves a Mermaid diagram that draw.io, Azure DevOps and GitHub wikis can import. It only reads the environment.
 ## Sign-in and environments
 After a successful Microsoft sign-in the tab tries to close itself. If the browser keeps it open, close it manually. Errors stay visible.
 
