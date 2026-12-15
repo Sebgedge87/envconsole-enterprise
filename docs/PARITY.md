@@ -1,6 +1,6 @@
 # Original console comparison
 
-Compared 69 original use cases with enterprise module manifests. 40 have no declared owner. A manifest match alone does not prove functional parity.
+Compared 69 original use cases with enterprise module manifests. 39 have no declared owner. A manifest match alone does not prove functional parity.
 
 **Code:** every original feature's logic and its core tests are already in `legacy/` (copied unchanged on 15 Dec 2026). "No declared owner" means no module wires it up yet, not that the code is missing. See "How to port" in [HANDOFF](HANDOFF.md).
 
@@ -33,7 +33,6 @@ Do not retire the original console until all gaps are closed and the owner signs
 | Data & automation | Plugin & integration checks | `plugins` | Folded · #12 Dataverse health check (Dataverse & Power Platform) | Unmapped |
 | Data & automation | Power Pages sites | `powerpages` | Folded · #12 Dataverse health check (Dataverse & Power Platform) | Unmapped |
 | Security & users | Audit | `audit` | Folded · #12 Dataverse health check (Dataverse & Power Platform) | Unmapped |
-| Security & users | Audit explorer | `auditexplorer` | Keep · #19 Audit explorer (Dataverse & Power Platform) | Unmapped |
 | Security & users | User activity | `useractivity` | Merged · #33 Licences & activity (Tenant) | Unmapped |
 | Tenant | Tenant environments & DLP | `governance` | Keep · #32 Tenant environments & DLP (Tenant) | Unmapped |
 | Business Central | Business Central environments & apps | `bc` | Keep · #22 BC environments & apps (Business Central) | Unmapped |
@@ -81,6 +80,7 @@ Do not retire the original console until all gaps are closed and the owner signs
 | Security & users | Security roles | `security` | Keep · #16 Security roles (Dataverse & Power Platform) | security |
 | Security & users | Role builder | `rolebuilder` | Keep · #17 Role builder (Dataverse & Power Platform) | roles |
 | Security & users | User settings | `usersettings` | Keep · #18 User settings (Dataverse & Power Platform) | usersettings |
+| Security & users | Audit explorer | `auditexplorer` | Keep · #19 Audit explorer (Dataverse & Power Platform) | auditexplorer |
 | Tenant | Licences & activity (licences to reclaim) | `licences` | Keep · #33 Licences & activity (Tenant) | licences · Counts and planning available. Reclaim and downgrade analysis still outstanding. |
 | Tenant | Capacity | `capacity` | Keep · #20 Capacity (Dataverse & Power Platform) | capacity |
 | Console | Console activity | `activity` | Elsewhere · Admin → Audit log | admin |

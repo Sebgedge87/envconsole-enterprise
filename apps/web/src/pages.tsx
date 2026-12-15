@@ -41,7 +41,7 @@ export function useData<T>(path: string | null): { data: T | undefined; error: s
   return { data, error, loading, again: useCallback(() => setN((x) => x + 1), []) };
 }
 
-/** Runs a change and shows how it went. */
+/** Runs an action with a busy flag and a note; an empty `done` message shows nothing when it works. */
 export function useAction(): { run: (f: () => Promise<unknown>, done?: string) => Promise<boolean>; note: ReactNode; busy: boolean; clear: () => void } {
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
   const [busy, setBusy] = useState(false);
@@ -49,7 +49,7 @@ export function useAction(): { run: (f: () => Promise<unknown>, done?: string) =
     setBusy(true);
     try {
       await f();
-      setMsg({ ok: true, text: done });
+      setMsg(done ? { ok: true, text: done } : null);
       return true;
     } catch (e) {
       setMsg({ ok: false, text: (e as Error).message });

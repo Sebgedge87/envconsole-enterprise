@@ -414,3 +414,15 @@ body { font: 14px/1.45 "Segoe UI Variable", "Segoe UI", Inter, system-ui, sans-s
 .facts { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 8px 16px; margin: 0; }
 .facts dt { color: var(--text2); }
 .facts dd { margin: 0; }
+.grow { flex: 1 1 320px; }
+.chip.good { background: color-mix(in srgb, var(--good) 18%, var(--panel)); color: var(--text); }
+.tile-button { font: inherit; color: inherit; text-align: left; cursor: pointer; border: 1px solid transparent; }
+.tile-button:hover { border-color: var(--line); }
+.tile-button.on { border-color: var(--link); box-shadow: inset 0 0 0 1px var(--link); }
+.changes { border-collapse: collapse; font-size: 12px; }
+.changes th, .changes td { padding: 2px 8px 2px 0; vertical-align: top; text-align: left; border: 0; overflow-wrap: anywhere; }
+.changes th { font-weight: 400; color: var(--text2); }
+.changes .old { text-decoration: line-through; color: var(--text2); }
+.origin { max-width: 280px; }
+.changes th, .changes td.tile-sub { white-space: nowrap; }
+.changes td.old, .changes td.new { min-width: 80px; }

@@ -169,6 +169,15 @@ See who has which security role in every Dataverse environment side by side. **P
 
 Give a reason and choose **Apply** in one environment at a time. It goes through the change route: it needs the **Change user settings** permission, waits for approval in production, and logs every person. **Changes made here** keeps what each person had before: **Download** saves it as Excel and **Undo** puts it back (with a reason).
 
+## Audit explorer
+Answers "who changed this?" from Dataverse's audit log. It only reads.
+
+**A record**: open the record in the app, copy the address and paste it in **Record link** (a Web API address or `table:id` works too), then **Show history**. The link picks the environment. Each audit entry shows who made it (and **through** which account, when a plug-in or integration acted for them), and each changed column's value before and after, with what it is now. **What made this?** looks for the background jobs, cloud flows, plug-in steps and workflows that ran, or were set up to run, at that moment. **Download Excel** saves the history.
+
+**A person**: find someone by name or sign-in (application users and built-in accounts too), choose a period (or **Dates**), optionally a table, and the environments, then **Show what … did**. The tiles count what they created, updated, deleted, assigned and shared, their sign-ins and security changes; choose one to show only that kind. **Bulk delete and import jobs** lists jobs in the period, marking the person's own. **Everyone** does the same for the whole environment, up to 5,000 entries each.
+
+If nothing shows, auditing may be off for the environment or the table. Microsoft Purview audit exports from the original console aren't here yet: starting a Purview search changes the client's tenant, so it waits for agreement as a change.
+
 ## Sign-in and environments
 After a successful Microsoft sign-in the tab tries to close itself. If the browser keeps it open, close it manually. Errors stay visible.
 
