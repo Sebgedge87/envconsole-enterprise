@@ -111,16 +111,16 @@ export async function readCapacity(admin: Reader, ppId: string, now = new Date()
   return reading;
 }
 
-const collection = (environmentId: string) => `capacity/${environmentId}`;
+const collection = (env: Pick<Environment, "clientId" | "id">) => `client/${env.clientId}/capacity/${env.id}`;
 
 /** Keeps a day's reading for an environment (replacing any earlier one that day). Writes our store only. */
-export async function saveReading(store: OrgStore, environmentId: string, reading: CapacityReading): Promise<void> {
-  await store.putRecord(collection(environmentId), reading.date, reading);
+export async function saveReading(store: OrgStore, env: Pick<Environment, "clientId" | "id">, reading: CapacityReading): Promise<void> {
+  await store.putRecord(collection(env), reading.date, reading);
 }
 
 /** Every kept reading for an environment, oldest first (up to two years). */
-export async function capacityHistory(store: OrgStore, environmentId: string): Promise<CapacityReading[]> {
-  return (await store.listRecords<CapacityReading>(collection(environmentId), 5000)).map((r) => r.data).sort((a, b) => a.date.localeCompare(b.date)).slice(-730);
+export async function capacityHistory(store: OrgStore, env: Pick<Environment, "clientId" | "id">): Promise<CapacityReading[]> {
+  return (await store.listRecords<CapacityReading>(collection(env), 5000)).map((r) => r.data).sort((a, b) => a.date.localeCompare(b.date)).slice(-730);
 }
 
 /**
@@ -193,12 +193,12 @@ export async function capacityReport(hub: ConnectorHub, store: OrgStore, env: En
     report.powerPlatformId = id;
     try {
       report.current = await readCapacity(adminReader(hub.use(POWER_AUTOMATE)), id, now);
-      await saveReading(store, env.id, report.current);
+      await saveReading(store, env, report.current);
     } catch (e) {
       report.error = (e as Error).message;
     }
   }
-  report.history = await capacityHistory(store, env.id);
+  report.history = await capacityHistory(store, env);
   report.growth = capacityGrowth(report.history);
   return report;
 }
@@ -213,7 +213,7 @@ export async function readAllCapacity(hub: ConnectorHub, store: OrgStore, enviro
     try {
       const id = await powerPlatformId(dataverseReader(env.address, hub.use(DATAVERSE)));
       if (!id) throw new Error("no Power Platform id");
-      await saveReading(store, env.id, await readCapacity(adminReader(hub.use(POWER_AUTOMATE)), id, now));
+      await saveReading(store, env, await readCapacity(adminReader(hub.use(POWER_AUTOMATE)), id, now));
       out.push({ environmentId: env.id, ok: true });
     } catch (e) {
       out.push({ environmentId: env.id, ok: false, error: (e as Error).message });
@@ -268,7 +268,7 @@ export const CAPACITY_HANDLERS: Record<string, RouteHandler> = {
   },
   "GET /api/capacity/history": async (c) => {
     const env = await c.environment(c.query.get("environment"));
-    const history = await capacityHistory(c.store, env.id);
+    const history = await capacityHistory(c.store, env);
     return { environmentId: env.id, name: env.name, history, growth: capacityGrowth(history) };
   }
 };

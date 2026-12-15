@@ -223,13 +223,14 @@ export async function checkExpiring(hub: ConnectorHub, envs: Environment[], now 
   return { checkedAt: now.toISOString(), items, errors };
 }
 
-const REPORT = "expiring/latest";
-const SENT = "expiring/sent";
-const DUE = "expiring/due";
+/** Where a client's latest check, the reminders already given and those due are kept. Per client: the store is the organisation's. */
+const REPORT = (clientId: string) => `client/${clientId}/expiring/latest`;
+const SENT = (clientId: string) => `client/${clientId}/expiring/sent`;
+const DUE = (clientId: string) => `client/${clientId}/expiring/due`;
 
 /** The latest check kept, if any. */
-export async function loadReport(store: OrgStore): Promise<ExpiringReport | undefined> {
-  const raw = await store.getState(REPORT);
+export async function loadReport(store: OrgStore, clientId: string): Promise<ExpiringReport | undefined> {
+  const raw = await store.getState(REPORT(clientId));
   try { return raw ? (JSON.parse(raw) as ExpiringReport) : undefined; } catch { return undefined; }
 }
 
@@ -260,21 +261,21 @@ export function dueReminders(r: ExpiringReport, sent: Set<string>, now = new Dat
 }
 
 /** Checks, keeps the result and the reminders now due (newest first, at most 200), and returns both. */
-async function checkAndKeep(hub: ConnectorHub, store: OrgStore, envs: Environment[], now: Date): Promise<{ report: ExpiringReport; reminders: Reminder[] }> {
+async function checkAndKeep(hub: ConnectorHub, store: OrgStore, clientId: string, envs: Environment[], now: Date): Promise<{ report: ExpiringReport; reminders: Reminder[] }> {
   const report = await checkExpiring(hub, envs, now);
-  await store.putState(REPORT, JSON.stringify(report));
+  await store.putState(REPORT(clientId), JSON.stringify(report));
   let sent = new Set<string>();
-  try { sent = new Set(JSON.parse((await store.getState(SENT)) ?? "[]") as string[]); } catch { /* start again */ }
+  try { sent = new Set(JSON.parse((await store.getState(SENT(clientId))) ?? "[]") as string[]); } catch { /* start again */ }
   const fresh = dueReminders(report, sent, now);
   for (const r of fresh) sent.add(r.id);
-  await store.putState(SENT, JSON.stringify([...sent].slice(-2000)));
-  const due = [...fresh, ...(await loadDue(store))].slice(0, 200);
-  await store.putState(DUE, JSON.stringify(due));
+  await store.putState(SENT(clientId), JSON.stringify([...sent].slice(-2000)));
+  const due = [...fresh, ...(await loadDue(store, clientId))].slice(0, 200);
+  await store.putState(DUE(clientId), JSON.stringify(due));
   return { report, reminders: fresh };
 }
 
-async function loadDue(store: OrgStore): Promise<Reminder[]> {
-  try { return JSON.parse((await store.getState(DUE)) ?? "[]") as Reminder[]; } catch { return []; }
+async function loadDue(store: OrgStore, clientId: string): Promise<Reminder[]> {
+  try { return JSON.parse((await store.getState(DUE(clientId))) ?? "[]") as Reminder[]; } catch { return []; }
 }
 
 /** The workbook: every item, with what stops and its fix link. */
@@ -292,9 +293,10 @@ export function expiringWorkbook(r: ExpiringReport, brand?: string): Buffer {
 
 /** The daily check. */
 export const EXPIRING_JOBS: Record<string, JobWork> = {
-  "expiring.daily": async ({ store, environments, systems, now }) => {
+  "expiring.daily": async ({ ctx, store, environments, systems, now }) => {
+    if (!ctx.clientId) return "No client.";
     if (!environments.some((e) => e.kind === "dataverse")) return "No Dataverse environments.";
-    const { report, reminders } = await checkAndKeep(await systems(), store, environments, now);
+    const { report, reminders } = await checkAndKeep(await systems(), store, ctx.clientId, environments, now);
     if (!report.items.length && report.errors.length) throw new Error(report.errors.map((e) => `${e.source}: ${e.error}`).join("; "));
     return [`${report.items.length} item${report.items.length === 1 ? "" : "s"}`, `${reminders.length} reminder${reminders.length === 1 ? "" : "s"} due`, ...report.errors.map((e) => `couldn't read ${e.source}`)].join("; ");
   }
@@ -303,18 +305,20 @@ export const EXPIRING_JOBS: Record<string, JobWork> = {
 /** The module's route handlers. */
 export const EXPIRING_HANDLERS: Record<string, RouteHandler> = {
   "GET /api/expiring/report": async (c) => {
-    const report = (await loadReport(c.store)) ?? null;
-    return { report, reminders: (await loadDue(c.store)).slice(0, 30), reminderDays: [...REMINDER_DAYS], canCheck: can(c.ctx, c.access, "expiring.run") };
+    if (!c.ctx.clientId) throw new HttpError(400, "Choose a client first.");
+    const report = (await loadReport(c.store, c.ctx.clientId)) ?? null;
+    return { report, reminders: (await loadDue(c.store, c.ctx.clientId)).slice(0, 30), reminderDays: [...REMINDER_DAYS], canCheck: can(c.ctx, c.access, "expiring.run") };
   },
   "POST /api/expiring/check": async (c) => {
     if (!c.ctx.clientId) throw new HttpError(400, "Choose a client first.");
     const envs = await c.directory.environments(c.ctx.clientId);
-    const { report, reminders } = await checkAndKeep(await c.systems(), c.store, envs, new Date());
+    const { report, reminders } = await checkAndKeep(await c.systems(), c.store, c.ctx.clientId, envs, new Date());
     await writeAudit(c.store, c.ctx, { what: "expiring.check", ...(c.ctx.clientId ? { clientId: c.ctx.clientId } : {}), result: "ok", detail: { items: report.items.length, reminders: reminders.length, notRead: report.errors.length } });
-    return { report, reminders: (await loadDue(c.store)).slice(0, 30), reminderDays: [...REMINDER_DAYS], canCheck: true };
+    return { report, reminders: (await loadDue(c.store, c.ctx.clientId)).slice(0, 30), reminderDays: [...REMINDER_DAYS], canCheck: true };
   },
   "GET /api/expiring/workbook": async (c) => {
-    const r = await loadReport(c.store);
+    if (!c.ctx.clientId) throw new HttpError(400, "Choose a client first.");
+    const r = await loadReport(c.store, c.ctx.clientId);
     if (!r) throw new HttpError(404, "Nothing checked yet. Choose Check now first.");
     return { file: expiringWorkbook(r, (await c.directory.branding()).colour), type: XLSX, name: `expiring-${r.checkedAt.slice(0, 10)}.xlsx` };
   }

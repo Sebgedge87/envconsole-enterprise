@@ -354,11 +354,11 @@ export interface HandoverSnapshot {
 }
 
 /** Where an environment's handovers are kept in the console's own storage. */
-export const handoverCollection = (environmentId: string) => `handover/${environmentId}`;
+export const handoverCollection = (env: Pick<Environment, "clientId" | "id">) => `client/${env.clientId}/handover/${env.id}`;
 
 /** The handovers made in an environment, newest first. Reads the console's storage only. */
-export async function listHandovers(store: OrgStore, environmentId: string, limit = 50): Promise<HandoverSnapshot[]> {
-  return (await store.listRecords<HandoverSnapshot>(handoverCollection(environmentId), 500))
+export async function listHandovers(store: OrgStore, env: Pick<Environment, "clientId" | "id">, limit = 50): Promise<HandoverSnapshot[]> {
+  return (await store.listRecords<HandoverSnapshot>(handoverCollection(env), 500))
     .map((r) => r.data)
     .sort((a, b) => b.at.localeCompare(a.at))
     .slice(0, limit);
@@ -370,7 +370,7 @@ const FLOW_OFF = { statecode: 0, statuscode: 1 };
 
 /** Saves one step's before-state into its handover's record, making the record on the first step. */
 async function keep(store: OrgStore, env: Environment, head: Omit<HandoverSnapshot, "entries" | "environmentId" | "environmentName" | "at">, entry: SnapshotEntry): Promise<void> {
-  const col = handoverCollection(env.id);
+  const col = handoverCollection(env);
   const s = (await store.getRecord<HandoverSnapshot>(col, head.id)) ?? { ...head, environmentId: env.id, environmentName: env.name, at: new Date().toISOString(), entries: [] };
   s.entries = [...s.entries.filter((x) => !(x.type === entry.type && x.id === entry.id)), entry];
   await store.putRecord(col, s.id, s);
@@ -424,7 +424,7 @@ function applyWriter(hub: ConnectorHub, env: Environment, store: OrgStore, who: 
 /** The writer for undoing a handover: puts each step back from the kept record. */
 function undoWriter(hub: ConnectorHub, env: Environment, store: OrgStore) {
   return async (item: UndoItem, ticket: ChangeTicket) => {
-    const s = await store.getRecord<HandoverSnapshot>(handoverCollection(env.id), item.handover);
+    const s = await store.getRecord<HandoverSnapshot>(handoverCollection(env), item.handover);
     const e = s?.entries.find((x) => x.type === item.type && x.id === item.id && x.ok);
     if (!s || !e) throw new Error("That step isn't in the handover's record.");
     const w = hub.writer(ticket, DATAVERSE, dataverseBase(env.address));
@@ -441,10 +441,10 @@ function undoWriter(hub: ConnectorHub, env: Environment, store: OrgStore) {
 }
 
 /** Marks a handover undone once every step was put back. */
-async function markUndone(store: OrgStore, environmentId: string, id: string, results: ItemResult[]): Promise<void> {
+async function markUndone(store: OrgStore, env: Pick<Environment, "clientId" | "id">, id: string, results: ItemResult[]): Promise<void> {
   if (!results.length || !results.every((r) => r.ok)) return;
-  const s = await store.getRecord<HandoverSnapshot>(handoverCollection(environmentId), id);
-  if (s) await store.putRecord(handoverCollection(environmentId), id, { ...s, undoneAt: new Date().toISOString() });
+  const s = await store.getRecord<HandoverSnapshot>(handoverCollection(env), id);
+  if (s) await store.putRecord(handoverCollection(env), id, { ...s, undoneAt: new Date().toISOString() });
 }
 
 /** The steps that undo a handover: every step that worked. */
@@ -464,7 +464,7 @@ export const HANDOVER_RUNNER: ChangeRunner = async (call, kindId, items) => {
   if (kindId === HANDOVER_UNDO.id) {
     const write = undoWriter(hub, call.environment, call.store);
     const id = (items[0] as UndoItem | undefined)?.handover ?? "";
-    return { kind: HANDOVER_UNDO as ChangeKind<unknown>, items, writer: (item, _signal, ticket) => write(item as UndoItem, ticket), after: (results) => markUndone(call.store, call.environment.id, id, results) };
+    return { kind: HANDOVER_UNDO as ChangeKind<unknown>, items, writer: (item, _signal, ticket) => write(item as UndoItem, ticket), after: (results) => markUndone(call.store, call.environment, id, results) };
   }
   throw new HttpError(400, `Unknown change: ${kindId}.`);
 };
@@ -546,12 +546,12 @@ export function handoverWorkbook(s: HandoverSnapshot): Buffer {
 export const HANDOVER_HANDLERS: Record<string, RouteHandler> = {
   "GET /api/handover/list": async (c) => {
     const env = await dataverseEnv(c, c.query.get("environment"));
-    return { environment: { id: env.id, name: env.name, production: env.production }, handovers: (await listHandovers(c.store, env.id)).map(listView), canChange: can(c.ctx, c.access, "handover.change") };
+    return { environment: { id: env.id, name: env.name, production: env.production }, handovers: (await listHandovers(c.store, env)).map(listView), canChange: can(c.ctx, c.access, "handover.change") };
   },
   "GET /api/handover/record": async (c) => {
     const env = await dataverseEnv(c, c.query.get("environment"));
     const id = c.query.get("id") ?? "";
-    const s = /^[a-z0-9]{6,40}$/.test(id) ? await c.store.getRecord<HandoverSnapshot>(handoverCollection(env.id), id) : undefined;
+    const s = /^[a-z0-9]{6,40}$/.test(id) ? await c.store.getRecord<HandoverSnapshot>(handoverCollection(env), id) : undefined;
     if (!s) throw new HttpError(404, "That handover wasn't found.");
     return { file: handoverWorkbook(s), type: XLSX, name: `handover-${env.name}-${s.at.slice(0, 10)}.xlsx` };
   },
@@ -580,14 +580,14 @@ export const HANDOVER_HANDLERS: Record<string, RouteHandler> = {
     const env = await dataverseEnv(c, b.environment);
     const reason = reasonOf(b, "undoing it");
     const id = typeof b.id === "string" ? b.id : "";
-    const s = /^[a-z0-9]{6,40}$/.test(id) ? await c.store.getRecord<HandoverSnapshot>(handoverCollection(env.id), id) : undefined;
+    const s = /^[a-z0-9]{6,40}$/.test(id) ? await c.store.getRecord<HandoverSnapshot>(handoverCollection(env), id) : undefined;
     if (!s) throw new HttpError(404, "That handover wasn't found (it may be from another environment).");
     if (s.undoneAt) throw new HttpError(400, `That handover was already undone on ${s.undoneAt.slice(0, 16).replace("T", " ")}.`);
     const items = undoItems(s);
     if (!items.length) return { status: "nothing-to-change" };
     const write = undoWriter(await c.systems(), env, c.store);
     const r = await c.change(HANDOVER_UNDO, { environmentId: env.id, items, reason }, (item, _signal, ticket) => write(item, ticket));
-    if (r.status === "applied") await markUndone(c.store, env.id, s.id, r.results);
+    if (r.status === "applied") await markUndone(c.store, env, s.id, r.results);
     return r;
   }
 };

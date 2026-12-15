@@ -50,9 +50,9 @@ export const USAGE_MANIFEST: ModuleManifest = {
 };
 
 /** Where an environment's Application Insights app ID is kept. */
-const appKey = (envId: string) => `usage/appinsights/${envId}`;
+const appKey = (env: Pick<Environment, "clientId" | "id">) => `client/${env.clientId}/usage/appinsights/${env.id}`;
 /** Where an environment's finished months of page loads are kept. */
-const perfCollection = (envId: string) => `usage-perf/${envId}`;
+const perfCollection = (env: Pick<Environment, "clientId" | "id">) => `client/${env.clientId}/usage-perf/${env.id}`;
 
 const ms = (v: unknown) => Math.round(Number(v) || 0);
 const day = (d: Date) => d.toISOString().slice(0, 10);
@@ -82,7 +82,7 @@ export async function pageLoads(hub: ConnectorHub, store: OrgStore, env: Environ
     latest.byApp = (await opt(byAppKql(from, to))).filter((x) => x.app !== undefined).map((x) => ({ app: String(x.app || "(no app)"), views: Number(x.views) || 0, users: Number(x.users) || 0, avgMs: ms(x.avgMs), p95Ms: ms(x.p95Ms) }));
     latest.byTable = (await opt(byTableKql(from, to))).filter((x) => x.kind !== undefined).map((x) => ({ table: String(x.tbl ?? ""), kind: (["form", "view"].includes(String(x.kind)) ? x.kind : "other") as TablePerf["kind"], views: Number(x.views) || 0, users: Number(x.users) || 0, avgMs: ms(x.avgMs), p95Ms: ms(x.p95Ms) }));
   }
-  const col = perfCollection(env.id);
+  const col = perfCollection(env);
   const kept = new Map((await store.listRecords<PerfMonth>(col, 100)).map((x) => [x.id, x.data]));
   for (const p of read) {
     if (p.month === current) continue;
@@ -97,7 +97,7 @@ export async function pageLoads(hub: ConnectorHub, store: OrgStore, env: Environ
 
 /** Kept page loads, without reading Application Insights. */
 async function keptLoads(store: OrgStore, env: Environment): Promise<PerfMonth[]> {
-  return (await store.listRecords<PerfMonth>(perfCollection(env.id), 100)).map((x) => x.data).sort((a, b) => a.month.localeCompare(b.month));
+  return (await store.listRecords<PerfMonth>(perfCollection(env), 100)).map((x) => x.data).sort((a, b) => a.month.localeCompare(b.month));
 }
 
 /** What a source is missing, in plain words, for the page's banner. Pure. */
@@ -139,7 +139,7 @@ export const USAGE_HANDLERS: Record<string, RouteHandler> = {
     } catch (e) {
       signInError = (e as Error).message.split("\n")[0];
     }
-    const appId = (await c.store.getState(appKey(env.id))) || undefined;
+    const appId = (await c.store.getState(appKey(env))) || undefined;
     let pages: PerfMonth[] = [];
     let pageError: string | undefined;
     if (appId) {
@@ -164,7 +164,7 @@ export const USAGE_HANDLERS: Record<string, RouteHandler> = {
     const env = await dataverseEnv(c, b.environment);
     const appId = typeof b.appId === "string" ? b.appId.trim() : "";
     if (appId && !GUID.test(appId)) throw new HttpError(400, "The Application ID is a GUID: Application Insights > API Access > Application ID.");
-    await c.store.putState(appKey(env.id), appId);
+    await c.store.putState(appKey(env), appId);
     await writeAudit(c.store, c.ctx, { what: "usage.appinsights", ...(c.ctx.clientId ? { clientId: c.ctx.clientId } : {}), environment: env.id, result: "ok", detail: { appId: appId || "removed" } });
     return { ok: true, appInsights: !!appId };
   },

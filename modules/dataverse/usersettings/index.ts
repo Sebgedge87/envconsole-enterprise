@@ -99,7 +99,7 @@ export interface SettingsRecord {
 }
 
 /** Where an environment's user settings changes are kept in the console's own storage. */
-export const settingsCollection = (environmentId: string) => `usersettings/${environmentId}`;
+export const settingsCollection = (env: Pick<Environment, "clientId" | "id">) => `client/${env.clientId}/usersettings/${env.id}`;
 
 const LABELS: Record<keyof FormatSettings, string> = {
   localeid: "Region", uilanguageid: "Language", helplanguageid: "Help language", timezonecode: "Time zone", dateformatstring: "Date",
@@ -171,14 +171,14 @@ async function keepRecord(store: OrgStore, env: Environment, head: Omit<Settings
   const first = items[0];
   if (!first) return;
   const changes = items.map((item, i) => ({ ...item, ok: results[i]?.ok ?? false, ...(results[i]?.error ? { error: results[i]!.error!.split("\n")[0] } : {}) }));
-  await store.putRecord(settingsCollection(env.id), first.change, { id: first.change, environmentId: env.id, environmentName: env.name, at: new Date().toISOString(), ...head, changes } satisfies SettingsRecord);
+  await store.putRecord(settingsCollection(env), first.change, { id: first.change, environmentId: env.id, environmentName: env.name, at: new Date().toISOString(), ...head, changes } satisfies SettingsRecord);
 }
 
 /** Marks a change undone once every person was put back. */
-async function markUndone(store: OrgStore, environmentId: string, id: string, results: ItemResult[]): Promise<void> {
+async function markUndone(store: OrgStore, env: Pick<Environment, "clientId" | "id">, id: string, results: ItemResult[]): Promise<void> {
   if (!results.length || !results.every((x) => x.ok)) return;
-  const r = await store.getRecord<SettingsRecord>(settingsCollection(environmentId), id);
-  if (r) await store.putRecord(settingsCollection(environmentId), id, { ...r, undoneAt: new Date().toISOString() });
+  const r = await store.getRecord<SettingsRecord>(settingsCollection(env), id);
+  if (r) await store.putRecord(settingsCollection(env), id, { ...r, undoneAt: new Date().toISOString() });
 }
 
 /** Carries out an approved user settings change or undo (see platform/changes/runners.ts). */
@@ -190,7 +190,7 @@ export const USERSETTINGS_RUNNER: ChangeRunner = async (call, kindId, items) => 
     return { kind: SETTINGS_APPLY as ChangeKind<unknown>, items, writer: (item, _s, ticket) => write(item as SettingsItem, ticket), after: (results) => keepRecord(call.store, call.environment, head, list, results) };
   }
   if (kindId === SETTINGS_UNDO.id) {
-    return { kind: SETTINGS_UNDO as ChangeKind<unknown>, items, writer: (item, _s, ticket) => write(item as SettingsItem, ticket), after: (results) => markUndone(call.store, call.environment.id, list[0]?.change ?? "", results) };
+    return { kind: SETTINGS_UNDO as ChangeKind<unknown>, items, writer: (item, _s, ticket) => write(item as SettingsItem, ticket), after: (results) => markUndone(call.store, call.environment, list[0]?.change ?? "", results) };
   }
   throw new HttpError(400, `Unknown change: ${kindId}.`);
 };
@@ -291,7 +291,7 @@ export const USERSETTINGS_HANDLERS: Record<string, RouteHandler> = {
   },
   "GET /api/usersettings/list": async (c) => {
     const env = await dataverseEnv(c, c.query.get("environment"));
-    const list = (await c.store.listRecords<SettingsRecord>(settingsCollection(env.id), 500)).map((r) => r.data).sort((a, b) => b.at.localeCompare(a.at)).slice(0, 50);
+    const list = (await c.store.listRecords<SettingsRecord>(settingsCollection(env), 500)).map((r) => r.data).sort((a, b) => b.at.localeCompare(a.at)).slice(0, 50);
     return {
       changes: list.map((r) => ({ id: r.id, at: r.at, actor: r.actor, reason: r.reason, scope: r.scope, settings: describeSettings(r.target, true), people: r.changes.filter((x) => x.target === "user").length, failed: r.changes.filter((x) => !x.ok).length, defaults: r.changes.some((x) => x.target === "org" && x.ok), undoneAt: r.undoneAt })),
       canChange: can(c.ctx, c.access, "usersettings.change")
@@ -300,7 +300,7 @@ export const USERSETTINGS_HANDLERS: Record<string, RouteHandler> = {
   "GET /api/usersettings/record": async (c) => {
     const env = await dataverseEnv(c, c.query.get("environment"));
     const id = c.query.get("id") ?? "";
-    const r = ID.test(id) ? await c.store.getRecord<SettingsRecord>(settingsCollection(env.id), id) : undefined;
+    const r = ID.test(id) ? await c.store.getRecord<SettingsRecord>(settingsCollection(env), id) : undefined;
     if (!r) throw new HttpError(404, "That change wasn't found.");
     return { file: settingsWorkbook(r), type: XLSX, name: `user-settings-${env.name}-${r.at.slice(0, 10)}.xlsx` };
   },
@@ -309,14 +309,14 @@ export const USERSETTINGS_HANDLERS: Record<string, RouteHandler> = {
     const env = await dataverseEnv(c, b.environment);
     const reason = reasonOf(b, "undoing it");
     const id = typeof b.id === "string" ? b.id : "";
-    const r = ID.test(id) ? await c.store.getRecord<SettingsRecord>(settingsCollection(env.id), id) : undefined;
+    const r = ID.test(id) ? await c.store.getRecord<SettingsRecord>(settingsCollection(env), id) : undefined;
     if (!r) throw new HttpError(404, "That change wasn't found (it may be from another environment).");
     if (r.undoneAt) throw new HttpError(400, `That change was already undone on ${r.undoneAt.slice(0, 16).replace("T", " ")}.`);
     const items = undoItems(r);
     if (!items.length) return { status: "nothing-to-change" };
     const write = settingsWriter(await c.systems(), env);
     const out = await c.change(SETTINGS_UNDO, { environmentId: env.id, items, reason }, (item, _s, ticket) => write(item, ticket));
-    if (out.status === "applied") await markUndone(c.store, env.id, r.id, out.results);
+    if (out.status === "applied") await markUndone(c.store, env, r.id, out.results);
     return out;
   }
 };

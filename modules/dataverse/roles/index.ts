@@ -94,7 +94,7 @@ export interface RoleSnapshot {
   undoneAt?: string;
 }
 
-const snapshots = (environmentId: string) => `role-snapshots/${environmentId}`;
+const snapshots = (env: Pick<Environment, "clientId" | "id">) => `client/${env.clientId}/role-snapshots/${env.id}`;
 
 /** Why a plan is high risk (empty when it isn't): a risky privilege added or raised, or Delete, Assign or Share at Organisation level. */
 export function highRiskReasons(plan: Pick<RolePlan, "changes" | "managed">): string[] {
@@ -192,7 +192,7 @@ const allowList = (v: unknown) => (Array.isArray(v) ? v.filter((x): x is string 
 function roleWriter(hub: ConnectorHub, store: OrgStore, env: Environment, actor: string, reason: string, catalogue: Catalogue, solution?: string) {
   const dv = dataverseReader(env.address, hub.use(DATAVERSE));
   const snapshot: RoleSnapshot = { id: `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`, environmentId: env.id, at: new Date().toISOString(), actor: actor, reason: reason.trim().slice(0, 500), ...(solution ? { solution } : {}), roles: [] };
-  const save = () => store.putRecord(snapshots(env.id), snapshot.id, snapshot);
+  const save = () => store.putRecord(snapshots(env), snapshot.id, snapshot);
   const writer: Writer<RolePlan> = async (plan, _signal, ticket) => {
     const w = hub.writer(ticket, DATAVERSE, dataverseBase(env.address));
     const existing = (await rootRoles(dv)).get(plan.role.toLowerCase());
@@ -238,7 +238,7 @@ function roleWriter(hub: ConnectorHub, store: OrgStore, env: Environment, actor:
 
 async function prepareUndo(call: ReplayCall, snapshotId: string) {
   const env = dataverseEnv(call.environment);
-  const s = await call.store.getRecord<RoleSnapshot>(snapshots(env.id), snapshotId);
+  const s = await call.store.getRecord<RoleSnapshot>(snapshots(env), snapshotId);
   if (!s) throw new HttpError(404, "That change wasn't found for this environment.");
   if (s.undoneAt) throw new HttpError(409, `That change was already undone on ${s.undoneAt.slice(0, 16).replace("T", " ")}.`);
   const hub = await call.systems();
@@ -262,7 +262,7 @@ async function prepareUndo(call: ReplayCall, snapshotId: string) {
     return { before: { role: r.role, snapshot: s.id }, after: { role: r.role, restored: Object.keys(r.before).length } };
   };
   const after = async (results: { ok: boolean }[]) => {
-    if (results.length && results.every((x) => x.ok)) await call.store.putRecord(snapshots(env.id), s.id, { ...s, undoneAt: new Date().toISOString() });
+    if (results.length && results.every((x) => x.ok)) await call.store.putRecord(snapshots(env), s.id, { ...s, undoneAt: new Date().toISOString() });
   };
   return { kind, items, writer, after };
 }
@@ -372,11 +372,11 @@ export const ROLES_HANDLERS: Record<string, RouteHandler> = {
   },
   "GET /api/roles/snapshots": async (c) => {
     const env = dataverseEnv(await c.environment(c.query.get("environment")));
-    return (await c.store.listRecords<RoleSnapshot>(snapshots(env.id), 500)).map((r) => r.data).sort((a, b) => b.at.localeCompare(a.at)).slice(0, 50);
+    return (await c.store.listRecords<RoleSnapshot>(snapshots(env), 500)).map((r) => r.data).sort((a, b) => b.at.localeCompare(a.at)).slice(0, 50);
   },
   "GET /api/roles/record": async (c) => {
     const env = dataverseEnv(await c.environment(c.query.get("environment")));
-    const s = await c.store.getRecord<RoleSnapshot>(snapshots(env.id), c.query.get("snapshot") ?? "");
+    const s = await c.store.getRecord<RoleSnapshot>(snapshots(env), c.query.get("snapshot") ?? "");
     if (!s) throw new HttpError(404, "That change wasn't found for this environment.");
     return { file: changeRecordCsv(s, env.name), type: "text/csv; charset=utf-8", name: `role-change-${env.name}-${s.at.slice(0, 10)}.csv` };
   },

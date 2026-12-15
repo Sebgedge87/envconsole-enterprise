@@ -102,7 +102,7 @@ export interface AssignRecord {
 }
 
 /** Where an environment's role changes are kept in the console's own storage. */
-export const assignCollection = (environmentId: string) => `security-assign/${environmentId}`;
+export const assignCollection = (env: Pick<Environment, "clientId" | "id">) => `client/${env.clientId}/security-assign/${env.id}`;
 
 /** The changes a plan makes, in order: removals first, then additions. Pure. */
 export function itemsOf(plan: AssignPlan, change: string): AssignItem[] {
@@ -131,7 +131,7 @@ function assignWriter(hub: ConnectorHub, env: Environment, store: OrgStore, head
       throw e;
     } finally {
       if (keepRecord) {
-        const col = assignCollection(env.id);
+        const col = assignCollection(env);
         const r = (await store.getRecord<AssignRecord>(col, item.change)) ?? { id: item.change, environmentId: env.id, environmentName: env.name, at: new Date().toISOString(), ...head, changes: [] };
         r.changes = [...r.changes.filter((x) => !(x.targetId === item.targetId && x.roleId === item.roleId && x.op === item.op)), entry];
         await store.putRecord(col, r.id, r);
@@ -146,10 +146,10 @@ export function undoItems(r: AssignRecord): AssignItem[] {
 }
 
 /** Marks a change undone once every role was put back. */
-async function markUndone(store: OrgStore, environmentId: string, id: string, results: ItemResult[]): Promise<void> {
+async function markUndone(store: OrgStore, env: Pick<Environment, "clientId" | "id">, id: string, results: ItemResult[]): Promise<void> {
   if (!results.length || !results.every((x) => x.ok)) return;
-  const r = await store.getRecord<AssignRecord>(assignCollection(environmentId), id);
-  if (r) await store.putRecord(assignCollection(environmentId), id, { ...r, undoneAt: new Date().toISOString() });
+  const r = await store.getRecord<AssignRecord>(assignCollection(env), id);
+  if (r) await store.putRecord(assignCollection(env), id, { ...r, undoneAt: new Date().toISOString() });
 }
 
 /** Carries out an approved role change or undo (see platform/changes/runners.ts). */
@@ -164,7 +164,7 @@ export const SECURITY_RUNNER: ChangeRunner = async (call, kindId, items) => {
   }
   if (kindId === ROLE_ASSIGN_UNDO.id) {
     const write = assignWriter(hub, call.environment, call.store, head, false);
-    return { kind: ROLE_ASSIGN_UNDO as ChangeKind<unknown>, items, writer: (item, _s, ticket) => write(item as AssignItem, ticket), after: (results) => markUndone(call.store, call.environment.id, first?.change ?? "", results) };
+    return { kind: ROLE_ASSIGN_UNDO as ChangeKind<unknown>, items, writer: (item, _s, ticket) => write(item as AssignItem, ticket), after: (results) => markUndone(call.store, call.environment, first?.change ?? "", results) };
   }
   throw new HttpError(400, `Unknown change: ${kindId}.`);
 };
@@ -274,13 +274,13 @@ export const SECURITY_HANDLERS: Record<string, RouteHandler> = {
   },
   "GET /api/security/assign/list": async (c) => {
     const env = await dataverseEnv(c, c.query.get("environment"));
-    const list = (await c.store.listRecords<AssignRecord>(assignCollection(env.id), 500)).map((r) => r.data).sort((a, b) => b.at.localeCompare(a.at)).slice(0, 50);
+    const list = (await c.store.listRecords<AssignRecord>(assignCollection(env), 500)).map((r) => r.data).sort((a, b) => b.at.localeCompare(a.at)).slice(0, 50);
     return { changes: list.map((r) => ({ id: r.id, at: r.at, actor: r.actor, reason: r.reason, kind: r.kind, name: r.name, undoneAt: r.undoneAt, changes: r.changes.map((x) => ({ op: x.op, role: x.role, target: x.target, ok: x.ok })) })), canChange: can(c.ctx, c.access, "security.change") };
   },
   "GET /api/security/assign/record": async (c) => {
     const env = await dataverseEnv(c, c.query.get("environment"));
     const id = c.query.get("id") ?? "";
-    const r = ID.test(id) ? await c.store.getRecord<AssignRecord>(assignCollection(env.id), id) : undefined;
+    const r = ID.test(id) ? await c.store.getRecord<AssignRecord>(assignCollection(env), id) : undefined;
     if (!r) throw new HttpError(404, "That change wasn't found.");
     return { file: assignWorkbook(r), type: XLSX, name: `role-change-${env.name}-${r.at.slice(0, 10)}.xlsx` };
   },
@@ -289,14 +289,14 @@ export const SECURITY_HANDLERS: Record<string, RouteHandler> = {
     const env = await dataverseEnv(c, b.environment);
     const reason = reasonOf(b, "undoing it");
     const id = typeof b.id === "string" ? b.id : "";
-    const r = ID.test(id) ? await c.store.getRecord<AssignRecord>(assignCollection(env.id), id) : undefined;
+    const r = ID.test(id) ? await c.store.getRecord<AssignRecord>(assignCollection(env), id) : undefined;
     if (!r) throw new HttpError(404, "That change wasn't found (it may be from another environment).");
     if (r.undoneAt) throw new HttpError(400, `That change was already undone on ${r.undoneAt.slice(0, 16).replace("T", " ")}.`);
     const items = undoItems(r);
     if (!items.length) return { status: "nothing-to-change" };
     const write = assignWriter(await c.systems(), env, c.store, r, false);
     const out = await c.change(ROLE_ASSIGN_UNDO, { environmentId: env.id, items, reason }, (item, _s, ticket) => write(item, ticket));
-    if (out.status === "applied") await markUndone(c.store, env.id, r.id, out.results);
+    if (out.status === "applied") await markUndone(c.store, env, r.id, out.results);
     return out;
   }
 };

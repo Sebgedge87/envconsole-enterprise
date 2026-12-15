@@ -259,16 +259,16 @@ export interface SwitchOff {
 /** The three whole-environment modes. */
 export type BulkMode = "off" | "on" | "restore";
 const MODES: BulkMode[] = ["off", "on", "restore"];
-const switchOffs = (envId: string) => `components-switchoff/${envId}`;
+const switchOffs = (env: Pick<Environment, "clientId" | "id">) => `client/${env.clientId}/components-switchoff/${env.id}`;
 
 /** The switch-offs in an environment, newest first. */
-export async function switchOffHistory(store: OrgStore, environmentId: string): Promise<SwitchOff[]> {
-  return (await store.listRecords<SwitchOff>(switchOffs(environmentId), 50)).map((r) => r.data).sort((a, b) => b.at.localeCompare(a.at));
+export async function switchOffHistory(store: OrgStore, env: Pick<Environment, "clientId" | "id">): Promise<SwitchOff[]> {
+  return (await store.listRecords<SwitchOff>(switchOffs(env), 50)).map((r) => r.data).sort((a, b) => b.at.localeCompare(a.at));
 }
 
 /** The latest switch-off not yet turned back on. */
-export async function lastSwitchOff(store: OrgStore, environmentId: string): Promise<SwitchOff | undefined> {
-  return (await switchOffHistory(store, environmentId)).find((h) => !h.restoredAt);
+export async function lastSwitchOff(store: OrgStore, env: Pick<Environment, "clientId" | "id">): Promise<SwitchOff | undefined> {
+  return (await switchOffHistory(store, env)).find((h) => !h.restoredAt);
 }
 
 /** A whole-environment change: always needs approval (answers C and D), with its own item limit. */
@@ -286,14 +286,14 @@ export function bulkChange(mode: BulkMode): ChangeKind<BulkItem> {
 }
 
 /** What a whole-environment change would do now. Reads only. */
-export async function bulkPlan(dv: Reader, store: OrgStore, environmentId: string, mode: BulkMode): Promise<{ mode: BulkMode; items: BulkItem[]; last?: SwitchOff; alreadyOn?: number; gone?: number }> {
+export async function bulkPlan(dv: Reader, store: OrgStore, env: Pick<Environment, "clientId" | "id">, mode: BulkMode): Promise<{ mode: BulkMode; items: BulkItem[]; last?: SwitchOff; alreadyOn?: number; gone?: number }> {
   if (mode !== "restore") {
     const on = mode === "on";
     const items: BulkItem[] = [];
     for (const kind of BULK_KINDS) for (const c of await listComponents(dv, kind)) if (c.on !== on) items.push({ kind, id: c.id, name: c.name });
     return { mode, items };
   }
-  const last = await lastSwitchOff(store, environmentId);
+  const last = await lastSwitchOff(store, env);
   if (!last) return { mode, items: [], alreadyOn: 0, gone: 0 };
   const now = new Map<string, boolean>();
   for (const kind of new Set(last.items.map((i) => i.kind))) for (const c of await listComponents(dv, kind, true)) now.set(`${kind}:${c.id.toLowerCase()}`, c.on);
@@ -328,7 +328,7 @@ async function replayBulk(call: { ctx: { principal: { id: string; name?: string 
   const env = call.environment;
   const hub = await call.systems();
   const dv = dataverseReader(env.address, hub.use(DATAVERSE));
-  const snapshot = mode === "restore" ? await lastSwitchOff(call.store, env.id) : undefined;
+  const snapshot = mode === "restore" ? await lastSwitchOff(call.store, env) : undefined;
   if (mode === "restore") {
     if (!snapshot) throw new HttpError(409, "There's no saved switch-off to turn back on.");
     const allowed = new Set(snapshot.items.map((i) => `${i.kind}:${i.id.toLowerCase()}`));
@@ -352,10 +352,10 @@ async function replayBulk(call: { ctx: { principal: { id: string; name?: string 
         const done = items.filter((i) => results.some((r) => r.ok && r.item === kind.describe(i)));
         if (!done.length) return;
         const rec: SwitchOff = { id: `${String(9_999_999_999_999 - Date.parse(at)).padStart(13, "0")}-${env.id}`, at, environmentId: env.id, by, ...(reason ? { reason } : {}), items: done };
-        await call.store.putRecord(switchOffs(env.id), rec.id, rec);
+        await call.store.putRecord(switchOffs(env), rec.id, rec);
       } else if (mode === "restore" && snapshot && results.every((r) => r.ok)) {
-        const left = await bulkPlan(dv, call.store, env.id, "restore");
-        if (!left.items.length) await call.store.putRecord(switchOffs(env.id), snapshot.id, { ...snapshot, restoredAt: at, restoredBy: by });
+        const left = await bulkPlan(dv, call.store, env, "restore");
+        if (!left.items.length) await call.store.putRecord(switchOffs(env), snapshot.id, { ...snapshot, restoredAt: at, restoredBy: by });
       }
     }
   };
@@ -453,12 +453,12 @@ export const COMPONENTS_HANDLERS: Record<string, RouteHandler> = {
     const env = await dataverseEnv(c, c.query.get("environment"));
     const mode = c.query.get("mode") as BulkMode;
     if (!MODES.includes(mode)) throw new HttpError(400, '"mode" must be off, on or restore.');
-    return bulkPlan(dataverseReader(env.address, (await c.systems()).use(DATAVERSE)), c.store, env.id, mode);
+    return bulkPlan(dataverseReader(env.address, (await c.systems()).use(DATAVERSE)), c.store, env, mode);
   },
   "GET /api/components/switched-off": async (c) => {
     if (!c.ctx.clientId) throw new HttpError(400, "Choose a client first.");
     const envs = (await c.directory.environments(c.ctx.clientId)).filter((e) => e.kind === "dataverse");
-    return Object.fromEntries(await Promise.all(envs.map(async (e) => [e.id, (await lastSwitchOff(c.store, e.id)) ?? null] as const)));
+    return Object.fromEntries(await Promise.all(envs.map(async (e) => [e.id, (await lastSwitchOff(c.store, e)) ?? null] as const)));
   },
   // A whole environment at once always waits for approval; it's carried out when approved.
   "POST /api/components/bulk": async (c) => {
@@ -466,7 +466,7 @@ export const COMPONENTS_HANDLERS: Record<string, RouteHandler> = {
     const env = await dataverseEnv(c, b.environment);
     const mode = b.mode as BulkMode;
     if (!MODES.includes(mode)) throw new HttpError(400, '"mode" must be off, on or restore.');
-    const plan = await bulkPlan(dataverseReader(env.address, (await c.systems()).use(DATAVERSE)), c.store, env.id, mode);
+    const plan = await bulkPlan(dataverseReader(env.address, (await c.systems()).use(DATAVERSE)), c.store, env, mode);
     if (!plan.items.length) throw new HttpError(400, mode === "restore" ? "There's nothing to turn back on." : `Everything is already ${mode}.`);
     return c.batch(bulkChange(mode), { changes: [{ environmentId: env.id, items: plan.items }], ...(b.reason ? { reason: b.reason } : {}) });
   }
