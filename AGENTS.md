@@ -33,7 +33,7 @@ Read `docs/HANDOFF.md` first: it says what's done, how the code fits together, a
 
 ## How to work
 - **Carry over what works.** The current console is the repo Sebgedge87/EnvironmentConsole (`src/core`, `public/pages`). Port its logic rather than rewriting it. You need read access to that repo; never push to it. If you can't open it, ask the owner.
-- **Port in bulk, in Fluent.** Port a whole area per step (see "How to port" in `docs/HANDOFF.md`). Copy the original's logic and tests, rebuild pages in Fluent UI v9 with the kit and the support libraries (ECharts, TanStack, React Flow, the ported Word builder). Anything decided in `docs/design/06-function-review.md` is built without asking. Only things that are new, or different from both the original and the review, are agreed with the owner first.
+- **Wire, don't rewrite.** The original console's code is already in `legacy/` (unchanged, with its tests). For each area, add a module that calls it through `platform/legacy/bridge.ts`, rebuild the page in Fluent UI v9 with the kit and the support libraries, and put any change on the change route. Worked example: `modules/dataverse/jobs`. Anything decided in `docs/design/06-function-review.md` is built without asking. Only things that are new, or different from both the original and the review, are agreed with the owner first. `legacy/` imports only itself; only the bridge and modules may import it.
 - **Keep the docs up to date.** After each step, update `docs/USER-GUIDE.md` (page by page) and the status in `docs/HANDOFF.md`.
 - **Don't:**
   - ask for a SonarCloud secret;

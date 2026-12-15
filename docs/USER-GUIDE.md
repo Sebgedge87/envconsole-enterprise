@@ -87,6 +87,9 @@ Approving a request runs it once as the requester. Check **Approvals** for the o
 ## Capacity
 Choose the environment and **Download Excel** to get the latest capacity, growth projections when available, saved readings and largest tables. Storage figures are in MB.
 
+## Background jobs
+Choose the environment and the period (last day, 7 days or 30 days). The tiles count failed jobs, jobs waiting, jobs waiting over an hour and jobs running over two hours. The table lists each problem job with its type, when it was created and Microsoft's message; the job name opens it in Dataverse. **Download CSV** saves the list. The page only reads: cancelling or resuming a job is not offered yet.
+
 ## Sign-in and environments
 After a successful Microsoft sign-in the tab tries to close itself. If the browser keeps it open, close it manually. Errors stay visible.
 

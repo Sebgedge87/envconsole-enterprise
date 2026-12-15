@@ -1,0 +1,65 @@
+/**
+ * Background jobs: the worked example of running the original console's code (legacy/) through the
+ * bridge. The original's listProblemJobs reads system jobs with the client's own connection, with
+ * GET only, and a write through the bridge's client is refused before anything is sent.
+ */
+import assert from "node:assert/strict";
+import { after, before, describe, it } from "node:test";
+import { JOBS_HANDLERS, JOBS_MANIFEST } from "../modules/dataverse/jobs/index.js";
+import { legacyClient, legacyEnv } from "../platform/legacy/bridge.js";
+import { DATAVERSE } from "../connectors/dataverse/index.js";
+import type { ConnectorHub } from "../platform/connect/hub.js";
+import { fakeMicrosoft, moduleServer } from "./modulekit.js";
+
+const FAILED = "11111111-0000-0000-0000-000000000001";
+const STUCK = "11111111-0000-0000-0000-000000000002";
+
+describe("background jobs (original code through the bridge)", () => {
+  const ms = fakeMicrosoft([
+    ["GET", /asyncoperations\?/, 200, { value: [
+      { asyncoperationid: FAILED, name: "Send welcome email", operationtype: 10, statuscode: 31, statecode: 3, message: "Plug-in failed\nstack", createdon: "2026-12-14T09:00:00Z" },
+      { asyncoperationid: STUCK, name: "Recalculate totals", operationtype: 1, statuscode: 10, statecode: 1, createdon: "2026-12-13T09:00:00Z" }
+    ] }],
+    ["PATCH", /./, 200, {}]
+  ] as any);
+  let s: Awaited<ReturnType<typeof moduleServer>>;
+  before(async () => {
+    s = await moduleServer([{ manifest: JOBS_MANIFEST, handlers: JOBS_HANDLERS }], ms);
+  });
+  after(() => s.close());
+
+  it("lists the jobs needing attention with GET only, using the original's logic", async () => {
+    const r = await s.call("/api/jobs/list?environment=prod&days=7", "vic");
+    assert.equal(r.status, 200, JSON.stringify(r.json));
+    assert.deepEqual(r.json.jobs.map((j: { problem: string }) => j.problem), ["failed", "suspended"]);
+    assert.equal(r.json.jobs[0].problemLabel, "Failed");
+    assert.match(r.json.jobs[0].link, new RegExp(`etn=asyncoperation&id=${FAILED}$`));
+    assert.ok(ms.sent.length > 0);
+    assert.deepEqual([...new Set(ms.sent.map((x) => x.method))], ["GET"]);
+  });
+
+  it("refuses a period it doesn't offer", async () => {
+    const r = await s.call("/api/jobs/list?environment=prod&days=400", "vic");
+    assert.equal(r.status, 400);
+  });
+
+  it("downloads the jobs as CSV", async () => {
+    const r = await s.call("/api/jobs/csv?environment=prod&days=7", "vic");
+    assert.equal(r.status, 200);
+    assert.match(String(r.json), /Send welcome email/);
+  });
+
+  it("maps an environment for the original code, and only Dataverse ones", () => {
+    const env = legacyEnv({ id: "prod", clientId: "c", name: "Example PROD", kind: "dataverse", address: "https://example.crm11.dynamics.com/", production: true });
+    assert.deepEqual(env, { name: "Example-PROD", label: "Example PROD", url: "https://example.crm11.dynamics.com", managed: true });
+    assert.throws(() => legacyEnv({ id: "bc", clientId: "c", name: "BC", kind: "business-central", address: "Production", production: true }));
+  });
+
+  it("refuses a write through the bridge before anything is sent", async () => {
+    const sent: string[] = [];
+    const hub = { use: () => ({ tokens: { token: async () => "t" }, fetch: async (url: string, init: { method: string }) => (sent.push(`${init.method} ${url}`), new Response("{}")) }) } as unknown as ConnectorHub;
+    const client = legacyClient({ id: "prod", clientId: "c", name: "PROD", kind: "dataverse", address: "https://example.crm11.dynamics.com", production: true }, { hub, connector: DATAVERSE });
+    await assert.rejects(() => client.update("asyncoperations", FAILED, { statecode: 3 }));
+    assert.deepEqual(sent, []);
+  });
+});

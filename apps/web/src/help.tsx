@@ -11,6 +11,7 @@ const topics: Record<string, string> = {
   "#/components": "flows-plug-ins",
   "#/variables": "connections-variables",
   "#/capacity": "capacity",
+  "#/jobs": "background-jobs",
   "#/roles": "role-builder",
   "#/licences": "licences",
   "#/health": "dataverse-health-check",

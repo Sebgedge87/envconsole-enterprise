@@ -13,6 +13,7 @@ import { EnvMatrix, type MatrixEnv, DataTable, LineChart, Section, useChange, us
 import { Components, Variables } from "./sidebyside.js";
 import { useReview } from "./dialog.js";
 import { Health } from "./health.js";
+import { Jobs } from "./jobs.js";
 
 const num = (n: number) => n.toLocaleString();
 const when = (iso: string) => new Date(iso).toLocaleString(undefined, { day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" });
@@ -676,6 +677,7 @@ function Approvals({ me, client }: PageProps) {
 export const MODULE_PAGES: Record<string, { component: (p: PageProps) => ReactNode }> = {
   "#/health": { component: Health },
   "#/capacity": { component: Capacity },
+  "#/jobs": { component: Jobs },
   "#/licences": { component: Licences },
   "#/components": { component: Components },
   "#/variables": { component: Variables },
