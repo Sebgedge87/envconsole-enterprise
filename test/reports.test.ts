@@ -1,0 +1,51 @@
+/**
+ * Reports: modules declare their reports, and the Reports page lists the ones a person may make for
+ * the chosen client, then makes them through the module's own route.
+ */
+import assert from "node:assert/strict";
+import { after, before, describe, it } from "node:test";
+import { CORE_MODULES } from "../apps/modules.js";
+import { manifestProblems } from "../platform/kernel/manifest.js";
+import { CAPACITY_HANDLERS, CAPACITY_MANIFEST } from "../modules/dataverse/capacity/index.js";
+import { EXPIRING_HANDLERS, EXPIRING_MANIFEST } from "../modules/dataverse/expiring/index.js";
+import { HEALTH_HANDLERS, HEALTH_MANIFEST } from "../modules/dataverse/health/index.js";
+import { fakeMicrosoft, moduleServer } from "./modulekit.js";
+
+describe("reports", () => {
+  let s: Awaited<ReturnType<typeof moduleServer>>;
+  before(async () => {
+    s = await moduleServer([
+      { manifest: HEALTH_MANIFEST, handlers: HEALTH_HANDLERS },
+      { manifest: CAPACITY_MANIFEST, handlers: CAPACITY_HANDLERS },
+      { manifest: EXPIRING_MANIFEST, handlers: EXPIRING_HANDLERS }
+    ], fakeMicrosoft([]));
+  });
+  after(() => s.close());
+
+  it("every module's reports name a page of theirs and, if any, a GET route of theirs", () => {
+    for (const m of CORE_MODULES) assert.deepEqual(manifestProblems(m.manifest).filter((p) => p.includes("report")), [], m.manifest.id);
+    const bad = { ...EXPIRING_MANIFEST, reports: [{ ...EXPIRING_MANIFEST.reports[0]!, route: "/api/expiring/check", page: "#/nowhere" }] };
+    const problems = manifestProblems(bad).join("\n");
+    assert.match(problems, /isn't one of its pages/);
+    assert.match(problems, /isn't one of its GET routes/);
+  });
+
+  it("lists the reports a person may make, with the client's environments", async () => {
+    const r = await s.call("/api/overview/reports");
+    assert.equal(r.status, 200);
+    const ids = r.json.reports.map((x: { id: string }) => x.id);
+    assert.ok(ids.includes("health.report") && ids.includes("capacity.workbook") && ids.includes("expiring.workbook"));
+    assert.equal(r.json.environments.length, 2);
+    const vic = await s.call("/api/overview/reports", "vic");
+    assert.equal(vic.status, 200);
+  });
+
+  it("makes a report through its route and says when nothing is kept yet", async () => {
+    const r = await s.call("/api/expiring/workbook?format=xlsx");
+    assert.equal(r.status, 404);
+    await s.store.putState("client/acme/expiring/latest", JSON.stringify({ checkedAt: "2026-12-14T00:00:00Z", errors: [], items: [] }));
+    const ok = await s.call("/api/expiring/workbook?format=xlsx");
+    assert.equal(ok.status, 200);
+    assert.equal(ok.bytes.subarray(0, 2).toString(), "PK");
+  });
+});

@@ -37,7 +37,9 @@ export const CASCADE_MANIFEST: ModuleManifest = {
   ],
   pages: [{ route: "#/cascade", title: "Delete & update check", group: "Dataverse & Power Platform", permission: "cascade.read", feature: F }],
   jobs: [],
-  reports: [{ id: "cascade.workbook", name: "Delete & update check", audience: "internal", formats: ["xlsx"], feature: F }],
+  reports: [{ id: "cascade.workbook", name: "Delete & update check", audience: "internal", formats: ["xlsx"], feature: F,
+    description: "What a delete, reassign or share of one table's record would reach. Run the check on its page first.",
+    page: "#/cascade" }],
   mcpTools: [],
   useCases: ["cascade"]
 };

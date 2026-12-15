@@ -45,7 +45,16 @@ export const HEALTH_MANIFEST: ModuleManifest = {
   ],
   pages: [{ route: "#/health", title: "Health check", group: "Dataverse & Power Platform", permission: "health.read", feature }],
   tiles: [{ id: "score", name: "Health score", route: "#/health", permission: "health.read", feature }],
-  jobs: [], reports: [], mcpTools: [], useCases: ["health", "healthtrend"]
+  jobs: [],
+  reports: [
+    { id: "health.report", name: "Health check report", audience: "both", formats: ["docx", "xlsx"], feature,
+      description: "The latest finished health check for an environment: score, findings and what to do about them.",
+      page: "#/health", route: "/api/health/report", ask: { environment: "environment" } },
+    { id: "health.powerbi", name: "Health checks for Power BI", audience: "internal", formats: ["xlsx"], feature,
+      description: "Every kept health check run for every Dataverse environment, as flat tables for a Power BI report.",
+      page: "#/health", route: "/api/health/powerbi" }
+  ],
+  mcpTools: [], useCases: ["health", "healthtrend"]
 };
 
 interface Run {

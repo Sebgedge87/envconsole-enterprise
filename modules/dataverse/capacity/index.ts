@@ -38,7 +38,9 @@ export const CAPACITY_MANIFEST: ModuleManifest = {
   pages: [{ route: "#/capacity", title: "Capacity", group: "Dataverse & Power Platform", permission: "capacity.read", feature: F }],
   tiles: [{ id: "database", name: "Database storage", route: "#/capacity", permission: "capacity.read", feature: F }],
   jobs: [{ id: "capacity.daily", schedule: "daily", name: "Capacity: daily reading", description: "Reads each Dataverse environment's database, file and log storage and keeps the day's reading, for the growth chart. Reads only.", permission: "capacity.read", feature: F }],
-  reports: [{ id: "capacity.workbook", name: "Capacity", audience: "internal", formats: ["xlsx"], feature: F }],
+  reports: [{ id: "capacity.workbook", name: "Capacity", audience: "internal", formats: ["xlsx"], feature: F,
+    description: "Database, file and log storage for an environment, its growth and the largest tables. Reads the environment now.",
+    page: "#/capacity", route: "/api/capacity/workbook", ask: { environment: "environment" } }],
   mcpTools: [],
   useCases: ["capacity"]
 };

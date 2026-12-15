@@ -208,6 +208,13 @@ export function createApiServer(o: ServerOptions): Server {
       return send(res, 200, await readTiles(o.registry, o.tiles ?? {}, { ...ctx, clientId }, access, entitled, store, await directory.environments(clientId)));
     }
 
+    if (req.method === "GET" && url.pathname === "/api/overview/reports") {
+      if (!clientId) throw new HttpError(400, "Choose a client first.");
+      if (!can(ctx, access, "client.read")) throw new HttpError(403, "Needs the client.read permission.");
+      const environments = (await directory.environments(clientId)).map((e) => ({ id: e.id, name: e.name, kind: e.kind, production: e.production }));
+      return send(res, 200, { reports: o.registry.reports({ ...ctx, clientId }, access, entitled), environments });
+    }
+
     const decision = o.registry.authorise(ctx, access, entitled, req.method ?? "GET", url.pathname);
     if (decision.status === 404) throw new HttpError(404, "There's nothing here.");
     if (decision.status === 403) {

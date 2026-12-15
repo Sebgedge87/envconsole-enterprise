@@ -6,7 +6,7 @@
 import { isOn, type ClientEntitlement, type OrgPlan } from "../entitlements/entitlements.js";
 import { can, CORE_PERMISSIONS, type AccessModel } from "../identity/permissions.js";
 import type { TenantContext } from "../tenancy/context.js";
-import { manifestProblems, type FeatureDef, type ModuleManifest, type PageDef, type RouteDef } from "./manifest.js";
+import { manifestProblems, type FeatureDef, type ModuleManifest, type PageDef, type ReportDef, type RouteDef } from "./manifest.js";
 
 /** Raised when manifests don't fit together; lists every problem. */
 export class ManifestError extends Error {
@@ -88,6 +88,19 @@ export class ModuleRegistry {
     return this.list().flatMap((m) =>
       m.pages.filter((p) => this.featureOn(m.id, p.feature, e) && can(ctx, access, p.permission)).map((p) => ({ ...p, module: m.id }))
     );
+  }
+
+  /**
+   * The reports a person may make for a client: the feature is on and they may open the page it is
+   * made on, and its route when it has one.
+   */
+  reports(ctx: TenantContext, access: AccessModel, e: Entitled): (ReportDef & { module: string })[] {
+    return this.list().flatMap((m) => m.reports.filter((r) => {
+      const page = m.pages.find((p) => p.route === r.page);
+      const route = r.route ? m.routes.find((x) => x.method === "GET" && x.path === r.route) : undefined;
+      return this.featureOn(m.id, r.feature, e) && !!page && this.featureOn(m.id, page.feature, e) && can(ctx, access, page.permission)
+        && (!r.route || (!!route && this.featureOn(m.id, route.feature, e) && can(ctx, access, route.permission)));
+    }).map((r) => ({ ...r, module: m.id })));
   }
 
   /** The MCP tools to list for a person and client, filtered the same way as the menu. */

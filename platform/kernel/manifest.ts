@@ -61,6 +61,18 @@ export interface ReportDef {
   audience: "internal" | "client" | "both";
   formats: string[];
   feature: string;
+  /** What the report holds, in a sentence, for the Reports page. */
+  description: string;
+  /** The page it is made on (one of the module's pages). The Reports page links there. */
+  page: string;
+  /**
+   * The GET route that makes it on demand, when it needs nothing more than the choices in `ask`.
+   * Without one, the report is made on its page (it needs a live check or choices made there).
+   * The chosen format goes in the `format` query value.
+   */
+  route?: string;
+  /** What the person chooses first, and the query name each goes in. */
+  ask?: { environment?: string; month?: string; period?: string };
 }
 
 /** A tile a module adds to the client's overview, filled from what the console has kept (never a live read). */
@@ -137,7 +149,12 @@ export function manifestProblems(m: ModuleManifest, known: ReadonlySet<string> =
   }
   for (const x of m.pages) check(`page ${x.route}`, x.permission, x.feature);
   for (const x of m.jobs) check(`job ${x.id}`, x.permission, x.feature);
-  for (const x of m.reports) if (!features.has(x.feature)) p.push(`${m.id}: report ${x.id} names no feature of this module.`);
+  for (const x of m.reports) {
+    if (!features.has(x.feature)) p.push(`${m.id}: report ${x.id} names no feature of this module.`);
+    if (!m.pages.some((pg) => pg.route === x.page)) p.push(`${m.id}: report ${x.id} is made on ${x.page}, which isn't one of its pages.`);
+    if (x.route && !m.routes.some((r) => r.method === "GET" && r.path === x.route)) p.push(`${m.id}: report ${x.id} uses ${x.route}, which isn't one of its GET routes.`);
+    if (!x.formats.length) p.push(`${m.id}: report ${x.id} has no format.`);
+  }
   for (const x of m.tiles ?? []) {
     check(`tile ${x.id}`, x.permission, x.feature);
     if (!m.pages.some((pg) => pg.route === x.route)) p.push(`${m.id}: tile ${x.id} opens ${x.route}, which isn't one of its pages.`);

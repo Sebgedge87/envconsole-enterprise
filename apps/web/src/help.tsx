@@ -29,6 +29,7 @@ const topics: Record<string, string> = {
   "#/auditexplorer": "audit-explorer",
   "#/usage": "usage-performance",
   "#/expiring": "expiring-broken",
+  "#/reports": "reports",
   "#/roles": "role-builder",
   "#/licences": "licences",
   "#/health": "dataverse-health-check",

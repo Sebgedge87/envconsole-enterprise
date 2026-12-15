@@ -24,6 +24,16 @@ Under the tiles, a chart for each breakdown: findings by environment (red and am
 
 Use **Arrange tiles** to change the order, choose **Wide** for a two-column tile where space allows, and choose **Shown** or **Hidden** for each tile. Save each layout separately for Home and the client view. You see only the tiles for pages you may open.
 
+## Reports
+Menu: Shared › Reports.
+
+Every report you can make for the chosen client, gathered from the pages you may open. Filter with **For your team** or **For the client**.
+
+- Reports with a **Download** button are made on demand. Choose the environment, month, period or format where asked, then choose **Download**. A report that needs a check run first (for example **Expiring & broken** or the **Health check report**) says so if nothing has been kept yet.
+- Reports that need choices made on their page (the **Data dictionary**, the **Delete & update check** and the role reports) link there with **Open page**.
+
+Reports so far: Health check report (Word or Excel), Health checks for Power BI, Capacity, What changed, Configuration discovery, Expiring & broken, Usage & performance, Data dictionary, Delete & update check, Role change record and Security roles workbook. Making a report reads the client's systems only where the report says so (Capacity, Usage & performance); it never changes them.
+
 ## Table views
 On Overview and Licences, choose **Columns**, give the view a name, move columns with the arrows and adjust widths with the sliders. **Save view** applies it. Reopen **Columns** to switch views, update or delete the active view, or restore **Standard layout**. Layouts are personal to this browser. Saved views keep column order and widths only.
 

@@ -38,7 +38,9 @@ export const DATAMODEL_MANIFEST: ModuleManifest = {
   ],
   pages: [{ route: "#/datamodel", title: "Data model", group: "Dataverse & Power Platform", permission: "datamodel.read", feature: F }],
   jobs: [],
-  reports: [{ id: "datamodel.dictionary", name: "Data dictionary", audience: "client", formats: ["xlsx"], feature: F }],
+  reports: [{ id: "datamodel.dictionary", name: "Data dictionary", audience: "client", formats: ["xlsx"], feature: F,
+    description: "Tables, columns and relationships for the tables you choose. Choose the tables on the Data model page.",
+    page: "#/datamodel" }],
   mcpTools: [],
   useCases: ["datamodel"]
 };

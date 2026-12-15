@@ -266,6 +266,11 @@ body { font: 14px/1.45 "Segoe UI Variable", "Segoe UI", Inter, system-ui, sans-s
 .overview-charts { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr)); gap: 0 16px; }
 .overview-charts > * { min-width: 0; }
 .overview-charts > :last-child:nth-child(odd) { grid-column: 1 / -1; }
+.report-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 380px), 1fr)); gap: 0 16px; margin-top: 12px; }
+.report-grid > * { min-width: 0; }
+.report-grid > :last-child:nth-child(odd) { grid-column: 1 / -1; }
+.report-form .row-form { align-items: center; }
+.report-form { display: flex; flex-direction: column; gap: 10px; }
 .open-link { color: var(--link); font-size: 13px; text-decoration: none; white-space: nowrap; }
 .open-link:hover { text-decoration: underline; }
 .tile-order { display: flex; align-items: center; gap: 8px; }

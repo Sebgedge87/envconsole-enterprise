@@ -63,8 +63,10 @@ export const ROLES_MANIFEST: ModuleManifest = {
   pages: [{ route: "#/roles", title: "Role builder", group: "Dataverse & Power Platform", permission: "roles.read", feature: F }],
   jobs: [],
   reports: [
-    { id: "roles.record", name: "Role change record", audience: "internal", formats: ["csv"], feature: F },
-    { id: "roles.workbook", name: "Security roles workbook", audience: "internal", formats: ["xlsx"], feature: F }
+    { id: "roles.record", name: "Role change record", audience: "internal", formats: ["csv"], feature: F,
+      description: "Every role change made through the console, with who asked, who approved and what changed.", page: "#/roles" },
+    { id: "roles.workbook", name: "Security roles workbook", audience: "internal", formats: ["xlsx"], feature: F,
+      description: "Chosen security roles' privileges side by side. Choose the roles on the Role builder page.", page: "#/roles" }
   ],
   mcpTools: [],
   useCases: ["rolebuilder"]

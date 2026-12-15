@@ -46,7 +46,9 @@ export const WHATCHANGED_MANIFEST: ModuleManifest = {
   pages: [{ route: "#/whatchanged", title: "What changed", group: "Dataverse & Power Platform", permission: "whatchanged.read", feature: F }],
   tiles: [{ id: "week", name: "Changes this week", route: "#/whatchanged", permission: "whatchanged.read", feature: F }],
   jobs: [{ id: "whatchanged.daily", schedule: "daily", name: "What changed: daily picture", description: "Takes a picture of each Dataverse environment and records what changed since the day before. Reads only.", permission: "whatchanged.read", feature: F }],
-  reports: [{ id: "whatchanged.workbook", name: "What changed", audience: "internal", formats: ["xlsx"], feature: F }],
+  reports: [{ id: "whatchanged.workbook", name: "What changed", audience: "internal", formats: ["xlsx"], feature: F,
+    description: "Every customisation change recorded in an environment for a month, day by day.",
+    page: "#/whatchanged", route: "/api/whatchanged/xlsx", ask: { environment: "env", month: "month" } }],
   mcpTools: [],
   useCases: ["changes", "baselines"]
 };

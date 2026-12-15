@@ -133,6 +133,7 @@ Tests: 150 pass.
 ## Overview tiles and the chart kit (15 December 2026)
 - Modules add overview tiles with `tiles: TileDef[]` in the manifest (each tile's route must be one of the module's pages) and `XXX_TILES: Record<string, TileWork>` registered in `apps/modules.ts`. `GET /api/overview/tiles` (`platform/kernel/tiles.ts`) fills the tiles a person may see for the chosen client. Tile work reads kept data only, never a connector. A failing tile reports its error and the rest still show.
 - Tiles so far: health score, failed flow runs, database storage, changes this week, page load, expiring & broken. New areas (Tenant, BC, SharePoint, Azure) should add their own tiles the same way.
+- Reports: each `ReportDef` now has `description`, `page` (the page it is made on) and, when it can be made on demand, `route` (a GET route of the module; the chosen format goes in `format`) and `ask` (the query names for environment, month and period). `GET /api/overview/reports` lists the reports a person may make (`registry.reports`), and `#/reports` (Shared) shows them. New modules add their reports the same way.
 - Chart kit in `apps/web/src/charts.tsx`, exported from `kit.tsx`: `BarChart`, `StackedColumns`, `DonutChart`, `Sparkline`, `LineChart`, `ReadingChart`. Colours come from tones (`accent`, `bad`, `warn`, `good`, `muted`) that map to the page's tokens, so they follow the branding colour and light or dark mode. Use `DataTable` for tables.
 
 ## Next steps, in order

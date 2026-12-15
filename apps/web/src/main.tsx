@@ -1,11 +1,12 @@
 import { Help, helpLink } from "./help.js";
+import { Reports } from "./reports.js";
 /**
  * The web shell: header with the client switcher, a menu built from the modules' manifests (only
  * pages the person may open, for features the client has), and one white panel for the page.
  * Fluent UI React v9 for controls; the soft shell look from design direction 01.
  */
 import { Button, FluentProvider, MessageBar, MessageBarBody, OverlayDrawer, DrawerBody, DrawerHeader, DrawerHeaderTitle, Spinner, Tooltip } from "@fluentui/react-components";
-import { QuestionCircle20Regular, HeartPulse20Regular, Pin20Regular, Search20Regular, ArrowLeft20Regular, Settings20Regular, Apps20Regular, Checkmark20Regular, DataUsage20Regular, Key20Regular, Flow20Regular, Braces20Regular, PersonLock20Regular, Building20Regular, Dismiss20Regular, History20Regular, Home20Regular, Navigation20Regular, PaintBrush20Regular, People20Regular, Receipt20Regular, ShieldPerson20Regular, Document20Regular, Clock20Regular, Pulse20Regular, Box20Regular, AppGeneric20Regular, ArrowSwap20Regular, BranchCompare20Regular, Rocket20Regular, CalendarLtr20Regular, CalendarClock20Regular, DatabaseSearch20Regular, BranchFork20Regular, DatabaseLink20Regular, DeleteDismiss20Regular, PersonSwap20Regular, ShieldKeyhole20Regular, PersonSettings20Regular, DocumentSearch20Regular, Gauge20Regular, CalendarError20Regular } from "@fluentui/react-icons";
+import { QuestionCircle20Regular, DocumentArrowDown20Regular, HeartPulse20Regular, Pin20Regular, Search20Regular, ArrowLeft20Regular, Settings20Regular, Apps20Regular, Checkmark20Regular, DataUsage20Regular, Key20Regular, Flow20Regular, Braces20Regular, PersonLock20Regular, Building20Regular, Dismiss20Regular, History20Regular, Home20Regular, Navigation20Regular, PaintBrush20Regular, People20Regular, Receipt20Regular, ShieldPerson20Regular, Document20Regular, Clock20Regular, Pulse20Regular, Box20Regular, AppGeneric20Regular, ArrowSwap20Regular, BranchCompare20Regular, Rocket20Regular, CalendarLtr20Regular, CalendarClock20Regular, DatabaseSearch20Regular, BranchFork20Regular, DatabaseLink20Regular, DeleteDismiss20Regular, PersonSwap20Regular, ShieldKeyhole20Regular, PersonSettings20Regular, DocumentSearch20Regular, Gauge20Regular, CalendarError20Regular } from "@fluentui/react-icons";
 import { StrictMode, useCallback, useEffect, useMemo, useState, type ReactElement } from "react";
 import { createRoot } from "react-dom/client";
 import { api, currentClientId, remember, remembered, setClient, type Me, type MenuPage } from "./api.js";
@@ -29,6 +30,7 @@ const ICONS: Record<string, ReactElement> = {
   "#/admin/approvals": <Checkmark20Regular />,
   "#/overview": <Apps20Regular />,
   "#/help": <QuestionCircle20Regular />,
+  "#/reports": <DocumentArrowDown20Regular />,
   "#/health": <HeartPulse20Regular />,
   "#/capacity": <DataUsage20Regular />,
   "#/jobs": <Clock20Regular />,
@@ -275,7 +277,7 @@ function App() {
   const settings = inSettingsArea(hash) && settingsPages.length > 0;
   // #/admin on its own opens the first settings page the person can see.
   if (hash === "#/admin" && settingsPages[0]) location.replace(settingsPages[0].route);
-  const page = hash.split("?")[0] === "#/help" ? { component: Help } : PAGES[hash.split("?")[0] as string] ?? MODULE_PAGES[hash.split("?")[0] as string];
+  const page = hash.split("?")[0] === "#/help" ? { component: Help } : hash.split("?")[0] === "#/reports" ? { component: Reports } : PAGES[hash.split("?")[0] as string] ?? MODULE_PAGES[hash.split("?")[0] as string];
   const allowed = hash === "#/" || me.menu.some((p) => p.route === hash.split("?")[0]);
   const Page = page && allowed ? page.component : null;
   const initials = b.productName.split(/\s+/).map((w) => w[0]).join("").slice(0, 2).toUpperCase();

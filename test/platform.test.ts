@@ -42,7 +42,7 @@ const sample = (): ModuleManifest => ({
     { route: "powerpages", title: "Power Pages", permission: "health.read", feature: "power-pages" }
   ],
   jobs: [{ id: "monthly-run", schedule: "monthly", permission: "health.run", feature: "health-check" }],
-  reports: [{ id: "health", name: "Health report", audience: "client", formats: ["docx"], feature: "health-check" }],
+  reports: [{ id: "health", name: "Health report", audience: "client", formats: ["docx"], feature: "health-check", description: "The health check.", page: "health", route: "/api/health-governance/runs" }],
   mcpTools: [{ name: "health_summary", permission: "health.read", feature: "health-check" }],
   useCases: ["health", "bchealth"]
 });

@@ -46,7 +46,9 @@ export const USAGE_MANIFEST: ModuleManifest = {
   pages: [{ route: "#/usage", title: "Usage & performance", group: "Dataverse & Power Platform", permission: "usage.read", feature: F }],
   tiles: [{ id: "pageload", name: "Page load", route: "#/usage", permission: "usage.read", feature: F }],
   jobs: [],
-  reports: [],
+  reports: [{ id: "usage.workbook", name: "Usage & performance", audience: "both", formats: ["xlsx"], feature: F,
+    description: "Sign-ins and page load times for an environment over the last 12 months.",
+    page: "#/usage", route: "/api/usage/summary", ask: { environment: "environment" } }],
   mcpTools: [],
   useCases: ["usage", "powerpages"]
 };
