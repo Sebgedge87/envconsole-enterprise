@@ -246,6 +246,8 @@ It would become a new function on the list of 54, probably shared across platfor
 - Clients: `PATCH /api/admin/clients` (client.manage) changes name, logo, contact and test flag of the chosen client; `api()` takes `client` to send for another client.
 - Layout: card and tile depth (`--lift`), spacing fixes from the layout guard; Expiring page no longer crashes when an item has no `stops` or `fix`.
 
+- Alerts centre (`modules/dataverse/alerts`): legacy `evaluateAlerts` through the bridge, hourly job, acknowledge (records under `client/<id>/alerts/ack`), Teams webhook (validated by legacy `validateWebhook`; address never returned by GET), overview tile.
+
 ## How to check work
 - Run `npm test`.
 - Check pages in a browser (Playwright, which is already installed in most sandboxes):

@@ -316,6 +316,11 @@ Open **Settings** and choose **Users & groups**. Check the scope of each assignm
 ## Clients
 Open **Settings** and choose **Clients**. Choose the pencil beside a client to change its name, its contact, whether it's a test client, or its logo (**Upload logo**: PNG, JPEG or SVG, 150 KB at most; **Remove logo** to go back to its initials). This changes the console's own record only, is kept in the audit log, and the client's id stays the same.
 
+## Alerts
+Open **Alerts** (Health & monitoring). It lists what needs attention now in each Dataverse environment, worst first: an environment that can't be reached, failed flows and plug-ins, failed or stuck background jobs, environment variables without a value, connection references without a connection, and tracing or auditing turned off. Microsoft's own flows, plug-ins and jobs are left out. The check runs every hour; choose **Check now** to run it at once, with how far back to look. It only reads.
+
+Choose **Acknowledge** when you've seen an alert: it moves to **Acknowledged** and isn't posted to Teams. **Put back** returns it. To have new alerts posted to a Teams channel, paste the channel's incoming webhook or Teams Workflows webhook address under **Post new alerts to Teams**. Only Microsoft webhook addresses are accepted. Each alert is posted once (again after 14 days if it's still there). Acknowledging and the Teams setting are kept in the audit log.
+
 ## Monthly service
 Open **Monthly service** (Shared). Pick a month and choose **Audit this month** to read every Dataverse environment of the client: health score, red and amber findings, changes, active users, storage, page load and what was fixed. It only reads. The audit also runs by itself on the 1st for the month just finished. Then download the **Client service report** (Word, for the client) or the **Technical audit** (Excel, for your team). Anything that couldn't be read shows as a dash, with the reason under **Notes**.
 
