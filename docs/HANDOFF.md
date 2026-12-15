@@ -109,19 +109,35 @@ Carry-over step 2 is every environment side by side:
 
 Tests: 150 pass.
 
-## How to port (agreed 14 Dec 2026)
-The owner prefers the enterprise layout and way of working. What's missing is ported functions, so port in bulk:
-- **One whole area per step.** Copy the original's `src/core` logic **and its tests** across. Change only what's needed for organisations, clients, permissions, the change route and GET-only connectors.
-- **Pages are rebuilt in React with Fluent UI v9**, using the kit (`Section`, `DataTable`, `EnvMatrix`, pills, `Choice`). Behaviour and content follow the original page in `public/pages`.
-- **Use the support libraries** (see Libraries):
-  - ECharts (`charts.tsx`) for every chart;
-  - TanStack under `DataTable` wherever the original used Tabulator features;
-  - React Flow wherever the original used Cytoscape;
-  - the ported Word builder plus resvg for Word reports;
-  - `platform/documents/xlsx.ts` for Excel.
+## How to port (agreed 15 Dec 2026)
+**The original console's code is already in this repo, unchanged.** Wire it up; don't rewrite it.
+- **`legacy/src/core`, `legacy/src/mcp`, `legacy/src/demo`**: the original's logic, copied as it is from EnvironmentConsole main 4ea6fbb.
+- **`legacy/test`**: the original's 53 tests for that code. They run with `npm test`, and must keep passing.
+- **`platform/legacy/bridge.ts`** is the only way platform code reaches it:
+  - `legacyClient(environment, { hub, connector: DATAVERSE })` gives the original `DataverseClient`, read-only, with the client's own connection. A write through it is refused before anything is sent.
+  - `legacyStore(store, ctx)` gives the original `Store`, kept per organisation and client.
+  - Add the same for Graph, BC, SharePoint and Azure when the first area needs them (`graphread.ts`, `bcread.ts`, `sharepoint.ts`, `azure.ts`).
+- **Worked example: Background jobs (#14).**
+  - `modules/dataverse/jobs/index.ts` has the manifest and routes, and calls the original's `listProblemJobs` through the bridge.
+  - The page is `apps/web/src/jobs.tsx`.
+  - The test is `test/jobs.test.ts`.
+  - Still to do there, from the original page (`public/pages/jobs.js`):
+    - every environment side by side (`EnvMatrix`);
+    - Cancel and Resume, as a change kind on the change route;
+    - Excel instead of CSV.
+
+**For each area:**
+1. Add a module under its platform folder. Its routes call the `legacy/src/core` functions through the bridge.
+2. Rebuild the page in React with Fluent UI v9 and the kit (`Section`, `DataTable`, `EnvMatrix`, pills, `Choice`), following the original page in `public/pages` (in the EnvironmentConsole repo) for content and behaviour.
+3. Anything that changes a client system becomes a change kind with a writer, on the change route. Never call a legacy write directly.
+4. Adapt that area's server tests from the original repo (`test/*.test.ts` that use `src/server`) to the module.
+5. Use the support libraries (see Libraries): ECharts, TanStack, React Flow, and for Word the ported `legacy/src/core/docx.ts`, `reportcharts.ts` and resvg (already installed).
+
+**Rules:**
+- **Don't rewrite logic that's in `legacy/`.** Fix it there only if it's wrong, and say so in the commit.
 - **Agreed carry-overs are built without asking.** Anything decided in `06-function-review.md` (keep, merge, information check, folded into the health check) is the spec. Ask the owner only about things that are new, or different from both the original and the review.
 - **The original keeps running for real work** until the parity report is empty.
-- Each step: build, copy and adapt the tests, update `docs/USER-GUIDE.md`, this file and `PARITY.md`, then commit.
+- **After each area,** update `docs/USER-GUIDE.md`, this file and `PARITY.md`, then commit.
 
 ## Next steps, in order
 Function numbers are from the list of 54 in `06-function-review.md`. Sources are in the original repo (`src/core/*.ts`, `public/pages/*.js`).

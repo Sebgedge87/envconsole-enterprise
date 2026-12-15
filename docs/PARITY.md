@@ -1,6 +1,8 @@
 # Original console comparison
 
-Compared 69 original use cases with enterprise module manifests. 57 have no declared owner. A manifest match alone does not prove functional parity.
+Compared 69 original use cases with enterprise module manifests. 56 have no declared owner. A manifest match alone does not prove functional parity.
+
+**Code:** every original feature's logic and its core tests are already in `legacy/` (copied unchanged on 15 Dec 2026). "No declared owner" means no module wires it up yet, not that the code is missing. See "How to port" in [HANDOFF](HANDOFF.md).
 
 See the [function review](design/06-function-review.md) for each decision. An unmapped use case may be merged, covered elsewhere, or deliberately dropped. Keep those decisions visible until reviewed. Additional functions 49–54 and gaps F–H are listed separately in the review.
 
@@ -14,7 +16,6 @@ Do not retire the original console until all gaps are closed and the owner signs
 | Overview | Area overviews | `area` | Drop page · Page descriptions | Unmapped |
 | Monitoring | Run history | `runs` | Keep · #13 Run history (with "for a record") (Dataverse & Power Platform) | Unmapped |
 | Monitoring | Flow runs for a record | `recordruns` | Keep · #13 Run history (with "for a record") (Dataverse & Power Platform) | Unmapped |
-| Monitoring | Background jobs | `jobs` | Keep · #14 Background jobs (Dataverse & Power Platform) | Unmapped |
 | Monitoring | Usage & performance | `usage` | Keep · #15 Usage & performance (with Power Pages and the page-open test) (Dataverse & Power Platform), #26 BC usage & performance (Business Central) | Unmapped |
 | Monitoring | Improvements | `improvements` | Merged · #39 Value delivered (Shared) | Unmapped |
 | Monitoring | Value delivered | `value` | Keep · #39 Value delivered (Shared) | Unmapped |
@@ -74,6 +75,7 @@ Do not retire the original console until all gaps are closed and the owner signs
 |---|---|---|---|---|
 | Overview | Overview | `overview` | Keep · #35 Overview (all clients, then one client) (Shared) | admin · Missing alerts, reachability, changes, release and usage tiles, and failure history charts. |
 | Overview | Manage environments | `environments` | Elsewhere · Admin → Clients | admin |
+| Monitoring | Background jobs | `jobs` | Keep · #14 Background jobs (Dataverse & Power Platform) | jobs |
 | Monitoring | Health trends | `healthtrend` | Merged · #12 Dataverse health check (Dataverse & Power Platform) | health · Trend tab uses saved runs. Historical imports and real-tenant verification remain. |
 | Reviews | Health check | `health` | Keep · #12 Dataverse health check (Dataverse & Power Platform) | health · 35 of 67 checks implemented. Multi-environment runs and comparisons available. Full evidence and report exports remain. |
 | Solutions | Connections & variables | `config` | Keep · #2 Connections & variables (Dataverse & Power Platform) | variables |

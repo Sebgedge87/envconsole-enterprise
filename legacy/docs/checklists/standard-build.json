@@ -1,0 +1,86 @@
+{
+  "id": "standard-build",
+  "name": "Standard environment build",
+  "version": "1.0",
+  "description": "FormusPro's standard checks for a newly built Dynamics 365 / Power Platform environment. Copy it for each client (pcx checklist new <id>) and fill in the values for each environment.",
+  "values": {
+    "*": {
+      "coreSolution": "",
+      "coreSolutionVersion": "1.0.0.0",
+      "businessRole": "",
+      "adminTeam": "",
+      "integrationAppId": "",
+      "integrationRole": "",
+      "apiUrlVariable": "",
+      "subscriptionId": "",
+      "resourceGroup": "",
+      "keyVault": "",
+      "functionApp": "",
+      "appInsights": "",
+      "serviceBus": ""
+    },
+    "DEV": {},
+    "UAT": {},
+    "PROD": {}
+  },
+  "sections": [
+    {
+      "title": "Platform settings",
+      "items": [
+        { "id": "audit-on", "title": "Auditing is on", "guidance": "Power Platform admin centre › environment › Settings › Audit and logs › Start auditing.", "check": { "type": "setting", "field": "isauditenabled", "equals": true } },
+        { "id": "audit-signin", "title": "User sign-in (access) logging is on", "check": { "type": "setting", "field": "isuseraccessauditenabled", "equals": true } },
+        { "id": "audit-retention", "title": "Audit retention period is set", "guidance": "Set it to match the client's data retention policy.", "check": { "type": "setting", "field": "auditretentionperiodv2", "notEmpty": true } },
+        { "id": "trace-exceptions", "title": "Plugin trace logging set to Exceptions", "check": { "type": "setting", "field": "plugintracelogsetting", "equals": 1 } },
+        { "id": "session-timeout", "title": "Session timeout is configured", "check": { "type": "setting", "field": "sessiontimeoutenabled", "equals": true } },
+        { "id": "inactivity-timeout", "title": "Inactivity timeout is configured", "only": ["UAT", "PROD"], "check": { "type": "setting", "field": "inactivitytimeoutenabled", "equals": true } },
+        { "id": "account-audited", "title": "Auditing is on for Account", "check": { "type": "tableaudit", "table": "account" } },
+        { "id": "contact-audited", "title": "Auditing is on for Contact", "check": { "type": "tableaudit", "table": "contact" } }
+      ]
+    },
+    {
+      "title": "Solutions and configuration",
+      "items": [
+        { "id": "core-solution", "title": "Core solution installed (managed beyond DEV)", "only": ["UAT", "PROD"], "check": { "type": "solution", "uniqueName": "{coreSolution}", "minVersion": "{coreSolutionVersion}", "managed": true } },
+        { "id": "core-solution-dev", "title": "Core solution present in DEV (unmanaged)", "only": ["DEV"], "check": { "type": "solution", "uniqueName": "{coreSolution}", "managed": false } },
+        { "id": "connections", "title": "Every connection reference has a connection", "guidance": "Use service accounts for connections, not personal accounts.", "check": { "type": "connref" } },
+        { "id": "api-url", "title": "API URL environment variable is set", "check": { "type": "envvar", "schemaName": "{apiUrlVariable}" } },
+        { "id": "duplicate-rules", "title": "Duplicate detection rules are published", "check": { "type": "query", "path": "duplicaterules?$select=name&$filter=statecode eq 1", "min": 1 } },
+        { "id": "bulk-delete", "title": "A recurring bulk delete job cleans up completed system jobs", "guidance": "Settings › Data management › Bulk record deletion: delete completed and cancelled system jobs older than 30 days, recurring weekly.", "check": { "type": "query", "path": "asyncoperations?$select=name&$filter=operationtype eq 13 and recurrencepattern ne null and statecode ne 3", "min": 1 } }
+      ]
+    },
+    {
+      "title": "Security",
+      "items": [
+        { "id": "business-role", "title": "Business security role exists", "check": { "type": "role", "name": "{businessRole}" } },
+        { "id": "admin-team", "title": "Administrators are managed through an Entra group team", "check": { "type": "team", "name": "{adminTeam}", "entraGroup": true } },
+        { "id": "integration-user", "title": "Integration application user exists with its role", "guidance": "Power Platform admin centre › environment › Settings › Application users. Don't give it System Administrator.", "check": { "type": "appuser", "applicationId": "{integrationAppId}", "roles": ["{integrationRole}"] } },
+        { "id": "env-security-group", "title": "Environment is restricted to a security group", "guidance": "Power Platform admin centre › environment › Edit › Security group. Can't be read through the Dataverse API, so confirm it there.", "check": { "type": "manual" } },
+        { "id": "dlp", "title": "Data loss prevention (DLP) policy covers the environment", "guidance": "Power Platform admin centre › Policies › Data policies. Needs tenant admin access to check.", "check": { "type": "manual" } }
+      ]
+    },
+    {
+      "title": "Azure and Entra",
+      "items": [
+        { "id": "app-registration", "title": "Integration app registration exists in Entra", "check": { "type": "entraapp", "appId": "{integrationAppId}" } },
+        { "id": "resource-group", "title": "Resource group exists", "check": { "type": "azure", "subscriptionId": "{subscriptionId}", "resourceGroup": "{resourceGroup}" } },
+        { "id": "key-vault", "title": "Key Vault exists with soft delete and purge protection", "check": { "type": "azure", "subscriptionId": "{subscriptionId}", "resourceGroup": "{resourceGroup}", "resourceType": "Microsoft.KeyVault/vaults", "name": "{keyVault}", "apiVersion": "2023-07-01", "expect": { "properties.enableSoftDelete": true, "properties.enablePurgeProtection": true } } },
+        { "id": "function-app", "title": "Function App exists", "check": { "type": "azure", "subscriptionId": "{subscriptionId}", "resourceGroup": "{resourceGroup}", "resourceType": "Microsoft.Web/sites", "name": "{functionApp}" } },
+        { "id": "function-https", "title": "Function App only accepts HTTPS", "check": { "type": "azure", "subscriptionId": "{subscriptionId}", "resourceGroup": "{resourceGroup}", "resourceType": "Microsoft.Web/sites", "name": "{functionApp}", "apiVersion": "2023-01-01", "expect": { "properties.httpsOnly": true } } },
+        { "id": "app-insights", "title": "Application Insights exists", "check": { "type": "azure", "subscriptionId": "{subscriptionId}", "resourceGroup": "{resourceGroup}", "resourceType": "Microsoft.Insights/components", "name": "{appInsights}" } },
+        { "id": "service-bus", "title": "Service Bus namespace exists", "check": { "type": "azure", "subscriptionId": "{subscriptionId}", "resourceGroup": "{resourceGroup}", "resourceType": "Microsoft.ServiceBus/namespaces", "name": "{serviceBus}" } }
+      ]
+    },
+    {
+      "title": "Outside Dataverse (confirm by hand)",
+      "items": [
+        { "id": "ssis", "title": "SSIS / KingswaySoft packages deployed and scheduled", "guidance": "Check the SSIS catalogue and SQL Agent jobs on the integration server.", "check": { "type": "manual" } },
+        { "id": "sql", "title": "Reporting / data warehouse connectivity tested", "check": { "type": "manual" } },
+        { "id": "email", "title": "Server-side sync: email server profile set up and mailboxes approved", "check": { "type": "manual" } },
+        { "id": "sharepoint", "title": "SharePoint document management configured", "check": { "type": "manual" } },
+        { "id": "backup", "title": "Backup and restore approach agreed (and tested for PROD)", "only": ["PROD"], "check": { "type": "manual" } },
+        { "id": "licences", "title": "Users have the right licences", "guidance": "Microsoft 365 admin centre › Billing › Licences.", "check": { "type": "manual" } },
+        { "id": "signoff", "title": "Client sign-off of the environment build", "only": ["UAT", "PROD"], "check": { "type": "manual" } }
+      ]
+    }
+  ]
+}
