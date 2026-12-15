@@ -1,4 +1,4 @@
-import { list, result, source } from "./source.js";
+import { capture, list, result, source } from "./source.js";
 import { microsoftPublisher, type Publisher } from "./deprecated.js";
 
 const publisher = source(["configuration.default-publisher"], "solutions and publishers", async (reader) => {
@@ -40,7 +40,11 @@ const owners = source(["configuration.connection-references-owned-by-people"], "
 const connections = source(["configuration.connection-references"], "connection references", async (reader, _, context) => {
   const rows = (await list<{ connectionreferencelogicalname: string; connectionid?: string | null }>(reader, "connectionreferences?$select=connectionreferencelogicalname,connectionid"))
     .filter(row => !msPrefix.test(row.connectionreferencelogicalname));
-  const missing = rows.filter(row => !row.connectionid?.trim()).length;
+  const disconnected = rows.filter(row => !row.connectionid?.trim());
+  const missing = disconnected.length;
+  capture(context, "configuration.connection-references", disconnected.map(row => ({
+    item: row.connectionreferencelogicalname, detail: "No connection assigned"
+  })));
   return [result(`${missing} of ${rows.length} connection references have no connection.`,
     "Connect these references using service accounts so dependent flows can run.", missing > 0, missing > 0 && !!context.production)];
 });

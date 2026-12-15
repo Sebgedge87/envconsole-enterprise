@@ -1,7 +1,7 @@
 import type { Reader } from "../../../platform/connect/contract.js";
 import { msPrefix } from "./configuration.js";
 import { microsoftPublisher, type Publisher } from "./deprecated.js";
-import { list, result, source, unavailable, type RunContext } from "./source.js";
+import { capture, list, result, source, unavailable, type Evidence, type RunContext } from "./source.js";
 
 // Shared only inside one run. Validate metadata before using it in an OData path.
 const identifier = /^[a-z0-9_]+$/i;
@@ -44,6 +44,9 @@ async function recordCounts(reader: Reader, context: RunContext, stopAfter = Inf
 const inventory = source(["storage.custom-tables"], "custom table metadata and counts", async (reader, _, context) => {
   const counts = await recordCounts(reader, context);
   const empty = [...counts.values()].filter(n => n === 0).length;
+  const ordered = [...counts].sort((a, b) => b[1] - a[1]);
+  capture(context, "storage.custom-tables", [...ordered.filter(([, n]) => n > 0).slice(0, 10), ...ordered.filter(([, n]) => !n)]
+    .map(([item, n]) => ({ item, detail: n ? n.toLocaleString("en-GB") + " records" : "Empty table" })));
   const largest = [...counts.values()].sort((a,b) => b - a).slice(0, 10);
   const detail = `${empty} of ${counts.size} custom tables are empty.` +
     (largest.length ? " Largest record counts: " + largest.join(", ") + "." : "");
@@ -54,22 +57,26 @@ const inventory = source(["storage.custom-tables"], "custom table metadata and c
 const names = source(["storage.records-with-no-name"], "custom table counts, metadata and primary names", async (reader, _, context) => {
   const counts = await recordCounts(reader, context, 40);
   const used = [...counts].filter(([, count]) => count > 0).map(([name]) => name);
-  let hits = 0, checked = 0;
+  const missing: Evidence[] = [];
+  let checked = 0;
   await batches(used.slice(0, 40), 4, context, async (name) => {
     const { PrimaryNameAttribute: field, EntitySetName: set } = await reader.get<{ PrimaryNameAttribute: string | null; EntitySetName: string }>(
       `EntityDefinitions(LogicalName='${name}')?$select=PrimaryNameAttribute,EntitySetName`);
     if (field === null) return;
     if (!field || !set || !identifier.test(field) || !identifier.test(set)) throw new Error("Invalid metadata");
     const rows = await reader.get<{ value: unknown[] }>(`${set}?$select=${field}&$filter=${field} eq null&$top=1`);
-    if (rows.value.length) hits++;
+    if (rows.value.length) missing.push({ item: name, detail: "Missing primary name in " + field });
     checked++;
   });
+  const hits = missing.length;
+  capture(context, "storage.records-with-no-name", missing.sort((a,b) => a.item.localeCompare(b.item)));
   return [result(`${hits} of ${checked} custom tables checked contain records without a name.`,
     "Fill the primary name automatically so lookups show a meaningful value.", hits > 0)];
 });
 
 const wide = source(["storage.very-wide-tables"], "table and column metadata", async (reader, _, context) => {
   const selected = [...(await tables(reader, context)).slice(0, 150), "account", "contact", "lead", "opportunity", "incident"];
+  const sizes: Evidence[] = [];
   let flagged = 0, red = 0;
   await batches(selected, 6, context, async (name) => {
     const attributes = await list<{ AttributeOf?: string | null; AttributeType: string }>(reader,
@@ -77,9 +84,13 @@ const wide = source(["storage.very-wide-tables"], "table and column metadata", a
     const cols = attributes.filter((a) => !a.AttributeOf);
     if (!cols.length || cols.some((c) => !c.AttributeType)) throw new Error("Missing columns");
     const lookups = cols.filter((c) => /^(Lookup|Customer|Owner)$/.test(c.AttributeType)).length;
-    if (cols.length >= 400 || lookups >= 40) flagged++;
+    if (cols.length >= 400 || lookups >= 40) {
+      flagged++;
+      sizes.push({item: name, detail: `${cols.length} columns, ${lookups} lookups`});
+    }
     if (cols.length >= 800) red++;
   });
+  capture(context, "storage.very-wide-tables", sizes.sort((a,b) => a.item.localeCompare(b.item)));
   return [result(`${flagged} of ${selected.length} tables have at least 400 columns or 40 lookups. ${red} have at least 800 columns.`,
     "Review unused columns and move rarely used groups to a related table.", flagged > 0, red > 0)];
 });
@@ -128,6 +139,10 @@ const cascade = source(["storage.cascade-deletes-into-very-large-tables"], "rela
     if (children.some(name => !name || !identifier.test(name))) return [unavailable("A child table name could not be validated.")];
     const counts = await recordCounts(reader, context, Infinity, children);
     const large = links.filter(r => counts.get(r.ReferencingEntity)! >= 1_000_000);
+    capture(context, "storage.cascade-deletes-into-very-large-tables", large.map(link => ({
+      item: link.ReferencedEntity + " → " + link.ReferencingEntity,
+      detail: counts.get(link.ReferencingEntity)!.toLocaleString("en-GB") + " child table records"
+    })));
     const veryLarge = large.filter(r => counts.get(r.ReferencingEntity)! >= 5_000_000);
     return [result(`${large.length} of ${links.length} custom cascade relationships affect tables with at least one million rows. ${veryLarge.length} affect tables with at least five million.`,
       "Review the effect of deleting a parent. Consider Remove Link or Restrict where the data model allows it.", large.length > 0, veryLarge.length > 0)];

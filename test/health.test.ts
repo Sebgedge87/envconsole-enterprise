@@ -671,3 +671,30 @@ it("escapes saved text in the offline report and authorises only the bundled fil
   const script = html.match(/<script>([\s\S]+?)<\/script>/)![1]!;
   assert.ok(html.includes("sha256-" + createHash("sha256").update(script).digest("base64")));
 });
+
+it("loads bounded evidence only for the selected run and environment and excludes it from downloads", async t => {
+  const refs = Array.from({length:101}, (_,i) => ({connectionreferencelogicalname:"ex_reference_" + i, connectionid:null}));
+  const ms = fakeMicrosoft([["GET", /connectionreferences/, 200, {value:refs}]]);
+  const s = await moduleServer([health], ms);
+  t.after(s.close);
+  const id = legacyIds.get("c25")!;
+  const run = (await s.call(path,"con",{method:"POST",body:{checks:[id]}})).json;
+  const query = "?environment=dev&run=" + run.id;
+  const evidence = "/api/health/evidence" + query + "&finding=" + id;
+  assert.equal(run.findings[0].evidenceCount,100);
+  assert.doesNotMatch(JSON.stringify(run), /ex_reference_/);
+  const saved = (await s.call(history,"vic")).json;
+  assert.equal(saved.runs.length,1);
+  assert.doesNotMatch(JSON.stringify(saved), /ex_reference_/);
+  const rows = (await s.call(evidence,"vic")).json;
+  assert.equal(rows.length,100);
+  assert.deepEqual(rows[0],{item:"ex_reference_0",detail:"No connection assigned"});
+  assert.equal((await s.call(evidence.replace("dev","prod"),"vic")).status,404);
+  assert.equal((await s.call(evidence + "missing","vic")).status,404);
+  for (const format of ["html","word","workbook"]) {
+    const response = await s.call("/api/health/" + format + query,"vic");
+    assert.equal(response.status,200);
+    assert.ok(!response.bytes.includes("ex_reference_"));
+  }
+  assert.equal(ms.sent.length,1);
+});

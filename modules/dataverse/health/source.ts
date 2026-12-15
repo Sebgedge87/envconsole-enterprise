@@ -6,7 +6,9 @@ class IncompleteList extends Error {}
 
 type Outcome = Pick<Finding, "rating" | "detail" | "recommendation">;
 export interface RootRole { roleid: string; _roletemplateid_value?: string | null }
+export interface Evidence { item: string; detail: string }
 export interface RunContext {
+  evidence?: Map<string, Evidence[]>;
   stopped(): boolean;
   production?: boolean;
   rootRoles?: RootRole[];
@@ -49,4 +51,13 @@ export function unavailable(detail: string): Outcome {
 /** Apply the check thresholds to an aggregate without storing any tenant records. */
 export function result(detail: string, advice: string, amber: boolean, red = false): Outcome {
   return { ...(amber || red ? { recommendation: advice } : {}), rating: red ? "red" : amber ? "amber" : "green", detail: amber || red ? detail + " " + advice : detail };
+}
+
+
+/** Keep bounded internal evidence separate from the summary and downloadable reports. */
+export function capture(context: RunContext, id: string, rows: Evidence[]) {
+  if (!context.evidence || !rows.length) return;
+  context.evidence.set(id, rows.slice(0, 100).map(row => ({
+    item: row.item.slice(0, 240), detail: row.detail.slice(0, 240)
+  })));
 }

@@ -32,6 +32,7 @@ export interface Finding {
   rating: "red" | "amber" | "green" | "info" | "not-run";
   detail: string;
   criteria?: string;
+  evidenceCount?: number;
   recommendation?: string;
   excluded?: boolean;
   change?: "New" | "Still open" | "Fixed";

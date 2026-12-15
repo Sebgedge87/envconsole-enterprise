@@ -12,7 +12,7 @@ interface Result {
   checks?: { id: string }[];
   subset?: boolean;
   coverage: { ran: number; total: number; score: number | null };
-  findings: { id: string; title: string; rating: "red" | "amber" | "green" | "info" | "not-run"; change?: string; detail: string; criteria?: string; recommendation?: string; excluded?: boolean }[];
+  findings: { id: string; title: string; rating: "red" | "amber" | "green" | "info" | "not-run"; change?: string; detail: string; criteria?: string; recommendation?: string; excluded?: boolean; evidenceCount?: number }[];
 }
 interface History {
   runs: Result[];
@@ -87,7 +87,41 @@ function CheckPicker({ available, envs, current, close, run }: {
   </ActionDialog>;
 }
 
-function Findings({ result, available }: { result: Result; available: Check[] }) {
+type Finding = Result["findings"][number];
+
+function FindingDetail({ finding, result, runs, env, close }: {
+  finding: Finding; result: Result; runs: Result[]; env: string; close: () => void;
+}) {
+  const params = new URLSearchParams({ environment: env, run: result.id, finding: finding.id });
+  const { data, loading, error } = useData<{item:string;detail:string}[]>(finding.evidenceCount ? "/api/health/evidence?" + params : null);
+  const history = runs.flatMap(run => {
+    const f = run.findings.find(row => row.id === finding.id);
+    return f ? [{ run, f }] : [];
+  });
+  const advice = finding.recommendation;
+  const summary = advice && finding.detail.endsWith(advice) ? finding.detail.slice(0, -advice.length).trim() : finding.detail;
+  return <ActionDialog title={finding.title} close={close} finished>
+    <strong>{ratings[finding.rating]} · {date(result.at)}{finding.excluded ? " · Excluded from scoring" : ""}</strong>
+    {summary && <p>{summary}</p>}
+    {advice && <div><strong>Recommendation</strong><p>{advice}</p></div>}
+    {finding.criteria && <div><strong>How this was rated</strong><p>{finding.criteria}</p></div>}
+    {!!finding.evidenceCount && <State loading={loading} error={error}>
+      <strong>Internal evidence · {finding.evidenceCount} saved (up to 100)</strong>
+      <DataTable label="Internal evidence" rows={(data ?? []).map((r,i) => ({ ...r, id:String(i) }))} rowKey={r => r.id}
+        columns={[{ key:"item", label:"Item", head:true, mono:true, value:r => r.item },
+          { key:"detail", label:"Detail", value:r => r.detail }]} />
+    </State>}
+    <strong>History in recent reviews</strong>
+    <DataTable label="Finding history" rows={history} rowKey={r => r.run.id} columns={[
+      {key:"at", label:"Date", head:true, value:r => r.run.at, render:r => date(r.run.at) + (r.run.id === result.id ? " · Selected" : "")},
+      {key:"rating", label:"Rating", value:r => ratings[r.f.rating]},
+      {key:"scope", label:"Review", value:r => r.run.incomplete ? "Stopped" : r.run.subset ? "Selected checks" : "Full"}
+    ]} />
+  </ActionDialog>;
+}
+
+function Findings({ result, available, runs, env }: { result: Result; available: Check[]; runs: Result[]; env: string }) {
+  const [detail, inspect] = useState<Finding>();
   const [area, choose] = useState("");
   const [rating, setRating] = useState<keyof typeof ratings | "">("");
   const group = (id: string) => available.find((c) => c.id === id)?.area ?? "configuration";
@@ -98,6 +132,7 @@ function Findings({ result, available }: { result: Result; available: Check[] })
   const selected = result.checks?.length ?? 1;
   const needed = Math.ceil(result.coverage.total / 2);
   return <Section title="Health findings" sub={date(result.at)}>
+    {detail && <FindingDetail finding={detail} result={result} runs={runs} env={env} close={() => inspect(undefined)} />}
     <p>{result.incomplete ? "Stopped. This incomplete run is excluded from comparisons." :
       `${result.coverage.ran} of ${selected} selected ${selected === 1 ? "check" : "checks"} ran. ${result.coverage.score === null ? "A score requires at least " + needed + " of " + result.coverage.total + " checks." : "Score " + result.coverage.score + " from " + result.coverage.ran + " of " + result.coverage.total + " checks."}`}</p>
     {rows.some((f) => f.id === "dialogs") && <p className="small muted">Dialog definitions, Responsible Contact and retired products count as one check.</p>}
@@ -117,7 +152,8 @@ function Findings({ result, available }: { result: Result; available: Check[] })
       })}
     </div>
     <DataTable label="Findings" rows={inArea.filter(f => !rating || f.rating === rating)} rowKey={(f) => f.id} columns={[
-      { key: "title", label: "Feature", head: true, value: (f) => f.title },
+      { key: "title", label: "Feature", head: true, value: f => f.title,
+        render: f => <Button appearance="transparent" onClick={() => inspect(f)}>{f.title}{f.evidenceCount ? " · " + f.evidenceCount + " items" : ""}</Button> },
       { key: "rating", label: "Rating", value: (f) => ratings[f.rating], render: (f) =>
         <span className="health-rating"><span className={`dot ${f.rating === "green" ? "good" : f.rating === "not-run" || f.rating === "info" ? "grey" : f.rating}`} />{ratings[f.rating]}</span> },
       { key: "change", label: "Change", value: (f) => result.incomplete ? "—" : f.change ?? "—" },
@@ -270,7 +306,7 @@ function Results({ id, name, envs, client }: { id: string; name: string; envs: E
               <Button key={format} disabled={report.busy} onClick={() => void report.run(() => download("/api/health/" + format + query + "&run=" + encodeURIComponent(result.id), "health." + ext), label + " downloaded.")}>{label}</Button>)}
           </div>
         </Section>}
-        {result && <Findings key={result.id} result={result} available={data?.available ?? []} />}
+        {result && <Findings key={result.id} env={id} runs={data?.runs ?? []} result={result} available={data?.available ?? []} />}
         <Section title="Recent runs" sub="The last 30 runs for this environment.">
           <DataTable label="Recent runs" rows={data?.runs ?? []} rowKey={(r) => r.id} columns={[
             { key: "date", label: "Date", head: true, value: (r) => r.at, render: (r) => date(r.at) },

@@ -107,6 +107,10 @@ Under **Recent runs**, choose **Show**. Check the environment and date in **Sele
 - **Word report** groups findings by area with a summary of recommendations and the scoring model.
 - **Excel findings** includes a review summary, rating rules, recommendations and scoring exclusions.
 
+Choose a feature name in **Health findings** to see the recommendation, rating rule and history across the last 30 reviews in this environment. The history labels stopped and partial reviews. Only reviews containing the finding appear.
+
+For new runs, staff with health read access can inspect up to 100 saved items for disconnected references, custom table sizes, missing primary names, large cascading deletes and very wide tables. The custom table list starts with the ten largest populated tables, followed by empty tables. The internal evidence table is separate from report downloads.
+
 Treat these files as internal review material. Downloading does not publish a report to client contacts.
 
 **Environments** starts with the current environment. Select several or choose **All environments** to run the same checks in each, one at a time. Search narrows the buttons and preserves your selection. Review the names before choosing **Run**. Keep this page open until the last environment finishes. Each review counts towards the hourly run limit.

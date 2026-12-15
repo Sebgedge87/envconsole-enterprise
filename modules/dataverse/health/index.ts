@@ -1,3 +1,4 @@
+import type { Evidence } from "./source.js";
 import { checkGuide } from "./guide.js";
 import { stepConfiguration } from "./steps.js";
 import { governanceSources } from "./governance.js";
@@ -40,6 +41,7 @@ export const HEALTH_MANIFEST: ModuleManifest = {
     { method: "GET", path: "/api/health/model", permission: "health.model.manage", feature },
     { method: "PUT", path: "/api/health/model", permission: "health.model.manage", changesClientSystem: false, feature },
     { method: "POST", path: "/api/health/preview", permission: "health.model.manage", changesClientSystem: false, feature },
+    { method: "GET", path: "/api/health/evidence", permission: "health.read", feature },
     { method: "GET", path: "/api/health/catalogue", permission: "health.read", feature },
     { method: "GET", path: "/api/health/html", permission: "health.read", feature },
     { method: "GET", path: "/api/health/workbook", permission: "health.read", feature },
@@ -128,6 +130,16 @@ export const HEALTH_HANDLERS: Record<string, RouteHandler> = {
     if (!run) throw new HttpError(404, "No recent complete review with check ratings.");
     return { at: run.at, saved: run.coverage.score, preview: scoreChecks(run.checks as (CheckResult & {version:number})[], run.coverage.total, model).score };
   },
+  "GET /api/health/evidence": async c => {
+    if (c.ctx.principal.kind !== "staff") throw new HttpError(403, "Internal evidence is available to staff only.");
+    const { history, collection } = await scope(c);
+    const run = (await history()).find(r => r.id === c.query.get("run"));
+    const finding = run?.findings.find(f => f.id === c.query.get("finding"));
+    if (!run || !finding?.evidenceCount) throw new HttpError(404, "No saved evidence for this finding.");
+    const rows = await c.store.getRecord<Evidence[]>(collection + "-evidence/" + run.id, finding.id);
+    if (!rows) throw new HttpError(404, "Evidence is no longer available.");
+    return rows;
+  },
   "GET /api/health/catalogue": async c => {
     await scope(c);
     const { eligible, available } = options(c);
@@ -177,7 +189,8 @@ export const HEALTH_HANDLERS: Record<string, RouteHandler> = {
       const previous = (await history()).filter((r) => !r.incomplete);
       const reader = dataverseReader(env.address, (await c.systems()).use(DATAVERSE));
       const findings: Finding[] = [];
-      const context = { production: env.production, stopped: () => job.stop };
+      const evidence = new Map<string, Evidence[]>();
+      const context = { evidence, production: env.production, stopped: () => job.stop };
       const steps = [
         ...retired.map((probe) => async () => [await inspect(reader, probe)]),
         ...(workflows ? [() => workflowFindings(reader)] : []),
@@ -211,6 +224,12 @@ export const HEALTH_HANDLERS: Record<string, RouteHandler> = {
         version: 11, subset: selected.size < available.length, incomplete: job.stop, model, findings,
         coverage: scoreChecks(results, eligible.length, model)
       };
+      for (const finding of findings) {
+        const items = evidence.get(finding.id);
+        if (!items?.length || finding.rating === "not-run") continue;
+        await c.store.putRecord(collection + "-evidence/" + run.id, finding.id, items);
+        finding.evidenceCount = items.length;
+      }
       // Reverse time keys keep the most recent records first on every storage backend.
       await c.store.putRecord(collection, `${9999999999999 - Date.parse(run.at)}-${run.id}`, run);
       return run;
