@@ -27,7 +27,9 @@ export function fromLegacy(id: string, title: string, list: LegacyFinding[]): Fi
   const ok = list.filter((f) => !f.error);
   const rating = ok.some((f) => f.rag === "red") ? "red" : ok.some((f) => f.rag === "amber") ? "amber" : "green";
   const worst = ok.filter((f) => f.rag === rating);
-  const lines = (rating === "green" ? ok : worst).map((f) => [f.summary, rating !== "green" ? f.recommendation : undefined].filter(Boolean).join(" "));
+  const lines = (rating === "green" ? ok : worst).map((f) => [f.summary, rating !== "green" ? f.recommendation : undefined,
+    rating !== "green" && f.effort ? `Estimated effort: ${({ S: "small", M: "medium", L: "large" })[f.effort]}.` : undefined,
+    rating !== "green" && f.quickWin ? "Quick win." : undefined].filter(Boolean).join(" "));
   return { id, title, rating, detail: lines.join(" ").slice(0, 2000) };
 }
 

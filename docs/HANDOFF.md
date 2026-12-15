@@ -2,6 +2,10 @@
 
 Updated 14 December 2026. Branch `claude/phase1-skeleton` (main moved to de44aaf at the owner’s request).
 
+## Report and branding update
+
+Dataverse health exports now show changes and partial coverage. Word includes a ratings chart, priorities and the saved scoring rules. Excel adds a Priorities sheet. New runs retain effort and quick-win advice where supplied. Branding can clear a personal colour override.
+
 ## What this is
 Env Console Enterprise is the modular, multi-organisation rebuild of Env Console. A partner (organisation) looks after client tenants. For each client it reads Dataverse / Power Platform, Business Central, SharePoint, Azure and Microsoft 365, checks their health, and makes guarded changes.
 

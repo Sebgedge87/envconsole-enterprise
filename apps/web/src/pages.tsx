@@ -6,7 +6,7 @@ import { Add20Regular, ArrowDownload20Regular, CheckmarkCircle20Regular, Delete2
 import { useCallback, useEffect, useState, type FormEvent, type ReactNode } from "react";
 import { Choice } from "./choice.js";
 import { DataTable, Section } from "./kit.js";
-import { PALETTES, PinButton } from "./prefs.js";
+import { PALETTES, PinButton, setPref, usePrefs } from "./prefs.js";
 import { api, contrastWithWhite, currentClientId, download, type Branding, type Me } from "./api.js";
 
 /** What every page gets. */
@@ -876,6 +876,8 @@ function Modules({ me, client, reload }: PageProps) {
 function BrandingPage({ me, reload }: PageProps) {
   const review = useReview();
   const a = useAction();
+  const { palette } = usePrefs();
+  const personal = PALETTES.find(([, colour]) => colour === palette)?.[0];
   const [b, setB] = useState<Branding>(me.branding);
   const ratio = contrastWithWhite(b.colour);
   const ok = ratio >= 4.5;
@@ -890,6 +892,14 @@ function BrandingPage({ me, reload }: PageProps) {
       <Head title="Branding" lede="How the console looks for everyone in your organisation. The colour is used for buttons, links, highlights and charts, so it needs 4.5:1 contrast with white text. In dark mode a lighter shade of it is used for text and links." />
       {review.dialog}
       {a.note}
+      {personal && (
+        <MessageBar intent="warning">
+          <MessageBarBody>
+            Your {personal} palette overrides the organisation’s colour in this browser. Saving branding leaves your personal choice in place.{" "}
+            <Button size="small" onClick={() => setPref("palette", "")}>Use organisation colour</Button>
+          </MessageBarBody>
+        </MessageBar>
+      )}
       <div className="split">
         <div className="stack-form">
           <Field label="Product name">

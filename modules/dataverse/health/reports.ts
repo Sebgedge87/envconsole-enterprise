@@ -6,6 +6,7 @@
  *   (an Excel workbook of flat tables, or JSON).
  * Everything here is built from saved runs: nothing is read from client systems.
  */
+import { svgToPng } from "../../../legacy/src/core/reportcharts.js";
 import { buildDocx, type Block, type Cell } from "../../../legacy/src/core/docx.js";
 import { buildXlsx, type XCell } from "../../../platform/documents/xlsx.js";
 import { defaultModel } from "../../../platform/health/score.js";
@@ -61,6 +62,7 @@ export async function saveModel(store: OrgStore, model: ScoreModel | null): Prom
 export interface SavedRun {
   id: string;
   at: string;
+  model?: ScoreModel;
   subset: boolean;
   incomplete: boolean;
   findings: Finding[];
@@ -87,27 +89,59 @@ export function areaCounts(run: SavedRun): { area: Area; name: string; red: numb
   return [...out].map(([area, c]) => ({ area, name: AREA_NAMES[area], ...c })).sort((a, b) => a.name.localeCompare(b.name));
 }
 
+function scopeNote(run: SavedRun): string {
+  return [
+    run.incomplete ? "Stopped early. Findings are partial." : "",
+    run.subset ? "Only selected checks were requested." : "",
+    run.coverage.ran < run.coverage.total ? "Unchecked items cannot be treated as passes." : ""
+  ].filter(Boolean).join(" ");
+}
+
+function changes(run: SavedRun): string {
+  const labels = ["New", "Still open", "Fixed"] as const;
+  return labels.map(label => `${label}: ${run.findings.filter(f => f.change === label).length}`).join("   ·   ");
+}
+
+/** Horizontal bars share a scale and show exact counts even when one rating dominates. */
+function ratingChart(run: SavedRun) {
+  const rows = ["red", "amber", "green", "not-run"].map(r => ({
+    label: RATING[r], colour: INK[r], count: run.findings.filter(f => f.rating === r).length
+  }));
+  const max = Math.max(1, ...rows.map(r => r.count));
+  const bars = rows.map(({ label, colour, count }, i) =>
+    `<g transform="translate(0 ${i * 32})"><text x="0" y="21">${label}</text>
+      <rect x="84" y="6" width="${400 * count / max}" height="18" fill="#${colour}"/>
+      <text x="530" y="21" text-anchor="end">${count}</text></g>`).join("");
+  return svgToPng(`<svg xmlns="http://www.w3.org/2000/svg" width="540" height="128" font-size="15" fill="#22384E">${bars}</svg>`);
+}
+
 /** One run as an Excel workbook: a summary by area and every finding. Pure. */
-export function healthWorkbook(run: SavedRun, envName: string): Buffer {
+export function healthWorkbook(run: SavedRun, envName: string, brand = ""): Buffer {
   const H = (t: string): XCell => ({ v: t, s: "head" });
   const style = (r: string) => (r === "red" ? "red" : r === "amber" ? "amber" : r === "green" ? "green" : "muted");
   const summary: XCell[][] = [
     [{ v: "Dataverse health check", s: "title" }],
-    [{ v: `${envName}, ${when(run.at)}. ${run.coverage.ran} of ${run.coverage.total} checks ran.${run.subset ? " Only some checks were chosen." : ""}`, s: "muted" }],
-    [],
-    ["Health score", run.coverage.score ?? "Not enough checks ran"],
-    [],
+    [{ v: `${envName}, ${when(run.at)} UTC. ${run.coverage.ran} of ${run.coverage.total} checks ran.`, s: "muted" }],
+    [scopeNote(run)],
+    ["Health score", run.coverage.score ?? "Unscored"],
+    [changes(run)],
     ["Area", "Red", "Amber", "Green", "Not run"].map(H),
     ...areaCounts(run).map((a): XCell[] => [a.name, a.red, a.amber, a.green, a.notRun])
   ];
+  const ordered = sorted(run.findings);
   const findings: XCell[][] = [
     ["Area", "Check", "Rating", "Since last run", "What was found"].map(H),
-    ...sorted(run.findings).map((f): XCell[] => [AREA_NAMES[areaOf.get(f.id) ?? "configuration"], f.title, { v: RATING[f.rating] ?? f.rating, s: style(f.rating) }, f.change ?? "", { v: f.detail, s: "wrap" }])
+    ...ordered.map((f): XCell[] => [AREA_NAMES[areaOf.get(f.id) ?? "configuration"], f.title, { v: RATING[f.rating] ?? f.rating, s: style(f.rating) }, f.change ?? "", { v: f.detail, s: "wrap" }])
   ];
+  const actions: XCell[][] = [[...findings[0]!, H("Owner"), H("Due date")]];
+  ordered.forEach((f, i) => {
+    if (f.rating === "red" || f.rating === "amber") actions.push(findings[i + 1]!);
+  });
   return buildXlsx([
     { name: "Summary", rows: summary, widths: [30, 12, 12, 12, 12] },
-    { name: "Findings", rows: findings, widths: [24, 40, 10, 14, 90], freezeRow: 1, filter: `A1:E${findings.length}` }
-  ], { title: "Dataverse health check" });
+    { name: "Findings", rows: findings, widths: [24, 40, 10, 14, 90], freezeRow: 1, filter: `A1:E${findings.length}` },
+    { name: "Priorities", rows: actions, widths: [24, 40, 12, 18, 90, 22, 16], freezeRow: 1, filter: `A1:G${actions.length}` }
+  ], { title: "Dataverse health check", brand: brand.replace(/^#/, "") });
 }
 
 const FILL: Record<string, string> = { red: "FDECEC", amber: "FFF3DE", green: "E7F5EE", "not-run": "EEF2F6" };
@@ -115,31 +149,48 @@ const INK: Record<string, string> = { red: "C62828", amber: "B26A00", green: "16
 const ratingCell = (r: string): Cell => ({ runs: [{ text: RATING[r] ?? r, bold: true, color: INK[r] ?? "5B7086" }], fill: FILL[r], center: true });
 
 /** One run as a Word document: summary, areas, what to do first, then every finding by area. Pure. */
-export function healthDocx(run: SavedRun, o: { envName: string; client: string; preparedBy?: string }): Buffer {
+export function healthDocx(run: SavedRun, o: { envName: string; client: string; preparedBy?: string; branding?: { productName: string; colour: string } }): Buffer {
   const counts = areaCounts(run);
   const red = run.findings.filter((f) => f.rating === "red");
   const amber = run.findings.filter((f) => f.rating === "amber");
-  const b: Block[] = [
+  const b: Block[] = [];
+  if (o.branding) b.push({ kind: "p", runs: [{ text: o.branding.productName, bold: true, color: o.branding.colour.slice(1) }] });
+  b.push(
     { kind: "h", level: 1, text: `Dataverse health check: ${o.client}` },
-    { kind: "p", runs: [`Environment ${o.envName}, checked ${when(run.at)}${o.preparedBy ? `, prepared by ${o.preparedBy}` : ""}. The check only reads: nothing in the environment was changed.`] },
-    { kind: "h", level: 2, text: "Summary" },
-    { kind: "table", header: ["", ""], keyColumn: true, rows: [
+    { kind: "p", runs: [`Environment ${o.envName}, checked ${when(run.at)} UTC${o.preparedBy ? `, prepared by ${o.preparedBy}` : ""}. The check only reads: nothing in the environment was changed.`] },
+    { kind: "h", level: 2, text: "Executive summary" },
+    { kind: "table", header: ["Measure", "Result"], keyColumn: true, rows: [
       [["Health score"], [{ text: run.coverage.score === null ? "Not enough checks ran for a score" : `${run.coverage.score} out of 100`, bold: true }]],
       [["Checks run"], [`${run.coverage.ran} of ${run.coverage.total}`]],
       [["Red"], [String(red.length)]],
       [["Amber"], [String(amber.length)]]
     ] },
+    { kind: "p", runs: [changes(run)] }
+  );
+  const note = scopeNote(run);
+  if (note) b.push({ kind: "p", runs: [{ text: note, bold: true, color: "934400" }] });
+  const chart = ratingChart(run);
+  if (chart) b.push({ kind: "image", name: "Findings by rating", ...chart, displayWidthCm: 14 });
+  b.push(
     { kind: "h", level: 2, text: "By area" },
     { kind: "table", header: ["Area", "Red", "Amber", "Green", "Not run"], widths: [3600, 1300, 1300, 1300, 1300], rows: counts.map((a) => [[a.name], [String(a.red)], [String(a.amber)], [String(a.green)], [String(a.notRun)]]) }
-  ];
+  );
   if (red.length + amber.length) {
-    b.push({ kind: "h", level: 2, text: "What to do first" });
-    for (const f of sorted([...red, ...amber]).slice(0, 10)) b.push({ kind: "bullet", runs: [{ text: `${f.title}: `, bold: true }, f.detail] });
+    b.push({ kind: "pagebreak" }, { kind: "h", level: 2, text: "What to do first" },
+      { kind: "p", runs: [`Showing ${Math.min(10, red.length + amber.length)} of ${red.length + amber.length} open findings. Review red items first, then amber. Agree an owner and recheck after each fix.`] });
+    for (const f of sorted([...red, ...amber]).slice(0, 10)) b.push({ kind: "bullet", runs: [{ text: `${RATING[f.rating]} · ${f.title}: `, color: INK[f.rating]!, bold: true }, f.detail] });
   }
   b.push({ kind: "pagebreak" }, { kind: "h", level: 2, text: "Findings" });
   for (const a of counts) {
     const fs = sorted(run.findings.filter((f) => (areaOf.get(f.id) ?? "configuration") === a.area));
-    b.push({ kind: "h", level: 3, text: a.name }, { kind: "table", header: ["Check", "What was found", "Rating"], widths: [2600, 5400, 1200], rows: fs.map((f) => [[{ text: f.title, bold: true }], [f.detail], ratingCell(f.rating)]) });
+    b.push({ kind: "h", level: 3, text: a.name }, { kind: "table", header: ["Check", "What was found", "Rating"], widths: [2600, 5400, 1200], rows: fs.map((f) => [[{ text: f.title, bold: true }, ...(f.change ? [` · ${f.change}`] : [])], [f.detail], ratingCell(f.rating)]) });
+  }
+  b.push({ kind: "h", level: 2, text: "How the score was calculated" },
+    { kind: "p", runs: ["The score combines measured areas using their weights. At least half the eligible checks must run and a measured area must have a positive weight. One check can cover several findings, so finding counts can differ from coverage."] });
+  if (run.model) {
+    const { red, amber, securityCap, weights } = run.model;
+    b.push({ kind: "p", runs: [`Each measured area starts at 100 and loses ${red} points per red check and ${amber} per amber check, down to zero. A red security check caps the overall score at ${securityCap}.`] },
+      { kind: "table", header: ["Area", "Weight"], rows: (Object.keys(weights) as Area[]).map(area => [[AREA_NAMES[area]], [String(weights[area])]]) });
   }
   return buildDocx(b, { title: `Dataverse health check: ${o.client}`, footer: `${o.client} · ${o.envName} · ${when(run.at)}` });
 }

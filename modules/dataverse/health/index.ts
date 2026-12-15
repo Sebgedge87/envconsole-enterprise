@@ -117,10 +117,10 @@ export const HEALTH_HANDLERS: Record<string, RouteHandler> = {
     const run = await chosenRun(c, history);
     const format = c.query.get("format") ?? "xlsx";
     const day = run.at.slice(0, 10);
-    if (format === "xlsx") return { file: healthWorkbook(run as unknown as SavedRun, env.name), type: XLSX, name: `health-${env.name}-${day}.xlsx` };
+    if (format === "xlsx") return { file: healthWorkbook(run as unknown as SavedRun, env.name, (await c.directory.branding()).colour), type: XLSX, name: `health-${env.name}-${day}.xlsx` };
     if (format === "docx") {
       const client = (await c.directory.clients()).find((x) => x.id === c.ctx.clientId)?.name ?? "Client";
-      return { file: healthDocx(run as unknown as SavedRun, { envName: env.name, client, ...(c.ctx.principal.name ? { preparedBy: c.ctx.principal.name } : {}) }), type: DOCX, name: `health-${env.name}-${day}.docx` };
+      return { file: healthDocx(run as unknown as SavedRun, { envName: env.name, client, branding: await c.directory.branding(), ...(c.ctx.principal.name ? { preparedBy: c.ctx.principal.name } : {}) }), type: DOCX, name: `health-${env.name}-${day}.docx` };
     }
     throw new HttpError(400, "Choose xlsx or docx.");
   },
