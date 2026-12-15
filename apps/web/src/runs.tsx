@@ -1,3 +1,4 @@
+import { FailureHeatmap } from "./charts.js";
 import { useActivity } from "./activity.js";
 import { Button, Checkbox, Field, Input, Link } from "@fluentui/react-components";
 import { useState } from "react";
@@ -64,7 +65,7 @@ function Logs({rows}:{rows:Log[]}) {
   ]}/>;
 }
 
-function ForRecord({env,days}:{env:string;days:string}) {
+function ForRecord({env,query}:{env:string;query:string}) {
   const [record,setRecord] = useState("");
   const [table,setTable] = useState("");
   const [url,search] = useState("");
@@ -72,7 +73,7 @@ function ForRecord({env,days}:{env:string;days:string}) {
   return <Section title="For a record" sub="Use a Dynamics record link from the selected environment or a record GUID. A logical table name narrows the search.">
     <form className="row-form" onSubmit={event=>{
       event.preventDefault();
-      const next = "/api/runs/record?"+params({environment:env,days,record:record.trim(),table:table.trim()});
+      const next = "/api/runs/record?"+query+"&"+params({environment:env,record:record.trim(),table:table.trim()});
       if (next===url) again(); else search(next);
     }}>
       <Field label="Record link or GUID"><Input required value={record} onChange={(_,d)=>{setRecord(d.value);search("");}}/></Field>
@@ -102,15 +103,15 @@ const metrics = [
   {key:"pluginLogged",label:"Plug-in traces"},{key:"pluginFailed",label:"Plug-in failures"}
 ] as const;
 
-function History({env,days}:{env:string;days:string}) {
-  const {data,loading,error,again} = useData<Report[]>("/api/runs/list?days="+days);
+function History({env,query}:{env:string;query:string}) {
+  const {data,loading,error,again} = useData<Report[]>("/api/runs/list?"+query);
   const change = useActivity(again);
   const [only,failures] = useState(true);
   const [metric,choose] = useState("flowFailed");
   const report = data?.find(e=>e.id===env);
   const current = report?.data;
   return <>
-    <ReportActions path={"runs/workbook?days="+days} refresh={again}/>
+    <ReportActions path={"runs/workbook?"+query} refresh={again}/>
     <State loading={loading} error={error}>
       <Section title="Environments" sub="Only recorded activity is counted. Trace settings can limit what appears.">
         <EnvMatrix label="Run totals" rows={[...metrics]} envs={data ?? []} rowKey={m=>m.key}
@@ -139,6 +140,9 @@ function History({env,days}:{env:string;days:string}) {
           {(metric.startsWith("flow") ? !current.flows.available : current.plugins.error) ? <p>Reading unavailable.</p> :
             <LineChart key={metric} label="Daily activity" format={format} integer points={current.daily.map(d=>({at:d.day,v:d[metric as Exclude<keyof typeof d,"day">]}))}/>}
         </Section>
+        <Section title="When failures happen" sub="Failed flows and plug-in errors by weekday and hour in your local time.">
+          <FailureHeatmap times={[...current.flows.runs.filter(r=>r.status==="failed").map(r=>r.start),...current.plugins.logs.filter(l=>l.failed).map(l=>l.at)]}/>
+        </Section>
         <Checkbox label="Failures only" checked={only} onChange={(_,d)=>failures(!!d.checked)}/>
         <Section title="Flow runs"><Flows env={env} rows={current.flows.runs.filter(r=>!only || r.status==="failed")}/></Section>
         <Section title="Plug-in traces">
@@ -159,15 +163,25 @@ function History({env,days}:{env:string;days:string}) {
 export function Runs({client,me}:PageProps) {
   const {env,picker,loading,error} = useEnvironment(client);
   const [days,setDays] = useState("7");
+  const [from,start] = useState("");
+  const [to,end] = useState("");
+  const valid = from && to && from<=to && Number.isFinite(Date.parse(from)) && Number.isFinite(Date.parse(to));
+  const range = valid ? from+".."+new Date(Date.parse(to)+86400000).toISOString() : "";
+  const query = days==="custom" ? range && params({range}) : params({days});
   const [tab,setTab] = useState("history");
   if (!client) return <NeedClient me={me}/>;
-  const key = JSON.stringify([client,env?.id,days]);
+  const key = JSON.stringify([client,env?.id,query]);
   return <section><Head crumb="Dataverse & Power Platform" title="Run history" lede="Compare flow runs and plug-in traces or investigate activity for one record."/>
     <State loading={loading} error={error} empty={!env && "No Dataverse environments."}>
       {picker}
       <Choice label="View" value={tab} onChange={setTab} options={[{value:"history",label:"History"},{value:"record",label:"For a record"}]}/>
-      <Choice label="Period" value={days} onChange={setDays} options={[1,7,14,30].map(n=>({value:String(n),label:n===1?"Last day":"Last "+n+" days"}))}/>
-      {env && (tab==="record" ? <ForRecord key={key} env={env.id} days={days}/> : <History key={client+":"+days} env={env.id} days={days}/>)}
+      <Choice label="Period" value={days} onChange={setDays} options={[...[1,7,14,30].map(n=>({value:String(n),label:n===1?"Last day":"Last "+n+" days"})),{value:"custom",label:"Custom"}]}/>
+      {days==="custom" && <div className="row-form">
+        <Field label="From (UTC)"><Input type="date" value={from} onChange={(_,d)=>start(d.value)}/></Field>
+        <Field label="Through (UTC)"><Input type="date" value={to} onChange={(_,d)=>end(d.value)}/></Field>
+        {!query && <p role="status">Choose a start date and the last day to include.</p>}
+      </div>}
+      {env && query && (tab==="record" ? <ForRecord key={key} env={env.id} query={query}/> : <History key={key} env={env.id} query={query}/>)}
     </State>
   </section>;
 }

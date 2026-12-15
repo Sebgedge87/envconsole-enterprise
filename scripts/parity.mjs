@@ -60,7 +60,7 @@ if (reviewIds.some(id => !ids.has(id)) || outcomes.size !== reviewIds.length) th
 
 const gaps = cases.filter(c => !owners.has(c.id));
 const partial = new Map([
-  ["runs", "Daily trends, recurring errors and guarded tracing available. Custom periods and heatmap outstanding."],
+  ["runs", "Custom periods, daily trends, hourly heatmap, recurring errors and guarded tracing available. Verify history limits on a test tenant."],
   ["recordruns", "Record links, flow steps, jobs and traces available. Verify retained outputs and permissions with a test tenant."],
   ["jobs", "Environment counts, Excel and single-job actions available. Verify live state transitions and post-change counts."],
   ["solutions", "Version and managed status comparison available. Verify metadata visibility with a test tenant."],

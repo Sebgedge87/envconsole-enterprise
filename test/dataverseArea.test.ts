@@ -156,3 +156,20 @@ it("shows all job environments and refuses stale approval after a job completes"
   assert.equal(result.json.parts[0].results[0].ok,false);
   assert.ok(ms.sent.every(r=>r.method==="GET"));
 });
+
+it("validates custom run periods and excludes the upper boundary",async t=>{
+  const ms = fakeMicrosoft([
+    ["GET",/flowruns/,200,{value:["2026-11-02","2026-11-03"].map((d,i)=>({flowrunid:String(i),_workflow_value:FLOW,status:"Failed",starttime:d+"T00:00:00Z"}))}],
+    ["GET",/workflows/,200,{value:[{workflowid:FLOW,name:"Service"}]}],
+    ["GET",/organizations/,200,{value:[{plugintracelogsetting:1}]}],
+    ["GET",/.*/,200,{value:[]}]
+  ]);
+  const s = await moduleServer(modules,ms);
+  t.after(s.close);
+  for (const range of ["bad","2026-11-03..2026-11-02","2021-01-01..2026-01-01"])
+    assert.equal((await s.call("/api/runs/list?range="+range,"vic")).status,400);
+  assert.equal(ms.sent.length,0);
+  const r = await s.call("/api/runs/list?range=2026-11-02..2026-11-03","vic");
+  assert.equal(r.json[0].data.totals.flowFailed,1);
+  assert.equal(r.json[0].data.daily.length,1);
+});

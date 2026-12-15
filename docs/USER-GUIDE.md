@@ -201,7 +201,7 @@ Choose an environment and **Preview score** to compare the latest complete revie
 
 ## Run history
 
-Under **Dataverse & Power Platform**, choose **Run history**. Pick a period of 1, 7, 14 or 30 days. The environment comparison counts recorded activity. Choose an environment for daily readings, recurring errors and details. Errors are grouped by component and the first line of the error message. **Latest** is the last observed result for that component. Exceptions-only tracing may hide later successes. The review reads up to 2,000 flow runs and 1,000 plug-in traces per environment.
+Under **Dataverse & Power Platform**, choose **Run history**. Pick 1, 7, 14 or 30 days or choose **Custom**. Both dates are included in UTC. The hourly failure chart uses your local time. Expand **Read hourly counts** for the exact figures. Older ranges may be incomplete when the read limits are reached. The environment comparison counts recorded activity. Choose an environment for daily readings, recurring errors and details. Errors are grouped by component and the first line of the error message. **Latest** is the last observed result for that component. Exceptions-only tracing may hide later successes. The review reads up to 2,000 flow runs and 1,000 plug-in traces per environment.
 
 With change permission, select **Off**, **Exceptions** or **All** under **Plug-in traces**. Every tracing change applies across the selected environment and needs a reason and another person’s approval. Full tracing may record sensitive data and increase storage costs.
 

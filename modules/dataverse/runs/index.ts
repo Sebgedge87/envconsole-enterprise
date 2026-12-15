@@ -1,3 +1,4 @@
+import { sinceDate, untilDate } from "../../../legacy/src/core/util.js";
 import { changeActivity } from "../activityChanges.js";
 import { can } from "../../../platform/identity/permissions.js";
 import { legacyClient, legacyEnv } from "../../../platform/legacy/bridge.js";
@@ -14,9 +15,19 @@ RUNS_MANIFEST.routes.push({method:"POST",path:"/api/runs/trace",permission:"runs
 
 
 function period(c: RouteCall) {
+  const spec = c.query.get("range");
+  if (spec !== null) {
+    try {
+      const until = untilDate(spec);
+      if (!until) throw new Error("Choose a start and end date.");
+      return {since:sinceDate(spec),until};
+    } catch {
+      throw new HttpError(400,"Choose a valid date range of up to two years.");
+    }
+  }
   const days = Number(c.query.get("days") ?? 7);
   if (![1,7,14,30].includes(days)) throw new HttpError(400,"Choose 1, 7, 14 or 30 days.");
-  return new Date(Date.now() - days * 86400000);
+  return {since:sinceDate(days+"d"),until:undefined};
 }
 
 // The legacy report groups by component. Support also needs recurring errors and their latest outcome.
@@ -41,9 +52,9 @@ function problems(report: RunReport, owners: Map<string,string>) {
 }
 
 function read(c: RouteCall) {
-  const since = period(c);
+  const {since,until} = period(c);
   return across(c,async (dv,env) => {
-    const report = await runReport(dv,legacyEnv(env),since);
+    const report = await runReport(dv,legacyEnv(env),since,until);
     const owners = new Map<string,string>();
     if (report.flows.runs.some(r => r.status === "failed")) {
       const rows = await dv.getAll<{workflowid:string; owninguser?:{fullname:string}; owningteam?:{name:string}}>(
@@ -78,7 +89,7 @@ async function context(c: RouteCall) {
 
 async function record(c: RouteCall) {
   const {env,dv,flowAccess} = await context(c);
-  const since = period(c);
+  const {since,until} = period(c);
   let id = c.query.get("record")?.trim() ?? "";
   let table = c.query.get("table")?.trim() || undefined;
   if (/^https?:/i.test(id)) {
@@ -92,9 +103,13 @@ async function record(c: RouteCall) {
   if (!/^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/i.test(id) || (table && !/^[a-z0-9_]{1,128}$/i.test(table)))
     throw new HttpError(400,"Enter a record GUID or a Dynamics record link and a valid table name.");
   const [flows,logs] = await Promise.allSettled([
-    Promise.resolve().then(() => recordRuns(dv,id,{since,table,...flowAccess()})),
+    Promise.resolve().then(() => recordRuns(dv,id,{since,until,table,...flowAccess()})),
     recordPluginLogs(dv,id,since,{table})
   ]);
+  if (logs.status==="fulfilled" && until) {
+    logs.value.logs = logs.value.logs.filter(l=>Date.parse(l.at)<until.getTime());
+    logs.value.jobs = logs.value.jobs.filter(j=>Date.parse(j.created)<until.getTime());
+  }
   return {
     flows:flows.status === "fulfilled" ? flows.value : undefined,
     logs:logs.status === "fulfilled" ? logs.value : undefined,

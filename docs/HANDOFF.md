@@ -1,6 +1,7 @@
 # Hand-off: where the build is and what comes next
 
 Branch `codex/dataverse-area-1` combines the health work with the legacy bridge from 528f888. Run history (including For a record), Solutions, Apps & features and Background jobs are registered. See [PARITY](PARITY.md) for remaining gaps. The header shows the account menu and Light and Dark controls.
+Run history uses the original range parser for custom UTC periods and an ECharts heatmap for local failure times. Solutions uses the same managed status comparison on screen and in Excel.
 
 Branch `codex/dataverse-health-reports` adds Word export for individual saved Dataverse reviews with an ECharts ratings chart rendered by resvg. Excel findings and Word scoring details are also available. Area 1 remains in progress.
 Admin › Health score supports organisation settings, individual deductions and exclusions, the security cap and a preview against a recent complete run.

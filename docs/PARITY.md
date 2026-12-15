@@ -71,7 +71,7 @@ Do not retire the original console until all gaps are closed and the owner signs
 |---|---|---|---|---|
 | Overview | Overview | `overview` | Keep · #35 Overview (all clients, then one client) (Shared) | admin · Missing alerts, reachability, changes, release and usage tiles, and failure history charts. |
 | Overview | Manage environments | `environments` | Elsewhere · Admin → Clients | admin |
-| Monitoring | Run history | `runs` | Keep · #13 Run history (with "for a record") (Dataverse & Power Platform) | runs · Daily trends, recurring errors and guarded tracing available. Custom periods and heatmap outstanding. |
+| Monitoring | Run history | `runs` | Keep · #13 Run history (with "for a record") (Dataverse & Power Platform) | runs · Custom periods, daily trends, hourly heatmap, recurring errors and guarded tracing available. Verify history limits on a test tenant. |
 | Monitoring | Flow runs for a record | `recordruns` | Keep · #13 Run history (with "for a record") (Dataverse & Power Platform) | runs · Record links, flow steps, jobs and traces available. Verify retained outputs and permissions with a test tenant. |
 | Monitoring | Background jobs | `jobs` | Keep · #14 Background jobs (Dataverse & Power Platform) | jobs · Environment counts, Excel and single-job actions available. Verify live state transitions and post-change counts. |
 | Monitoring | Health trends | `healthtrend` | Merged · #12 Dataverse health check (Dataverse & Power Platform) | health · Trend tab uses saved runs. Historical imports and real-tenant verification remain. |

@@ -1,10 +1,10 @@
 import { useEffect, useRef, useState } from "react";
 import { init, use, type ECharts } from "echarts/core";
-import { LineChart as Line } from "echarts/charts";
-import { GridComponent, TooltipComponent, DataZoomComponent } from "echarts/components";
+import { HeatmapChart, LineChart as Line } from "echarts/charts";
+import { VisualMapComponent, GridComponent, TooltipComponent, DataZoomComponent } from "echarts/components";
 import { SVGRenderer } from "echarts/renderers";
 
-use([Line, GridComponent, TooltipComponent, DataZoomComponent, SVGRenderer]);
+use([HeatmapChart, VisualMapComponent, Line, GridComponent, TooltipComponent, DataZoomComponent, SVGRenderer]);
 
 export interface SeriesProps {
   points: { at: string; v: number }[];
@@ -73,4 +73,49 @@ export function ReadingChart({ points, label, format, integer, height = 170 }: S
     <div className="tile-sub" aria-live="polite">{reading.at} · <strong>{format(reading.v)}</strong></div>
     <div style={{ height, width: "100%" }} ref={host} />
   </div>;
+}
+
+/** Local weekday and hour counts, with a text equivalent for each occupied cell. */
+export function FailureHeatmap({times}:{times:string[]}) {
+  const host = useRef<HTMLDivElement>(null);
+  const days = ["Mon","Tue","Wed","Thu","Fri","Sat","Sun"];
+  const hours = Array.from({length:24},(_,i)=>String(i).padStart(2,"0")+":00");
+  const counts = new Map<number,number>();
+  for (const iso of times) {
+    const date = new Date(iso);
+    if (!Number.isFinite(date.getTime())) continue;
+    const slot = (date.getDay()+6)%7*24+date.getHours();
+    counts.set(slot,(counts.get(slot) ?? 0)+1);
+  }
+  const cells = Array.from(counts.keys()).sort((a,b)=>a-b).map(k=>[k%24,Math.floor(k/24),counts.get(k)!] as const);
+  useEffect(()=>{
+    const el = host.current;
+    if (!el) return;
+    const chart = init(el,undefined,{renderer:"svg"});
+    const draw = ()=>{
+      const css = getComputedStyle(el);
+      const color = css.getPropertyValue("--text2").trim();
+      chart.setOption({
+        animation:false, grid:{top:6,bottom:30,left:42,right:12},
+        xAxis:{type:"category",data:hours,axisLabel:{color,hideOverlap:true}},
+        yAxis:{type:"category",data:days,inverse:true,axisLabel:{color,interval:0}},
+        visualMap:{show:false,min:0,max:Math.max(...cells.map(c=>c[2])),inRange:{color:["#ffdda2","#d14215"]}},
+        tooltip:{confine:true,renderMode:"richText",formatter:({value:[x,y,n]}:{value:number[]})=>days[y!]+" "+hours[x!]+" · "+n+" failures"},
+        series:[{type:"heatmap",data:cells}]
+      });
+    };
+    draw();
+    const resize = new ResizeObserver(()=>chart.resize());
+    resize.observe(el);
+    const theme = new MutationObserver(draw);
+    theme.observe(document.documentElement,{attributes:true,attributeFilter:["data-theme"]});
+    return ()=>{resize.disconnect();theme.disconnect();chart.dispose();};
+  },[times]);
+  if (!cells.length) return <p>No failures in the available records.</p>;
+  return <>
+    <div ref={host} aria-hidden="true" style={{height:220}}/>
+    <details><summary>Read hourly counts</summary><ul>
+      {cells.map(([x,y,n])=><li key={y*24+x}>{days[y]} {hours[x]} · {n}</li>)}
+    </ul></details>
+  </>;
 }

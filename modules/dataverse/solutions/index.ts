@@ -15,7 +15,9 @@ async function read(c: RouteCall) {
   const loaded = envs.filter(e => e.data);
   const matrix = buildMatrix(loaded.map(e => e.id),Object.fromEntries(loaded.map(e => [e.id,e.data!])));
   const dates = new Map(loaded.map(e => [e.id,new Map(e.data!.map(s => [s.uniqueName,s]))]));
-  const rows = matrix.map(row => ({...row, versions:Object.fromEntries(loaded.map(e => {
+  const rows = matrix.map(row => ({...row,
+    differs:row.differs || new Set(loaded.map(e=>dates.get(e.id)?.get(row.uniqueName)?.isManaged)).size>1,
+    versions:Object.fromEntries(loaded.map(e => {
     const s = dates.get(e.id)?.get(row.uniqueName);
     return [e.id,s ? {version:s.version,isManaged:s.isManaged,installedOn:s.installedOn,modified:s.modified} : null];
   }))}));

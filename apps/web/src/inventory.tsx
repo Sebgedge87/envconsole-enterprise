@@ -36,7 +36,7 @@ export function Solutions({client,me}:PageProps) {
   const [publisher,pick] = useState("");
   if (!client) return <NeedClient me={me}/>;
   const rows = (data?.rows ?? []).filter(r => publisher ? r.publisher.uniqueName === publisher : ms || !r.isMicrosoft);
-  const differs = (r:Solution) => r.differs || new Set(Object.values(r.versions).map(s => s?.isManaged)).size > 1;
+  const differs = (r:Solution) => r.differs;
   return <section>
     <Head crumb="Dataverse & Power Platform" title="Solutions" lede="Compare versions, installation dates and managed status across environments."/>
     <ReportActions path="solutions/workbook" refresh={again}/>
