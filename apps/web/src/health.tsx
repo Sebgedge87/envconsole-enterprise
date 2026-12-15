@@ -12,7 +12,7 @@ interface Result {
   checks?: { id: string }[];
   subset?: boolean;
   coverage: { ran: number; total: number; score: number | null };
-  findings: { id: string; title: string; rating: "red" | "amber" | "green" | "info" | "not-run"; change?: string; detail: string }[];
+  findings: { id: string; title: string; rating: "red" | "amber" | "green" | "info" | "not-run"; change?: string; detail: string; criteria?: string; recommendation?: string; excluded?: boolean }[];
 }
 interface History {
   runs: Result[];
@@ -27,7 +27,7 @@ const date = (iso: string) => new Date(iso).toLocaleString("en-GB");
 const ratings = { red: "Red", amber: "Amber", green: "Green", info: "Information", "not-run": "Not run" };
 const rank = { red: 0, amber: 1, "not-run": 2, green: 3, info: 4 };
 
-interface Check { id: string; area: string; name: string }
+interface Check { id: string; area: string; name: string; reads?: string; criteria?: string }
 const labels: Record<string, string> = {
   integrations: "Plug-ins and integrations", microsoft: "Microsoft health rule sets", storage: "Data and storage", processes: "Processes", security: "Security and access", design: "Process design", configuration: "ALM and configuration"
 };
@@ -41,7 +41,7 @@ function CheckPicker({ available, envs, current, close, run }: {
   const [picked, pick] = useState(all);
   const [search, searchFor] = useState("");
   const areas = [...new Set(available.map((c) => c.area))];
-  const visible = available.filter((c) => (c.name + " " + labels[c.area]).toLowerCase().includes(search.trim().toLowerCase()));
+  const visible = available.filter((c) => [c.name, labels[c.area], c.reads, c.criteria].join(" ").toLowerCase().includes(search.trim().toLowerCase()));
   const toggle = (ids: string[]) => pick(ids.every((id) => picked.includes(id))
     ? picked.filter((id) => !ids.includes(id)) : [...new Set([...picked, ...ids])]);
   return <ActionDialog title="Run health check" close={close} actions={<Button appearance="primary" disabled={!picked.length || !chosen.length}
@@ -76,7 +76,12 @@ function CheckPicker({ available, envs, current, close, run }: {
       const n = ids.filter((id) => picked.includes(id)).length;
       return checks.length > 0 && <div key={area} className="health-pick">
         <Checkbox label={labels[area] ?? area} checked={n === ids.length || (n ? "mixed" : false)} onChange={() => toggle(ids)} />
-        {checks.map((c) => <Checkbox key={c.id} label={c.name} checked={picked.includes(c.id)} onChange={() => toggle([c.id])} />)}
+        {checks.map(c => <div key={c.id} className="check-option">
+          <Checkbox label={c.name} checked={picked.includes(c.id)} onChange={() => toggle([c.id])} />
+          {c.reads && <details><summary aria-label={"About " + c.name}>About this check</summary>
+            <p>{c.reads}</p><p><strong>Rating rules</strong> · {c.criteria}</p>
+          </details>}
+        </div>)}
       </div>;
     })}
   </ActionDialog>;
@@ -84,9 +89,12 @@ function CheckPicker({ available, envs, current, close, run }: {
 
 function Findings({ result, available }: { result: Result; available: Check[] }) {
   const [area, choose] = useState("");
+  const [rating, setRating] = useState<keyof typeof ratings | "">("");
   const group = (id: string) => available.find((c) => c.id === id)?.area ?? "configuration";
   const rows = [...result.findings].sort((a, b) => rank[a.rating] - rank[b.rating]);
   const areas = [...new Set(rows.map((f) => group(f.id)))];
+  const inArea = rows.filter(f => !area || group(f.id) === area);
+  const priorities = inArea.filter(f => f.recommendation && (f.rating === "red" || f.rating === "amber")).slice(0, 10);
   const selected = result.checks?.length ?? 1;
   const needed = Math.ceil(result.coverage.total / 2);
   return <Section title="Health findings" sub={date(result.at)}>
@@ -95,14 +103,29 @@ function Findings({ result, available }: { result: Result; available: Check[] })
     {rows.some((f) => f.id === "dialogs") && <p className="small muted">Dialog definitions, Responsible Contact and retired products count as one check.</p>}
     <div className="pills" role="group" aria-label="Findings by area">
       {["", ...areas].map((a) => <Button size="small" key={a} aria-pressed={a === area} appearance={a === area ? "primary" : "secondary"}
-        onClick={() => choose(a)}>{a ? labels[a] ?? a : "All areas"} · {rows.filter((f) => !a || group(f.id) === a).length}</Button>)}
+        onClick={() => { choose(a); setRating(""); }}>{a ? labels[a] ?? a : "All areas"} · {rows.filter((f) => !a || group(f.id) === a).length}</Button>)}
     </div>
-    <DataTable label="Findings" rows={rows.filter((f) => !area || group(f.id) === area)} rowKey={(f) => f.id} columns={[
+    {!!priorities.length && <details className="health-priorities">
+      <summary>Top recommendations · {priorities.length}</summary>
+      <ol>{priorities.map(f => <li key={f.id}><strong>{ratings[f.rating]} · {f.title}</strong><p>{f.recommendation}</p></li>)}</ol>
+    </details>}
+    <div className="pills" role="group" aria-label="Filter by rating">
+      <Button size="small" aria-pressed={!rating} onClick={() => setRating("")}>All ratings · {inArea.length}</Button>
+      {(Object.keys(rank) as (keyof typeof ratings)[]).map(key => {
+        const count = inArea.filter(f => f.rating === key).length;
+        return count > 0 && <Button key={key} size="small" aria-pressed={rating === key} onClick={() => setRating(key)}>{ratings[key]} · {count}</Button>;
+      })}
+    </div>
+    <DataTable label="Findings" rows={inArea.filter(f => !rating || f.rating === rating)} rowKey={(f) => f.id} columns={[
       { key: "title", label: "Feature", head: true, value: (f) => f.title },
       { key: "rating", label: "Rating", value: (f) => ratings[f.rating], render: (f) =>
         <span className="health-rating"><span className={`dot ${f.rating === "green" ? "good" : f.rating === "not-run" || f.rating === "info" ? "grey" : f.rating}`} />{ratings[f.rating]}</span> },
       { key: "change", label: "Change", value: (f) => result.incomplete ? "—" : f.change ?? "—" },
-      { key: "detail", label: "What to do", value: (f) => f.detail }
+      { key: "detail", label: "Findings and advice", value: f => f.detail, render: f => <>
+        {f.detail}
+        {f.excluded && <p><strong>Excluded from scoring</strong></p>}
+        {f.criteria && <details><summary>How this was rated</summary>{f.criteria}</details>}
+      </> }
     ]} />
   </Section>;
 }
@@ -173,7 +196,7 @@ function Results({ id, name, envs, client }: { id: string; name: string; envs: E
   const [selected, select] = useState("");
   const [picking, showPicker] = useState(false);
   const start = useAction();
-  const word = useAction();
+  const report = useAction();
   const review = useReview();
   const stop = useAction();
   const job = data?.active;
@@ -191,6 +214,7 @@ function Results({ id, name, envs, client }: { id: string; name: string; envs: E
       {data && <p className="muted">{data.available.length} of {data.total} checks available in this build.</p>}
       <div className="row-form">
         {data?.canRun && <Button appearance="primary" disabled={running} onClick={() => showPicker(true)}>Run health check</Button>}
+        <Button disabled={report.busy} onClick={() => void report.run(() => download("/api/health/catalogue" + query, "dataverse-checks.xlsx"), "Catalogue downloaded.")}>Check catalogue (Excel)</Button>
         {data?.canRun && picking && <CheckPicker available={data.available} current={id} envs={envs} close={() => showPicker(false)} run={(checks, targets) => {
           showPicker(false);
           show([]);
@@ -238,12 +262,16 @@ function Results({ id, name, envs, client }: { id: string; name: string; envs: E
       {!!reviews.length && <Comparison reviews={reviews} />}
       {start.note}
       {stop.note}
-      {word.note}
+      {report.note}
       <State loading={loading && !data} error={error} empty={!result && "No saved checks for this environment."}>
+        {result && <Section title="Selected review" sub={name + " · " + date(result.at)}>
+          <div className="pills">
+            {([["html","Interactive HTML","html"],["word","Word report","docx"],["workbook","Excel findings","xlsx"]] as const).map(([format,label,ext]) =>
+              <Button key={format} disabled={report.busy} onClick={() => void report.run(() => download("/api/health/" + format + query + "&run=" + encodeURIComponent(result.id), "health." + ext), label + " downloaded.")}>{label}</Button>)}
+          </div>
+        </Section>}
         {result && <Findings key={result.id} result={result} available={data?.available ?? []} />}
         <Section title="Recent runs" sub="The last 30 runs for this environment.">
-          {result && <Button disabled={word.busy} onClick={() => void word.run(() => download("/api/health/word" + query + "&run=" + encodeURIComponent(result.id), "health.docx"), "Word report downloaded.")}>Download selected run as Word</Button>}
-          {result && <Button disabled={word.busy} onClick={() => void word.run(() => download("/api/health/workbook" + query + "&run=" + encodeURIComponent(result.id), "findings.xlsx"), "Excel workbook downloaded.")}>Download findings as Excel</Button>}
           <DataTable label="Recent runs" rows={data?.runs ?? []} rowKey={(r) => r.id} columns={[
             { key: "date", label: "Date", head: true, value: (r) => r.at, render: (r) => date(r.at) },
             { key: "coverage", label: "Checks run", value: (r) => r.incomplete ? "Stopped" : `${r.coverage.ran} of ${r.checks?.length ?? 1}${r.subset ? " selected" : ""}` },

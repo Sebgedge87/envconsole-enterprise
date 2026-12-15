@@ -4,7 +4,7 @@ import type { Finding } from "./deprecated.js";
 
 class IncompleteList extends Error {}
 
-type Outcome = Pick<Finding, "rating" | "detail">;
+type Outcome = Pick<Finding, "rating" | "detail" | "recommendation">;
 export interface RootRole { roleid: string; _roletemplateid_value?: string | null }
 export interface RunContext {
   stopped(): boolean;
@@ -48,5 +48,5 @@ export function unavailable(detail: string): Outcome {
 
 /** Apply the check thresholds to an aggregate without storing any tenant records. */
 export function result(detail: string, advice: string, amber: boolean, red = false): Outcome {
-  return { rating: red ? "red" : amber ? "amber" : "green", detail: amber || red ? detail + " " + advice : detail };
+  return { ...(amber || red ? { recommendation: advice } : {}), rating: red ? "red" : amber ? "amber" : "green", detail: amber || red ? detail + " " + advice : detail };
 }

@@ -1,7 +1,8 @@
+import { checkGuide } from "./guide.js";
 import { stepConfiguration } from "./steps.js";
 import { governanceSources } from "./governance.js";
 import { inventorySources } from "./inventory.js";
-import { findingsWorkbook, healthDocument } from "./report.js";
+import { catalogueWorkbook, findingsWorkbook, healthDocument, healthHtml } from "./report.js";
 import { schemaSources } from "./schema.js";
 import { healthTrend } from "./trend.js";
 import { catalogue } from "./catalogue.js";
@@ -39,6 +40,8 @@ export const HEALTH_MANIFEST: ModuleManifest = {
     { method: "GET", path: "/api/health/model", permission: "health.model.manage", feature },
     { method: "PUT", path: "/api/health/model", permission: "health.model.manage", changesClientSystem: false, feature },
     { method: "POST", path: "/api/health/preview", permission: "health.model.manage", changesClientSystem: false, feature },
+    { method: "GET", path: "/api/health/catalogue", permission: "health.read", feature },
+    { method: "GET", path: "/api/health/html", permission: "health.read", feature },
     { method: "GET", path: "/api/health/workbook", permission: "health.read", feature },
     { method: "GET", path: "/api/health/word", permission: "health.read", feature },
     { method: "GET", path: "/api/health/trend", permission: "health.read", feature },
@@ -85,7 +88,7 @@ const groups = [
 function options(c: RouteCall) {
   const pro = effectivePlan(c.entitled.org) === "professional";
   const eligible = catalogue.filter((check) => pro || check.plan === "essentials");
-  const available = eligible.filter((check) => groups.some((g) => g.id === check.id));
+  const available = eligible.filter((check) => groups.some((g) => g.id === check.id)).map(check => ({ ...check, ...checkGuide.get(check.id) }));
   return { eligible, available };
 }
 
@@ -125,6 +128,13 @@ export const HEALTH_HANDLERS: Record<string, RouteHandler> = {
     if (!run) throw new HttpError(404, "No recent complete review with check ratings.");
     return { at: run.at, saved: run.coverage.score, preview: scoreChecks(run.checks as (CheckResult & {version:number})[], run.coverage.total, model).score };
   },
+  "GET /api/health/catalogue": async c => {
+    await scope(c);
+    const { eligible, available } = options(c);
+    const file = catalogueWorkbook(eligible, new Set(available.map(check => check.id)), await c.directory.branding());
+    return { file, type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", name: "dataverse-checks.xlsx" };
+  },
+  "GET /api/health/html": savedReport("html"),
   "GET /api/health/word": savedReport("word"),
   "GET /api/health/workbook": savedReport("excel"),
   "GET /api/health/trend": async (c) => {
@@ -180,6 +190,10 @@ export const HEALTH_HANDLERS: Record<string, RouteHandler> = {
       }
       const historyRows = previous.flatMap((r) => r.findings);
       for (const f of findings) {
+        const checkId = deprecated.probes.some(p => p.id === f.id) ? deprecated.id : f.id;
+        const guide = checkGuide.get(checkId);
+        if (guide) f.criteria = guide.criteria;
+        if (model.checks?.[checkId]?.off) f.excluded = true;
         const old = historyRows.find((x) => x.id === f.id && x.rating !== "not-run");
         const open = old?.rating === "amber" || old?.rating === "red";
         if (f.rating === "amber" || f.rating === "red") f.change = open ? "Still open" : "New";
@@ -194,7 +208,7 @@ export const HEALTH_HANDLERS: Record<string, RouteHandler> = {
       });
       const run: Run = {
         id: job.id, at: new Date().toISOString(), product: "dataverse", checks: results,
-        version: 10, subset: selected.size < available.length, incomplete: job.stop, model, findings,
+        version: 11, subset: selected.size < available.length, incomplete: job.stop, model, findings,
         coverage: scoreChecks(results, eligible.length, model)
       };
       // Reverse time keys keep the most recent records first on every storage backend.
@@ -206,12 +220,13 @@ export const HEALTH_HANDLERS: Record<string, RouteHandler> = {
   }
 };
 
-function savedReport(format: "word" | "excel"): RouteHandler {
+function savedReport(format: "word" | "excel" | "html"): RouteHandler {
   return async (c) => {
     const { env, history } = await scope(c);
     const run = (await history()).find(r => r.id === c.query.get("run"));
     if (!run) throw new HttpError(404, "Choose a recent run for this environment.");
     const brand = await c.directory.branding();
+    if (format === "html") return { file: healthHtml(env.name, run, brand), type: "text/html; charset=utf-8", name: `health-${run.id}.html` };
     if (format === "excel") return { file: findingsWorkbook(env.name, run, brand), type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", name: `findings-${run.id}.xlsx` };
     return { file: healthDocument(env.name, run, brand), type: "application/vnd.openxmlformats-officedocument.wordprocessingml.document", name: `health-${run.id}.docx` };
   };

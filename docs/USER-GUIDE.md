@@ -99,8 +99,15 @@ Under **Your settings**, choose a colour palette independently of System, Light 
 
 Under **Dataverse & Power Platform**, open **Health check** and choose an environment. Choose **Run health check** to see the checks available for this build and plan. All are selected initially. Choose **None** to start over, tick an area or individual checks, or use **Find a check**. While searching, the area checkbox applies to matching checks only. Choose **Run** to read Dataverse without changing it.
 
-Under **Recent runs**, choose **Show**, then **Download selected run as Word**. The report uses the saved findings and score without reading Dataverse again. Stopped and partial runs are labelled. The chart counts rated findings only.
-Choose **Download findings as Excel** for a review summary and a filterable sheet of findings. The Word report groups findings by area and shows the scoring rules saved with the run.
+Open **About this check** to see what the check reads and how it is rated. Search includes this text. **Check catalogue (Excel)** lists the checks in your plan, including checks still to be implemented. The connection check ignores Microsoft references and flags missing connections as red in production and amber elsewhere.
+
+Under **Recent runs**, choose **Show**. Check the environment and date in **Selected review** before downloading. Each download uses saved results without querying Dataverse. Open **Top recommendations** for up to ten actions in the selected area, starting with red findings. Use rating filters to narrow the findings table. **How this was rated** shows the rules saved at run time. Older runs may lack rules and separate recommendations.
+
+- **Interactive HTML** works offline. Search and filter the findings by rating. Printing includes all findings, including those hidden by filters.
+- **Word report** groups findings by area with a summary of recommendations and the scoring model.
+- **Excel findings** includes a review summary, rating rules, recommendations and scoring exclusions.
+
+Treat these files as internal review material. Downloading does not publish a report to client contacts.
 
 **Environments** starts with the current environment. Select several or choose **All environments** to run the same checks in each, one at a time. Search narrows the buttons and preserves your selection. Review the names before choosing **Run**. Keep this page open until the last environment finishes. Each review counts towards the hourly run limit.
 
@@ -147,7 +154,7 @@ The results show red findings first, then amber findings, checks that could not 
 - **Stop** takes effect between reads. A stopped run is saved as incomplete and excluded from comparisons.
 - **Recent runs** lets you reopen the last 30 runs. A previous red or amber finding becomes **Fixed** only after a successful read finds no matches. A failed read leaves its previous state unresolved.
 
-Anyone with health read access can see history. Running and stopping require health run access. The three retired feature results count as one check. Up to 50 checks can currently run. No platform score appears until at least half the checks in the plan have run.
+Anyone with health read access can see history. Running and stopping require health run access. The three retired feature results count as one check. Up to 51 checks can currently run. No platform score appears until at least half the checks in the plan have run.
 
 ### Health trends
 Choose an environment and open **Trend** inside **Health check**. Switch between red findings, amber findings and scores. The table shows coverage and the worst measured rating in each area. A dash means no reading. Check coverage when comparing reviews, particularly after an upgrade.

@@ -292,3 +292,9 @@ a.person:hover, a.person.on { outline: 2px solid var(--link); outline-offset: 1p
   .guide-layout nav { border-top: 1px solid var(--line); padding-top: 12px; }
 }
 .guide { scroll-margin-top: 20px; }
+.check-option { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0 12px; }
+.check-option details { font-size: .875rem; padding-inline: 8px; }
+.check-option details[open] { flex-basis: 100%; padding-inline-start: 32px; }
+.check-option summary, .health-priorities summary { cursor: pointer; color: var(--link); }
+.health-priorities { margin-block: 12px; }
+.health-priorities p { margin: 4px 0 12px; }

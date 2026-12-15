@@ -16,6 +16,7 @@ export async function workflowFindings(reader: Reader): Promise<Finding[]> {
     if (!processes) return { id, title, rating: "not-run", detail: "Could not check workflows. Check read access to processes, solutions and publishers." };
     const count = processes.filter((p) => (p.mode ?? 0) === mode).length;
     return { id, title, rating: count >= red ? "red" : count ? "amber" : "green",
+      ...(count ? { recommendation: advice } : {}),
       detail: count ? `${count} switched on. Red at ${red} or more. ${advice}` : "No matching workflows switched on." };
   });
 }

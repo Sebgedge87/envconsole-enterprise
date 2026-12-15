@@ -31,6 +31,9 @@ export interface Finding {
   title: string;
   rating: "red" | "amber" | "green" | "info" | "not-run";
   detail: string;
+  criteria?: string;
+  recommendation?: string;
+  excluded?: boolean;
   change?: "New" | "Still open" | "Fixed";
 }
 
@@ -75,7 +78,7 @@ export async function customerProcesses<T extends { solutionid?: string } = { so
 export async function inspect(reader: Source, probe: typeof deprecated.probes[number]): Promise<Finding> {
   const { id, title } = probe;
   const clear: Finding = { id, title, rating: "green", detail: "No matching records visible to this account." };
-  const found: Finding = { id, title, rating: "amber", detail: probe.recommendation };
+  const found: Finding = { id, title, rating: "amber", recommendation: probe.recommendation, detail: probe.recommendation };
   try {
     if (id === "dialogs") return (await customerProcesses(reader, probe.path)).length ? found : clear;
     if (id === "deprecated-products") {

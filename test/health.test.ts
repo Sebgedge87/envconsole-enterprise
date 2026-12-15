@@ -52,6 +52,13 @@ it("runs only for authorised clients, stores no raw evidence and never calls a d
   assert.equal(doc.bytes.readUInt32LE(0), 0x04034b50);
   assert.ok(doc.bytes.includes("PNG"));
   assert.ok(doc.bytes.includes("Relative weight"));
+  const html = await s.call(report.replace("/word", "/html"), "vic");
+  assert.equal(html.status, 200);
+  assert.match(html.headers.get("content-disposition")!, /attachment;.*html/);
+  assert.match(html.json, /Top recommendations/);
+  assert.match(html.json, /How this was rated/);
+  assert.doesNotMatch(html.json, /private-record/);
+  assert.equal((await s.call(report.replace("/word", "/html").replace("environment=dev", "environment=prod"), "vic")).status, 404);
   const excel = await s.call(report.replace("/word", "/workbook"), "vic");
   assert.equal(excel.status, 200);
   assert.ok(excel.bytes.includes("Findings"));
@@ -222,7 +229,7 @@ it("rates customer workflows at both thresholds and preserves open findings acro
   assert.ok(ms.sent.every((r) => r.method === "GET"));
 });
 
-it("rates all 50 implemented checks, excluding platform activity and retaining only summaries", async (t) => {
+it("rates all 51 implemented checks, excluding platform activity and retaining only summaries", async (t) => {
   const admin = { _roletemplateid_value: "627090FF-40A3-4053-8790-584EDC5BE201" };
   const roles = { systemuserroles_association: [admin, {}, {}, {}, {}] };
   const privateId = "private-sample";
@@ -286,7 +293,7 @@ it("rates all 50 implemented checks, excluding platform activity and retaining o
   const s = await moduleServer([health], ms);
   t.after(s.close);
   const run = (await s.call(path, "con", post)).json;
-  assert.equal(run.coverage.ran, 50);
+  assert.equal(run.coverage.ran, 51);
   assert.equal(run.coverage.total, 67);
   assert.equal(typeof run.coverage.score, "number");
   const proposed = { ...defaultModel, securityCap: null, red: 0, amber: 0 };
@@ -342,7 +349,7 @@ it("runs only selected sources and prevents partial reviews from replacing overv
   const s = await moduleServer([health], ms);
   t.after(s.close);
   const choose = (checks: string[]) => s.call(path, "con", { method: "POST", body: { checks } });
-  assert.equal((await s.call(history, "con")).json.available.length, 50);
+  assert.equal((await s.call(history, "con")).json.available.length, 51);
   assert.equal((await choose([])).status, 400);
   assert.equal((await choose(["unknown"])).status, 400);
   assert.equal(ms.sent.length, 0);
@@ -627,4 +634,40 @@ it("reviews plug-in registrations without reading configuration values or saving
   images[0]!.attributes = "name";
   assert.equal((await run()).rating,"green");
   assert.ok(ms.sent.every(r => r.method === "GET" && !/configuration|secureconfig/i.test(r.url)));
+});
+
+it("documents every runnable check and rates disconnected customer references by environment", async t => {
+  const rows = [{connectionreferencelogicalname:"msdyn_excluded",connectionid:null},
+    {connectionreferencelogicalname:"ex_sample",connectionid:"private-record"}];
+  const s = await moduleServer([health], fakeMicrosoft([["GET",/connectionreferences/,200,{value:rows}]]));
+  t.after(s.close);
+  const { available } = (await s.call(history,"vic")).json;
+  for (const check of available) assert.ok(check.reads && check.criteria, check.id);
+  const workbook = await s.call("/api/health/catalogue?environment=dev", "vic");
+  assert.equal(workbook.status, 200);
+  assert.ok(workbook.bytes.includes("Not yet implemented"));
+  assert.ok(workbook.bytes.includes("Connection references without a connection."));
+  const run = async (env:string) => (await s.call("/api/health/run?environment="+env,"alex",
+    {method:"POST",body:{checks:[legacyIds.get("c25")]}})).json.findings[0];
+  assert.equal((await run("dev")).rating,"green");
+  rows[1]!.connectionid = null;
+  assert.equal((await run("dev")).rating,"amber");
+  const prod = await run("prod");
+  assert.equal(prod.rating,"red");
+  assert.match(prod.criteria,/production/);
+  assert.match(prod.recommendation,/service accounts/);
+  assert.doesNotMatch(JSON.stringify(prod),/ex_sample/);
+});
+
+it("escapes saved text in the offline report and authorises only the bundled filter script", async () => {
+  const { healthHtml } = await import("../modules/dataverse/health/report.js");
+  const hostile = '</script><script>alert("example")</script>';
+  const html = healthHtml(hostile, { at:"2026-01-01", incomplete:true, subset:true,
+    coverage:{score:null,ran:1,total:67}, findings:[{id:"test", title:hostile, detail:hostile, rating:"amber", criteria:hostile}] },
+    {productName:hostile,colour:"#123456",level:"neutral"});
+  assert.doesNotMatch(html, /<script>alert/);
+  assert.match(html,/Stopped early/);
+  assert.match(html,/&lt;script&gt;/);
+  const script = html.match(/<script>([\s\S]+?)<\/script>/)![1]!;
+  assert.ok(html.includes("sha256-" + createHash("sha256").update(script).digest("base64")));
 });

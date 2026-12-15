@@ -99,6 +99,9 @@ Carry-over step 2 is every environment side by side:
 - **Version 9** adds c16, c17, c48, c49 and c54. 48 of 67 checks are available. Role checks share the root role list, use up to four simultaneous privilege reads and report incomplete coverage over 60 custom roles. Verify settings visibility and privilege depths on a test tenant.
 - **Version 10** adds c41 and c46. 50 of 67 checks are available. Cascade checks reuse table counts within a run. Step configuration uses registration metadata and image column selections only.
 
+- **Version 11** adds c25 and carries the original check descriptions and criteria into the picker, saved findings and catalogue workbook. 51 of 67 checks are runnable. Saved reviews have offline HTML, Word and Excel exports, rating filters and up to ten recommendations by severity. Earlier runs retain the data originally captured.
+- **Still missing from the original workflow** are item-level evidence tables, effort and quick-win ranking, the complete client report layout, interactive multi-environment exports and independent checker, checklist and layer workflows. The review downloads are internal. Publication, PDF, risk register and Power BI exports remain outstanding. The number of runnable checks is not a measure of parity.
+
 - **Multi-environment health reviews** use the original sequential selection flow with per-environment progress, Stop, saved runs and a comparison matrix. The browser coordinates the requests. Closing the page abandons pending environments. This is still awaiting the shared job queue.
 
 - **Help** is in Shared and linked from each current page. The build bundles the same guide as docs/USER-GUIDE.md. Add a section and a route in apps/web/src/help.tsx with each new page. Search and section links work locally. The comparison now has 57 original use cases without a declared owner, including merges and retired pages.

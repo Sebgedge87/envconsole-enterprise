@@ -37,4 +37,12 @@ const owners = source(["configuration.connection-references-owned-by-people"], "
     "Use a service account or service principal so flows keep running when people leave.", personal > 0, disabled > 0)];
 });
 
-export const configurationSources = [publisher, variables, owners];
+const connections = source(["configuration.connection-references"], "connection references", async (reader, _, context) => {
+  const rows = (await list<{ connectionreferencelogicalname: string; connectionid?: string | null }>(reader, "connectionreferences?$select=connectionreferencelogicalname,connectionid"))
+    .filter(row => !msPrefix.test(row.connectionreferencelogicalname));
+  const missing = rows.filter(row => !row.connectionid?.trim()).length;
+  return [result(`${missing} of ${rows.length} connection references have no connection.`,
+    "Connect these references using service accounts so dependent flows can run.", missing > 0, missing > 0 && !!context.production)];
+});
+
+export const configurationSources = [publisher, variables, owners, connections];
