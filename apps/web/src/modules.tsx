@@ -21,6 +21,7 @@ import { DataModel } from "./datamodel.js";
 import { CascadeCheck } from "./cascade.js";
 import { ConnectionHandover } from "./handover.js";
 import { SecurityRoles } from "./security.js";
+import { UserSettings } from "./usersettings.js";
 import { ScheduleNote, SchedulesPage } from "./schedules.js";
 import { AppsFeaturesPage, EnvCompare, ReadinessPage, SolutionCompare, Runs, Solutions } from "./dataversearea.js";
 
@@ -712,6 +713,7 @@ export const MODULE_PAGES: Record<string, { component: (p: PageProps) => ReactNo
   "#/cascade": { component: CascadeCheck },
   "#/handover": { component: ConnectionHandover },
   "#/security": { component: SecurityRoles },
+  "#/usersettings": { component: UserSettings },
   "#/admin/schedules": { component: SchedulesPage },
   "#/licences": { component: Licences },
   "#/components": { component: Components },

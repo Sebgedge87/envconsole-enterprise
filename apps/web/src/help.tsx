@@ -25,6 +25,7 @@ const topics: Record<string, string> = {
   "#/cascade": "delete-update-check",
   "#/handover": "connection-handover",
   "#/security": "security-roles",
+  "#/usersettings": "user-settings",
   "#/roles": "role-builder",
   "#/licences": "licences",
   "#/health": "dataverse-health-check",

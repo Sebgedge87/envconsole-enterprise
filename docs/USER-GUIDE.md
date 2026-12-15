@@ -162,6 +162,13 @@ See who has which security role in every Dataverse environment side by side. **P
 
 **Change roles** gives or takes away roles from a person (by sign-in name) or a team. Type the roles, one per line, tick the environments, and choose **Check what would change**: nothing changes yet, and the plan shows what each environment would do, with any role that doesn't exist there. Then give a reason and choose **Apply** in one environment at a time. It goes through the change route: it needs the **Change role assignments** permission, waits for approval in production, and logs every role. **Role changes made here** lists earlier changes; **Download** saves one as Excel and **Undo** reverses it (with a reason).
 
+## User settings
+**Current settings** shows every enabled person's date and time formats, time zone, interface language and records per page in each Dataverse environment side by side. The tiles say how many people chose their own formats and what new people start with. Tick **Only people with their own formats** or **Only where environments differ**.
+
+**Apply settings** sets one standard for many people at once. Choose the region, date and time formats, time zone, language, records per page and whether others can send email on a person's behalf; leave anything as **Don't change**. **How it will look** shows a sample date, number and amount. Choose who gets the settings (everyone, people with a role, a team's members or a business unit) and the environments, then **Check who would change**: nothing changes yet, and each environment lists who would change and from what. People who set their own formats keep them unless you tick **Also change formats people set themselves**. **Make these the defaults for new people** also sets the organisation's formats.
+
+Give a reason and choose **Apply** in one environment at a time. It goes through the change route: it needs the **Change user settings** permission, waits for approval in production, and logs every person. **Changes made here** keeps what each person had before: **Download** saves it as Excel and **Undo** puts it back (with a reason).
+
 ## Sign-in and environments
 After a successful Microsoft sign-in the tab tries to close itself. If the browser keeps it open, close it manually. Errors stay visible.
 

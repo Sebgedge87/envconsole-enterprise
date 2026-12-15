@@ -411,3 +411,6 @@ body { font: 14px/1.45 "Segoe UI Variable", "Segoe UI", Inter, system-ui, sans-s
 .link-button { padding: 0; min-width: 0; text-align: left; justify-content: flex-start; font-weight: 400; color: var(--link, inherit); }
 .team-block { margin-bottom: 18px; }
 .team-block h3 { margin: 0 0 4px; font-size: 15px; }
+.facts { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 8px 16px; margin: 0; }
+.facts dt { color: var(--text2); }
+.facts dd { margin: 0; }
