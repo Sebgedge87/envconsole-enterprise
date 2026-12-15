@@ -262,3 +262,91 @@ export function AppsFeaturesPage({ me, client }: PageProps) {
     </section>
   );
 }
+
+/* ------------------------------------------------------------------ Environment compare */
+
+interface Difference { kind: "onlyA" | "onlyB" | "different"; group: string; name: string; a?: string; b?: string }
+interface CompareSection { id: string; name: string; counts?: { a: number; b: number }; differences: Difference[]; same?: number; error?: string; note?: string }
+interface Comparison { a: string; b: string; comparedAt: string; sections: CompareSection[]; total: number }
+
+/** The Environment compare page: two environments, the sections chosen, and every difference. */
+export function EnvCompare({ me, client }: PageProps) {
+  const { list, loading, error } = useEnvironment(client);
+  const sections = useData<{ sections: { id: string; name: string }[] }>(client ? "/api/envcompare/sections" : null);
+  const [a, setA] = useState("");
+  const [b, setB] = useState("");
+  const [chosen, setChosen] = useState<Set<string> | null>(null);
+  const [ask, setAsk] = useState<string | null>(null);
+  const [show, setShow] = useState("all");
+  const csv = useAction();
+  const result = useData<Comparison>(ask);
+  if (!client) return <NeedClient me={me} />;
+  const envs = list;
+  const A = a || envs[0]?.id || "";
+  const B = b || envs.find((e) => e.id !== A)?.id || "";
+  const all = sections.data?.sections ?? [];
+  const picked = chosen ?? new Set(all.map((s) => s.id));
+  const q = `a=${A}&b=${B}${picked.size === all.length ? "" : `&sections=${[...picked].join(",")}`}`;
+  const r = ask ? result.data : undefined;
+  const reset = () => setAsk(null);
+  const what = { onlyA: `Only in ${r?.a}`, onlyB: `Only in ${r?.b}`, different: "Different" };
+  const columns: Column<Difference>[] = [
+    { key: "group", label: "Group", value: (d) => d.group },
+    { key: "name", label: "Name", value: (d) => d.name },
+    { key: "kind", label: "Difference", value: (d) => what[d.kind], render: (d) => <span className={`chip${d.kind === "different" ? " warn" : ""}`}>{what[d.kind]}</span> },
+    { key: "a", label: r?.a ?? "A", value: (d) => d.a ?? "", render: (d) => <span className="small">{d.a ?? "—"}</span> },
+    { key: "b", label: r?.b ?? "B", value: (d) => d.b ?? "", render: (d) => <span className="small">{d.b ?? "—"}</span> }
+  ];
+  const opts = envs.map((e) => ({ value: e.id, label: e.name }));
+  return (
+    <section>
+      <Head crumb={CRUMB} title="Environment compare" lede="Two environments side by side on everything the console reads: settings, Microsoft and model-driven apps, solutions, processes on or off, the data model column by column, security roles, environment variables, connection references and Power Pages. Read only." />
+      <State loading={loading || sections.loading} error={error || sections.error} empty={envs.length < 2 && "Add a second Dataverse environment to this client to compare."}>
+        <Section title="What to compare">
+          <Choice label="Compare" value={A} onChange={(v) => { setA(v); if (v === B) setB(envs.find((e) => e.id !== v)?.id ?? ""); reset(); }} options={opts} />
+          <Choice label="With" value={B} onChange={(v) => { setB(v); reset(); }} options={opts.filter((o) => o.value !== A)} />
+          <div className="checks inline-checks" role="group" aria-label="Sections">
+            {all.map((s) => (
+              <Checkbox key={s.id} label={s.name} checked={picked.has(s.id)} onChange={(_, d) => { const n = new Set(picked); if (d.checked) n.add(s.id); else n.delete(s.id); setChosen(n); reset(); }} />
+            ))}
+          </div>
+          <div className="row-form">
+            <Button appearance="primary" disabled={!A || !B || A === B || !picked.size || (!!ask && result.loading)} onClick={() => setAsk(`/api/envcompare/run?${q}&t=${Date.now()}`)}>{ask && result.loading ? "Comparing…" : "Compare"}</Button>
+            <Button icon={<ArrowDownload20Regular />} disabled={!r || csv.busy} onClick={() => csv.run(() => download(`/api/envcompare/csv?${q}`, "environment-compare.csv"), "Downloaded.")}>Download CSV</Button>
+          </div>
+          {csv.note}
+          {!ask && <p className="tile-sub">Each section is read from both environments. A full comparison can take a minute or two.</p>}
+        </Section>
+        {ask && (
+          <State loading={result.loading} error={result.error}>
+            {r && (
+              <>
+                <p><strong>{r.total === 1 ? "1 difference" : `${r.total} differences`}</strong> between {r.a} and {r.b}.</p>
+                <div className="tiles cards" aria-label="Summary">
+                  {r.sections.map((s) => (
+                    <a key={s.id} className="tile" href={`#ec-${s.id}`} onClick={(e) => { e.preventDefault(); document.getElementById(`ec-${s.id}`)?.scrollIntoView({ behavior: "smooth" }); }}>
+                      <div className="tile-label">{s.name}</div>
+                      <div className="tile-value">{s.error ? "—" : s.differences.length}</div>
+                      <div className="tile-sub">{s.error ? "Couldn't be read" : s.differences.length ? "different" : "the same"}</div>
+                    </a>
+                  ))}
+                </div>
+                <Choice label="Show" value={show} onChange={setShow} options={[{ value: "all", label: "Every difference" }, { value: "onlyA", label: `Only in ${r.a}` }, { value: "onlyB", label: `Only in ${r.b}` }, { value: "different", label: "Different" }]} />
+                {r.sections.map((s) => {
+                  const rows = s.differences.filter((d) => show === "all" || d.kind === show);
+                  return (
+                    <div id={`ec-${s.id}`} key={s.id}>
+                      <Section title={s.name} sub={[s.error ? `Couldn't be read: ${s.error}` : s.differences.length ? n(s.differences.length, "difference") : "The same in both", s.counts ? `${r.a}: ${s.counts.a} · ${r.b}: ${s.counts.b}${s.same != null ? ` · ${s.same} the same` : ""}` : "", s.note ?? ""].filter(Boolean).join(". ")} flush>
+                        {!s.error && s.differences.length > 0 && <DataTable rows={rows} columns={columns} viewOwner={me} label={s.name} rowKey={(d) => `${d.kind}:${d.group}:${d.name}`} empty="None of this kind." />}
+                      </Section>
+                    </div>
+                  );
+                })}
+              </>
+            )}
+          </State>
+        )}
+      </State>
+    </section>
+  );
+}

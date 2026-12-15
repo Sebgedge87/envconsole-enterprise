@@ -99,6 +99,9 @@ Every solution in every Dataverse environment of the client, side by side: the v
 ## Apps & features
 Which Microsoft apps (Sales, Customer Service, Field Service and so on) each environment has and at what version, its model-driven apps, and which product features and settings are on. Use **Show** to switch between them. Tick **Only where environments differ** to find what's set up differently. **Download CSV** saves everything for every environment. Read only.
 
+## Environment compare
+Pick two environments and the sections to compare, then **Compare**. Each section is read from both: settings, Microsoft and model-driven apps, solutions, processes on or off, the data model column by column, security roles and their privileges, environment variables, connection references and Power Pages sites. The tiles show how many differences each section has; click one to jump to it. **Show** narrows to what's only in one environment or set differently. A section that couldn't be read says why; the others still show. **Download CSV** saves every difference. Read only.
+
 ## Sign-in and environments
 After a successful Microsoft sign-in the tab tries to close itself. If the browser keeps it open, close it manually. Errors stay visible.
 
