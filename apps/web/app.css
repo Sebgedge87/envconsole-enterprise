@@ -608,3 +608,11 @@ body .action-dialog { border-radius: 18px; }
 }
 :root:is([data-theme=sepia],[data-theme=slate]) body { background: var(--base); }
 :root:is([data-theme=sepia],[data-theme=slate]) .shell.lvl-neutral { --shell: var(--base); }
+/* Drop-down lists open above the cards and sticky table headers that follow them. */
+.fui-Dropdown__listbox { z-index: 40; }
+/* A page-level picker (pills or drop-down) keeps a gap from the card under it. */
+section > .fui-Dropdown, section > .pills, section > .row-form { margin-bottom: 16px; }
+/* Empty-table text sits inside the card padding, and long messages wrap. */
+.card.flush .empty { padding: 14px 20px; }
+.callout, .fui-MessageBar, .note, .banner { overflow-wrap: anywhere; }
+.banner { margin: 0 0 16px; }

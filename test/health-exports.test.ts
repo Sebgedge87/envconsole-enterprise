@@ -45,14 +45,23 @@ it("scores overrides independently and validates the catalogue", () => {
   assert.throws(() => parseModel({ ...defaultModel, overrides: { unknown: { red: 2, amber: 1 } } }));
 });
 
-it("escapes report inputs and limits Power BI refresh to loopback", () => {
+it("escapes report inputs and builds a static Power BI report with evidence", () => {
   const html = healthHtml(run, { client: "<script>bad()</script>", preparedBy: "A & B", envName: "Dev" });
   assert.doesNotMatch(html, /<script>bad/);
   assert.match(html, /A &amp; B/);
-  assert.throws(() => healthProject("demo", "https://example.org"));
-  const files = zipFiles(healthProject("demo", "http://127.0.0.1:4851"), () => true);
-  const model = JSON.parse(files.find(f => f.name.endsWith("model.bim"))!.data.toString()).model;
-  assert.equal(model.tables.length, 2);
-  assert.equal(model.relationships.length, 1);
-  assert.equal(files.filter(f => f.name.endsWith("/page.json")).length, 2);
+  const data = {
+    Runs: [{ RunId: "r1", Environment: "Dev", RanAt: "2026-12-08T10:00:00Z", Score: 71, Red: 1, Amber: 2, Passed: 30 }],
+    Areas: [{ RunId: "r1", AreaId: "security", Area: "Security", Score: 60 }],
+    Findings: [{ FindingKey: "r1|f1", RunId: "r1", FindingId: "f1", AreaId: "security", Title: "System Administrators", Rating: "amber", Summary: 'Six "admins"', EvidenceCount: 1 }],
+    Evidence: [{ FindingKey: "r1|f1", Item: "Sam Example", Detail: "sam@example.com", Group: null }],
+    History: []
+  };
+  const files = zipFiles(healthProject("Example", data, "2026-12-15T10:00:00Z"), () => true);
+  const bim = files.find(f => f.name.endsWith("model.bim"))!.data.toString();
+  const model = JSON.parse(bim).model;
+  assert.equal(model.tables.length, 5);
+  assert.equal(model.relationships.length, 3);
+  assert.doesNotMatch(bim, /Web\.Contents/, "the data is embedded, nothing refreshes");
+  assert.match(bim, /Sam Example/);
+  assert.equal(files.filter(f => f.name.endsWith("/page.json")).length, 3);
 });

@@ -135,7 +135,7 @@ export function beforeOf(current: FormatSettings, set: FormatSettings): FormatSe
 }
 
 /** Settings that also exist on the organisation, as the defaults for new people. */
-const ORG_KEYS = new Set<keyof FormatSettings>(["localeid", "dateformatstring", "dateseparator", "timeformatstring", "timeseparator", "decimalsymbol", "numberseparator", "negativeformatcode", "currencyformatcode", "paginglimit"]);
+const ORG_KEYS = new Set<keyof FormatSettings>(["localeid", "dateformatstring", "dateseparator", "timeformatstring", "timeseparator", "decimalsymbol", "numberseparator", "negativeformatcode", "currencyformatcode"]);
 
 /** The items a plan makes: one per person who changes, then the organisation defaults if asked. Pure. */
 export function itemsFor(users: UserRow[], target: FormatSettings, overwrite: boolean, change: string, org?: { id: string; defaults: FormatSettings }): SettingsItem[] {

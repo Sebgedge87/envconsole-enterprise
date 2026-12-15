@@ -449,7 +449,7 @@ export function Health({ me, client }: PageProps) {
             <Button key={k} appearance={tab === k ? "primary" : "secondary"} aria-pressed={tab === k} onClick={() => setTab(k)}>{l}</Button>)}
           <Button appearance="subtle" disabled={power.busy} onClick={() => power.run(() => download("/api/health/powerbi", "health-powerbi.xlsx"), "Downloaded.")}>Power BI Excel</Button>
           {me.selfApprove && <Button disabled={power.busy}
-            onClick={() => power.run(() => download("/api/health/powerbi?format=project&origin=" + encodeURIComponent(location.origin), "Health-Power-BI.zip"),
+            onClick={() => power.run(() => download("/api/health/powerbi?format=project", "Health-Power-BI.zip"),
               "Extract the ZIP, open Health.pbip in Power BI Desktop and select Refresh while the local console is running.")}>Power BI project</Button>}
         </div>
         {power.note}

@@ -5,7 +5,7 @@
  * summary and advice only (no records or evidence are kept, as for every check). Nothing is sent
  * but GET requests.
  */
-import { runHealthCheck, type Finding as LegacyFinding } from "../../../legacy/src/core/health.js";
+import { runHealthCheck, type EnvHealthCheck, type Finding as LegacyFinding } from "../../../legacy/src/core/health.js";
 import type { GraphRead } from "../../../legacy/src/core/graphread.js";
 import { DATAVERSE } from "../../../connectors/dataverse/index.js";
 import { GRAPH, graphReader } from "../../../connectors/graph/index.js";
@@ -62,4 +62,13 @@ export async function legacyFindings(hub: ConnectorHub, env: Environment, ids: s
   const graph = graphFor(hub);
   const r = await runHealthCheck(legacyClient(env, { hub, connector: DATAVERSE }), legacyEnv(env), { quick: true, only: chosen.map((c) => c.legacy[0]!), ...(graph ? { graph } : {}) });
   return chosen.map((c) => fromLegacy(c.id, c.name, r.findings.filter((f) => f.check === c.legacy[0])));
+}
+
+/**
+ * Runs the original console's full health check against one environment now, for a report download.
+ * The result (evidence included) is used for that download only and is never stored. Reads only.
+ */
+export async function liveFullCheck(hub: ConnectorHub, env: Environment): Promise<EnvHealthCheck> {
+  const graph = graphFor(hub);
+  return runHealthCheck(legacyClient(env, { hub, connector: DATAVERSE }), legacyEnv(env), graph ? { graph } : {});
 }

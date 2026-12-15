@@ -150,6 +150,11 @@ Tests: 150 pass.
 - Reports: each `ReportDef` now has `description`, `page` (the page it is made on) and, when it can be made on demand, `route` (a GET route of the module; the chosen format goes in `format`) and `ask` (the query names for environment, month and period). `GET /api/overview/reports` lists the reports a person may make (`registry.reports`), and `#/reports` (Shared) shows them. New modules add their reports the same way.
 - Chart kit in `apps/web/src/charts.tsx`, exported from `kit.tsx`: `BarChart`, `StackedColumns`, `DonutChart`, `Sparkline`, `LineChart`, `ReadingChart`. Colours come from tones (`accent`, `bad`, `warn`, `good`, `muted`) that map to the page's tokens, so they follow the branding colour and light or dark mode. Use `DataTable` for tables.
 
+## Health reports (15 December 2026)
+- Word and HTML health reports use `renderHealthDocx` / `renderHealthHtml` from `legacy/` on a live full check (`liveFullCheck` in `modules/dataverse/health/legacy.ts`), made for the download only and never stored. If the read fails, the summary versions from the saved run are used.
+- The Power BI project (`bi-project.ts`) now embeds the legacy `powerBiTables` (Runs, Areas, Findings, Evidence, History) as static data, with no refresh.
+- Fixed in `legacy/src/core/usersettings.ts`: `paginglimit` isn't a column on `organization`, so it's no longer read as an organisation default (it stays a per-user setting).
+
 ## Next steps, in order
 Function numbers are from the list of 54 in `06-function-review.md`. Sources are in the original repo (`src/core/*.ts`, `public/pages/*.js`).
 

@@ -43,7 +43,7 @@ describe("user settings", () => {
     assert.equal(dev.users.length, 2);
     assert.deepEqual(dev.users.map((u: { onDefaults: boolean }) => u.onDefaults), [true, false]);
     assert.equal(dev.users[0].id, undefined);
-    assert.equal(dev.defaults.paginglimit, 50);
+    assert.equal(dev.defaults.paginglimit, undefined, "the organisation has no records-per-page default");
     assert.equal((await s.call("/api/usersettings/options", "vic")).json.canChange, false);
     assert.equal(writes().length, 0);
   });

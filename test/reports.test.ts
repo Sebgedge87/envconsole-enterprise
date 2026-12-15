@@ -13,12 +13,13 @@ import { fakeMicrosoft, moduleServer } from "./modulekit.js";
 
 describe("reports", () => {
   let s: Awaited<ReturnType<typeof moduleServer>>;
+  const ms = fakeMicrosoft([]);
   before(async () => {
     s = await moduleServer([
       { manifest: HEALTH_MANIFEST, handlers: HEALTH_HANDLERS },
       { manifest: CAPACITY_MANIFEST, handlers: CAPACITY_HANDLERS },
       { manifest: EXPIRING_MANIFEST, handlers: EXPIRING_HANDLERS }
-    ], fakeMicrosoft([]));
+    ], ms);
   });
   after(() => s.close());
 
@@ -47,5 +48,17 @@ describe("reports", () => {
     const ok = await s.call("/api/expiring/workbook?format=xlsx");
     assert.equal(ok.status, 200);
     assert.equal(ok.bytes.subarray(0, 2).toString(), "PK");
+  });
+
+  it("makes the Word health report from a live read-only full check, evidence and all, keeping none of it", async () => {
+    await s.store.putRecord("client/acme/health/dataverse/dev", "0001", { id: "run1", at: "2026-12-14T00:00:00Z", incomplete: false, findings: [], coverage: { ran: 0, total: 0, score: null } });
+    const before = JSON.stringify(await s.store.listRecords("client/acme/health/dataverse/dev", 50));
+    const r = await s.call("/api/health/report?environment=dev&format=docx");
+    assert.equal(r.status, 200);
+    const { zipFiles } = await import("../platform/documents/zip.js");
+    const doc = zipFiles(r.bytes, (n) => n === "word/document.xml")[0]!.data.toString();
+    assert.match(doc, /Appendix/);
+    assert.ok(ms.sent.length > 0 && ms.sent.every((x) => x.method === "GET"), "reads only");
+    assert.equal(JSON.stringify(await s.store.listRecords("client/acme/health/dataverse/dev", 50)), before, "nothing new kept");
   });
 });

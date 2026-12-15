@@ -20,7 +20,11 @@ import { configurationSources } from "./configuration.js";
 import { storageSources } from "./storage.js";
 import { operationSources } from "./operations.js";
 import { flowSources } from "./flows.js";
-import { legacyChecks, legacyFindings } from "./legacy.js";
+import { legacyChecks, legacyFindings, liveFullCheck } from "./legacy.js";
+import { renderHealthDocx } from "../../../legacy/src/core/healthdoc.js";
+import { renderHealthHtml } from "../../../legacy/src/core/healthreport.js";
+import { powerBiTables as fullBiTables } from "../../../legacy/src/core/powerbi.js";
+import type { HealthTrendPoint } from "../../../legacy/src/core/healthtrend.js";
 import { zipStore } from "../../../platform/documents/zip.js";
 import { healthHtml, healthDocx, healthWorkbook, loadModel, parseModel, powerBiTables, powerBiWorkbook, saveModel, type SavedRun } from "./reports.js";
 import { writeAudit } from "../../../platform/audit/audit.js";
@@ -130,10 +134,19 @@ async function report(c: RouteCall, custom = false) {
   const branding = await c.directory.branding();
   const details = { envName: env.name, client, preparedBy, branding };
   const base = `health-${env.name.replace(/[^A-Za-z0-9_-]/g, "-")}-${run.at.slice(0,10)}`;
-  const word = () => healthDocx(run, details);
+  const format = c.query.get("format") ?? "xlsx";
+  // Word and HTML are the original console's full report, from a live read-only check made for this
+  // download. The evidence it gathers goes into the file only; nothing of it is kept.
+  let live: Awaited<ReturnType<typeof liveFullCheck>> | undefined;
+  if (format === "docx" || format === "html" || format === "zip") {
+    try { live = await liveFullCheck(await c.systems(), env); } catch { live = undefined; }
+  }
+  await writeAudit(c.store, c.ctx, { what: "health.report", clientId: c.ctx.clientId, environment: env.id, result: "ok", detail: { format, evidence: !!live } });
+  const opts = { client, ...(preparedBy ? { preparedBy } : {}) };
+  const word = () => live ? renderHealthDocx([live], opts) : healthDocx(run, details);
   const excel = () => healthWorkbook(run, env.name, branding.colour, details);
-  const html = () => healthHtml(run, details);
-  switch (c.query.get("format") ?? "xlsx") {
+  const html = () => live ? renderHealthHtml([live], opts) : healthHtml(run, details);
+  switch (format) {
     case "docx": return { file: word(), type: DOCX, name: base + ".docx" };
     case "xlsx": return { file: excel(), type: XLSX, name: base + ".xlsx" };
     case "html": return { file: html(), type: "text/html; charset=utf-8", name: base + ".html" };
@@ -150,8 +163,18 @@ export const HEALTH_HANDLERS: Record<string, RouteHandler> = {
   "GET /api/health/powerbi": async (c) => {
     if (!c.ctx.clientId) throw new HttpError(400, "Choose a client first.");
     if (c.query.get("format") === "project") {
-      if (!c.selfApprove) throw new HttpError(400, "Power BI project generation requires local mode.");
-      return { file: healthProject(c.ctx.clientId, c.query.get("origin") ?? ""), type: "application/zip", name: "Health-Power-BI.zip" };
+      // A full report with the data inside: a live read-only check of each Dataverse environment,
+      // plus the kept score history. Used for this file only; nothing new is stored.
+      const hub = await c.systems();
+      const envs = (await c.directory.environments(c.ctx.clientId)).filter((e) => e.kind === "dataverse");
+      const checks = [];
+      for (const e of envs) { try { checks.push(await liveFullCheck(hub, e)); } catch { /* an environment that can't be read is left out */ } }
+      if (!checks.length) throw new HttpError(502, "No environment could be read for the report.");
+      const history: Record<string, HealthTrendPoint[]> = {};
+      const data = fullBiTables(checks, history);
+      const name = (await c.directory.clients()).find((x) => x.id === c.ctx.clientId)?.name ?? "Client";
+      await writeAudit(c.store, c.ctx, { what: "health.powerbi", clientId: c.ctx.clientId, result: "ok", detail: { environments: checks.length } });
+      return { file: healthProject(name, data, new Date().toISOString()), type: "application/zip", name: "Health-Power-BI.zip" };
     }
     const envs = (await c.directory.environments(c.ctx.clientId)).filter((e) => e.kind === "dataverse");
     const tables = powerBiTables(await Promise.all(envs.map(async (e) => ({

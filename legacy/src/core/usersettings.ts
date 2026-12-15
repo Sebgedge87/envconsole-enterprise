@@ -46,7 +46,7 @@ export const SETTING_KEYS: (keyof FormatSettings)[] = [
 const NOT_FORMATS = new Set<keyof FormatSettings>(["issendasallowed"]);
 
 /** Columns that also exist on the organization as the defaults for new users. */
-const ORG_KEYS: (keyof FormatSettings)[] = ["localeid", "dateformatstring", "dateseparator", "timeformatstring", "timeseparator", "decimalsymbol", "numberseparator", "negativeformatcode", "currencyformatcode", "paginglimit"];
+const ORG_KEYS: (keyof FormatSettings)[] = ["localeid", "dateformatstring", "dateseparator", "timeformatstring", "timeseparator", "decimalsymbol", "numberseparator", "negativeformatcode", "currencyformatcode"];
 
 /** Region presets: number, currency and default date/time formats. */
 export const REGIONS: Record<string, { label: string } & FormatSettings> = {
