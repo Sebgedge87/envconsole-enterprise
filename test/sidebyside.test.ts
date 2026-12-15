@@ -239,3 +239,47 @@ describe("pieces", () => {
     assert.match((await recentFailures(dv, "rule")).note ?? "", /no run history/);
   });
 });
+
+describe("approving your own change: only on a local install", () => {
+  const month = () => new Date().toISOString().slice(0, 7).replace("-", "");
+  const batch = { kind: "flow", on: true, changes: [{ environment: "dev", items: [{ id: F3, name: "Old import" }] }, { environment: "prod", items: [{ id: F3, name: "Old import" }] }], reason: "Needed again" };
+
+  it("on the hosted console, someone else has to approve your request", async () => {
+    const ms = statefulMicrosoft();
+    const s = await moduleServer([{ manifest: COMPONENTS_MANIFEST, handlers: COMPONENTS_HANDLERS, runners: { "components.": COMPONENTS_RUNNER } }], ms);
+    try {
+      assert.equal((await s.call("/api/me", "alex")).json.selfApprove, false);
+      const asked = await s.call("/api/components/state", "alex", { method: "POST", body: batch });
+      assert.equal(asked.json.status, "approval-needed");
+      const own = await s.call("/api/admin/approvals/decide", "alex", { method: "POST", body: { id: asked.json.approval.id, approve: true } });
+      assert.equal(own.status, 400);
+      assert.match(own.json.error ?? JSON.stringify(own.json), /Someone else/);
+      assert.equal(writes(ms.sent).length, 0);
+    } finally {
+      s.close();
+    }
+  });
+
+  it("on a local install, you approve and apply your own batch, and the audit log says so", async () => {
+    const ms = statefulMicrosoft();
+    const s = await moduleServer([{ manifest: COMPONENTS_MANIFEST, handlers: COMPONENTS_HANDLERS, runners: { "components.": COMPONENTS_RUNNER } }], ms, { selfApprove: true });
+    try {
+      assert.equal((await s.call("/api/me", "alex")).json.selfApprove, true);
+      const asked = await s.call("/api/components/state", "alex", { method: "POST", body: batch });
+      assert.equal(asked.json.status, "approval-needed");
+      assert.equal(writes(ms.sent).length, 0);
+      const ok = await s.call("/api/admin/approvals/decide", "alex", { method: "POST", body: { id: asked.json.approval.id, approve: true } });
+      assert.equal(ok.status, 200, JSON.stringify(ok.json));
+      assert.equal(ok.json.status, "applied");
+      assert.equal(ok.json.selfApproved, true);
+      assert.equal(writes(ms.sent).length, 2);
+      const audit = await s.call(`/api/admin/audit?month=${month()}`, "alex");
+      assert.ok(audit.json.some((e: { what: string; detail?: { selfApproved?: boolean } }) => e.what === "approval.approved" && e.detail?.selfApproved === true));
+      // Someone without the right to approve still can't, even on a local install.
+      const other = await s.call("/api/components/state", "con", { method: "POST", body: batch });
+      assert.equal((await s.call("/api/admin/approvals/decide", "con", { method: "POST", body: { id: other.json.approval.id, approve: true } })).status, 403);
+    } finally {
+      s.close();
+    }
+  });
+});

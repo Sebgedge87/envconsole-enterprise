@@ -563,6 +563,7 @@ function RoleEditor({ me, client, env, picker, loading, error }: Pick<PageProps,
 
 interface ApprovalRow {
   id: string;
+  selfApproved?: boolean;
   kind: string;
   summary: string;
   reason?: string;
@@ -619,7 +620,9 @@ function Approvals({ me, client }: PageProps) {
   const cancel = (id: string) => run(async () => (await api("/api/admin/approvals/cancel", { method: "POST", body: { id } }), again(), dispatchEvent(new Event("ece-approvals"))), "Cancelled.");
   return (
     <section>
-      <Head crumb="Home" title="Approvals" lede="Changes waiting for someone else's go-ahead: role changes and medium-risk changes in production, high-risk changes anywhere, and every change across several environments or a whole environment at once. Approved changes are carried out straight away." />
+      <Head crumb="Home" title="Approvals" lede={me.selfApprove
+        ? "Changes that need a go-ahead: role changes and medium-risk changes in production, high-risk changes anywhere, and every change across several environments or a whole environment at once. Only you use this console, so you approve your own changes. Each one is kept in the audit log as self-approved, and is carried out straight away."
+        : "Changes waiting for someone else's go-ahead: role changes and medium-risk changes in production, high-risk changes anywhere, and every change across several environments or a whole environment at once. Approved changes are carried out straight away."} />
       {review.dialog}
       {note}
       <State loading={loading} error={error} empty={data && !data.approvals.length && "Nothing has been asked for."}>
@@ -646,13 +649,21 @@ function Approvals({ me, client }: PageProps) {
             },
             { key: "by", label: "Asked by", value: (a) => a.requester?.name ?? a.requestedBy },
             { key: "asked", label: "Asked", width: "170px", value: (a) => a.requestedAt, render: (a) => when(a.requestedAt) },
-            { key: "status", label: "Status", value: (a) => STATUS_WORDS[a.status] ?? a.status, render: (a) => (<><span className={`dot ${STATUS_DOT[a.status] ?? "grey"}`} aria-hidden="true" />{STATUS_WORDS[a.status] ?? a.status}{a.decidedBy ? <div className="tile-sub">by {a.decidedBy}{a.decidedAt ? `, ${when(a.decidedAt)}` : ""}</div> : null}</>) },
+            { key: "status", label: "Status", value: (a) => STATUS_WORDS[a.status] ?? a.status, render: (a) => (<><span className={`dot ${STATUS_DOT[a.status] ?? "grey"}`} aria-hidden="true" />{STATUS_WORDS[a.status] ?? a.status}{a.decidedBy ? <div className="tile-sub">{a.selfApproved ? "self-approved" : `by ${a.decidedBy}`}{a.decidedAt ? `, ${when(a.decidedAt)}` : ""}</div> : null}</>) },
             {
               key: "decide",
               label: "Decide",
               value: () => "",
               render: (a) =>
-                a.status !== "pending" ? null : a.requestedBy === me.principal.id ? (
+                a.status !== "pending" ? null : a.requestedBy === me.principal.id && me.selfApprove && data?.canDecide ? (
+                  <div className="decide">
+                    <Button size="small" appearance="primary" disabled={busy}
+                      onClick={() => review.open({ title: "Approve and apply", action: "Approve and apply", field: "Note",
+                        detail: <><p>{a.summary}</p><p>{a.reason}</p><p>Only you use this console, so you approve your own changes. It's kept in the audit log as self-approved.</p><strong>This change is carried out immediately.</strong></>,
+                        submit: (text) => decide(a.id, true, text) })}>Approve and apply</Button>
+                    <Button size="small" disabled={busy} onClick={() => review.open({ title: "Cancel my request", action: "Withdraw request", detail: a.summary, submit: () => cancel(a.id) })}>Cancel</Button>
+                  </div>
+                ) : a.requestedBy === me.principal.id ? (
                   <Button size="small" disabled={busy} onClick={() => review.open({ title: "Cancel my request", action: "Withdraw request", detail: a.summary, submit: () => cancel(a.id) })}>
                     Cancel my request
                   </Button>

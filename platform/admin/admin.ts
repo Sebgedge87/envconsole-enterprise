@@ -224,15 +224,15 @@ export const ADMIN_HANDLERS: Record<string, RouteHandler> = {
     return cancelled;
   },
   // Approving carries the change out at once (answer E), as the person who asked, and records how it went.
-  "POST /api/admin/approvals/decide": async ({ ctx, store, body, apply }) => {
+  "POST /api/admin/approvals/decide": async ({ ctx, store, body, apply, selfApprove }) => {
     const b = obj(body);
     const clientId = needClient(ctx.clientId);
     const id = str(b, "id") as string;
     if (typeof b.approve !== "boolean") throw new HttpError(400, '"approve" must be true or false.');
     const mine = (await listApprovals(store, clientId)).some((a) => a.id === id);
     if (!mine) throw new HttpError(404, "There's no such request for this client.");
-    const decided = await decideApproval(store, ctx, id, b.approve, str(b, "note", false));
-    await writeAudit(store, ctx, { what: b.approve ? "approval.approved" : "approval.rejected", clientId, environment: decided.environmentId, result: "ok", detail: { id, kind: decided.kind } });
+    const decided = await decideApproval(store, ctx, id, b.approve, str(b, "note", false), { selfApprove });
+    await writeAudit(store, ctx, { what: b.approve ? "approval.approved" : "approval.rejected", clientId, environment: decided.environmentId, result: "ok", detail: { id, kind: decided.kind, ...(decided.selfApproved ? { selfApproved: true } : {}) } });
     return b.approve ? apply(decided) : decided;
   },
   "GET /api/admin/risk": async ({ store }) => ({ limits: ITEM_LIMITS, overrides: JSON.parse((await store.getState("risk-overrides")) ?? "{}") as Record<string, Risk> }),

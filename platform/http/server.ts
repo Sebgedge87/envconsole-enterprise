@@ -59,6 +59,8 @@ export interface RouteCall {
    * and records how it went.
    */
   apply: (approval: Approval) => Promise<Approval>;
+  /** True on a local install: the person who asked for a change may approve it themselves. */
+  selfApprove: boolean;
 }
 
 /** A handler's answer: JSON by default, or a file with its type. */
@@ -89,6 +91,8 @@ export interface ServerOptions {
   log?: (ref: string, error: unknown) => void;
   /** How each module carries out an approved change, by change-kind prefix (see changes/runners.ts). */
   runners?: Record<string, ChangeRunner>;
+  /** A local install has one person, who may approve their own changes (recorded as self-approved). Never set on the hosted console. */
+  selfApprove?: boolean;
 }
 
 /** A message that is safe to record on an approval: known errors say why, anything else gets a reference. */
@@ -186,7 +190,7 @@ export function createApiServer(o: ServerOptions): Server {
     if (req.method === "GET" && url.pathname === "/api/me") {
       const clients = (await directory.clients()).filter((c) => visible.includes(c.id)).map((c) => ({ id: c.id, name: c.name, isTest: !!c.isTest }));
       if (url.searchParams.get("overview") === "1") return send(res, 200, await overview(base, clients, directory, store, access, o.registry));
-      return send(res, 200, { principal: who.principal, orgId: who.orgId, clients, client: clientId ?? null, menu: o.registry.menu(ctx, access, entitled), branding: await directory.branding(), plan: entitled.org, modules: o.registry.list().map((m) => ({ id: m.id, name: m.name })) });
+      return send(res, 200, { principal: who.principal, orgId: who.orgId, clients, client: clientId ?? null, menu: o.registry.menu(ctx, access, entitled), branding: await directory.branding(), plan: entitled.org, modules: o.registry.list().map((m) => ({ id: m.id, name: m.name })), selfApprove: !!o.selfApprove });
     }
 
     const decision = o.registry.authorise(ctx, access, entitled, req.method ?? "GET", url.pathname);
@@ -216,6 +220,7 @@ export function createApiServer(o: ServerOptions): Server {
       query: url.searchParams,
       body: await readBody(req),
       environment,
+      selfApprove: !!o.selfApprove,
       systems: async () => {
         if (!o.connect) throw new HttpError(503, "Client systems can't be reached from here yet: sign-in isn't set up.");
         return o.connect(ctx, store, entitled.client);

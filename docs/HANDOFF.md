@@ -202,8 +202,13 @@ Before building, plan these with the owner:
 
 It would become a new function on the list of 54, probably shared across platforms.
 
+## Decided by the owner (15 December 2026)
+- **Main:** after each step that passes `npm test`, main is fast-forwarded to the branch (by Claude and by Codex).
+- **Local mode has one person:** on a local install, the person who asks for a change can approve it themselves. A reason is still required where the environment asks for one, and the audit log records it as self-approved. On the hosted console, someone else always approves.
+- **MSRC vulnerability scanner:** later, once the original's features are all across.
+- **New functions 49–54:** each is built with its area (Tenant, Business Central, SharePoint, Azure, Shared), after a short check with the owner on its design.
+
 ## Open questions for the owner
-- **Local mode has one person.** A batch or whole-environment change asked for there can never be approved, because the requester can't approve their own request. Options: let them self-approve with a warning and a log entry, or allow these changes on the hosted site only. Undecided.
 - **Plan split:** the split between Essentials and Professional (pack 1, part 11) is still a proposal to agree.
 - **SLA targets:** to be set before phase 8.
 - **Synapse Link and data export status (gap H):** marked "later".

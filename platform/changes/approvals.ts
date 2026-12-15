@@ -39,6 +39,8 @@ export interface Approval {
   decidedBy?: string;
   decidedAt?: string;
   note?: string;
+  /** Approved by the person who asked (a local install, where there is only one person). */
+  selfApproved?: boolean;
   usedAt?: string;
   /** Who asked, in full, so the change can be carried out as them once approved. */
   requester?: Principal;
@@ -112,12 +114,17 @@ function transition(store: OrgStore, id: string, change: (a: Approval) => Approv
   });
 }
 
-/** Approves or rejects a pending request. The person who asked can't decide it. */
-export function decideApproval(store: OrgStore, ctx: TenantContext, id: string, approve: boolean, note?: string, now = new Date()): Promise<Approval> {
+/**
+ * Approves or rejects a pending request. The person who asked can't decide it, except on a local
+ * install (one person), where `selfApprove` lets them and the approval records that it was self-approved.
+ */
+export function decideApproval(store: OrgStore, ctx: TenantContext, id: string, approve: boolean, note?: string, opts: { selfApprove?: boolean; now?: Date } = {}): Promise<Approval> {
+  const now = opts.now ?? new Date();
   return transition(store, id, (a) => {
     if (a.status !== "pending") throw new ApprovalError(`This request is already ${a.status}.`);
-    if (a.requestedBy === ctx.principal.id) throw new ApprovalError("Someone else has to approve your own request.");
-    return { ...a, status: approve ? "approved" : "rejected", decidedBy: ctx.principal.id, decidedAt: now.toISOString(), ...(note ? { note: note.slice(0, 500) } : {}) };
+    const own = a.requestedBy === ctx.principal.id;
+    if (own && !opts.selfApprove) throw new ApprovalError("Someone else has to approve your own request.");
+    return { ...a, status: approve ? "approved" : "rejected", decidedBy: ctx.principal.id, decidedAt: now.toISOString(), ...(note ? { note: note.slice(0, 500) } : {}), ...(own ? { selfApproved: true } : {}) };
   });
 }
 

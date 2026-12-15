@@ -89,6 +89,8 @@ export async function startLocal(o: LocalOptions): Promise<{ server: Server; url
     runners: runnersOf(modules),
     events,
     staticDir,
+    // One person at this PC: they approve their own changes, with a reason where needed, and the audit log says so.
+    selfApprove: true,
     ...(o.log ? { log: o.log } : {}),
     connect: o.connect ?? signIn.connect,
     outside: async (req, res, url) => {

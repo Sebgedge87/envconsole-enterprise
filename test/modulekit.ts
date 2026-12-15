@@ -50,7 +50,7 @@ export const ENVS: Environment[] = [
 ];
 
 /** Starts a server with the admin module and the given modules. */
-export async function moduleServer(modules: { manifest: ModuleManifest; handlers: Record<string, RouteHandler>; runners?: Record<string, ChangeRunner> }[], ms: { fetch: FetchLike & typeof fetch }) {
+export async function moduleServer(modules: { manifest: ModuleManifest; handlers: Record<string, RouteHandler>; runners?: Record<string, ChangeRunner> }[], ms: { fetch: FetchLike & typeof fetch }, opts: { selfApprove?: boolean } = {}) {
   const backend = new MemoryBackend();
   const sys = systemContext("org-a", undefined, "test");
   const dir = new Directory(new OrgStore(backend, sys), sys);
@@ -77,7 +77,8 @@ export async function moduleServer(modules: { manifest: ModuleManifest; handlers
       const { getConnection } = await import("../platform/connect/connections.js");
       return new ConnectorHub(ctx, entitlement, await getConnection(store, entitlement.clientId), cache, { id: "test", acquire: async () => ({ token: "t", expiresAt: Date.now() + 3_600_000 }) }, ms.fetch);
     },
-    log: (_ref, e) => console.error(e)
+    log: (_ref, e) => console.error(e),
+    ...(opts.selfApprove ? { selfApprove: true } : {})
   });
   await new Promise<void>((done) => server.listen(0, "127.0.0.1", done));
   const base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;

@@ -63,6 +63,8 @@ Tick **Only problems** to see just missing values, references with no connection
 Menu: Approvals, with a count of requests waiting for a decision.
 Anyone who can see the client can open this page and see all its requests. Only approvers see **Approve** and **Turn down** on other people’s waiting requests.
 
+**On a local install** (the console on your own PC) only you use it, so you approve your own changes: your waiting request shows **Approve and apply**. A reason is still needed where the environment asks for one, and the audit log records the change as self-approved. On the hosted console, someone else always approves.
+
 A request is needed for:
 - managed role changes and undo, and high-risk privileges in any environment;
 - medium-risk changes in production;

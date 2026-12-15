@@ -27,6 +27,8 @@ export interface Me {
   branding: Branding;
   plan: { plan: "essentials" | "professional"; trialEndsAt?: string };
   modules: { id: string; name: string }[];
+  /** A local install: you approve your own changes. */
+  selfApprove?: boolean;
 }
 
 let currentClient: string | null = null;

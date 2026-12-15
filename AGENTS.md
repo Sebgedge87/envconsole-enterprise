@@ -9,7 +9,7 @@ Read `docs/HANDOFF.md` first: it says what's done, how the code fits together, a
 
 ## Branch and commits
 - Work on `claude/phase1-skeleton`.
-- Never push to `main`. The owner moves main after seeing the work.
+- After each step that passes `npm test`, push the branch, then fast-forward `main` to it (`git push origin HEAD:main`) and check both match with `git ls-remote origin main claude/phase1-skeleton`. Never force-push.
 - No pull requests unless asked.
 - One commit per finished step, with a plain message saying what changed.
 
