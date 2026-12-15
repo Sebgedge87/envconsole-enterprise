@@ -20,6 +20,7 @@ const topics: Record<string, string> = {
   "#/readiness": "deployment-readiness",
   "#/whatchanged": "what-changed",
   "#/supportview": "support-view",
+  "#/dependencies": "dependency-impact",
   "#/roles": "role-builder",
   "#/licences": "licences",
   "#/health": "dataverse-health-check",

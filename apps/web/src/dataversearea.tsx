@@ -265,7 +265,7 @@ export function AppsFeaturesPage({ me, client }: PageProps) {
 }
 
 /** A Choice with its label shown above it (the pills otherwise carry it only for screen readers). */
-function Labelled(props: Parameters<typeof Choice>[0] & { label: string }) {
+export function Labelled(props: Parameters<typeof Choice>[0] & { label: string }) {
   return (
     <div className="picked">
       <div className="picked-label" aria-hidden="true">{props.label}</div>

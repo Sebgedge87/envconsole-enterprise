@@ -125,6 +125,14 @@ The page shows the latest snapshot's figures and three views:
 - **Incident patterns:** failures per component over the last month, and whether they happen every time, keep coming back or happened once.
 
 The **Approved list** says which solutions and publishers are allowed in the environment (Microsoft's always are), and which snapshot is the expected configuration. A client admin can change it, and each change is kept in the audit log. **Reports** download the last day, week or month, or chosen dates, as Excel, or as a zip that adds the same data as JSON for other tools.
+
+## Dependency impact
+Pick an environment and a solution. The page checks each of the solution's components with Dataverse's own dependency checks and shows:
+- **What it needs from your other solutions:** components that must already be in an environment before this solution can be imported there, grouped by the solution they come from. Import those first.
+- **What it uses from Microsoft apps:** the Dynamics 365 apps and features the target environment must have.
+- **What would stop it being removed:** components outside the solution that use something in it. Change or remove those first.
+
+Under **One component**, choose any component of the solution to see what uses it and what it uses, drawn as three columns with the same links in tables underneath. Use it before deleting or changing a column, form or flow. A large solution takes a minute, as each component is checked in turn. It only reads the environment.
 ## Sign-in and environments
 After a successful Microsoft sign-in the tab tries to close itself. If the browser keeps it open, close it manually. Errors stay visible.
 

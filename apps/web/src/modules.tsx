@@ -16,6 +16,7 @@ import { Health } from "./health.js";
 import { Jobs } from "./jobs.js";
 import { WhatChanged } from "./changesarea.js";
 import { SupportView } from "./supportview.js";
+import { DependencyImpact } from "./dependencies.js";
 import { ScheduleNote, SchedulesPage } from "./schedules.js";
 import { AppsFeaturesPage, EnvCompare, ReadinessPage, SolutionCompare, Runs, Solutions } from "./dataversearea.js";
 
@@ -702,6 +703,7 @@ export const MODULE_PAGES: Record<string, { component: (p: PageProps) => ReactNo
   "#/readiness": { component: ReadinessPage },
   "#/whatchanged": { component: WhatChanged },
   "#/supportview": { component: SupportView },
+  "#/dependencies": { component: DependencyImpact },
   "#/admin/schedules": { component: SchedulesPage },
   "#/licences": { component: Licences },
   "#/components": { component: Components },

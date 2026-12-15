@@ -343,3 +343,18 @@ body { font: 14px/1.45 "Segoe UI Variable", "Segoe UI", Inter, system-ui, sans-s
 .report-row > strong { min-width: 90px; }
 .date-field { display: inline-flex; align-items: center; gap: 6px; }
 .date-field input { min-width: 0; }
+
+/* Dependency impact */
+.sub-head { font-size: 14px; margin: 14px 0 6px; }
+.need-group { border-top: 1px solid var(--line); padding: 8px 0; }
+.need-group > summary { cursor: pointer; padding: 4px 0; }
+.impact-map { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr) auto minmax(0, 1fr); gap: 10px; align-items: start; margin: 12px 0; }
+.impact-col { display: grid; gap: 6px; min-width: 0; }
+.impact-head { font-weight: 600; font-size: 13px; }
+.impact-node { border: 1px solid var(--line-head); border-radius: 8px; padding: 8px 10px; background: var(--panel); overflow-wrap: anywhere; font-size: 13px; }
+.impact-node.this { border-color: var(--link); border-width: 2px; }
+.impact-arrow { align-self: center; color: var(--text2); font-size: 20px; }
+@media (max-width: 700px) {
+  .impact-map { grid-template-columns: minmax(0, 1fr); }
+  .impact-arrow { transform: rotate(90deg); justify-self: center; }
+}
