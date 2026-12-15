@@ -17,7 +17,7 @@ import { systemContext, type Principal } from "../../platform/tenancy/context.js
 import { resolve } from "node:path";
 import { randomBytes } from "node:crypto";
 import { fileURLToPath } from "node:url";
-import { aesProtector } from "../../platform/connect/delegated.js";
+import { accountStatus, aesProtector } from "../../platform/connect/delegated.js";
 import type { FetchLike } from "../../platform/connect/contract.js";
 import { localKey, localSignIn } from "./signin.js";
 
@@ -44,6 +44,19 @@ export interface LocalOptions {
   log?: (ref: string, error: unknown) => void;
 }
 
+/**
+ * The person at the PC, named after the Microsoft account they signed in with (one small read per
+ * request, so a sign-in or sign-out shows straight away). "You" before anyone has signed in.
+ */
+export function localPerson(backend: Backend): () => Promise<Principal> {
+  const store = new OrgStore(backend, systemContext(LOCAL_ORG, undefined, "local-person"));
+  return async () => {
+    const s = await accountStatus(store, LOCAL_PRINCIPAL.id).catch(() => undefined);
+    const name = s?.name ?? s?.account;
+    return { ...LOCAL_PRINCIPAL, ...(name ? { name } : {}), ...(s?.account ? { account: s.account } : {}) };
+  };
+}
+
 /** Only this PC's own names for the console are answered (stops DNS-rebinding pages). */
 function localHost(host: string | undefined, port: number): boolean {
   return host === `127.0.0.1:${port}` || host === `localhost:${port}` || host === `[::1]:${port}`;
@@ -67,6 +80,7 @@ export async function startLocal(o: LocalOptions): Promise<{ server: Server; url
   const signIn = localSignIn({ backend, orgId: LOCAL_ORG, principal: LOCAL_PRINCIPAL, protector: aesProtector(o.signInKey ?? (o.backend && !o.dataDir ? randomBytes(32) : localKey(o.dataDir ?? ".data"))), port: () => port, ...(o.signInFetch ? { fetch: o.signInFetch, readFetch: o.signInFetch as unknown as FetchLike } : {}) });
   const modules: LoadedModule[] = [{ manifest: ADMIN_MANIFEST, handlers: ADMIN_HANDLERS }, signIn.module, ...(o.modules ?? CORE_MODULES)];
   const registry = new ModuleRegistry(modules.map((m) => m.manifest));
+  const person = localPerson(backend);
   const events = new EventBus((e) => console.error("Event handler failed:", e));
   const server = createApiServer({
     backend,
@@ -83,7 +97,7 @@ export async function startLocal(o: LocalOptions): Promise<{ server: Server; url
     },
     authenticate: async (req) => {
       if (!localHost(req.headers.host, port)) return undefined;
-      return { orgId: LOCAL_ORG, principal: LOCAL_PRINCIPAL };
+      return { orgId: LOCAL_ORG, principal: await person() };
     }
   });
   await new Promise<void>((done) => server.listen(port, "127.0.0.1", done));

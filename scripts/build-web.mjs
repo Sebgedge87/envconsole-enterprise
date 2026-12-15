@@ -1,6 +1,12 @@
 // Bundles the web shell (React + Fluent UI) into dist/web with its page and styles.
 import { build } from "esbuild";
-import { copyFile, mkdir } from "node:fs/promises";
+import { copyFile, mkdir, readFile } from "node:fs/promises";
+import { execFileSync } from "node:child_process";
+
+// Shown in the person menu, so it's easy to tell which copy is running.
+const pkg = JSON.parse(await readFile("package.json", "utf8"));
+let commit = "unknown";
+try { commit = execFileSync("git", ["rev-parse", "--short", "HEAD"], { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] }).trim(); } catch { /* no git */ }
 
 await mkdir("dist/web", { recursive: true });
 await build({
@@ -12,7 +18,7 @@ await build({
   target: "es2022",
   outfile: "dist/web/app.js",
   jsx: "automatic",
-  define: { "process.env.NODE_ENV": '"production"' },
+  define: { "process.env.NODE_ENV": '"production"', __VERSION__: JSON.stringify(`${pkg.version} · ${commit}`) },
   legalComments: "linked",
   logLevel: "warning"
 });

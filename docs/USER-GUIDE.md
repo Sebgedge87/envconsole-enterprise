@@ -96,6 +96,8 @@ After a successful Microsoft sign-in the tab tries to close itself. If the brows
 In **Clients**, search discovered environments by tenant, name or address. Click the count to collapse or expand a tenant’s list. While searching, ticking a tenant changes only the matching environments. Clear the search to review all selections before adding them. Saved environments also have a collapsible list and a row filter. On Capacity and Role builder, search the environment picker or collapse it to leave just the current name.
 
 ## Appearance
+Your name is at the top right. Click it to switch between **System**, **Light** and **Dark** from any page, open **Your settings** or **Help**, sign out of Microsoft, or see which version is running. Before you sign in to Microsoft it shows "You".
+
 Under **Your settings**, choose a colour palette independently of System, Light or Dark. Choose **Organisation** to follow the shared branding again. Personal colours stay in this browser. Tables have alternating row backgrounds.
 
 ## Dataverse health check

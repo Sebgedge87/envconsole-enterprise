@@ -14,6 +14,7 @@ import { PAGES } from "./pages.js";
 import { Choice } from "./choice.js";
 import { MODULE_PAGES } from "./modules.js";
 import { GoTo, YourSettings, noteRecent, usePrefs, type ThemeChoice } from "./prefs.js";
+import { PersonMenu } from "./person.js";
 
 const ICONS: Record<string, ReactElement> = {
   "#/admin/clients": <Building20Regular />,
@@ -286,11 +287,7 @@ function App() {
             <Button as="a" href="#/admin" appearance={settings ? "secondary" : "subtle"} icon={<Settings20Regular />} aria-current={settings ? "page" : undefined} />
           </Tooltip>
         )}
-        <Tooltip content={`Your settings (signed in as ${me.principal.name ?? me.principal.id})`} relationship="label">
-          <a href="#/me" className={`person${hash === "#/me" ? " on" : ""}`} aria-current={hash === "#/me" ? "page" : undefined}>
-            {(me.principal.name ?? me.principal.id).slice(0, 1).toUpperCase()}
-          </a>
-        </Tooltip>
+        <PersonMenu me={me} on={hash === "#/me"} narrow={narrow} canSignOut={me.menu.some((p) => p.route === "#/admin/clients")} />
         <GoTo me={me} client={client} onClient={pick} open={goTo} setOpen={setGoTo} />
       </header>
       <div className="body">

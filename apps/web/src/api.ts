@@ -19,7 +19,7 @@ export interface Branding {
 
 /** What /api/me returns. */
 export interface Me {
-  principal: { id: string; name?: string; kind: string };
+  principal: { id: string; name?: string; account?: string; kind: string };
   orgId: string;
   clients: { id: string; name: string; isTest: boolean }[];
   client: string | null;

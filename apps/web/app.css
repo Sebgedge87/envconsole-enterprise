@@ -171,8 +171,12 @@ body { font: 14px/1.45 "Segoe UI Variable", "Segoe UI", Inter, system-ui, sans-s
 
 .pills { display: flex; flex-wrap: wrap; gap: 6px; }
 .pills .fui-Button { min-width: 0; }
-a.person { text-decoration: none; }
-a.person:hover, a.person.on { outline: 2px solid var(--link); outline-offset: 1px; }
+.personbtn { display: inline-flex; align-items: center; gap: 8px; margin-left: 6px; padding: 2px 10px 2px 2px; border: 0; border-radius: 18px; background: transparent; color: var(--text); font: inherit; font-size: 14px; cursor: pointer; }
+.personbtn:hover, .personbtn.on, .personbtn[aria-expanded="true"] { background: var(--chip); }
+.personbtn:focus-visible { outline: 2px solid var(--link); outline-offset: 1px; }
+.person-name { max-width: 12em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.person-head { display: flex; flex-direction: column; gap: 2px; padding: 8px 10px 4px; max-width: 280px; overflow-wrap: anywhere; }
+.person-head span { font-size: 12px; color: var(--text3); }
 .title-row { display: flex; align-items: center; gap: 6px; }
 .title-row .title { margin-right: 2px; }
 .searchbtn { display: inline-flex; align-items: center; gap: 8px; min-width: 0; height: 32px; padding: 0 10px; margin-left: 12px; border: 1px solid var(--line-head); border-radius: 6px; background: var(--panel); color: var(--text2); font: inherit; font-size: 13px; cursor: pointer; }

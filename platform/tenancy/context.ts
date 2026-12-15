@@ -9,6 +9,8 @@ export interface Principal {
   id: string;
   kind: "staff" | "contact" | "system";
   name?: string;
+  /** The account they signed in with (an email), when known. */
+  account?: string;
 }
 
 /** The context every request and job carries. */

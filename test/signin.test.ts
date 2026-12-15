@@ -70,6 +70,7 @@ describe("local mode: Sign in with Microsoft finds your clients", () => {
   after(() => close());
 
   it("needs no app registration: starts with Microsoft's Power Platform CLI app, back to http://localhost on this PC", async () => {
+    assert.equal((await call("/api/me")).json.principal.name, "You", "before sign-in the person is just You");
     const st = await call("/api/signin/status");
     assert.deepEqual([st.json.signedIn, st.json.app, st.json.appSource], [false, DEFAULT_SIGN_IN_APP, "default"]);
     assert.deepEqual((await call("/api/signin/discover")).json, { signedIn: false, tenants: [] });
@@ -98,6 +99,8 @@ describe("local mode: Sign in with Microsoft finds your clients", () => {
     assert.ok(!all.includes("refresh-one"), "the refresh token isn't stored in plain text");
     const now = await call("/api/signin/status");
     assert.deepEqual([now.json.signedIn, now.json.account], [true, "sam@example.com"]);
+    const me = (await call("/api/me")).json.principal;
+    assert.deepEqual([me.id, me.name, me.account], ["local-user", "Sam Example", "sam@example.com"], "the person button shows the signed-in name");
   });
 
   it("finds the tenants and their Dataverse environments, and marks a tenant that wants its own sign-in", async () => {
