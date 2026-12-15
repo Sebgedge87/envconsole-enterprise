@@ -30,7 +30,19 @@ const rank = { red: 0, amber: 1, "not-run": 2, green: 3 };
 
 interface Check { id: string; area: string; name: string }
 const labels: Record<string, string> = {
-  storage: "Data and storage", processes: "Processes", security: "Security and access", design: "Process design", configuration: "ALM and configuration"
+  storage: "Data and storage", processes: "Processes", security: "Security and access", design: "Process design", configuration: "ALM and configuration",
+  portals: "Power Pages", integrations: "Integrations and plug-ins", scripts: "Scripts", microsoft: "Microsoft rule sets"
+};
+const areaInfo: Record<string, string> = {
+  security: "Review who can access the environment and which permissions they have.",
+  processes: "Find jobs and flows that fail, stall or take too long.",
+  design: "Spot workflow and plug-in patterns that can slow down everyday work.",
+  configuration: "Review solution layers, connection ownership and deployment settings.",
+  storage: "Find growing tables, missing data and indexing problems.",
+  portals: "Review Power Pages sites and how visitors can access data.",
+  integrations: "Check plug-in settings, service endpoints and expiring credentials.",
+  scripts: "Review JavaScript web resources for compatibility issues.",
+  microsoft: "See results from Microsoft’s built-in solution health rules."
 };
 function CheckPicker({ available, envs, current, close, run }: {
   available: Check[]; envs: Env[]; current: string; close: () => void; run: (ids: string[], targets: Env[]) => void;
@@ -41,14 +53,17 @@ function CheckPicker({ available, envs, current, close, run }: {
   const all = available.map((c) => c.id);
   const [picked, pick] = useState(all);
   const [search, searchFor] = useState("");
+  const [expanded, expand] = useState<string[]>([]);
   const areas = [...new Set(available.map((c) => c.area))];
   const visible = available.filter((c) => (c.name + " " + labels[c.area]).toLowerCase().includes(search.trim().toLowerCase()));
+  const visibleAreas = [...new Set(visible.map(c => c.area))];
+  const allOpen = visibleAreas.every(area => expanded.includes(area));
   const toggle = (ids: string[]) => pick(ids.every((id) => picked.includes(id))
     ? picked.filter((id) => !ids.includes(id)) : [...new Set([...picked, ...ids])]);
   return <ActionDialog title="Run health check" close={close} actions={<Button appearance="primary" disabled={!picked.length || !chosen.length}
     onClick={() => run(picked, chosen)}>Run</Button>}>
     <div>Read-only review. Environments run one at a time. Only selected results will be saved.</div>
-    <details open className="env-picker">
+    <details open={envs.length > 1} className="env-picker">
       <summary>Environments · {chosen.length} of {envs.length}</summary>
       <div className="pills">
         <Button size="small" onClick={() => setTargets(envs.map((e) => e.id))}>All environments</Button>
@@ -65,19 +80,38 @@ function CheckPicker({ available, envs, current, close, run }: {
     </details>
     <div className="small">Selected environments · {chosen.map((e) => e.name).join(", ") || "None"}</div>
     <div className="pills">
-      <Button size="small" onClick={() => pick(all)}>All</Button>
-      <Button size="small" onClick={() => pick([])}>None</Button>
+      <Button size="small" onClick={() => pick(all)}>Select all</Button>
+      <Button size="small" onClick={() => pick([])}>Clear all</Button>
       <span aria-live="polite">{picked.length} of {all.length} selected</span>
     </div>
-    <Input type="search" aria-label="Find a check" placeholder="Find a check" value={search} onChange={(_, d) => searchFor(d.value)} />
+    <Input type="search" aria-label="Find a check" placeholder="Find a check" value={search} onChange={(_, d) => { searchFor(d.value); expand(d.value.trim() ? areas : []); }} />
+    {visible.length > 0 && <div className="check-tools">
+      <strong>{search.trim() ? "Matching checks" : "Check areas"}</strong>
+      <Button size="small" appearance="subtle" onClick={() => expand(allOpen ? [] : visibleAreas)}>
+        {allOpen ? "Collapse all" : "Expand all"}
+      </Button>
+    </div>}
     {!visible.length && <p>No checks match your search.</p>}
     {areas.map((area) => {
       const checks = visible.filter((c) => c.area === area);
       const ids = checks.map((c) => c.id);
       const n = ids.filter((id) => picked.includes(id)).length;
+      const open = expanded.includes(area);
+      const name = labels[area] ?? area;
       return checks.length > 0 && <div key={area} className="health-pick">
-        <Checkbox label={labels[area] ?? area} checked={n === ids.length || (n ? "mixed" : false)} onChange={() => toggle(ids)} />
-        {checks.map((c) => <Checkbox key={c.id} label={c.name} checked={picked.includes(c.id)} onChange={() => toggle([c.id])} />)}
+        <div className="check-head">
+          <Checkbox aria-label={`Select ${search.trim() ? "matching " : ""}checks in ${name}`}
+            checked={n === ids.length || (n ? "mixed" : false)} onChange={() => toggle(ids)} />
+          <button type="button" aria-expanded={open} aria-controls={`checks-${area}`}
+            onClick={() => expand(open ? expanded.filter(a => a !== area) : [...expanded, area])}>
+            <strong>{name}</strong><span className="check-count">{n} / {ids.length}</span>
+            <span aria-hidden="true" className="check-arrow" />
+            <span className="check-info">{areaInfo[area]}</span>
+          </button>
+        </div>
+        <div id={`checks-${area}`} hidden={!open} className="check-list">
+          {checks.map((c) => <Checkbox key={c.id} label={c.name} checked={picked.includes(c.id)} onChange={() => toggle([c.id])} />)}
+        </div>
       </div>;
     })}
   </ActionDialog>;

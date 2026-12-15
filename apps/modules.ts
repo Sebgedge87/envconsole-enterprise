@@ -1,3 +1,6 @@
+import { BC_MANIFEST, BC_HANDLERS } from "../modules/business-central/index.js";
+import { SP_MANIFEST, SP_HANDLERS } from "../modules/sharepoint/index.js";
+import { ASSISTANT_MANIFEST, ASSISTANT_HANDLERS } from "../modules/shared/assistant/index.js";
 /**
  * The modules every server loads (beyond the admin module), in menu order. Modules sit under their
  * platform folder (modules/dataverse, modules/tenant, later business-central, sharepoint, azure and
@@ -5,9 +8,9 @@
  */
 import { HEALTH_TILES, HEALTH_HANDLERS, HEALTH_MANIFEST } from "../modules/dataverse/health/index.js";
 import { CAPACITY_TILES, CAPACITY_HANDLERS, CAPACITY_JOBS, CAPACITY_MANIFEST } from "../modules/dataverse/capacity/index.js";
-import { JOBS_HANDLERS, JOBS_MANIFEST } from "../modules/dataverse/jobs/index.js";
+import { JOBS_HANDLERS, JOBS_MANIFEST, JOBS_TILES } from "../modules/dataverse/jobs/index.js";
 import { APPS_HANDLERS, APPS_MANIFEST, SOLUTIONS_HANDLERS, SOLUTIONS_MANIFEST } from "../modules/dataverse/solutions/index.js";
-import { RUNS_HANDLERS, RUNS_MANIFEST } from "../modules/dataverse/runs/index.js";
+import { RUNS_HANDLERS, RUNS_MANIFEST, RUNS_TILES } from "../modules/dataverse/runs/index.js";
 import { ENVCOMPARE_HANDLERS, ENVCOMPARE_MANIFEST } from "../modules/dataverse/envcompare/index.js";
 import { DEPENDENCIES_HANDLERS, DEPENDENCIES_MANIFEST } from "../modules/dataverse/dependencies/index.js";
 import { DATAMODEL_HANDLERS, DATAMODEL_MANIFEST } from "../modules/dataverse/datamodel/index.js";
@@ -61,14 +64,17 @@ export function runnersOf(modules: LoadedModule[]): Record<string, ChangeRunner>
 
 /** The core functions from pack 2. */
 export const CORE_MODULES: LoadedModule[] = [
+  { manifest: BC_MANIFEST, handlers: BC_HANDLERS },
+  { manifest: SP_MANIFEST, handlers: SP_HANDLERS },
+  { manifest: ASSISTANT_MANIFEST, handlers: ASSISTANT_HANDLERS },
   // Dataverse & Power Platform
   { manifest: HEALTH_MANIFEST, handlers: HEALTH_HANDLERS, tiles: HEALTH_TILES },
   { manifest: COMPONENTS_MANIFEST, handlers: COMPONENTS_HANDLERS, tiles: COMPONENTS_TILES, runners: { "components.": COMPONENTS_RUNNER } },
   { manifest: VARIABLES_MANIFEST, handlers: VARIABLES_HANDLERS, runners: { "variables.": VARIABLES_RUNNER } },
   { manifest: ROLES_MANIFEST, handlers: ROLES_HANDLERS, runners: { "roles.": ROLES_RUNNER } },
   { manifest: CAPACITY_MANIFEST, handlers: CAPACITY_HANDLERS, tiles: CAPACITY_TILES, jobs: CAPACITY_JOBS },
-  { manifest: JOBS_MANIFEST, handlers: JOBS_HANDLERS },
-  { manifest: RUNS_MANIFEST, handlers: RUNS_HANDLERS },
+  { manifest: JOBS_MANIFEST, handlers: JOBS_HANDLERS, tiles: JOBS_TILES },
+  { manifest: RUNS_MANIFEST, handlers: RUNS_HANDLERS, tiles: RUNS_TILES },
   { manifest: SOLUTIONS_MANIFEST, handlers: SOLUTIONS_HANDLERS },
   { manifest: APPS_MANIFEST, handlers: APPS_HANDLERS },
   { manifest: ENVCOMPARE_MANIFEST, handlers: ENVCOMPARE_HANDLERS },

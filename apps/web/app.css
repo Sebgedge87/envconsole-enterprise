@@ -28,7 +28,7 @@ body { font: 14px/1.45 "Segoe UI Variable", "Segoe UI", Inter, system-ui, sans-s
 .nav { display: flex; flex-direction: column; gap: 2px; padding: 4px 0; }
 .nav-group { display: flex; flex-direction: column; gap: 2px; margin-top: 14px; }
 .nav-label { font-size: 12px; color: var(--text3); padding: 0 12px 4px; }
-.nav-item { display: flex; align-items: center; gap: 10px; padding: 7px 12px; border-radius: 6px; color: var(--text); text-decoration: none; }
+.nav-item { display: flex; align-items: center; gap: 10px; padding: 9px 13px; border-radius: 10px; color: var(--text); text-decoration: none; }
 .nav-item:hover { background: color-mix(in srgb, var(--panel) 55%, transparent); }
 .nav-item.on { background: var(--panel); box-shadow: 0 1px 3px rgba(0,0,0,.08); font-weight: 600; }
 .nav-item.on svg { color: var(--link); }
@@ -122,7 +122,7 @@ body { font: 14px/1.45 "Segoe UI Variable", "Segoe UI", Inter, system-ui, sans-s
 .env-buttons .fui-Button[aria-pressed=false], .pills .fui-Button[aria-checked=false] { font-weight: 400; }
 .prod-dot { display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: var(--amber); margin-left: 8px; }
 .env-select { max-width: 360px; margin-bottom: 20px; }
-.seg { display: flex; flex-wrap: wrap; gap: 4px; margin: -8px 0 18px; }
+.seg { display: flex; flex-wrap: wrap; gap: 10px; margin: -4px 0 18px; }
 .tiles.cards .tile { background: var(--panel); border: 1px solid var(--line-head); padding: 16px 18px; }
 .tiles.cards .tile-value { font-size: 28px; }
 .small { font-size: 13px; }
@@ -172,7 +172,7 @@ body { font: 14px/1.45 "Segoe UI Variable", "Segoe UI", Inter, system-ui, sans-s
 .rename { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; font-weight: 400; }
 .err { color: var(--red); font-size: 13px; }
 
-.pills { display: flex; flex-wrap: wrap; gap: 6px; }
+.pills { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
 .pills .fui-Button { min-width: 0; }
 .personbtn { display: inline-flex; align-items: center; gap: 8px; margin-left: 6px; padding: 2px 10px 2px 2px; border: 0; border-radius: 18px; background: transparent; color: var(--text); font: inherit; font-size: 14px; cursor: pointer; }
 .personbtn:hover, .personbtn.on, .personbtn[aria-expanded="true"] { background: var(--chip); }
@@ -297,9 +297,18 @@ body { font: 14px/1.45 "Segoe UI Variable", "Segoe UI", Inter, system-ui, sans-s
 .dt-table[style] :is(th, td, .dt-sort, .fui-Button) { white-space: normal; overflow-wrap: anywhere; }
 .tile-order input[type=range] { width: 105px; }
 .health-rating { white-space: nowrap; display: inline-flex; align-items: center; }
-.health-pick { display: flex; flex-direction: column; }
-.health-pick > :first-child label { font-weight: 600; }
-.health-pick > :not(:first-child) { margin-left: 22px; }
+/* Check area disclosure and selection are separate controls. */
+.check-tools, .check-head { display: flex; justify-content: space-between; align-items: center; gap: 6px; }
+.health-pick { border-radius: 14px; border: 1px solid var(--line-head); background: var(--panel); }
+.health-pick:has([aria-expanded=true]) { border-color: color-mix(in srgb, var(--link) 45%, var(--line-head)); }
+.check-head { padding: 4px 10px 4px 6px; border-radius: inherit; background: color-mix(in srgb, var(--link) 5%, var(--panel)); }
+.check-head button { display: grid; grid-template-columns: 1fr auto auto; align-items: center; gap: 4px 10px; flex: 1; text-align: left; border: 0; background: transparent; font: inherit; color: inherit; cursor: pointer; padding: 9px 6px 9px 0; border-radius: 8px; }
+.check-head button:hover strong { color: var(--link); }
+.check-count { background: var(--panel); border-radius: 20px; padding: 3px 9px; color: var(--link); font-size: 12px; font-weight: 600; }
+.check-arrow { width: 8px; height: 8px; border: solid currentColor; border-width: 0 2px 2px 0; transform: rotate(45deg); }
+[aria-expanded=true] .check-arrow { transform: rotate(225deg); }
+.check-info { grid-column: 1 / -1; font-size: 13px; line-height: 1.45; color: var(--text2); }
+.check-list:not([hidden]) { display: grid; gap: 5px; padding: 10px 12px 14px clamp(10px, 4vw, 36px); }
 
 .page-help { float: right; margin-left: 8px; }
 .guide-layout { display: grid; grid-template-columns: minmax(170px, 220px) minmax(0, 1fr); gap: 24px; margin-top: 20px; overflow-wrap: anywhere; }
@@ -450,3 +459,63 @@ body { font: 14px/1.45 "Segoe UI Variable", "Segoe UI", Inter, system-ui, sans-s
 .nav-item { position: relative; }
 .nav-item.on::before { content: ""; position: absolute; left: 0; top: 8px; bottom: 8px; width: 3px; border-radius: 2px; background: var(--link); }
 .sparkline { margin-top: 6px; }
+
+
+/* Shared action spacing, including dialogs mounted outside the shell. */
+body .fui-Button:not(.link-button), body .file-button {
+  min-height: 38px; padding: 8px 16px; max-width: 100%; overflow-wrap: anywhere; border-radius: 10px;
+}
+:is(.dt-table, .pills, .seg, .top, .tile-order) .fui-Button:not(.link-button) { padding: 6px 12px; min-height: 34px; }
+body .fui-Button:has(> .fui-Button__icon:only-child):is([aria-label]) { padding: 7px; }
+body .pills .fui-Button { border-radius: 999px; }
+body .action-dialog { border-radius: 18px; }
+.action-dialog .fui-DialogActions { gap: 12px; padding-top: 6px; }
+.action-dialog .fui-DialogContent { padding-inline-end: 10px; }
+.env-buttons, .overview-tools { gap: 10px; }
+.env-picker > .pills { margin: 12px 0; }
+.card-head { flex-wrap: wrap; }
+.card, .tiles .tile { border-radius: 15px; box-shadow: 0 2px 4px rgb(0 0 0 / 5%), 0 6px 18px rgb(0 0 0 / 7%); }
+.tiles.overview-tiles { gap: 16px; margin-bottom: 22px; }
+.tiles.overview-tiles .tile {
+  padding: 18px; gap: 9px; overflow-wrap: anywhere;
+  background: linear-gradient(135deg, color-mix(in srgb, var(--link) 7%, var(--panel)), var(--panel) 80%);
+}
+.overview-tiles .tile:hover { box-shadow: 0 6px 20px rgb(0 0 0 / 15%); outline: 1px solid var(--link); }
+@media (prefers-reduced-motion: no-preference) {
+  .overview-tiles .tile { transition: transform 180ms ease, box-shadow 180ms ease; }
+  .overview-tiles .tile:hover { transform: translateY(-2px); }
+  .check-arrow { transition: transform 160ms ease; }
+}
+@media (max-width: 600px) {
+  body .fui-Button:not(.link-button) { padding-inline: 11px; }
+  .action-dialog.fui-DialogSurface { padding: 16px; }
+  .card:not(.flush) { padding: 14px; }
+}
+
+.card-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 12px; }
+.card:has(> .failure-plots) { container-type: inline-size; }
+.failure-plots { display: grid; gap: 14px 28px; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); }
+@container (max-width: 660px) { .failure-plots { grid-template-columns: minmax(0, 1fr); } }
+.failure-key { display: inline-block; width: 10px; height: 10px; margin-right: 7px; border-radius: 50%; outline: 1px solid currentColor; }
+.failure-key.bad { background: var(--red); }
+.failure-key.warn { background: var(--amber); }
+.failure-key.accent { background: var(--link); }
+.failure-key.muted { background: var(--text3); }
+.failure-plots details { grid-column: 1 / -1; }
+.failure-table { width: 100%; text-align: left; white-space: nowrap; }
+.failure-table :is(th, td) { padding: 8px 12px; border-bottom: 1px solid var(--line-head); }
+
+.top .workspace-switch, .top .switcher { min-height: 36px; min-width: 0; width: clamp(145px, 17vw, 250px); }
+.top .searchbtn { border-radius: 10px; height: 36px; margin-left: 0; }
+.nav-section summary { font-weight: 600; color: var(--text2); cursor: pointer; padding-block: 6px; }
+.nav-section .nav-item { margin-top: 3px; }
+.settings-popover { max-height: 80vh; overflow-y: auto; }
+@media (max-width: 1100px) {
+  .top .searchbtn-text, .top .searchbtn kbd { display: none; }
+}
+@media (max-width: 760px) {
+  .top { flex-wrap: wrap; }
+  .top .workspace-switch, .top .switcher { order: 2; flex: 1 1 44%; width: 44%; max-width: 100%; }
+  .top .brand { margin-right: auto; }
+}
+.ask-input { width: 100%; margin-bottom: 14px; }

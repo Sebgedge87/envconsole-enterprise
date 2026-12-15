@@ -29,7 +29,7 @@ export const SOLUTIONS_MANIFEST: ModuleManifest = {
     { method: "GET", path: "/api/solutions/all", permission: "solutions.read", feature: SOL },
     { method: "GET", path: "/api/solutions/csv", permission: "solutions.read", feature: SOL }
   ],
-  pages: [{ route: "#/solutions", title: "Solutions", group: "Dataverse & Power Platform", permission: "solutions.read", feature: SOL }],
+  pages: [{ route: "#/solutions", title: "Solutions", group: "Change & release", permission: "solutions.read", feature: SOL }],
   jobs: [],
   reports: [],
   mcpTools: [],
@@ -48,7 +48,7 @@ export const APPS_MANIFEST: ModuleManifest = {
     { method: "GET", path: "/api/appsfeatures/all", permission: "appsfeatures.read", feature: APPS },
     { method: "GET", path: "/api/appsfeatures/csv", permission: "appsfeatures.read", feature: APPS }
   ],
-  pages: [{ route: "#/appsfeatures", title: "Apps & features", group: "Dataverse & Power Platform", permission: "appsfeatures.read", feature: APPS }],
+  pages: [{ route: "#/appsfeatures", title: "Apps & features", group: "Apps & automation", permission: "appsfeatures.read", feature: APPS }],
   jobs: [],
   reports: [],
   mcpTools: [],

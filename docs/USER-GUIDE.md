@@ -3,6 +3,12 @@
 Written page by page as each page is built. Examples use made-up names (Example Manufacturing Ltd, Sam Example).
 
 ## Home and Overview
+Choose a client, then use **Workspace** beside the client name to change the page, sidebar and search results together. **Power Platform** groups pages by task. Select a heading to collapse it. **Tenant** groups Capacity with Licences. Other workspaces depend on your permissions and the selected client’s add-ons.
+
+Admins can open the cog or choose **Administration** from their profile to see permitted settings. Use **Modules** to enable the client’s add-ons and check the relevant modules are on. Everyone can open **Your settings** from their profile.
+
+For daily failure charts, open **Run history** and **Background jobs** for seven days in the environments to compare. Overview uses saved counts only. Each chart covers seven UTC dates including the read day. Readings with different end dates appear separately. Missing, capped or unavailable sources are left out. A trace and a job can relate to the same incident. **Cycle** moves between failure types every eight seconds. Choose a type or **Pause** to stop. Hovering over the charts or focusing them holds the display. Reduced motion turns off automatic cycling and animation.
+
 **Home** opens all clients. **Overview** opens the selected client, or all clients if none is selected. Use **Your settings → Menu** to choose which work pages appear. Ctrl+K also finds authorised pages you have hidden. Administration and personal settings remain in the header.
 
 Home lists the clients you can see. Choose a tile to filter the list, a client name to see its environments or a count to open the relevant page. **All clients** takes you back. **Refresh** reloads saved information without contacting client systems.
@@ -24,6 +30,18 @@ Under the tiles, a chart for each breakdown: findings by environment (red and am
 
 Use **Arrange tiles** to change the order, choose **Wide** for a two-column tile where space allows, and choose **Shown** or **Hidden** for each tile. Save each layout separately for Home and the client view. You see only the tiles for pages you may open.
 
+## Business Central
+Choose **Business Central → Environments** to compare environment type, version, country and status. Refresh reads the client’s Business Central admin centre and needs permission to list environments.
+
+## SharePoint
+Choose **SharePoint → Sites** to search visible sites by name or address, check dates and open a site. This uses Microsoft Graph site search and requires site read access. Personal OneDrive sites are excluded.
+
+## Assistant
+Choose **Assistant & MCP → Assistant**. Select a suggested question or type a topic to find saved Overview readings. The assistant matches keywords locally and links to the source pages. It does not send data to a model.
+
+## MCP connector
+Choose **Assistant & MCP → MCP connector**. Use **Test connection** to check tool discovery. A trusted MCP client needs the displayed Streamable HTTP endpoint, the console’s authentication and the **x-client** header shown. **client_overview** takes no arguments and returns permitted overview readings for that client. Keep local mode on the local machine.
+
 ## Reports
 Menu: Shared › Reports.
 
@@ -41,7 +59,7 @@ On Overview and Licences, choose **Columns**, give the view a name, move columns
 Review the target and details before submitting a change. Approvals, role changes, flow switches, environment edits and administration use dialogs. Search, navigation and personal display choices take effect directly.
 
 ## Flows & plug-ins
-Menu: Dataverse & Power Platform › Flows & plug-ins.
+Menu: Power Platform › Apps & automation › Flows & plug-ins.
 
 Every Dataverse environment of the chosen client, side by side. Pick what to show with the pills: Cloud flows, Classic workflows, Business rules or Plug-in steps. Only your own are shown; tick **Show Microsoft and system items** to see Microsoft's as well.
 
@@ -63,7 +81,7 @@ Each row is one item, and each environment has a column with a switch showing wh
 Once a request is approved it's carried out straight away, as the person who asked, and the result shows on Approvals. Every change is in the audit log, with who asked and who approved.
 
 ## Connections & variables
-Menu: Dataverse & Power Platform › Connections & variables.
+Menu: Power Platform › Apps & automation › Connections & variables.
 
 **Environment variables.** Each variable's value in each environment.
 - A value marked **default** means no value is set in that environment, so the default is used.
@@ -229,7 +247,7 @@ Under **Your settings**, choose a colour palette independently of System, Light 
 
 ## Dataverse health check
 
-Under **Dataverse & Power Platform**, open **Health check** and choose an environment. Choose **Run health check** to see the checks available for this build and plan. All are selected initially. Choose **None** to start over, tick an area or individual checks, or use **Find a check**. While searching, the area checkbox applies to matching checks only. Choose **Run** to read Dataverse without changing it.
+Under **Power Platform → Health & monitoring**, open **Health check** and choose an environment. Choose **Run health check** to see the checks available for this build and plan. Expand an area to read its checks or use the separate checkbox to select the group. Searching expands matches and limits group selection to matching checks. **Select all** and **Clear all** apply to the whole list. All are selected initially. Choose **None** to start over, tick an area or individual checks, or use **Find a check**. While searching, the area checkbox applies to matching checks only. Choose **Run** to read Dataverse without changing it.
 
 **Environments** starts with the current environment. Select several or choose **All environments** to run the same checks in each, one at a time. Search narrows the buttons and preserves your selection. Review the names before choosing **Run**. Keep this page open until the last environment finishes. Each review counts towards the hourly run limit.
 

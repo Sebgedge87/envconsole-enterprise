@@ -43,7 +43,7 @@ export const USAGE_MANIFEST: ModuleManifest = {
     { method: "GET", path: "/api/usage/powerpages", permission: "usage.read", feature: F },
     { method: "GET", path: "/api/usage/powerpages/compare", permission: "usage.read", feature: F }
   ],
-  pages: [{ route: "#/usage", title: "Usage & performance", group: "Dataverse & Power Platform", permission: "usage.read", feature: F }],
+  pages: [{ route: "#/usage", title: "Usage & performance", group: "Health & monitoring", permission: "usage.read", feature: F }],
   tiles: [{ id: "pageload", name: "Page load", route: "#/usage", permission: "usage.read", feature: F }],
   jobs: [],
   reports: [{ id: "usage.workbook", name: "Usage & performance", audience: "both", formats: ["xlsx"], feature: F,

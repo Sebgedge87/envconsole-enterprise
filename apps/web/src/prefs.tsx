@@ -221,7 +221,7 @@ export function GoTo({ me, client, onClient, open, setOpen }: { me: Me; client: 
     for (const x of pages) out.push({ key: `page:${x.route}`, name: x.title, area: x.group === "Admin" && x.route !== "#/admin/approvals" ? "Settings" : (x.group ?? "Pages"), run: go(x.route) });
     out.push({ key: "page:#/me", name: "Your settings", area: "You", run: go("#/me") });
     for (const c of me.clients) if (c.id !== client) out.push({ key: `client:${c.id}`, name: c.name, area: "Clients", run: () => onClient(c.id) });
-    for (const e of envs.filter((x) => x.kind === "dataverse"))
+    if (title("#/overview")) for (const e of envs.filter((x) => x.kind === "dataverse"))
       out.push({
         key: `env:${e.id}`,
         name: `${e.name}${e.production ? " (production)" : ""}`,

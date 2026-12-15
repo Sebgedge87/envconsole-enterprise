@@ -43,7 +43,7 @@ export const HEALTH_MANIFEST: ModuleManifest = {
     { method: "GET", path: "/api/health/model", permission: "health.read", feature },
     { method: "PUT", path: "/api/health/model", permission: "client.manage", changesClientSystem: false, feature }
   ],
-  pages: [{ route: "#/health", title: "Health check", group: "Dataverse & Power Platform", permission: "health.read", feature }],
+  pages: [{ route: "#/health", title: "Health check", group: "Health & monitoring", permission: "health.read", feature }],
   tiles: [{ id: "score", name: "Health score", route: "#/health", permission: "health.read", feature }],
   jobs: [],
   reports: [

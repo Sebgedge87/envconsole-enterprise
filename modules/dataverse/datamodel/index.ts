@@ -36,7 +36,7 @@ export const DATAMODEL_MANIFEST: ModuleManifest = {
     { method: "POST", path: "/api/datamodel/mermaid", permission: "datamodel.read", feature: F, changesClientSystem: false },
     { method: "POST", path: "/api/datamodel/sheets", permission: "datamodel.read", feature: F, changesClientSystem: false }
   ],
-  pages: [{ route: "#/datamodel", title: "Data model", group: "Dataverse & Power Platform", permission: "datamodel.read", feature: F }],
+  pages: [{ route: "#/datamodel", title: "Data model", group: "Data", permission: "datamodel.read", feature: F }],
   jobs: [],
   reports: [{ id: "datamodel.dictionary", name: "Data dictionary", audience: "client", formats: ["xlsx"], feature: F,
     description: "Tables, columns and relationships for the tables you choose. Choose the tables on the Data model page.",

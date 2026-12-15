@@ -43,7 +43,7 @@ export const WHATCHANGED_MANIFEST: ModuleManifest = {
     { method: "GET", path: "/api/whatchanged/snapshots", permission: "whatchanged.read", feature: F },
     { method: "POST", path: "/api/whatchanged/snapshot", permission: "whatchanged.run", feature: F, changesClientSystem: false }
   ],
-  pages: [{ route: "#/whatchanged", title: "What changed", group: "Dataverse & Power Platform", permission: "whatchanged.read", feature: F }],
+  pages: [{ route: "#/whatchanged", title: "What changed", group: "Change & release", permission: "whatchanged.read", feature: F }],
   tiles: [{ id: "week", name: "Changes this week", route: "#/whatchanged", permission: "whatchanged.read", feature: F }],
   jobs: [{ id: "whatchanged.daily", schedule: "daily", name: "What changed: daily picture", description: "Takes a picture of each Dataverse environment and records what changed since the day before. Reads only.", permission: "whatchanged.read", feature: F }],
   reports: [{ id: "whatchanged.workbook", name: "What changed", audience: "internal", formats: ["xlsx"], feature: F,

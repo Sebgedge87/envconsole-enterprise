@@ -39,7 +39,7 @@ export const AUDITEXPLORER_MANIFEST: ModuleManifest = {
     { method: "GET", path: "/api/auditexplorer/jobs", permission: "auditexplorer.read", feature: F },
     { method: "GET", path: "/api/auditexplorer/origin", permission: "auditexplorer.read", feature: F }
   ],
-  pages: [{ route: "#/auditexplorer", title: "Audit explorer", group: "Dataverse & Power Platform", permission: "auditexplorer.read", feature: F }],
+  pages: [{ route: "#/auditexplorer", title: "Audit explorer", group: "Access & security", permission: "auditexplorer.read", feature: F }],
   jobs: [],
   reports: [],
   mcpTools: [],

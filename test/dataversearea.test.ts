@@ -5,7 +5,7 @@
 import assert from "node:assert/strict";
 import { after, before, describe, it } from "node:test";
 import { APPS_HANDLERS, APPS_MANIFEST, SOLUTIONS_HANDLERS, SOLUTIONS_MANIFEST } from "../modules/dataverse/solutions/index.js";
-import { RUNS_HANDLERS, RUNS_MANIFEST } from "../modules/dataverse/runs/index.js";
+import { RUNS_HANDLERS, RUNS_MANIFEST, RUNS_TILES } from "../modules/dataverse/runs/index.js";
 import { fakeMicrosoft, moduleServer } from "./modulekit.js";
 
 const sol = (name: string, version: string, managed: boolean, pub = "example") => ({ solutionid: `${name}-id`, uniquename: name, friendlyname: `${name} solution`, version, ismanaged: managed, installedon: "2026-12-01T10:00:00Z", publisherid: { uniquename: pub, friendlyname: pub === "microsoft" ? "Microsoft Corporation" : "Example", customizationprefix: pub === "microsoft" ? "msdyn" : "ex" } });
@@ -30,7 +30,7 @@ describe("Dataverse area 1 through the bridge", () => {
   let s: Awaited<ReturnType<typeof moduleServer>>;
   before(async () => {
     s = await moduleServer([
-      { manifest: RUNS_MANIFEST, handlers: RUNS_HANDLERS },
+      { manifest: RUNS_MANIFEST, handlers: RUNS_HANDLERS, tiles: RUNS_TILES },
       { manifest: SOLUTIONS_MANIFEST, handlers: SOLUTIONS_HANDLERS },
       { manifest: APPS_MANIFEST, handlers: APPS_HANDLERS }
     ], ms);
@@ -55,6 +55,13 @@ describe("Dataverse area 1 through the bridge", () => {
     assert.deepEqual(r.json.totals, { flowRuns: 2, flowFailed: 1, pluginLogged: 1, pluginFailed: 1 });
     assert.deepEqual(r.json.top.map((g: { name: string }) => g.name).sort(), ["Example.Plugins.Validate", "Notify the account owner"]);
     assert.equal(r.json.plugins.setting, "exceptions");
+    const before = ms.sent.length;
+    const overview = await s.call("/api/overview/tiles", "vic");
+    assert.equal(ms.sent.length, before);
+    assert.equal(overview.json[0].value, 2);
+    assert.equal(overview.json[0].trend.length, 7);
+    assert.deepEqual(overview.json[0].failures.map((f: { kind: string }) => f.kind), ["Cloud flows", "Plug-ins"]);
+    assert.doesNotMatch(JSON.stringify(overview.json), /Notify the account owner|Name is required/);
     assert.equal((await s.call("/api/runs/report?environment=dev&days=90", "vic")).status, 400);
     assert.match(String((await s.call("/api/runs/csv?environment=dev&days=7", "vic")).json), /The connection is broken/);
   });

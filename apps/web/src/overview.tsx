@@ -1,5 +1,6 @@
 import { Button } from "@fluentui/react-components";
-import { useState } from "react";
+import type { FailureSeries } from "../../../platform/kernel/failure-series.js";
+import { useEffect, useRef, useState } from "react";
 import { remember, remembered, type Me } from "./api.js";
 import { Choice } from "./choice.js";
 import { ActionDialog } from "./dialog.js";
@@ -63,6 +64,7 @@ interface ModuleTile {
   trend?: { at: string; v: number }[];
   parts?: { name: string; v: number; tone?: Tone; group?: string }[];
   partsLabel?: string;
+  failures?: FailureSeries[];
   empty?: boolean;
   error?: string;
 }
@@ -174,6 +176,72 @@ function PartsChart({ t }: { t: ModuleTile }) {
   return <BarChart rows={parts.filter((p) => p.v)} label={label} height={Math.max(80, parts.length * 34 + 16)} />;
 }
 
+const tones: Record<FailureSeries["kind"], Tone> = {
+  "Cloud flows": "bad", "Plug-ins": "warn", Workflows: "accent", "Other jobs": "muted"
+};
+
+function FailureCharts({ rows }: { rows: FailureSeries[] }) {
+  const kinds = (Object.keys(tones) as FailureSeries["kind"][]).filter(k => rows.some(r => r.kind === k));
+  const choices = ["All", ...kinds];
+  const [choice, choose] = useState("All");
+  const [cycling, cycle] = useState(() => !matchMedia("(prefers-reduced-motion: reduce)").matches);
+  const plot = useRef<HTMLDivElement>(null);
+  const active = kinds.length === 1 ? kinds[0]! : choices.includes(choice) ? choice : "All";
+  const key = choices.join("|");
+  useEffect(() => {
+    if (!cycling || kinds.length < 2) return;
+    const motion = matchMedia("(prefers-reduced-motion: reduce)");
+    const stop = () => cycle(false);
+    const items = key.split("|");
+    const timer = setInterval(() => {
+      if (document.hidden || plot.current?.matches(":hover, :focus-within")) return;
+      choose(prev => items[(items.indexOf(prev) + 1) % items.length]!);
+    }, 8000);
+    motion.addEventListener("change", stop);
+    return () => { clearInterval(timer); motion.removeEventListener("change", stop); };
+  }, [cycling, key, kinds.length]);
+  const days = Object.keys(rows[0]!.days);
+  const chosen = rows.filter(r => active === "All" || r.kind === active);
+  const total = (r: FailureSeries) => Object.values(r.days).reduce((a,b) => a+b, 0);
+  const envs = [...new Map(chosen.map(r => [r.environment, r.name]))];
+  const bars = envs.map(([id, name]) => ({ name, tone: active === "All" ? "accent" as const : tones[active as FailureSeries["kind"]], v: chosen.filter(r => r.environment === id).reduce((n,r) => n + total(r), 0) }));
+  const series = kinds.map(kind => ({ name: kind, tone: tones[kind],
+    values: days.map(day => chosen.filter(r => r.kind === kind).reduce((n,r) => n + r.days[day]!, 0)) }));
+  return <Section title="Failures" sub={`Seven days ending ${days.at(-1)} UTC. Only saved readings are included. The final day runs up to the read time.`}
+    actions={kinds.length > 1 && <Button onClick={() => cycle(!cycling)}>{cycling ? "Pause" : "Cycle"}</Button>}>
+    <div className="pills" role="group" aria-label="Failure type">
+      {(kinds.length > 1 ? choices : kinds).map(k => <Button key={k} aria-pressed={active === k || kinds.length === 1}
+        appearance={active === k || kinds.length === 1 ? "primary" : "secondary"} onClick={() => { cycle(false); choose(k); }}>
+        {k !== "All" && <span aria-hidden="true" className={`failure-key ${tones[k as FailureSeries["kind"]]}`} />}
+        {k} · {number(rows.filter(r => k === "All" || r.kind === k).reduce((n,r) => n + total(r), 0))}
+      </Button>)}
+    </div>
+    <div ref={plot} className="failure-plots" tabIndex={0} role="group" aria-label="Failure charts">
+      <div><h3>By day</h3><StackedColumns showLegend={false} categories={days.map(d => d.slice(5).split("-").reverse().join("/"))}
+        series={series} label="Failures by day" /></div>
+      <div><h3>By environment</h3><BarChart label="Failures by environment" rows={bars} height={Math.max(200, bars.length * 32)} /></div>
+      <details><summary>Daily counts and read times</summary>
+        <div className="scroll"><table className="failure-table"><thead><tr><th>Environment</th><th>Type</th>{days.map(d => <th key={d}>{d.slice(5)}</th>)}<th>Read</th></tr></thead>
+          <tbody>{chosen.map(r => <tr key={r.environment + r.kind}><th>{r.name}</th><td>{r.kind}</td>{days.map(d => <td key={d}>{r.days[d]}</td>)}<td>{stamp(r.at)}</td></tr>)}</tbody>
+        </table></div>
+      </details>
+    </div>
+  </Section>;
+}
+
+function FailureHistory({ tiles }: { tiles: ModuleTile[] }) {
+  const sources = tiles.filter(t => t.id === "runs/failures" || t.id === "jobs/failures");
+  if (!sources.length) return null;
+  const rows = sources.flatMap(t => t.failures ?? []);
+  const dates = [...new Set(rows.map(r => r.at.slice(0,10)))].sort().reverse();
+  return <>
+    {dates.map(date => <FailureCharts key={date} rows={rows.filter(r => r.at.startsWith(date))} />)}
+    <p className="muted">For daily charts, open the seven-day view in {sources.map((t,i) =>
+      <span key={t.id}>{i > 0 && " or "}<a href={t.route}>{t.route === "#/runs" ? "Run history" : "Background jobs"}</a></span>)}.
+      Unavailable or capped sources are omitted. A job and a trace can describe the same incident.</p>
+  </>;
+}
+
 /** Charts from the modules' tiles: each breakdown with something to compare, next to a link to its page. */
 function TileCharts({ tiles }: { tiles: ModuleTile[] }) {
   const charted = tiles.filter((t) => t.parts && t.parts.filter((p) => p.v).length > 1);
@@ -230,6 +298,7 @@ export function Home({ me, client, pick, detail }: { me: Me; client: string; pic
       {!!rows.length && <OverviewTiles key={(selected?.id ?? "all") + (moduleTiles.data ? "+" : "")} selected={selected} me={me} rows={rows} filter={setFilter} extra={selected ? moduleTiles.data ?? [] : []} />}
       {selected ? <>
         <div className="row-form"><Button onClick={() => open("", "#/")}>← All clients</Button>{refresh}</div>
+        <FailureHistory key={selected.id} tiles={moduleTiles.data ?? []} />
         <TileCharts tiles={moduleTiles.data ?? []} />
 
         <Section title="Environments" sub={`Health checks cover part of the Dataverse catalogue. ${selected.flowReadAt ? "Cloud flows last read " + stamp(selected.flowReadAt) : "Open Flows & plug-ins to read cloud flows."}`}>

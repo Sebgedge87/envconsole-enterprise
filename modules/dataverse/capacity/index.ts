@@ -35,7 +35,7 @@ export const CAPACITY_MANIFEST: ModuleManifest = {
     { method: "GET", path: "/api/capacity/report", permission: "capacity.read", feature: F },
     { method: "GET", path: "/api/capacity/history", permission: "capacity.read", feature: F }
   ],
-  pages: [{ route: "#/capacity", title: "Capacity", group: "Dataverse & Power Platform", permission: "capacity.read", feature: F }],
+  pages: [{ route: "#/capacity", title: "Capacity", group: "Tenant", permission: "capacity.read", feature: F }],
   tiles: [{ id: "database", name: "Database storage", route: "#/capacity", permission: "capacity.read", feature: F }],
   jobs: [{ id: "capacity.daily", schedule: "daily", name: "Capacity: daily reading", description: "Reads each Dataverse environment's database, file and log storage and keeps the day's reading, for the growth chart. Reads only.", permission: "capacity.read", feature: F }],
   reports: [{ id: "capacity.workbook", name: "Capacity", audience: "internal", formats: ["xlsx"], feature: F,

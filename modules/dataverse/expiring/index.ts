@@ -48,7 +48,7 @@ export const EXPIRING_MANIFEST: ModuleManifest = {
     { method: "POST", path: "/api/expiring/check", permission: "expiring.run", feature: F, changesClientSystem: false },
     { method: "GET", path: "/api/expiring/workbook", permission: "expiring.read", feature: F }
   ],
-  pages: [{ route: "#/expiring", title: "Expiring & broken", group: "Dataverse & Power Platform", permission: "expiring.read", feature: F }],
+  pages: [{ route: "#/expiring", title: "Expiring & broken", group: "Health & monitoring", permission: "expiring.read", feature: F }],
   tiles: [{ id: "due", name: "Expiring & broken", route: "#/expiring", permission: "expiring.read", feature: F }],
   jobs: [{ id: "expiring.daily", schedule: "daily", name: "Expiring & broken: daily check", description: "Checks trial environments and connections, keeps the result and works out which reminders are due. Reads only.", permission: "expiring.read", feature: F }],
   reports: [{ id: "expiring.workbook", name: "Expiring & broken", audience: "internal", formats: ["xlsx"], feature: F,

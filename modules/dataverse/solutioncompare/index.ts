@@ -39,7 +39,7 @@ export const SOLUTIONCOMPARE_MANIFEST: ModuleManifest = {
     { method: "GET", path: "/api/solutioncompare/diff", permission: "solutioncompare.read", feature: CMP },
     { method: "GET", path: "/api/solutioncompare/csv", permission: "solutioncompare.read", feature: CMP }
   ],
-  pages: [{ route: "#/solutioncompare", title: "Solution compare", group: "Dataverse & Power Platform", permission: "solutioncompare.read", feature: CMP }],
+  pages: [{ route: "#/solutioncompare", title: "Solution compare", group: "Change & release", permission: "solutioncompare.read", feature: CMP }],
   jobs: [],
   reports: [],
   mcpTools: [],
@@ -58,7 +58,7 @@ export const READINESS_MANIFEST: ModuleManifest = {
     { method: "GET", path: "/api/readiness/solutions", permission: "readiness.read", feature: RDY },
     { method: "GET", path: "/api/readiness/check", permission: "readiness.read", feature: RDY }
   ],
-  pages: [{ route: "#/readiness", title: "Deployment readiness", group: "Dataverse & Power Platform", permission: "readiness.read", feature: RDY }],
+  pages: [{ route: "#/readiness", title: "Deployment readiness", group: "Change & release", permission: "readiness.read", feature: RDY }],
   jobs: [],
   reports: [],
   mcpTools: [],

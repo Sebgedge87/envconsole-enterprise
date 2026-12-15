@@ -12,6 +12,11 @@ import { HttpError } from "../../../platform/http/server.js";
 import type { ModuleManifest } from "../../../platform/kernel/manifest.js";
 import { DATAVERSE } from "../../../connectors/dataverse/index.js";
 
+import { failureDays, failureTile, type TileWork } from "../../../platform/kernel/tiles.js";
+
+/** Saved run failures for Overview. */
+export const RUNS_TILES: Record<string, TileWork> = { failures: failureTile("run-failures") };
+
 const F = "runs";
 
 /** The Run history module's manifest. */
@@ -26,7 +31,8 @@ export const RUNS_MANIFEST: ModuleManifest = {
     { method: "GET", path: "/api/runs/report", permission: "runs.read", feature: F },
     { method: "GET", path: "/api/runs/csv", permission: "runs.read", feature: F }
   ],
-  pages: [{ route: "#/runs", title: "Run history", group: "Dataverse & Power Platform", permission: "runs.read", feature: F }],
+  pages: [{ route: "#/runs", title: "Run history", group: "Health & monitoring", permission: "runs.read", feature: F }],
+  tiles: [{ id: "failures", name: "Run history failures", route: "#/runs", permission: "runs.read", feature: F }],
   jobs: [],
   reports: [],
   mcpTools: [],
@@ -45,6 +51,17 @@ export async function readRuns(c: RouteCall, now = new Date()): Promise<RunRepor
   const since = new Date(now.getTime() - days * 86_400_000);
   const client = legacyClient(env, { hub: await c.systems(), connector: DATAVERSE });
   const report = buildRunReport(await fetchRunData(client, since, { maxFlows: 2000, maxLogs: 2000 }), legacyEnv(env), since);
+  if (days === 7) {
+    const groups: Record<string, Record<string, number>> = {};
+    if (report.flows.available && report.flows.runs.length < 2000) groups["Cloud flows"] = failureDays(now);
+    if (!report.plugins.error && report.plugins.setting !== "off" && report.plugins.logs.length < 2000 &&
+        (report.plugins.setting || report.plugins.logs.length)) groups["Plug-ins"] = failureDays(now);
+    for (const p of report.daily) {
+      if (groups["Cloud flows"] && p.day in groups["Cloud flows"]) groups["Cloud flows"][p.day] = p.flowFailed;
+      if (groups["Plug-ins"] && p.day in groups["Plug-ins"]) groups["Plug-ins"][p.day] = p.pluginFailed;
+    }
+    await c.store.putRecord(`client/${c.ctx.clientId}/run-failures`, env.id, { at: now.toISOString(), groups });
+  }
   return { ...report, environment: { id: env.id, name: env.name }, days };
 }
 

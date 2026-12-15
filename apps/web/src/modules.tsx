@@ -1,3 +1,4 @@
+import { BusinessCentral, SharePoint, Assistant, Mcp } from "./workspaces.js";
 /**
  * The core functions' pages (pack 2b): Capacity, Licences, Flows & plug-ins, Connections & variables (in sidebyside.tsx),
  * the Role builder, and Admin › Approvals. Reads come straight from the client's systems through the
@@ -71,7 +72,7 @@ function Capacity({ me, client }: PageProps) {
   const last = r?.current ?? r?.history.at(-1);
   return (
     <section>
-      <Head crumb="Dataverse & Power Platform" title="Capacity" lede="How much database, file and log storage each environment uses, how fast it's growing, and where it would be at that rate. A reading is kept each day the page is opened (and on each daily run), so growth builds up over time. Read only: nothing is changed." />
+      <Head crumb="Tenant" title="Capacity" lede="How much database, file and log storage each environment uses, how fast it's growing, and where it would be at that rate. A reading is kept each day the page is opened (and on each daily run), so growth builds up over time. Read only: nothing is changed." />
       <State loading={loading} error={error} empty={!env && "This client has no Dataverse environments yet."}>
         <ScheduleNote client={client} jobKey="capacity/capacity.daily" what="A reading is taken" />
         {picker}
@@ -702,6 +703,10 @@ function Approvals({ me, client }: PageProps) {
 export const MODULE_PAGES: Record<string, { component: (p: PageProps) => ReactNode }> = {
   "#/health": { component: Health },
   "#/capacity": { component: Capacity },
+  "#/bc": { component: BusinessCentral },
+  "#/sharepoint": { component: SharePoint },
+  "#/assistant": { component: Assistant },
+  "#/mcp": { component: Mcp },
   "#/jobs": { component: Jobs },
   "#/runs": { component: Runs },
   "#/solutions": { component: Solutions },

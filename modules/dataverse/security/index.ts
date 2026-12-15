@@ -55,7 +55,7 @@ export const SECURITY_MANIFEST: ModuleManifest = {
     { method: "GET", path: "/api/security/assign/record", permission: "security.read", feature: F },
     { method: "POST", path: "/api/security/assign/undo", permission: "security.change", feature: F, changesClientSystem: true }
   ],
-  pages: [{ route: "#/security", title: "Security roles", group: "Dataverse & Power Platform", permission: "security.read", feature: F }],
+  pages: [{ route: "#/security", title: "Security roles", group: "Access & security", permission: "security.read", feature: F }],
   jobs: [],
   reports: [],
   mcpTools: [],

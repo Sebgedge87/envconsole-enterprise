@@ -29,7 +29,7 @@ export const ENVCOMPARE_MANIFEST: ModuleManifest = {
     { method: "GET", path: "/api/envcompare/run", permission: "envcompare.read", feature: F },
     { method: "GET", path: "/api/envcompare/csv", permission: "envcompare.read", feature: F }
   ],
-  pages: [{ route: "#/envcompare", title: "Environment compare", group: "Dataverse & Power Platform", permission: "envcompare.read", feature: F }],
+  pages: [{ route: "#/envcompare", title: "Environment compare", group: "Change & release", permission: "envcompare.read", feature: F }],
   jobs: [],
   reports: [],
   mcpTools: [],

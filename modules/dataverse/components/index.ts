@@ -38,7 +38,7 @@ export const COMPONENTS_MANIFEST: ModuleManifest = {
     { method: "POST", path: "/api/components/state", permission: "components.change", feature: F, changesClientSystem: true },
     { method: "POST", path: "/api/components/bulk", permission: "components.change", feature: F, changesClientSystem: true }
   ],
-  pages: [{ route: "#/components", title: "Flows & plug-ins", group: "Dataverse & Power Platform", permission: "components.read", feature: F }],
+  pages: [{ route: "#/components", title: "Flows & plug-ins", group: "Apps & automation", permission: "components.read", feature: F }],
   tiles: [{ id: "failures", name: "Failed flow runs", route: "#/components", permission: "components.read", feature: F }],
   jobs: [],
   reports: [],

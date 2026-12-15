@@ -2,6 +2,12 @@
 
 Updated 14 December 2026. Branch `claude/phase1-skeleton` (main moved to de44aaf at the owner’s request).
 
+## Workspace update
+
+The client workspace picker uses authorised menu entries. Tenant contains Capacity and Licences. Business Central lists admin centre environments. SharePoint lists Graph sites. Assistant filters saved overview figures locally. MCP offers client_overview over stateless HTTP. Other BC and SharePoint features and model-backed chat remain outstanding. The administration menu uses organisation or client management permission and filters each destination separately.
+
+Seven-day Run history and Background jobs reads now save daily counts per environment for Overview, each behind its source permission. No raw failures are copied. Health check selection uses expandable sections with independent group selection.
+
 ## Report and branding update
 
 Dataverse health exports now show changes and partial coverage. Word includes a ratings chart, priorities and the saved scoring rules. Excel adds a Priorities sheet. New runs retain effort and quick-win advice where supplied. Branding can clear a personal colour override.

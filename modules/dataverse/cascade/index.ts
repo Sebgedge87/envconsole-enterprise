@@ -35,7 +35,7 @@ export const CASCADE_MANIFEST: ModuleManifest = {
     { method: "POST", path: "/api/cascade/check", permission: "cascade.read", feature: F, changesClientSystem: false },
     { method: "POST", path: "/api/cascade/xlsx", permission: "cascade.read", feature: F, changesClientSystem: false }
   ],
-  pages: [{ route: "#/cascade", title: "Delete & update check", group: "Dataverse & Power Platform", permission: "cascade.read", feature: F }],
+  pages: [{ route: "#/cascade", title: "Delete & update check", group: "Data", permission: "cascade.read", feature: F }],
   jobs: [],
   reports: [{ id: "cascade.workbook", name: "Delete & update check", audience: "internal", formats: ["xlsx"], feature: F,
     description: "What a delete, reassign or share of one table's record would reach. Run the check on its page first.",

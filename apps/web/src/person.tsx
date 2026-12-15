@@ -3,7 +3,7 @@
  * with who you're signed in as, light or dark, Your settings, Help, sign out and the version running.
  */
 import { Button, Dialog, DialogActions, DialogBody, DialogContent, DialogSurface, DialogTitle, Menu, MenuDivider, MenuGroup, MenuGroupHeader, MenuItem, MenuItemLink, MenuItemRadio, MenuList, MenuPopover, MenuTrigger, Tooltip } from "@fluentui/react-components";
-import { QuestionCircle20Regular, Person20Regular, SignOut20Regular } from "@fluentui/react-icons";
+import { Settings20Regular, QuestionCircle20Regular, Person20Regular, SignOut20Regular } from "@fluentui/react-icons";
 import { useState } from "react";
 import { api, type Me } from "./api.js";
 import { THEME_OPTIONS, setPref, usePrefs, type ThemeChoice } from "./prefs.js";
@@ -17,6 +17,22 @@ export function initials(name: string): string {
   const words = name.split("@")[0]!.split(/[\s._-]+/).filter(Boolean);
   const letters = words.length > 1 ? words[0]![0]! + words[words.length - 1]![0]! : (words[0] ?? "?").slice(0, 2);
   return letters.toUpperCase();
+}
+
+/** Only authorised administration pages, shared by the cog and profile. */
+export function SettingsMenu({ me, profile = false }: { me: Me; profile?: boolean }) {
+  const pages = me.menu.filter(p => p.group === "Admin" && p.route !== "#/admin/approvals");
+  if (!me.isAdmin || !pages.length) return null;
+  return <Menu>
+    <MenuTrigger disableButtonEnhancement={!profile}>
+      {profile ? <MenuItem icon={<Settings20Regular />}>Administration</MenuItem> :
+        <Button aria-label="Settings" appearance="subtle" icon={<Settings20Regular />} />}
+    </MenuTrigger>
+    <MenuPopover className="settings-popover"><MenuList>
+      <MenuGroupHeader>Administration</MenuGroupHeader>
+      {pages.map(p => <MenuItemLink key={p.route} href={p.route}>{p.title}</MenuItemLink>)}
+    </MenuList></MenuPopover>
+  </Menu>;
 }
 
 /** The button and its menu. */
@@ -69,6 +85,7 @@ export function PersonMenu({ me, on, narrow, canSignOut }: { me: Me; on: boolean
             </MenuGroup>
             <MenuDivider />
             <MenuItemLink href="#/me" icon={<Person20Regular />}>Your settings</MenuItemLink>
+            <SettingsMenu me={me} profile />
             <MenuItemLink href="#/help" icon={<QuestionCircle20Regular />}>Help</MenuItemLink>
             {signedIn && canSignOut && <MenuItem icon={<SignOut20Regular />} onClick={() => setConfirm(true)}>Sign out of Microsoft…</MenuItem>}
             <MenuDivider />

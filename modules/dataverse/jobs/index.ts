@@ -14,6 +14,8 @@ import { HttpError } from "../../../platform/http/server.js";
 import type { ModuleManifest } from "../../../platform/kernel/manifest.js";
 import { DATAVERSE } from "../../../connectors/dataverse/index.js";
 
+import { failureDays, failureTile, type TileWork } from "../../../platform/kernel/tiles.js";
+
 const F = "jobs";
 
 /** The background jobs module's manifest. */
@@ -28,7 +30,8 @@ export const JOBS_MANIFEST: ModuleManifest = {
     { method: "GET", path: "/api/jobs/list", permission: "jobs.read", feature: F },
     { method: "GET", path: "/api/jobs/csv", permission: "jobs.read", feature: F }
   ],
-  pages: [{ route: "#/jobs", title: "Background jobs", group: "Dataverse & Power Platform", permission: "jobs.read", feature: F }],
+  pages: [{ route: "#/jobs", title: "Background jobs", group: "Health & monitoring", permission: "jobs.read", feature: F }],
+  tiles: [{ id: "failures", name: "Failed background jobs", route: "#/jobs", permission: "jobs.read", feature: F }],
   jobs: [],
   reports: [],
   mcpTools: [],
@@ -52,6 +55,17 @@ export async function readJobs(c: RouteCall, now = new Date()): Promise<{ enviro
   if (!JOB_PERIODS.includes(days as (typeof JOB_PERIODS)[number])) throw new HttpError(400, "The period is 1, 7 or 30 days.");
   const client = legacyClient(env, { hub: await c.systems(), connector: DATAVERSE });
   const jobs = await listProblemJobs(client, new Date(now.getTime() - days * 86_400_000), now);
+  if (days === 7) {
+    const groups = { "Workflows": failureDays(now), "Other jobs": failureDays(now) };
+    const failed = jobs.filter(j => j.problem === "failed");
+    const complete = jobs.length < 1000 && failed.every(j => Number.isFinite(Date.parse(j.created)));
+    if (complete) for (const job of failed) {
+      const group = groups[job.operationType === 10 ? "Workflows" : "Other jobs"];
+      const day = new Date(job.created).toISOString().slice(0, 10);
+      if (day in group) group[day]!++;
+    }
+    await c.store.putRecord(`client/${c.ctx.clientId}/job-failures`, env.id, { at: now.toISOString(), groups: complete ? groups : null });
+  }
   return {
     environment: { id: env.id, name: env.name },
     days,
@@ -68,3 +82,7 @@ export const JOBS_HANDLERS: Record<string, RouteHandler> = {
     return { file: jobsCsv({ [r.environment.name]: { url: env.address, jobs: r.jobs } }), type: "text/csv", name: `background-jobs-${r.environment.id}.csv` };
   }
 };
+
+
+/** Saved job failures, subject to the same access check as Background jobs. */
+export const JOBS_TILES: Record<string, TileWork> = { failures: failureTile("job-failures") };

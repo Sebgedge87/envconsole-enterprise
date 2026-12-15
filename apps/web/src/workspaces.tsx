@@ -1,0 +1,91 @@
+import { Button, Input } from "@fluentui/react-components";
+import { useState } from "react";
+import { api } from "./api.js";
+import { Head, State, useAction, useData, type PageProps } from "./pages.js";
+import { DataTable, Section } from "./kit.js";
+
+interface Environment { name: string; type: string; country: string; status: string; version: string }
+interface Site { id: string; name: string; url: string; modified?: string; created?: string }
+
+/** Business Central workspace, using the client's admin centre connection. */
+export function BusinessCentral() {
+  const { data, loading, error, again } = useData<Environment[]>("/api/business-central/environments");
+  return <>
+    <Head crumb="Business Central" title="Environments" lede="Check which environments are online and compare their application versions." />
+    <Section title="Business Central environments" actions={<Button onClick={again} disabled={loading}>Refresh</Button>}>
+      <State loading={loading} error={error}>
+        <DataTable rows={data ?? []} rowKey={r => r.name} label="Business Central environments" columns={[
+          { key: "name", label: "Environment", head: true, value: r => r.name },
+          { key: "type", label: "Type", value: r => r.type },
+          { key: "status", label: "Status", value: r => r.status },
+          { key: "country", label: "Country", value: r => r.country },
+          { key: "version", label: "Version", value: r => r.version }
+        ]} />
+      </State>
+    </Section>
+  </>;
+}
+
+/** SharePoint workspace, limited to sites the client connection can see. */
+export function SharePoint() {
+  const { data, loading, error, again } = useData<Site[]>("/api/sharepoint/sites");
+  return <>
+    <Head crumb="SharePoint" title="Sites" lede="Find sites visible to the client connection and review when they last changed." />
+    <Section title="SharePoint sites" actions={<Button onClick={again} disabled={loading}>Refresh</Button>}>
+      <State loading={loading} error={error}>
+        <DataTable rows={data ?? []} rowKey={r => r.url} label="SharePoint sites" columns={[
+          { key: "name", label: "Site", head: true, value: r => r.name },
+          { key: "url", label: "Address", value: r => r.url, render: r => /^https:\/\//i.test(r.url) ? <a target="_blank" rel="noreferrer" href={r.url}>{r.url}</a> : r.url },
+          { key: "created", label: "Created", value: r => r.created?.slice(0, 10) ?? "—" },
+          { key: "modified", label: "Last changed", value: r => r.modified?.slice(0, 10) ?? "—" }
+        ]} />
+      </State>
+    </Section>
+  </>;
+}
+
+interface Reading { name: string; route: string; value?: string | number; sub?: string; tone?: string }
+
+/** Answer common questions locally from the same readings as Overview. */
+export function Assistant() {
+  const { data, loading, error, again } = useData<Reading[]>("/api/assistant/readings");
+  const [question, ask] = useState("");
+  const words = question.toLowerCase().match(/[a-z]{3,}/g)?.filter(w => !["how","many","what","the","are","our","show","does","have","any","which"].includes(w)) ?? [];
+  const matches = (data ?? []).filter(r => {
+    if (/attention|urgent|priorit/i.test(question)) return r.tone === "bad" || r.tone === "warn";
+    if (/fail|error/i.test(question)) return /fail|error/i.test(r.name);
+    return !words.length || words.some(w => (r.name + " " + (r.sub ?? "")).toLowerCase().includes(w.replace(/s$/, "")));
+  });
+  return <>
+    <Head crumb="Assistant & MCP" title="Assistant" lede="Ask about saved readings for this client. This local assistant matches topics and flags warnings without sending data to an AI provider." />
+    <Section title="Ask about this client" actions={<Button onClick={again}>Refresh</Button>}>
+      <Input className="ask-input" type="search" aria-label="Question" placeholder="Ask about health, failures or storage" value={question} onChange={(_, d) => ask(d.value)} />
+      <div className="pills">{["What needs attention?", "Failures", "Health", "Storage"].map(q =>
+        <Button key={q} aria-pressed={q === question} onClick={() => ask(q)}>{q}</Button>)}</div>
+      <State loading={loading} error={error}>
+        {!matches.length && <p>No matching readings. Try another topic or open Overview to check coverage.</p>}
+        {matches.map(r => <p key={r.route + r.name}><a href={r.route}>{r.name}</a> · <strong>{r.value ?? "No reading"}</strong><br />{r.sub}</p>)}
+      </State>
+    </Section>
+  </>;
+}
+
+/** Connection details and an authenticated, read-only MCP discovery test. */
+export function Mcp({ client }: PageProps) {
+  const test = useAction();
+  const path = "/api/assistant/mcp";
+  const check = async () => {
+    const response = await api<{ result?: { tools: { name: string }[] } }>(path, { method: "POST", body: { jsonrpc: "2.0", id: 1, method: "tools/list" } });
+    if (!response.result?.tools.some(t => t.name === "client_overview")) throw new Error("The overview tool isn't available.");
+  };
+  return <>
+    <Head crumb="Assistant & MCP" title="MCP connector" lede="Connect a trusted MCP client to saved overview readings using the same permissions as the console." />
+    <Section title="Read-only connection" sub="Use Streamable HTTP with the console’s authentication and the client header below.">
+      <p>Endpoint</p><code>{location.origin + path}</code>
+      <p>Client header</p><code>x-client: {client}</code>
+      <p>The client_overview tool takes no arguments. It reads saved figures and cannot make changes.</p>
+      <Button appearance="primary" disabled={test.busy} onClick={() => test.run(check, "Connected. The client_overview tool is available.")}>Test connection</Button>
+      {test.note}
+    </Section>
+  </>;
+}

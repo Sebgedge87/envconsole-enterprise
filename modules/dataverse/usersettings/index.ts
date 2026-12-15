@@ -50,7 +50,7 @@ export const USERSETTINGS_MANIFEST: ModuleManifest = {
     { method: "GET", path: "/api/usersettings/record", permission: "usersettings.read", feature: F },
     { method: "POST", path: "/api/usersettings/undo", permission: "usersettings.change", feature: F, changesClientSystem: true }
   ],
-  pages: [{ route: "#/usersettings", title: "User settings", group: "Dataverse & Power Platform", permission: "usersettings.read", feature: F }],
+  pages: [{ route: "#/usersettings", title: "User settings", group: "Access & security", permission: "usersettings.read", feature: F }],
   jobs: [],
   reports: [],
   mcpTools: [],

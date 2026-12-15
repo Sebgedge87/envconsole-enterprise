@@ -52,7 +52,7 @@ export const HANDOVER_MANIFEST: ModuleManifest = {
     { method: "POST", path: "/api/handover/apply", permission: "handover.change", feature: F, changesClientSystem: true },
     { method: "POST", path: "/api/handover/undo", permission: "handover.change", feature: F, changesClientSystem: true }
   ],
-  pages: [{ route: "#/handover", title: "Connection handover", group: "Dataverse & Power Platform", permission: "handover.read", feature: F }],
+  pages: [{ route: "#/handover", title: "Connection handover", group: "Apps & automation", permission: "handover.read", feature: F }],
   jobs: [],
   reports: [],
   mcpTools: [],

@@ -29,6 +29,7 @@ export interface Me {
   modules: { id: string; name: string }[];
   /** A local install: you approve your own changes. */
   selfApprove?: boolean;
+  isAdmin?: boolean;
 }
 
 let currentClient: string | null = null;

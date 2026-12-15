@@ -48,7 +48,7 @@ export const SUPPORTVIEW_MANIFEST: ModuleManifest = {
     { method: "PUT", path: "/api/supportview/approved", permission: "client.manage", feature: F, changesClientSystem: false },
     { method: "GET", path: "/api/supportview/report", permission: "supportview.read", feature: F }
   ],
-  pages: [{ route: "#/supportview", title: "Support view", group: "Dataverse & Power Platform", permission: "supportview.read", feature: F }],
+  pages: [{ route: "#/supportview", title: "Support view", group: "Health & monitoring", permission: "supportview.read", feature: F }],
   jobs: [{ id: "supportview.daily", schedule: "daily", name: "Support view: daily discovery", description: "Takes a discovery snapshot of each Dataverse environment: solutions, components, who changed them, the data model and failures over the last day. Reads only.", permission: "supportview.read", feature: F }],
   reports: [{ id: "supportview.report", name: "Configuration discovery", audience: "internal", formats: ["xlsx", "zip"], feature: F,
     description: "What changed in an environment's configuration over a period, against the approved baseline. Needs discovery snapshots.",

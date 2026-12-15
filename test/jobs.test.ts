@@ -5,7 +5,7 @@
  */
 import assert from "node:assert/strict";
 import { after, before, describe, it } from "node:test";
-import { JOBS_HANDLERS, JOBS_MANIFEST } from "../modules/dataverse/jobs/index.js";
+import { JOBS_HANDLERS, JOBS_MANIFEST, JOBS_TILES } from "../modules/dataverse/jobs/index.js";
 import { legacyClient, legacyEnv } from "../platform/legacy/bridge.js";
 import { DATAVERSE } from "../connectors/dataverse/index.js";
 import type { ConnectorHub } from "../platform/connect/hub.js";
@@ -17,14 +17,14 @@ const STUCK = "11111111-0000-0000-0000-000000000002";
 describe("background jobs (original code through the bridge)", () => {
   const ms = fakeMicrosoft([
     ["GET", /asyncoperations\?/, 200, { value: [
-      { asyncoperationid: FAILED, name: "Send welcome email", operationtype: 10, statuscode: 31, statecode: 3, message: "Plug-in failed\nstack", createdon: "2026-12-14T09:00:00Z" },
+      { asyncoperationid: FAILED, name: "Send welcome email", operationtype: 10, statuscode: 31, statecode: 3, message: "Plug-in failed\nstack", createdon: new Date().toISOString() },
       { asyncoperationid: STUCK, name: "Recalculate totals", operationtype: 1, statuscode: 10, statecode: 1, createdon: "2026-12-13T09:00:00Z" }
     ] }],
     ["PATCH", /./, 200, {}]
   ] as any);
   let s: Awaited<ReturnType<typeof moduleServer>>;
   before(async () => {
-    s = await moduleServer([{ manifest: JOBS_MANIFEST, handlers: JOBS_HANDLERS }], ms);
+    s = await moduleServer([{ manifest: JOBS_MANIFEST, handlers: JOBS_HANDLERS, tiles: JOBS_TILES }], ms);
   });
   after(() => s.close());
 
@@ -35,6 +35,10 @@ describe("background jobs (original code through the bridge)", () => {
     assert.equal(r.json.jobs[0].problemLabel, "Failed");
     assert.match(r.json.jobs[0].link, new RegExp(`etn=asyncoperation&id=${FAILED}$`));
     assert.ok(ms.sent.length > 0);
+    const tile = (await s.call("/api/overview/tiles", "vic")).json[0];
+    assert.equal(tile.value, 1);
+    assert.equal(tile.failures[0].kind, "Workflows");
+    assert.doesNotMatch(JSON.stringify(tile), /welcome email|stack/);
     assert.deepEqual([...new Set(ms.sent.map((x) => x.method))], ["GET"]);
   });
 

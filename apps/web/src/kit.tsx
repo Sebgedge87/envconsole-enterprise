@@ -73,7 +73,7 @@ export function Section({ title, sub, actions, children, flush }: { title: strin
           <h2 className="card-title">{title}</h2>
           {sub && <p className="card-sub">{sub}</p>}
         </div>
-        {actions}
+        {actions && <div className="card-actions">{actions}</div>}
       </div>
       {children}
     </section>

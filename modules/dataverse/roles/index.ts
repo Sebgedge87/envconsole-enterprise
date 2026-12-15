@@ -60,7 +60,7 @@ export const ROLES_MANIFEST: ModuleManifest = {
     { method: "GET", path: "/api/roles/record", permission: "roles.read", feature: F },
     { method: "POST", path: "/api/roles/undo", permission: "roles.change", feature: F, changesClientSystem: true }
   ],
-  pages: [{ route: "#/roles", title: "Role builder", group: "Dataverse & Power Platform", permission: "roles.read", feature: F }],
+  pages: [{ route: "#/roles", title: "Role builder", group: "Access & security", permission: "roles.read", feature: F }],
   jobs: [],
   reports: [
     { id: "roles.record", name: "Role change record", audience: "internal", formats: ["csv"], feature: F,

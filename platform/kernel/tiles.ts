@@ -1,3 +1,4 @@
+import type { FailureSeries } from "./failure-series.js";
 /**
  * Overview tiles: each module may add tiles to a client's overview, filled from what the console has
  * already kept (saved checks, readings and snapshots), so the overview is quick and never reads a
@@ -29,6 +30,7 @@ export interface TileReading {
   parts?: { name: string; v: number; tone?: "accent" | "bad" | "warn" | "good" | "muted"; group?: string }[];
   /** What the breakdown shows, for its chart's title. */
   partsLabel?: string;
+  failures?: FailureSeries[];
 }
 
 /** A tile's work. Undefined when there's nothing kept yet (the tile then says so). */
@@ -58,4 +60,43 @@ export async function readTiles(registry: ModuleRegistry, works: Record<string, 
       return { ...head, error: String((e as Error)?.message ?? e).split("\n")[0]!.slice(0, 200) };
     }
   }));
+}
+
+
+/** Include days without failures, but never invent dates after the last read. */
+export function failureDays(now: Date): Record<string, number> {
+  return Object.fromEntries(Array.from({ length: 7 }, (_, i) =>
+    [new Date(now.getTime() - (6 - i) * 86400000).toISOString().slice(0, 10), 0]));
+}
+
+/** Combine saved failure counts for a tile's sparkline. */
+function failureTrend(rows: FailureSeries[]) {
+  if (!rows.length) return undefined;
+  return Object.keys(rows[0]!.days).map(at => ({ at, v: rows.reduce((sum, row) => sum + row.days[at]!, 0) }));
+}
+
+
+/** Compare only complete sources ending on the same UTC date. */
+export function failureTile(collection: "job-failures" | "run-failures"): TileWork {
+  return async ({ ctx, store, environments }) => {
+    const envs = environments.filter(e => e.kind === "dataverse");
+    const snapshots = await store.listRecords<{ at: string; groups: Partial<Record<FailureSeries["kind"], Record<string, number>>> | null }>(
+      `client/${ctx.clientId}/${collection}`);
+    const all: FailureSeries[] = [];
+    for (const { id, data } of snapshots) {
+      const env = envs.find(e => e.id === id);
+      if (!env || !data.groups) continue;
+      for (const [kind, days] of Object.entries(data.groups)) {
+        all.push({ environment: id, name: env.name, at: data.at, kind: kind as FailureSeries["kind"], days });
+      }
+    }
+    const day = all.map(r => r.at.slice(0, 10)).sort().at(-1);
+    if (!day) return undefined;
+    const failures = all.filter(r => r.at.startsWith(day));
+    const trend = failureTrend(failures)!;
+    const value = trend.reduce((sum, p) => sum + p.v, 0);
+    const count = new Set(failures.map(r => r.environment)).size;
+    return { value, trend, failures, tone: value ? "bad" : "good",
+      sub: `7 UTC dates to ${day} · ${count} of ${envs.length} environments · ${[...new Set(failures.map(r => r.kind))].join(", ")}` };
+  };
 }

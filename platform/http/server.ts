@@ -7,7 +7,7 @@
  */
 import { randomUUID } from "node:crypto";
 import { overview } from "./overview.js";
-import { readTiles, type TileWork } from "../kernel/tiles.js";
+import { readTiles, type TileAnswer, type TileWork } from "../kernel/tiles.js";
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
 import { readFile } from "node:fs/promises";
 import { extname, join, normalize, sep } from "node:path";
@@ -42,6 +42,7 @@ export type Authenticator = (req: IncomingMessage) => Promise<{ orgId: string; p
 /** What a route handler gets. */
 export interface RouteCall {
   ctx: TenantContext;
+  overview?: () => Promise<TileAnswer[]>;
   store: OrgStore;
   directory: Directory;
   access: AccessModel;
@@ -199,7 +200,7 @@ export function createApiServer(o: ServerOptions): Server {
     if (req.method === "GET" && url.pathname === "/api/me") {
       const clients = (await directory.clients()).filter((c) => visible.includes(c.id)).map((c) => ({ id: c.id, name: c.name, isTest: !!c.isTest }));
       if (url.searchParams.get("overview") === "1") return send(res, 200, await overview(base, clients, directory, store, access, o.registry));
-      return send(res, 200, { principal: who.principal, orgId: who.orgId, clients, client: clientId ?? null, menu: o.registry.menu(ctx, access, entitled), branding: await directory.branding(), plan: entitled.org, modules: o.registry.list().map((m) => ({ id: m.id, name: m.name })), selfApprove: !!o.selfApprove });
+      return send(res, 200, { principal: who.principal, orgId: who.orgId, isAdmin: can(ctx, access, "org.manage") || can(ctx, access, "client.manage"), clients, client: clientId ?? null, menu: o.registry.menu(ctx, access, entitled), branding: await directory.branding(), plan: entitled.org, modules: o.registry.list().map((m) => ({ id: m.id, name: m.name })), selfApprove: !!o.selfApprove });
     }
 
     if (req.method === "GET" && url.pathname === "/api/overview/tiles") {
@@ -241,6 +242,11 @@ export function createApiServer(o: ServerOptions): Server {
       entitled,
       query: url.searchParams,
       body: await readBody(req),
+      overview: async () => {
+        const id = needClient();
+        if (!can(ctx, access, "client.read")) throw new HttpError(403, "Needs the client.read permission.");
+        return readTiles(o.registry, o.tiles ?? {}, { ...ctx, clientId: id }, access, entitled, store, await directory.environments(id));
+      },
       environment,
       selfApprove: !!o.selfApprove,
       schedules: {

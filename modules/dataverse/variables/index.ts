@@ -33,7 +33,7 @@ export const VARIABLES_MANIFEST: ModuleManifest = {
     { method: "GET", path: "/api/variables/all", permission: "variables.read", feature: F },
     { method: "POST", path: "/api/variables/set", permission: "variables.change", feature: F, changesClientSystem: true }
   ],
-  pages: [{ route: "#/variables", title: "Connections & variables", group: "Dataverse & Power Platform", permission: "variables.read", feature: F }],
+  pages: [{ route: "#/variables", title: "Connections & variables", group: "Apps & automation", permission: "variables.read", feature: F }],
   jobs: [],
   reports: [],
   mcpTools: [],

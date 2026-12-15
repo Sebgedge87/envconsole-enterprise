@@ -31,7 +31,7 @@ export const DEPENDENCIES_MANIFEST: ModuleManifest = {
     { method: "GET", path: "/api/dependencies/solution", permission: "dependencies.read", feature: F },
     { method: "GET", path: "/api/dependencies/component", permission: "dependencies.read", feature: F }
   ],
-  pages: [{ route: "#/dependencies", title: "Dependency impact", group: "Dataverse & Power Platform", permission: "dependencies.read", feature: F }],
+  pages: [{ route: "#/dependencies", title: "Dependency impact", group: "Change & release", permission: "dependencies.read", feature: F }],
   jobs: [],
   reports: [],
   mcpTools: [],
