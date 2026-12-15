@@ -1,7 +1,8 @@
 import { ActionDialog, useReview } from "./dialog.js";
 import { Button, Checkbox, Input } from "@fluentui/react-components";
 import { useEffect, useRef, useState } from "react";
-import { api, currentClientId } from "./api.js";
+import { api, currentClientId, download } from "./api.js";
+import { ArrowDownload20Regular } from "@fluentui/react-icons";
 import { DataTable, EnvMatrix, type Env, LineChart, Section, useEnvironment } from "./kit.js";
 import { Head, NeedClient, State, useAction, useData, type PageProps } from "./pages.js";
 
@@ -82,14 +83,20 @@ function CheckPicker({ available, envs, current, close, run }: {
   </ActionDialog>;
 }
 
-function Findings({ result, available }: { result: Result; available: Check[] }) {
+function Findings({ result, available, envId }: { result: Result; available: Check[]; envId: string }) {
+  const dl = useAction();
+  const get = (format: "docx" | "xlsx") => dl.run(() => download(`/api/health/report?environment=${envId}&id=${result.id}&format=${format}`, `health.${format}`), "Downloaded.");
   const [area, choose] = useState("");
   const group = (id: string) => available.find((c) => c.id === id)?.area ?? "configuration";
   const rows = [...result.findings].sort((a, b) => rank[a.rating] - rank[b.rating]);
   const areas = [...new Set(rows.map((f) => group(f.id)))];
   const selected = result.checks?.length ?? 1;
   const needed = Math.ceil(result.coverage.total / 2);
-  return <Section title="Health findings" sub={date(result.at)}>
+  return <Section title="Health findings" sub={date(result.at)} actions={result.incomplete ? undefined : <>
+      <Button size="small" icon={<ArrowDownload20Regular />} disabled={dl.busy} onClick={() => get("docx")}>Word</Button>
+      <Button size="small" icon={<ArrowDownload20Regular />} disabled={dl.busy} onClick={() => get("xlsx")}>Excel</Button>
+    </>}>
+    {dl.note}
     <p>{result.incomplete ? "Stopped. This incomplete run is excluded from comparisons." :
       `${result.coverage.ran} of ${selected} selected ${selected === 1 ? "check" : "checks"} ran. ${result.coverage.score === null ? "A score requires at least " + needed + " of " + result.coverage.total + " checks." : "Score " + result.coverage.score + " from " + result.coverage.ran + " of " + result.coverage.total + " checks."}`}</p>
     {rows.some((f) => f.id === "dialogs") && <p className="small muted">Dialog definitions, Responsible Contact and retired products count as one check.</p>}
@@ -238,7 +245,7 @@ function Results({ id, name, envs, client }: { id: string; name: string; envs: E
       {start.note}
       {stop.note}
       <State loading={loading && !data} error={error} empty={!result && "No saved checks for this environment."}>
-        {result && <Findings key={result.id} result={result} available={data?.available ?? []} />}
+        {result && <Findings key={result.id} result={result} available={data?.available ?? []} envId={id} />}
         <Section title="Recent runs" sub="The last 30 runs for this environment.">
           <DataTable label="Recent runs" rows={data?.runs ?? []} rowKey={(r) => r.id} columns={[
             { key: "date", label: "Date", head: true, value: (r) => r.at, render: (r) => date(r.at) },
@@ -296,22 +303,64 @@ function Trends({ id }: { id: string }) {
   </State>;
 }
 
+type Model = { weights: Record<string, number>; red: number; amber: number; securityCap: number };
+const AREA_LABELS: Record<string, string> = { security: "Security", processes: "Processes and jobs", configuration: "Configuration and ALM", integrations: "Integrations and plug-ins", design: "Design", storage: "Data and storage", portals: "Power Pages", scripts: "Scripts", microsoft: "Microsoft rule sets" };
+
+/** The health score model: area weights and points lost, used by every later run. */
+function ScoreModel() {
+  const { data, loading, error, again } = useData<{ model: Model; default: Model; canEdit: boolean }>("/api/health/model");
+  const [draft, setDraft] = useState<Model>();
+  const save = useAction();
+  const dl = useAction();
+  useEffect(() => { if (data) setDraft(data.model); }, [data]);
+  const m = draft;
+  const num = (v: string) => Math.max(0, Math.min(100, Math.round(Number(v) || 0)));
+  const field = (label: string, value: number, set: (n: number) => void) => (
+    <label className="model-field" key={label}><span>{label}</span>
+      <Input type="number" min={0} max={100} value={String(value)} disabled={!data?.canEdit} onChange={(_, d) => set(num(d.value))} /></label>
+  );
+  const totalWeight = m ? Object.values(m.weights).reduce((a, b) => a + b, 0) : 0;
+  return <State loading={loading} error={error}>
+    {m && data && <>
+      <Section title="Score model" sub="How the health score is worked out. Each area starts at 100 and loses points for each red and amber check; the score is the weighted average of the areas, capped while a security check is red. Each run keeps the model it was scored with, so a change only affects later runs.">
+        <div className="model-grid">
+          {Object.keys(data.default.weights).map((a) => field(`${AREA_LABELS[a] ?? a} (${totalWeight ? Math.round((m.weights[a]! / totalWeight) * 100) : 0}%)`, m.weights[a] ?? 0, (n) => setDraft({ ...m, weights: { ...m.weights, [a]: n } })))}
+        </div>
+        <div className="model-grid">
+          {field("Points lost for a red check", m.red, (n) => setDraft({ ...m, red: n }))}
+          {field("Points lost for an amber check", m.amber, (n) => setDraft({ ...m, amber: n }))}
+          {field("Highest score while a security check is red", m.securityCap, (n) => setDraft({ ...m, securityCap: n }))}
+        </div>
+        {data.canEdit ? <div className="row-form">
+          <Button appearance="primary" disabled={save.busy} onClick={() => save.run(async () => { await api("/api/health/model", { method: "PUT", body: { model: m } }); again(); }, "Saved. The next run uses this model.")}>Save</Button>
+          <Button disabled={save.busy} onClick={() => save.run(async () => { await api("/api/health/model", { method: "PUT", body: { reset: true } }); again(); }, "Put back to the default.")}>Use the default</Button>
+        </div> : <p className="tile-sub">A client admin can change the model.</p>}
+        {save.note}
+      </Section>
+      <Section title="Power BI" sub="Every Dataverse environment's full runs as two flat tables (runs and checks), to load into a Power BI report.">
+        <Button icon={<ArrowDownload20Regular />} disabled={dl.busy} onClick={() => dl.run(() => download("/api/health/powerbi", "health-powerbi.xlsx"), "Downloaded.")}>Download for Power BI</Button>
+        {dl.note}
+      </Section>
+    </>}
+  </State>;
+}
+
 /** Read-only Dataverse health findings and previous runs for the selected client. */
 export function Health({ me, client }: PageProps) {
-  const [trend, setTrend] = useState(false);
+  const [tab, setTab] = useState<"checks" | "trend" | "model">("checks");
   const { env, list, picker, loading, error } = useEnvironment(client);
   if (!client) return <NeedClient me={me} />;
   return (
     <section>
       <Head crumb="Dataverse & Power Platform" title="Health check"
-        lede="Review access, automation, storage, performance, mailboxes and configuration. Checks are read-only and cover part of the Dataverse catalogue." />
+        lede="Review access, automation, storage, performance, mailboxes and configuration. Checks are read-only. Download a run as Word or Excel, and set how the score is worked out." />
       <State loading={loading} error={error} empty={!env && "No Dataverse environments yet."}>
         {picker}
         <div className="row-form">
-          <Button appearance={trend ? "secondary" : "primary"} aria-pressed={!trend} onClick={() => setTrend(false)}>Checks</Button>
-          <Button appearance={trend ? "primary" : "secondary"} aria-pressed={trend} onClick={() => setTrend(true)}>Trend</Button>
+          {([["checks", "Checks"], ["trend", "Trend"], ["model", "Score model & Power BI"]] as const).map(([k, l]) =>
+            <Button key={k} appearance={tab === k ? "primary" : "secondary"} aria-pressed={tab === k} onClick={() => setTab(k)}>{l}</Button>)}
         </div>
-        {env && (trend ? <Trends key={env.id} id={env.id} /> : <Results key={JSON.stringify([client, env.id])} id={env.id} name={env.name} envs={list} client={client} />)}
+        {env && (tab === "trend" ? <Trends key={env.id} id={env.id} /> : tab === "model" ? <ScoreModel /> : <Results key={JSON.stringify([client, env.id])} id={env.id} name={env.name} envs={list} client={client} />)}
       </State>
     </section>
   );

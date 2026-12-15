@@ -1,0 +1,54 @@
+/**
+ * The health checks not yet rewritten for this platform, run with the original console's code
+ * through the bridge: read-only Dataverse (and, where a check needs it, read-only Microsoft Graph).
+ * Each original finding becomes this platform's finding for the same catalogue entry, keeping its
+ * summary and advice only (no records or evidence are kept, as for every check). Nothing is sent
+ * but GET requests.
+ */
+import { runHealthCheck, type Finding as LegacyFinding } from "../../../legacy/src/core/health.js";
+import type { GraphRead } from "../../../legacy/src/core/graphread.js";
+import { DATAVERSE } from "../../../connectors/dataverse/index.js";
+import { GRAPH, graphReader } from "../../../connectors/graph/index.js";
+import type { ConnectorHub } from "../../../platform/connect/hub.js";
+import type { Environment } from "../../../platform/directory/directory.js";
+import { legacyClient, legacyEnv } from "../../../platform/legacy/bridge.js";
+import { catalogue } from "./catalogue.js";
+import type { Finding } from "./deprecated.js";
+
+/** Catalogue checks run with the original code: every check no rewritten source covers yet. */
+export function legacyChecks(covered: Set<string>): typeof catalogue[number][] {
+  return catalogue.filter((c) => !covered.has(c.id) && c.legacy.length === 1 && /^c\d+$/.test(c.legacy[0]!));
+}
+
+/** One original finding list (for one check) as this platform's finding. Pure. */
+export function fromLegacy(id: string, title: string, list: LegacyFinding[]): Finding {
+  const errors = list.filter((f) => f.error);
+  if (!list.length || errors.length === list.length) return { id, title, rating: "not-run", detail: "This check couldn't run. Check read access and try again." };
+  const ok = list.filter((f) => !f.error);
+  const rating = ok.some((f) => f.rag === "red") ? "red" : ok.some((f) => f.rag === "amber") ? "amber" : "green";
+  const worst = ok.filter((f) => f.rag === rating);
+  const lines = (rating === "green" ? ok : worst).map((f) => [f.summary, rating !== "green" ? f.recommendation : undefined].filter(Boolean).join(" "));
+  return { id, title, rating, detail: lines.join(" ").slice(0, 2000) };
+}
+
+/** A read-only Graph reader for the original code, or undefined where Graph isn't connected. */
+function graphFor(hub: ConnectorHub): GraphRead | undefined {
+  try {
+    const r = graphReader(hub.use(GRAPH));
+    return async <T>(path: string) => r.get<T>(path.replace(/^\/v1\.0\//, ""));
+  } catch {
+    return undefined;
+  }
+}
+
+/**
+ * Runs the chosen original checks against one environment and returns one finding per catalogue
+ * entry. A check that fails comes back as "not run" with the reason.
+ */
+export async function legacyFindings(hub: ConnectorHub, env: Environment, ids: string[]): Promise<Finding[]> {
+  const chosen = catalogue.filter((c) => ids.includes(c.id));
+  if (!chosen.length) return [];
+  const graph = graphFor(hub);
+  const r = await runHealthCheck(legacyClient(env, { hub, connector: DATAVERSE }), legacyEnv(env), { quick: true, only: chosen.map((c) => c.legacy[0]!), ...(graph ? { graph } : {}) });
+  return chosen.map((c) => fromLegacy(c.id, c.name, r.findings.filter((f) => f.check === c.legacy[0])));
+}

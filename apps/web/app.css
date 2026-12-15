@@ -400,3 +400,6 @@ body { font: 14px/1.45 "Segoe UI Variable", "Segoe UI", Inter, system-ui, sans-s
 .undo-box p { margin: 0 0 10px; }
 .row-form.wrap .fui-Field { min-width: min(260px, 100%); flex: 1 1 220px; }
 .row-form .row-form { margin-bottom: 0; }
+.model-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px 16px; margin-bottom: 16px; }
+.model-field { display: flex; flex-direction: column; gap: 4px; font-size: 13px; color: var(--text2); }
+.model-field .fui-Input { max-width: 140px; }

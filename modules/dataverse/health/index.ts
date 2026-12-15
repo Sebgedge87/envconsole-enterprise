@@ -18,6 +18,9 @@ import { configurationSources } from "./configuration.js";
 import { storageSources } from "./storage.js";
 import { operationSources } from "./operations.js";
 import { flowSources } from "./flows.js";
+import { legacyChecks, legacyFindings } from "./legacy.js";
+import { healthDocx, healthWorkbook, loadModel, parseModel, powerBiTables, powerBiWorkbook, saveModel, type SavedRun } from "./reports.js";
+import { writeAudit } from "../../../platform/audit/audit.js";
 
 const sources = [...accessSources, ...operationSources, ...flowSources, ...configurationSources, ...storageSources, ...performanceSources, ...schemaSources];
 const feature = "health-check";
@@ -33,7 +36,11 @@ export const HEALTH_MANIFEST: ModuleManifest = {
     { method: "GET", path: "/api/health/trend", permission: "health.read", feature },
     { method: "GET", path: "/api/health/history", permission: "health.read", feature },
     { method: "POST", path: "/api/health/run", permission: "health.run", changesClientSystem: false, feature },
-    { method: "POST", path: "/api/health/stop", permission: "health.run", changesClientSystem: false, feature }
+    { method: "POST", path: "/api/health/stop", permission: "health.run", changesClientSystem: false, feature },
+    { method: "GET", path: "/api/health/report", permission: "health.read", feature },
+    { method: "GET", path: "/api/health/powerbi", permission: "health.read", feature },
+    { method: "GET", path: "/api/health/model", permission: "health.read", feature },
+    { method: "PUT", path: "/api/health/model", permission: "client.manage", changesClientSystem: false, feature }
   ],
   pages: [{ route: "#/health", title: "Health check", group: "Dataverse & Power Platform", permission: "health.read", feature }],
   jobs: [], reports: [], mcpTools: [], useCases: ["health", "healthtrend"]
@@ -64,11 +71,14 @@ async function scope(c: RouteCall) {
   return { env, collection, key, history };
 }
 
-const groups = [
+const rewritten = [
   { id: deprecated.id, sources: deprecated.probes.map((p) => p.id) },
   ...workflowChecks.map(({ id }) => ({ id, sources: [id] })),
   ...sources.flatMap((source) => source.ids.map((id) => ({ id, sources: [id] })))
 ];
+/** Checks still run with the original code, through the bridge (legacy.ts). */
+const fromOriginal = legacyChecks(new Set(rewritten.map((g) => g.id))).map((c) => c.id);
+const groups = [...rewritten, ...fromOriginal.map((id) => ({ id, sources: [id] }))];
 
 function options(c: RouteCall) {
   const pro = effectivePlan(c.entitled.org) === "professional";
@@ -77,8 +87,58 @@ function options(c: RouteCall) {
   return { eligible, available };
 }
 
+const XLSX = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
+const DOCX = "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
+
+/** A saved run by id, or the newest full run. */
+async function chosenRun(c: RouteCall, history: (limit?: number) => Promise<Run[]>): Promise<Run> {
+  const id = c.query.get("id");
+  const runs = await history(100);
+  const run = id ? runs.find((r) => r.id === id) : runs.find((r) => !r.incomplete);
+  if (!run) throw new HttpError(404, id ? "That run wasn't found." : "There's no finished health check for this environment yet.");
+  return run;
+}
+
 /** Read history and run one job per environment, stopping between reads. */
 export const HEALTH_HANDLERS: Record<string, RouteHandler> = {
+  "GET /api/health/report": async (c) => {
+    const { env, history } = await scope(c);
+    const run = await chosenRun(c, history);
+    const format = c.query.get("format") ?? "xlsx";
+    const day = run.at.slice(0, 10);
+    if (format === "xlsx") return { file: healthWorkbook(run as unknown as SavedRun, env.name), type: XLSX, name: `health-${env.name}-${day}.xlsx` };
+    if (format === "docx") {
+      const client = (await c.directory.clients()).find((x) => x.id === c.ctx.clientId)?.name ?? "Client";
+      return { file: healthDocx(run as unknown as SavedRun, { envName: env.name, client, ...(c.ctx.principal.name ? { preparedBy: c.ctx.principal.name } : {}) }), type: DOCX, name: `health-${env.name}-${day}.docx` };
+    }
+    throw new HttpError(400, "Choose xlsx or docx.");
+  },
+  // Every Dataverse environment's full runs as flat tables, for a Power BI report.
+  "GET /api/health/powerbi": async (c) => {
+    if (!c.ctx.clientId) throw new HttpError(400, "Choose a client first.");
+    const envs = (await c.directory.environments(c.ctx.clientId)).filter((e) => e.kind === "dataverse");
+    const tables = powerBiTables(await Promise.all(envs.map(async (e) => ({
+      id: e.id, name: e.name,
+      runs: (await c.store.listRecords<Run>(`client/${c.ctx.clientId}/health/dataverse/${e.id}`, 100)).map((r) => r.data as unknown as SavedRun)
+    }))));
+    if (c.query.get("format") === "json") return tables;
+    return { file: powerBiWorkbook(tables), type: XLSX, name: "health-powerbi.xlsx" };
+  },
+  "GET /api/health/model": async (c) => ({ model: await loadModel(c.store), default: defaultModel, canEdit: can(c.ctx, c.access, "client.manage") }),
+  "PUT /api/health/model": async (c) => {
+    const body = (c.body ?? {}) as { model?: unknown; reset?: boolean };
+    let model: typeof defaultModel | null = null;
+    if (!body.reset) {
+      try {
+        model = parseModel(body.model);
+      } catch (e) {
+        throw new HttpError(400, (e as Error).message);
+      }
+    }
+    await saveModel(c.store, model);
+    await writeAudit(c.store, c.ctx, { what: "health.model", ...(c.ctx.clientId ? { clientId: c.ctx.clientId } : {}), result: "ok", detail: { model: model ?? "default" } });
+    return { model: model ?? defaultModel };
+  },
   "GET /api/health/trend": async (c) => {
     const { history } = await scope(c);
     return healthTrend(await history(100));
@@ -88,7 +148,7 @@ export const HEALTH_HANDLERS: Record<string, RouteHandler> = {
     const runs = c.query.get("progress") === "1" ? [] : await history();
     const { eligible, available } = options(c);
     const job = active.get(key);
-    return { runs, active: job, available, total: eligible.length, steps: job?.steps ?? deprecated.probes.length + 1 + sources.length, canRun: can(c.ctx, c.access, "health.run") };
+    return { runs, active: job, available, total: eligible.length, steps: job?.steps ?? deprecated.probes.length + 2 + sources.length, canRun: can(c.ctx, c.access, "health.run") };
   },
   "POST /api/health/stop": async (c) => {
     const { key } = await scope(c);
@@ -109,20 +169,23 @@ export const HEALTH_HANDLERS: Record<string, RouteHandler> = {
     const retired = selected.has(deprecated.id) ? deprecated.probes : [];
     const workflows = workflowChecks.some((check) => selected.has(check.id));
     const reads = sources.filter((s) => s.ids.some((id) => selected.has(id)));
+    const original = fromOriginal.filter((id) => selected.has(id));
     limiter.take(c.ctx.orgId, c.ctx.principal.id, false);
     // Match browser progress to this request without letting callers choose the saved ID.
     const token = (c.body as { token?: unknown } | undefined)?.token;
-    const job = { id: randomUUID(), token: typeof token === "string" && /^[a-f0-9-]{36}$/i.test(token) ? token : undefined, stop: false, done: 0, steps: retired.length + Number(workflows) + reads.length };
+    const job = { id: randomUUID(), token: typeof token === "string" && /^[a-f0-9-]{36}$/i.test(token) ? token : undefined, stop: false, done: 0, steps: retired.length + Number(workflows) + reads.length + Number(original.length > 0) };
     active.set(key, job);
     try {
       const previous = (await history()).filter((r) => !r.incomplete);
-      const reader = dataverseReader(env.address, (await c.systems()).use(DATAVERSE));
+      const hub = await c.systems();
+      const reader = dataverseReader(env.address, hub.use(DATAVERSE));
       const findings: Finding[] = [];
       const context = { stopped: () => job.stop };
       const steps = [
         ...retired.map((probe) => async () => [await inspect(reader, probe)]),
         ...(workflows ? [() => workflowFindings(reader)] : []),
-        ...reads.map((source) => () => source.read(reader, selected, context))
+        ...reads.map((source) => () => source.read(reader, selected, context)),
+        ...(original.length ? [() => legacyFindings(hub, env, original)] : [])
       ];
       for (const read of steps) {
         if (job.stop) break;
@@ -136,6 +199,7 @@ export const HEALTH_HANDLERS: Record<string, RouteHandler> = {
         if (f.rating === "amber" || f.rating === "red") f.change = open ? "Still open" : "New";
         if (f.rating === "green" && open) f.change = "Fixed";
       }
+      const model = await loadModel(c.store);
       const results = groups.filter((g) => selected.has(g.id)).map(({ id, sources }) => {
         const check = eligible.find((item) => item.id === id)!;
         const ratings = sources.map((key) => findings.find((f) => f.id === key)?.rating);
@@ -145,8 +209,8 @@ export const HEALTH_HANDLERS: Record<string, RouteHandler> = {
       });
       const run: Run = {
         id: job.id, at: new Date().toISOString(), product: "dataverse", checks: results,
-        version: 7, subset: selected.size < available.length, incomplete: job.stop, model: defaultModel, findings,
-        coverage: scoreChecks(results, eligible.length)
+        version: 7, subset: selected.size < available.length, incomplete: job.stop, model, findings,
+        coverage: scoreChecks(results, eligible.length, model)
       };
       // Reverse time keys keep the most recent records first on every storage backend.
       await c.store.putRecord(collection, `${9999999999999 - Date.parse(run.at)}-${run.id}`, run);

@@ -209,6 +209,10 @@ Choose an environment and open **Trend** inside **Health check**. Switch between
 
 **What changed** compares the two latest eligible reviews by finding ID. A red or amber finding without a previous reading says **Not checked before**. A missing current reading cannot count as an improvement. The trend uses the last 100 saved runs and excludes stopped, targeted and wholly unreadable reviews. Opening Trend reads saved data only.
 
+
+**Download** a finished run as **Word** (summary, areas, what to do first and every finding by area) or **Excel** (a summary sheet and a findings sheet) from the buttons beside **Health findings**. Only summaries are kept and exported, never individual records.
+
+**Score model & Power BI** shows how the score is worked out: each area's weight, the points lost for each red and amber check, and the highest score while a security check is red. A client admin can change these and choose **Save**; **Use the default** puts them back. Each run keeps the model it was scored with, so a change only affects later runs. **Download for Power BI** saves every Dataverse environment's full runs as two flat tables (runs and checks) to load into a Power BI report.
 ## Roles and permissions
 Open **Settings** and choose **Roles & permissions** to see which console permissions each role grants. Choose **New role** to define a role. Assign it in **Users & groups**. For Dataverse security roles, use **Role builder** instead.
 
