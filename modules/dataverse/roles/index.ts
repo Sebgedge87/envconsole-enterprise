@@ -42,7 +42,7 @@ const F = "roles";
 export const ROLES_MANIFEST: ModuleManifest = {
   id: "roles",
   version: "1.0.0",
-  name: "Security roles",
+  name: "Role builder",
   dependsOn: [],
   permissions: [
     { id: "roles.read", name: "See security roles", description: "See roles, who has them, and plan role changes." },

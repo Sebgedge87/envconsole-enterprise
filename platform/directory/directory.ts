@@ -17,6 +17,10 @@ export interface Client {
   /** The client's Microsoft Entra tenant, once connected. */
   tenantId?: string;
   isTest?: boolean;
+  /** A small logo as a data: URL (PNG, JPEG or SVG), shown on the Clients page and in client reports. */
+  logo?: string;
+  /** Who to talk to at the client, for reports and handovers. */
+  contact?: string;
   createdAt: string;
 }
 
@@ -95,6 +99,25 @@ export class Directory {
     await this.audit("client.created", { name: client.name }, c.id);
     await this.events?.publish(this.ctx.orgId, "client.created", { clientId: c.id });
     return client;
+  }
+
+  /** Changes a client's name, logo, contact or test flag. The console's own record only. Audited. */
+  async updateClient(id: string, change: { name?: string; logo?: string | null; contact?: string; isTest?: boolean }): Promise<Client> {
+    assertId(id, "client");
+    const c = await this.store.getRecord<Client>("client", id);
+    if (!c) throw new DirectoryError("There's no such client.");
+    const name = change.name === undefined ? c.name : change.name.trim().slice(0, 120);
+    if (!name) throw new DirectoryError("A client needs a name.");
+    if (change.logo && !/^data:image\/(png|jpeg|svg\+xml);base64,[A-Za-z0-9+/=]+$/.test(change.logo)) throw new DirectoryError("The logo must be a PNG, JPEG or SVG.");
+    if (change.logo && change.logo.length > 200_000) throw new DirectoryError("The logo is too large (150 KB at most).");
+    const next: Client = { ...c, name };
+    if (change.logo === null) delete next.logo; else if (change.logo) next.logo = change.logo;
+    if (change.contact !== undefined) { const v = change.contact.trim().slice(0, 200); if (v) next.contact = v; else delete next.contact; }
+    if (change.isTest !== undefined) { if (change.isTest) next.isTest = true; else delete next.isTest; }
+    await this.store.putRecord("client", id, next);
+    await this.audit("client.changed", { from: { name: c.name, contact: c.contact, isTest: !!c.isTest, logo: !!c.logo }, to: { name: next.name, contact: next.contact, isTest: !!next.isTest, logo: !!next.logo } }, id);
+    await this.events?.publish(this.ctx.orgId, "client.changed", { clientId: id });
+    return next;
   }
 
   /** A client's environments. */

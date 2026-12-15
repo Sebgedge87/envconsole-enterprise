@@ -2,7 +2,7 @@ import { ActionDialog, useReview } from "./dialog.js";
 /** Home and the admin pages. Each reads and writes through the admin module's API routes. */
 import { accentFor, brandThemes } from "./brandtheme.js";
 import { Button, Checkbox, Field, FluentProvider, Input, MessageBar, MessageBarBody, Radio, RadioGroup, Spinner, Switch, Table, TableBody, TableCell, TableHeader, TableHeaderCell, TableRow, Textarea } from "@fluentui/react-components";
-import { Add20Regular, ArrowDownload20Regular, CheckmarkCircle20Regular, Delete20Regular } from "@fluentui/react-icons";
+import { Add20Regular, ArrowDownload20Regular, ArrowUpload20Regular, Edit20Regular, CheckmarkCircle20Regular, Delete20Regular } from "@fluentui/react-icons";
 import { useCallback, useEffect, useState, type FormEvent, type ReactNode } from "react";
 import { Choice } from "./choice.js";
 import { DataTable, Section } from "./kit.js";
@@ -101,14 +101,27 @@ export function NeedClient({ me }: { me: Me }) {
 const day = (iso: string) => new Date(iso).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" });
 const when = (iso: string) => `${day(iso)}, ${new Date(iso).toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" })}`;
 const KINDS: Record<string, string> = { dataverse: "Dataverse", "business-central": "Business Central", sharepoint: "SharePoint site", azure: "Azure subscription" };
-const initials = (name: string) => name.split(/\s+/).filter(Boolean).map((w) => w[0]).join("").slice(0, 2).toUpperCase() || "EC";
+const initials = (name: string) => name.split(/\s+/).filter(Boolean).map((w: string) => w[0]).join("").slice(0, 2).toUpperCase() || "EC";
 const slug = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 60);
 
 interface Client {
   id: string;
   name: string;
   isTest?: boolean;
+  logo?: string;
+  contact?: string;
   createdAt: string;
+}
+
+/** Reads a picked image file as a data: URL, refusing anything over 150 KB. */
+function readLogo(file: File): Promise<string> {
+  if (file.size > 150_000) return Promise.reject(new Error("The logo is too large (150 KB at most)."));
+  return new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(String(r.result)); r.onerror = () => no(new Error("Couldn't read that file.")); r.readAsDataURL(file); });
+}
+
+/** A client's logo, or its initials when it has none. */
+function ClientMark({ c }: { c: { name: string; logo?: string } }) {
+  return c.logo ? <img className="client-mark" src={c.logo} alt="" /> : <span className="client-mark" aria-hidden>{c.name.split(/\s+/).map((w: string) => w[0]).join("").slice(0, 2).toUpperCase()}</span>;
 }
 interface Env {
   id: string;
@@ -128,6 +141,18 @@ function Clients({ me, client, reload }: PageProps) {
   const [name, setName] = useState("");
   const [isTest, setTest] = useState(false);
   const [env, setEnv] = useState({ name: "", kind: "dataverse", address: "", production: false });
+  const [edit, setEdit] = useState<Client | null>(null);
+  const saveClient = async (e: FormEvent) => {
+    e.preventDefault();
+    if (!edit) return;
+    const was = list.data?.find((c) => c.id === edit.id);
+    const body = { name: edit.name, contact: edit.contact ?? "", isTest: !!edit.isTest, logo: edit.logo ?? (was?.logo ? null : undefined) };
+    if (await a.run(() => api("/api/admin/clients", { method: "PATCH", body, client: edit.id }), `${edit.name} saved.`)) {
+      setEdit(null);
+      list.again();
+      reload();
+    }
+  };
   const add = async (e: FormEvent) => {
     e.preventDefault();
     if (await a.run(() => api("/api/admin/clients", { method: "POST", body: { id: slug(name), name, isTest } }), `${name} added.`)) {
@@ -167,6 +192,23 @@ function Clients({ me, client, reload }: PageProps) {
         </Button>
       </form>
       </ActionDialog>}
+      {edit && <ActionDialog title={`Edit ${list.data?.find((c) => c.id === edit.id)?.name ?? "client"}`} busy={a.busy} close={() => setEdit(null)}>
+        {a.note}
+        <form className="stack-form" onSubmit={saveClient}>
+          <div className="client-logo-row">
+            <ClientMark c={edit} />
+            <div className="row-form">
+              <Button icon={<ArrowUpload20Regular />} onClick={(e) => (e.currentTarget.nextElementSibling as HTMLInputElement).click()}>Upload logo</Button><input type="file" accept="image/png,image/jpeg,image/svg+xml" hidden aria-label="Logo file" onChange={(e) => { const f = e.target.files?.[0]; if (f) readLogo(f).then((logo) => setEdit({ ...edit, logo }), (err: Error) => a.run(() => Promise.reject(err))); }} />
+              {edit.logo && <Button appearance="subtle" onClick={() => { const { logo: _, ...rest } = edit; setEdit(rest); }}>Remove logo</Button>}
+            </div>
+          </div>
+          <Field label="Client name" required><Input value={edit.name} onChange={(_, d) => setEdit({ ...edit, name: d.value })} /></Field>
+          <Field label="Contact" hint="Who you talk to at the client. Shown on client reports."><Input value={edit.contact ?? ""} onChange={(_, d) => setEdit({ ...edit, contact: d.value })} placeholder="Sam Example, sam@example.com" /></Field>
+          <Checkbox label="Test client (doesn't use a place)" checked={!!edit.isTest} onChange={(_, d) => setEdit({ ...edit, isTest: !!d.checked })} />
+          <p className="tile-sub">Changes the console's own record only. The id ({edit.id}) stays the same.</p>
+          <Button appearance="primary" type="submit" disabled={!edit.name.trim() || a.busy}>Save</Button>
+        </form>
+      </ActionDialog>}
       <State loading={list.loading} error={list.error} empty={list.data?.length === 0 && "No clients yet."}>
         <DataTable
           rows={list.data ?? []}
@@ -174,9 +216,11 @@ function Clients({ me, client, reload }: PageProps) {
           rowKey={(c) => c.id}
           initialSort={{ key: "name" }}
           columns={[
-            { key: "name", label: "Name", head: true, value: (c) => c.name, render: (c) => (<>{c.name}{c.isTest && <span className="chip">Test</span>}{c.id === client && <span className="chip">Chosen</span>}</>) },
+            { key: "name", label: "Name", head: true, value: (c) => c.name, render: (c) => (<span className="client-name"><ClientMark c={c} />{c.name}{c.isTest && <span className="chip">Test</span>}{c.id === client && <span className="chip">Chosen</span>}</span>) },
+            { key: "contact", label: "Contact", value: (c) => c.contact ?? "" },
             { key: "id", label: "Id", mono: true, value: (c) => c.id },
-            { key: "added", label: "Added", value: (c) => c.createdAt, render: (c) => day(c.createdAt), width: "160px" }
+            { key: "added", label: "Added", value: (c) => c.createdAt, render: (c) => day(c.createdAt), width: "130px" },
+            { key: "edit", label: "Edit", width: "80px", value: () => "", render: (c) => <Button size="small" icon={<Edit20Regular />} aria-label={`Edit ${c.name}`} onClick={() => { a.clear(); setEdit({ ...c }); }} /> }
           ]}
         />
       </State>
@@ -850,13 +894,25 @@ function Modules({ me, client, reload }: PageProps) {
         <NeedClient me={me} />
       ) : (
         <State loading={ent.loading} error={ent.error}>
-          <Section title="Modules" sub="Each module's pages, jobs and reports for this client.">
-          <div className="checks">
-            {me.modules.map((m) => (
-              <Switch key={m.id} label={m.name} checked={!off.includes(m.id)} disabled={m.id === "admin"} onChange={(_, d) => setOff(toggle(off, m.id, !d.checked))} />
-            ))}
-          </div>
-          </Section>
+          {[...new Set(me.modules.map((m) => m.group ?? "Other"))].map((g) => {
+            const mods = me.modules.filter((m) => (m.group ?? "Other") === g);
+            const on = mods.filter((m) => !off.includes(m.id)).length;
+            return <Section key={g} title={g} sub={`${on} of ${mods.length} on.`}>
+              <div className="module-tiles">
+                {mods.map((m) => {
+                  const isOn = !off.includes(m.id);
+                  const bits = [m.pages?.length ? `${m.pages.length} page${m.pages.length > 1 ? "s" : ""}` : "", m.jobs ? `${m.jobs} job${m.jobs > 1 ? "s" : ""}` : "", m.reports ? `${m.reports} report${m.reports > 1 ? "s" : ""}` : ""].filter(Boolean);
+                  return <div key={m.id} className={`module-tile${isOn ? " on" : ""}`}>
+                    <div className="module-tile-body">
+                      <span className="module-tile-icon" aria-hidden>{m.name.slice(0, 1)}</span>
+                      <div><strong>{m.name}</strong><div className="tile-sub">{bits.join(" · ") || "Runs behind the scenes"}</div></div>
+                    </div>
+                    <Switch label={m.id === "admin" ? "Always on" : isOn ? "On" : "Off"} checked={isOn} disabled={m.id === "admin"} onChange={(_, d) => setOff(toggle(off, m.id, !d.checked))} aria-label={`${m.name} on`} />
+                  </div>;
+                })}
+              </div>
+            </Section>;
+          })}
           <Section title="Add-ons" sub="Bought separately from the plan.">
           <div className="checks">
             {ADDONS.map(([id, name]) => (

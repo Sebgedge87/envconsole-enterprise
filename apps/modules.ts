@@ -22,6 +22,7 @@ import { USERSETTINGS_HANDLERS, USERSETTINGS_MANIFEST, USERSETTINGS_RUNNER } fro
 import { SECURITY_HANDLERS, SECURITY_MANIFEST, SECURITY_RUNNER } from "../modules/dataverse/security/index.js";
 import { HANDOVER_HANDLERS, HANDOVER_MANIFEST, HANDOVER_RUNNER } from "../modules/dataverse/handover/index.js";
 import { SUPPORTVIEW_HANDLERS, SUPPORTVIEW_JOBS, SUPPORTVIEW_MANIFEST } from "../modules/dataverse/supportview/index.js";
+import { MONTHLY_HANDLERS, MONTHLY_JOBS, MONTHLY_MANIFEST } from "../modules/dataverse/monthly/index.js";
 import { WHATCHANGED_TILES, WHATCHANGED_HANDLERS, WHATCHANGED_JOBS, WHATCHANGED_MANIFEST } from "../modules/dataverse/whatchanged/index.js";
 import { READINESS_HANDLERS, READINESS_MANIFEST, SOLUTIONCOMPARE_HANDLERS, SOLUTIONCOMPARE_MANIFEST } from "../modules/dataverse/solutioncompare/index.js";
 import { COMPONENTS_TILES, COMPONENTS_HANDLERS, COMPONENTS_MANIFEST, COMPONENTS_RUNNER } from "../modules/dataverse/components/index.js";
@@ -81,6 +82,7 @@ export const CORE_MODULES: LoadedModule[] = [
   { manifest: SOLUTIONCOMPARE_MANIFEST, handlers: SOLUTIONCOMPARE_HANDLERS },
   { manifest: READINESS_MANIFEST, handlers: READINESS_HANDLERS },
   { manifest: WHATCHANGED_MANIFEST, handlers: WHATCHANGED_HANDLERS, tiles: WHATCHANGED_TILES, jobs: WHATCHANGED_JOBS },
+  { manifest: MONTHLY_MANIFEST, handlers: MONTHLY_HANDLERS, jobs: MONTHLY_JOBS },
   { manifest: SUPPORTVIEW_MANIFEST, handlers: SUPPORTVIEW_HANDLERS, jobs: SUPPORTVIEW_JOBS },
   { manifest: DEPENDENCIES_MANIFEST, handlers: DEPENDENCIES_HANDLERS },
   { manifest: DATAMODEL_MANIFEST, handlers: DATAMODEL_HANDLERS },

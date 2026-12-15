@@ -99,8 +99,8 @@ export async function pageLoads(hub: ConnectorHub, store: OrgStore, env: Environ
   return [...byMonth.values()].sort((a, b) => a.month.localeCompare(b.month));
 }
 
-/** Kept page loads, without reading Application Insights. */
-async function keptLoads(store: OrgStore, env: Environment): Promise<PerfMonth[]> {
+/** Kept page loads for one environment, oldest month first, without reading Application Insights. */
+export async function keptLoads(store: OrgStore, env: Environment): Promise<PerfMonth[]> {
   return (await store.listRecords<PerfMonth>(perfCollection(env), 100)).map((x) => x.data).sort((a, b) => a.month.localeCompare(b.month));
 }
 

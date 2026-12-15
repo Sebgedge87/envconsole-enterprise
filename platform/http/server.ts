@@ -29,6 +29,13 @@ import { listJobs, runJobNow, saveSetting, type JobInfo, type JobRunRecord, type
 import { OrgStore, type Backend } from "../storage/store.js";
 import { checkContext, TenancyError, type Principal, type TenantContext } from "../tenancy/context.js";
 
+/** The section a module's tile sits under on the Modules page: its pages' menu group, "Workspaces" for one-page areas with their own group, or "Platform". */
+function moduleGroup(m: { id: string; name: string; pages: { group?: string }[] }): string {
+  if (m.id === "admin" || !m.pages.length) return "Platform";
+  const g = m.pages.find((p) => p.group && p.group !== "Admin")?.group ?? m.pages[0]!.group ?? "Other";
+  return g === m.name ? "Workspaces" : g;
+}
+
 /** An error with an HTTP status and a message safe to show. */
 export class HttpError extends Error {
   constructor(readonly status: number, message: string) {
@@ -200,7 +207,7 @@ export function createApiServer(o: ServerOptions): Server {
     if (req.method === "GET" && url.pathname === "/api/me") {
       const clients = (await directory.clients()).filter((c) => visible.includes(c.id)).map((c) => ({ id: c.id, name: c.name, isTest: !!c.isTest }));
       if (url.searchParams.get("overview") === "1") return send(res, 200, await overview(base, clients, directory, store, access, o.registry));
-      return send(res, 200, { principal: who.principal, orgId: who.orgId, isAdmin: can(ctx, access, "org.manage") || can(ctx, access, "client.manage"), clients, client: clientId ?? null, menu: o.registry.menu(ctx, access, entitled), branding: await directory.branding(), plan: entitled.org, modules: o.registry.list().map((m) => ({ id: m.id, name: m.name })), selfApprove: !!o.selfApprove });
+      return send(res, 200, { principal: who.principal, orgId: who.orgId, isAdmin: can(ctx, access, "org.manage") || can(ctx, access, "client.manage"), clients, client: clientId ?? null, menu: o.registry.menu(ctx, access, entitled), branding: await directory.branding(), plan: entitled.org, modules: o.registry.list().map((m) => ({ id: m.id, name: m.name, group: moduleGroup(m), pages: m.pages.map((p) => p.title), jobs: m.jobs.length, reports: m.reports.length })), selfApprove: !!o.selfApprove });
     }
 
     if (req.method === "GET" && url.pathname === "/api/overview/tiles") {

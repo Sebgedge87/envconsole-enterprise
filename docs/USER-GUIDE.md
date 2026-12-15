@@ -313,8 +313,14 @@ Open **Settings** and choose **Roles & permissions** to see which console permis
 ## Users and groups
 Open **Settings** and choose **Users & groups**. Check the scope of each assignment. An organisation role applies across clients. Choose one client when someone needs access only to that client.
 
+## Clients
+Open **Settings** and choose **Clients**. Choose the pencil beside a client to change its name, its contact, whether it's a test client, or its logo (**Upload logo**: PNG, JPEG or SVG, 150 KB at most; **Remove logo** to go back to its initials). This changes the console's own record only, is kept in the audit log, and the client's id stays the same.
+
+## Monthly service
+Open **Monthly service** (Shared). Pick a month and choose **Audit this month** to read every Dataverse environment of the client: health score, red and amber findings, changes, active users, storage, page load and what was fixed. It only reads. The audit also runs by itself on the 1st for the month just finished. Then download the **Client service report** (Word, for the client) or the **Technical audit** (Excel, for your team). Anything that couldn't be read shows as a dash, with the reason under **Notes**.
+
 ## Modules
-Choose a client, then open **Settings** and choose **Modules**. Review its add-ons and enabled modules before saving. A disabled module is unavailable across that client’s menu, pages, jobs, tools and reports. To hide a page only for yourself, use **Your settings**.
+Choose a client, then open **Settings** and choose **Modules**. Each module is a tile, grouped by the menu section its pages sit in, showing how many pages, jobs and reports it brings. Turn a module on or off with the switch under its tile, review the add-ons, then choose **Save**. A disabled module is unavailable across that client’s menu, pages, jobs, tools and reports. To hide a page only for yourself, use **Your settings**.
 
 ## Branding
 Open your profile menu to choose **Sepia** for warm paper tones or **Slate** for a muted blue-grey background. Both sit between Light and Dark. Your choice stays in this browser and keeps the selected brand colour.

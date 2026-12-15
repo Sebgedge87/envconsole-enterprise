@@ -29,6 +29,7 @@ export const ADMIN_MANIFEST: ModuleManifest = {
   routes: [
     get("clients", "client.read"),
     change("POST", "clients", "client.create"),
+    change("PATCH", "clients", "client.manage"),
     get("environments", "client.read"),
     change("POST", "environments", "client.manage"),
     change("PATCH", "environments", "client.manage"),
@@ -158,6 +159,15 @@ export const ADMIN_HANDLERS: Record<string, RouteHandler> = {
   "POST /api/admin/clients": async ({ directory, body }) => {
     const b = obj(body);
     return directory.createClient({ id: str(b, "id") as string, name: str(b, "name") as string, ...(str(b, "tenantId", false) ? { tenantId: str(b, "tenantId") as string } : {}), isTest: b.isTest === true });
+  },
+  "PATCH /api/admin/clients": async ({ ctx, directory, body }) => {
+    const b = obj(body);
+    return directory.updateClient(needClient(ctx.clientId), {
+      ...(str(b, "name", false) ? { name: str(b, "name") as string } : {}),
+      ...(b.logo === null ? { logo: null } : str(b, "logo", false) ? { logo: str(b, "logo") as string } : {}),
+      ...(typeof b.contact === "string" ? { contact: b.contact } : {}),
+      ...(typeof b.isTest === "boolean" ? { isTest: b.isTest } : {})
+    });
   },
   "GET /api/admin/environments": async ({ ctx, directory }) => directory.environments(needClient(ctx.clientId)),
   "PATCH /api/admin/environments": async ({ ctx, directory, body }) => {

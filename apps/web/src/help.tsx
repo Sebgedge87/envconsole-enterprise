@@ -23,6 +23,7 @@ const topics: Record<string, string> = {
   "#/solutioncompare": "solution-compare",
   "#/readiness": "deployment-readiness",
   "#/whatchanged": "what-changed",
+  "#/monthly": "monthly-service",
   "#/supportview": "support-view",
   "#/dependencies": "dependency-impact",
   "#/datamodel": "data-model",

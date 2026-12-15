@@ -68,7 +68,7 @@ export function ExpiringPage({ me, client }: PageProps) {
         <div className="tiles">
           <div className="tile"><div className="tile-label">Ended</div><div className="tile-value">{dated.filter((i) => i.days! < 0).length}</div><div className="tile-sub">Trials past their end date</div></div>
           <div className="tile"><div className="tile-label">Ending within 30 days</div><div className="tile-value">{dated.filter((i) => i.days! >= 0 && i.days! <= 30).length}</div><div className="tile-sub">{dated.filter((i) => i.days! >= 0 && i.days! <= 90).length} within 90 days</div></div>
-          <div className="tile"><div className="tile-label">Connections not working</div><div className="tile-value">{r.items.filter((i) => i.status === "broken").length}</div><div className="tile-sub">{r.items.filter((i) => i.status === "broken" && i.stops.some((s) => s.startsWith("Flow:") && !s.endsWith("(off)"))).length} stop flows that are on</div></div>
+          <div className="tile"><div className="tile-label">Connections not working</div><div className="tile-value">{r.items.filter((i) => i.status === "broken").length}</div><div className="tile-sub">{r.items.filter((i) => i.status === "broken" && (i.stops ?? []).some((s) => s.startsWith("Flow:") && !s.endsWith("(off)"))).length} stop flows that are on</div></div>
         </div>
         <p className="tile-sub">Checked {new Date(r.checkedAt).toLocaleString("en-GB", { dateStyle: "medium", timeStyle: "short" })}. {plural(r.items.length, "item")}.</p>
         {r.errors.length > 0 && <div className="banner warn" role="status"><strong>Not read:</strong> {r.errors.map((e) => `${e.source} (${e.error})`).join("; ")}</div>}
@@ -84,8 +84,8 @@ export function ExpiringPage({ me, client }: PageProps) {
               { key: "name", label: "What", value: (i) => i.name, render: (i) => <><strong>{i.name}</strong><div className="tile-sub">{i.kind}. {i.detail}</div></> },
               { key: "env", label: "Environment", value: (i) => i.environment, render: (i) => i.environment || <span className="muted">Not added here</span> },
               { key: "owner", label: "Made by", value: (i) => i.owner ?? "", render: (i) => i.owner ?? <span className="muted">Not known</span> },
-              { key: "stops", label: "What stops", value: (i) => i.stops.length, render: (i) => <Stops list={i.stops} /> },
-              { key: "fix", label: "Fix", value: (i) => i.fix.label, render: (i) => <a href={i.fix.url} target="_blank" rel="noopener noreferrer">{i.fix.label}</a> }
+              { key: "stops", label: "What stops", value: (i) => (i.stops ?? []).length, render: (i) => <Stops list={i.stops ?? []} /> },
+              { key: "fix", label: "Fix", value: (i) => i.fix?.label ?? "", render: (i) => i.fix ? <a href={i.fix.url} target="_blank" rel="noopener noreferrer">{i.fix.label}</a> : "—" }
             ]} />
         </Section>
         <Section title="Reminders due" sub={`Worked out at ${d!.reminderDays.join(", ")} days before an end date, once it's past, and once when a connection stops working. Each is given once. Alerts will post them to Teams and email.`}>

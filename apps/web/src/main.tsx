@@ -41,6 +41,7 @@ const ICONS: Record<string, ReactElement> = {
   "#/solutioncompare": <BranchCompare20Regular />,
   "#/readiness": <Rocket20Regular />,
   "#/whatchanged": <CalendarLtr20Regular />,
+  "#/monthly": <DocumentArrowDown20Regular />,
   "#/supportview": <DatabaseSearch20Regular />,
   "#/dependencies": <BranchFork20Regular />,
   "#/datamodel": <DatabaseLink20Regular />,

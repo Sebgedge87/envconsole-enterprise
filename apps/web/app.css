@@ -616,3 +616,28 @@ section > .fui-Dropdown, section > .pills, section > .row-form { margin-bottom: 
 .card.flush .empty { padding: 14px 20px; }
 .callout, .fui-MessageBar, .note, .banner { overflow-wrap: anywhere; }
 .banner { margin: 0 0 16px; }
+/* Depth: cards and tiles sit above the page panel; tiles lift on hover. */
+:root { --lift: 0 1px 2px rgba(0,0,0,.06), 0 6px 16px rgba(0,0,0,.06); --lift-hover: 0 2px 4px rgba(0,0,0,.08), 0 10px 24px rgba(0,0,0,.10); }
+:root[data-theme=dark], :root[data-theme=slate] { --lift: 0 1px 0 rgba(255,255,255,.04) inset, 0 6px 18px rgba(0,0,0,.35); --lift-hover: 0 1px 0 rgba(255,255,255,.06) inset, 0 10px 26px rgba(0,0,0,.45); }
+@media (prefers-color-scheme: dark) { :root:not([data-theme]) { --lift: 0 1px 0 rgba(255,255,255,.04) inset, 0 6px 18px rgba(0,0,0,.35); --lift-hover: 0 1px 0 rgba(255,255,255,.06) inset, 0 10px 26px rgba(0,0,0,.45); } }
+.card, .tiles.cards .tile { box-shadow: var(--lift); border-color: color-mix(in srgb, var(--line-head) 60%, transparent); }
+.tiles.cards a.tile, .tiles.cards button.tile { transition: box-shadow .15s ease, transform .15s ease; }
+.tiles.cards a.tile:hover, .tiles.cards button.tile:hover { box-shadow: var(--lift-hover); transform: translateY(-2px); }
+@media (prefers-reduced-motion: reduce) { .tiles.cards a.tile:hover, .tiles.cards button.tile:hover { transform: none; } }
+/* Modules: a tile per module, grouped by menu section, its switch under it. */
+.module-tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 220px), 1fr)); gap: 12px; }
+.module-tile { display: flex; flex-direction: column; justify-content: space-between; gap: 10px; padding: 14px 14px 8px; border: 1px solid var(--line-head); border-radius: 8px; background: var(--panel); box-shadow: var(--lift); min-width: 0; opacity: .72; transition: opacity .15s, box-shadow .15s; }
+.module-tile.on { opacity: 1; border-color: color-mix(in srgb, var(--link) 45%, var(--line-head)); }
+.module-tile:hover { box-shadow: var(--lift-hover); }
+.module-tile-body { display: flex; gap: 12px; align-items: flex-start; min-width: 0; }
+.module-tile-body strong { display: block; overflow-wrap: anywhere; }
+.module-tile-icon { flex: none; width: 36px; height: 36px; border-radius: 8px; display: grid; place-items: center; font-weight: 600; color: #fff; background: var(--link); }
+.module-tile:not(.on) .module-tile-icon { background: var(--text3); }
+.client-name { display: inline-flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.client-mark { flex: none; width: 28px; height: 28px; border-radius: 6px; object-fit: contain; background: var(--tile); display: inline-grid; place-items: center; font-size: 11px; font-weight: 600; color: var(--text2); border: 1px solid var(--line-head); }
+.client-logo-row { display: flex; gap: 16px; align-items: center; flex-wrap: wrap; }
+.client-logo-row .client-mark { width: 64px; height: 64px; font-size: 20px; }
+/* Layout guard findings. */
+.overview-charts { margin-bottom: 20px; }
+.split { margin-bottom: 20px; }
+.card .pad, .card > p.empty { padding-left: 20px; padding-right: 20px; }

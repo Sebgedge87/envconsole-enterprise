@@ -240,6 +240,12 @@ It would become a new function on the list of 54, probably shared across platfor
 - **SLA targets:** to be set before phase 8.
 - **Synapse Link and data export status (gap H):** marked "later".
 
+## Done 15 December 2026 (later)
+- Monthly service module (`modules/dataverse/monthly`): audit per Dataverse environment (live health, sign-ins, storage, page load) through legacy `monthlyAudit`; client service report (docx) and audit workbook (xlsx); monthly job. Page `#/monthly`.
+- Modules page: a tile per module grouped by section (`moduleGroup` in server.ts), switch under each tile. The roles module is now named "Role builder" so it isn't confused with "Security roles".
+- Clients: `PATCH /api/admin/clients` (client.manage) changes name, logo, contact and test flag of the chosen client; `api()` takes `client` to send for another client.
+- Layout: card and tile depth (`--lift`), spacing fixes from the layout guard; Expiring page no longer crashes when an item has no `stops` or `fix`.
+
 ## How to check work
 - Run `npm test`.
 - Check pages in a browser (Playwright, which is already installed in most sandboxes):

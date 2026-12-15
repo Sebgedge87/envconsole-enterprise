@@ -26,7 +26,8 @@ export interface Me {
   menu: MenuPage[];
   branding: Branding;
   plan: { plan: "essentials" | "professional"; trialEndsAt?: string };
-  modules: { id: string; name: string }[];
+  /** Every module, with the menu group its pages sit in and what it brings. */
+  modules: { id: string; name: string; group?: string; pages?: string[]; jobs?: number; reports?: number }[];
   /** A local install: you approve your own changes. */
   selfApprove?: boolean;
   isAdmin?: boolean;
@@ -51,14 +52,14 @@ export class ApiError extends Error {
   }
 }
 
-/** Calls the API and returns its JSON answer. */
-export async function api<T>(path: string, init: { method?: string; body?: unknown } = {}): Promise<T> {
+/** Calls the API and returns its JSON answer. `client` sends the call for another client than the chosen one. */
+export async function api<T>(path: string, init: { method?: string; body?: unknown; client?: string } = {}): Promise<T> {
   // A file (an Excel workbook to import) is sent as it is; anything else as JSON.
   const file = typeof Blob !== "undefined" && init.body instanceof Blob;
   const type = file ? "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" : "application/json";
   const r = await fetch(path, {
     method: init.method ?? "GET",
-    headers: { ...(currentClient ? { "x-client": currentClient } : {}), ...(init.body !== undefined ? { "content-type": type } : {}) },
+    headers: { ...((init.client ?? currentClient) ? { "x-client": (init.client ?? currentClient)! } : {}), ...(init.body !== undefined ? { "content-type": type } : {}) },
     ...(init.body !== undefined ? { body: file ? (init.body as Blob) : JSON.stringify(init.body) } : {})
   });
   const text = await r.text();
