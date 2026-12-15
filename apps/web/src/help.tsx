@@ -12,6 +12,7 @@ const topics: Record<string, string> = {
   "#/variables": "connections-variables",
   "#/capacity": "capacity",
   "#/runs": "run-history",
+  "#/envcompare": "environment-compare",
   "#/solutions": "solutions",
   "#/appsfeatures": "apps-features",
   "#/jobs": "background-jobs",

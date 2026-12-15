@@ -1,3 +1,4 @@
+import { EnvironmentCompare } from "./envcompare.js";
 import { Runs } from "./runs.js";
 import { AppsFeatures, Solutions } from "./inventory.js";
 import { HealthScore } from "./healthScore.js";
@@ -682,6 +683,7 @@ export const MODULE_PAGES: Record<string, { component: (p: PageProps) => ReactNo
   "#/admin/health-score": { component: HealthScore },
   "#/capacity": { component: Capacity },
   "#/runs": { component: Runs },
+  "#/envcompare": { component: EnvironmentCompare },
   "#/solutions": { component: Solutions },
   "#/appsfeatures": { component: AppsFeatures },
   "#/jobs": { component: Jobs },

@@ -1,6 +1,6 @@
 # Original console comparison
 
-Compared 69 original use cases with enterprise module manifests. 52 have no declared owner. A manifest match alone does not prove functional parity.
+Compared 69 original use cases with enterprise module manifests. 48 have no declared owner. A manifest match alone does not prove functional parity.
 
 The original logic and core tests are in `legacy/`. No declared owner means the feature is awaiting Enterprise wiring. See the [hand-off](HANDOFF.md).
 
@@ -27,11 +27,8 @@ Do not retire the original console until all gaps are closed and the owner signs
 | Reviews | Weekly digest | `digest` | Keep · #42 Weekly digest (with Message Center) (Shared) | Unmapped |
 | Reviews | Release wave impact | `releasewave` | Keep · #43 Release wave impact (Shared) | Unmapped |
 | Add-on | Message Center | `messagecenter` | Merged · #42 Weekly digest (with Message Center) (Shared) | Unmapped |
-| Solutions | Environment compare | `envcompare` | Keep · #8 Environment compare (Dataverse & Power Platform) | Unmapped |
-| Solutions | Solution compare | `compare` | Merged · #8 Environment compare (Dataverse & Power Platform) | Unmapped |
 | Solutions | Solution checker | `checker` | Folded · #12 Dataverse health check (Dataverse & Power Platform) | Unmapped |
 | Solutions | Dependency impact | `dependencies` | Keep · #9 Dependency impact (Dataverse & Power Platform) | Unmapped |
-| Solutions | Deployment readiness | `readiness` | Merged · #8 Environment compare (Dataverse & Power Platform) | Unmapped |
 | Solutions | Environment snapshots | `baselines` | Merged · #10 What changed (Dataverse & Power Platform) | Unmapped |
 | Solutions | Unmanaged layers | `layers` | Merged · #12 Dataverse health check (Dataverse & Power Platform) | Unmapped |
 | Solutions | Configuration discovery | `discovery` | Merged · #11 Support view (Dataverse & Power Platform) | Unmapped |
@@ -40,7 +37,6 @@ Do not retire the original console until all gaps are closed and the owner signs
 | Data & automation | Power Pages sites | `powerpages` | Folded · #12 Dataverse health check (Dataverse & Power Platform) | Unmapped |
 | Data & automation | Connection handover | `handover` | Keep · #3 Connection handover (Dataverse & Power Platform) | Unmapped |
 | Data & automation | Data model | `datamodel` | Keep · #4 Data model (Dataverse & Power Platform) | Unmapped |
-| Data & automation | Data model drift | `drift` | Merged · #8 Environment compare (Dataverse & Power Platform) | Unmapped |
 | Data & automation | Delete & update check | `cascade` | Keep · #5 Delete & update check (Dataverse & Power Platform) | Unmapped |
 | Security & users | Security roles | `security` | Keep · #16 Security roles (Dataverse & Power Platform) | Unmapped |
 | Security & users | User settings | `usersettings` | Keep · #18 User settings (Dataverse & Power Platform) | Unmapped |
@@ -78,8 +74,12 @@ Do not retire the original console until all gaps are closed and the owner signs
 | Reviews | Health check | `health` | Keep · #12 Dataverse health check (Dataverse & Power Platform) | health · 51 of 67 checks implemented. Saved reviews support Word and Excel. Complete evidence and remaining checks are outstanding. |
 | Solutions | Installed solutions | `solutions` | Merged · #6 Solutions (Dataverse & Power Platform) | solutions · Version and managed status comparison available. Verify metadata visibility with a test tenant. |
 | Solutions | Apps & features | `appsfeatures` | Keep · #7 Apps & features (Dataverse & Power Platform) | appsfeatures · Product, app and feature inventories available. Usage and licensing analysis outstanding. |
+| Solutions | Environment compare | `envcompare` | Keep · #8 Environment compare (Dataverse & Power Platform) | envcompare · Overview, selected sections and Excel available. Verify impact classifications against a real deployment. |
+| Solutions | Solution compare | `compare` | Merged · #8 Environment compare (Dataverse & Power Platform) | envcompare · Component status and definition differences available. Verify large solutions and custom types. |
+| Solutions | Deployment readiness | `readiness` | Merged · #8 Environment compare (Dataverse & Power Platform) | envcompare · Target and source checks available. Permitted layer configuration and live verification outstanding. |
 | Solutions | Connections & variables | `config` | Keep · #2 Connections & variables (Dataverse & Power Platform) | variables |
 | Data & automation | Flows & plugins on/off | `components` | Keep · #1 Flows & plug-ins (Dataverse & Power Platform) | components |
+| Data & automation | Data model drift | `drift` | Merged · #8 Environment compare (Dataverse & Power Platform) | envcompare · Prefix and all-publisher comparisons available. Verify large models. |
 | Security & users | Role builder | `rolebuilder` | Keep · #17 Role builder (Dataverse & Power Platform) | roles |
 | Tenant | Licences & activity (licences to reclaim) | `licences` | Keep · #33 Licences & activity (Tenant) | licences · Counts and planning available. Reclaim and downgrade analysis still outstanding. |
 | Tenant | Capacity | `capacity` | Keep · #20 Capacity (Dataverse & Power Platform) | capacity |

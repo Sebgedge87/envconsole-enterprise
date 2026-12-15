@@ -216,3 +216,11 @@ Compare visible solutions across the selected client’s Dataverse environments.
 ## Apps & features
 
 Switch between **Products**, **Model-driven apps** and **Features**. Products are recognised from installed solutions. Review app publication dates and managed status, or choose a feature group to compare settings across environments. Use **Only differences** to narrow the comparison. Read warnings indicate incomplete results. Export all three inventories to Excel. Installation and publication do not confirm active use or licence coverage.
+
+## Environment compare
+
+Choose a source and a different target under the same client. In **Overview**, tick the sections to read and choose **Compare**. Check unavailable sections separately. A failed read gives no evidence that the two environments match. Select a solution difference to open its components, or enter a unique name under **Solution components**. Both present means the content was not compared. Expand **Compare definitions** on supported components to see removed (−) and added (+) lines.
+
+Use **Data model drift** for your own publisher prefixes, one prefix or all publishers. Display name changes are shown separately. Other differences need review. **Release readiness** checks the target for missing connections, variables and unmanaged customisations. Add a solution unique name to compare with the source. Review blockers and warnings and confirm dependencies in Microsoft’s import checks. The comparison never deploys anything.
+
+**Export all to Excel** rereads the selected sections and includes every impact level. Keep the file internal because it can include environment configuration.

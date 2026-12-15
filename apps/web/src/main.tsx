@@ -30,6 +30,7 @@ const ICONS: Record<string, ReactElement> = {
   "#/admin/health-score": <HeartPulse20Regular />,
   "#/capacity": <DataUsage20Regular />,
   "#/runs": <History20Regular />,
+  "#/envcompare": <Braces20Regular />,
   "#/solutions": <Braces20Regular />,
   "#/appsfeatures": <Apps20Regular />,
   "#/jobs": <Clock20Regular />,

@@ -1,3 +1,4 @@
+import { COMPARE_HANDLERS, COMPARE_MANIFEST } from "../modules/dataverse/envcompare/index.js";
 import { activityRunner } from "../modules/dataverse/activityChanges.js";
 import { RUNS_MANIFEST, RUNS_HANDLERS } from "../modules/dataverse/runs/index.js";
 import { SOLUTIONS_MANIFEST, SOLUTIONS_HANDLERS } from "../modules/dataverse/solutions/index.js";
@@ -38,6 +39,7 @@ export const CORE_MODULES: LoadedModule[] = [
   { manifest: VARIABLES_MANIFEST, handlers: VARIABLES_HANDLERS, runners: { "variables.": VARIABLES_RUNNER } },
   { manifest: ROLES_MANIFEST, handlers: ROLES_HANDLERS, runners: { "roles.": ROLES_RUNNER } },
   { manifest: CAPACITY_MANIFEST, handlers: CAPACITY_HANDLERS },
+  { manifest: COMPARE_MANIFEST, handlers: COMPARE_HANDLERS },
   { manifest: RUNS_MANIFEST, handlers: RUNS_HANDLERS, runners: { "runs.": activityRunner } },
   { manifest: SOLUTIONS_MANIFEST, handlers: SOLUTIONS_HANDLERS },
   { manifest: APPS_MANIFEST, handlers: APPS_HANDLERS },

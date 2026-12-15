@@ -147,6 +147,7 @@ Function numbers are from the list of 54 in `06-function-review.md`. Sources are
 2. **Data & automation:** Run history with "for a record" (13), Background jobs (14), Solutions (6), Apps & features (7).
    - **Sources:** `runs.ts`, `recordruns.ts`, `jobs.ts`, `solutions.ts`, `appsfeatures.ts`; pages `runs.js`, `recordruns.js`, `jobs.js`, `solutions.js`, `appsfeatures.js`.
 3. **Compare and change:** Environment compare (8, with solution compare, drift and readiness), What changed (10), Support view (11), Dependency impact (9), Data model (4), Delete & update check (5), Connection handover (3).
+   - Function 8 is wired through the read-only bridge. The overview, solution components, drift and release checks share a page and workbook. Line comparisons check solution membership again. Live deployment verification remains.
    - **Sources:** `envcompare.ts`, `compare.ts`, `drift.ts`, `deploymentreadiness.ts`, `sourcereadiness.ts`, `changes.ts`, `cmdb.ts`, `discovery.ts`, `baselines.ts`, `dependencies.ts`, `datamodel.ts`, `cascade.ts`, `connectionhandover.ts`; pages `envcompare.js`, `compare.js`, `drift.js`, `changes.js`, `discovery.js`, `dependencies.js`, `datamodel.js`, `cascade.js`, `handover.js`, `operations.js`.
    - **Libraries:** brings React Flow, for the data-model and dependency diagrams.
 4. **Security & usage:** Security roles (16), User settings (18), Audit explorer (19), Usage & performance with Power Pages and the page-open test (15), Expiring & broken (21).
