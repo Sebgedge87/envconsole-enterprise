@@ -4,8 +4,8 @@ import { Help, helpLink } from "./help.js";
  * pages the person may open, for features the client has), and one white panel for the page.
  * Fluent UI React v9 for controls; the soft shell look from design direction 01.
  */
-import { Button, FluentProvider, MessageBar, MessageBarBody, OverlayDrawer, DrawerBody, DrawerHeader, DrawerHeaderTitle, Spinner, webDarkTheme, webLightTheme, Tooltip } from "@fluentui/react-components";
-import { QuestionCircle20Regular, HeartPulse20Regular, Pin20Regular, Search20Regular, ArrowLeft20Regular, Settings20Regular, Apps20Regular, Checkmark20Regular, DataUsage20Regular, Key20Regular, Flow20Regular, Braces20Regular, PersonLock20Regular, Building20Regular, Dismiss20Regular, History20Regular, Home20Regular, Navigation20Regular, PaintBrush20Regular, People20Regular, Receipt20Regular, ShieldPerson20Regular, Document20Regular, Clock20Regular } from "@fluentui/react-icons";
+import { Menu as AccountMenu, MenuTrigger, MenuPopover, MenuList, MenuItem, MenuDivider, Button, FluentProvider, MessageBar, MessageBarBody, OverlayDrawer, DrawerBody, DrawerHeader, DrawerHeaderTitle, Spinner, webDarkTheme, webLightTheme, Tooltip } from "@fluentui/react-components";
+import { ChevronDown16Regular, WeatherSunny16Regular, WeatherMoon16Regular, Person20Regular, QuestionCircle20Regular, HeartPulse20Regular, Pin20Regular, Search20Regular, ArrowLeft20Regular, Settings20Regular, Apps20Regular, Checkmark20Regular, DataUsage20Regular, Key20Regular, Flow20Regular, Braces20Regular, PersonLock20Regular, Building20Regular, Dismiss20Regular, History20Regular, Home20Regular, Navigation20Regular, PaintBrush20Regular, People20Regular, Receipt20Regular, ShieldPerson20Regular, Document20Regular, Clock20Regular } from "@fluentui/react-icons";
 import { StrictMode, useCallback, useEffect, useMemo, useState, type ReactElement } from "react";
 import { createRoot } from "react-dom/client";
 import { api, currentClientId, remember, remembered, setClient, type Me, type MenuPage } from "./api.js";
@@ -13,7 +13,7 @@ import { Home } from "./overview.js";
 import { PAGES } from "./pages.js";
 import { Choice } from "./choice.js";
 import { MODULE_PAGES } from "./modules.js";
-import { GoTo, YourSettings, noteRecent, usePrefs, type ThemeChoice } from "./prefs.js";
+import { GoTo, YourSettings, noteRecent, setPref, usePrefs, type ThemeChoice } from "./prefs.js";
 
 const ICONS: Record<string, ReactElement> = {
   "#/admin/clients": <Building20Regular />,
@@ -29,6 +29,9 @@ const ICONS: Record<string, ReactElement> = {
   "#/health": <HeartPulse20Regular />,
   "#/admin/health-score": <HeartPulse20Regular />,
   "#/capacity": <DataUsage20Regular />,
+  "#/runs": <History20Regular />,
+  "#/solutions": <Braces20Regular />,
+  "#/appsfeatures": <Apps20Regular />,
   "#/jobs": <Clock20Regular />,
   "#/licences": <Key20Regular />,
   "#/components": <Flow20Regular />,
@@ -260,6 +263,7 @@ function App() {
   const page = hash.split("?")[0] === "#/help" ? { component: Help } : PAGES[hash.split("?")[0] as string] ?? MODULE_PAGES[hash.split("?")[0] as string];
   const allowed = hash === "#/" || me.menu.some((p) => p.route === hash.split("?")[0]);
   const Page = page && allowed ? page.component : null;
+  const accountName = me.principal.name?.trim() || me.principal.id;
   const initials = b.productName.split(/\s+/).map((w) => w[0]).join("").slice(0, 2).toUpperCase();
 
   return (
@@ -287,11 +291,30 @@ function App() {
             <Button as="a" href="#/admin" appearance={settings ? "secondary" : "subtle"} icon={<Settings20Regular />} aria-current={settings ? "page" : undefined} />
           </Tooltip>
         )}
-        <Tooltip content={`Your settings (signed in as ${me.principal.name ?? me.principal.id})`} relationship="label">
-          <a href="#/me" className={`person${hash === "#/me" ? " on" : ""}`} aria-current={hash === "#/me" ? "page" : undefined}>
-            {(me.principal.name ?? me.principal.id).slice(0, 1).toUpperCase()}
-          </a>
-        </Tooltip>
+        <div className="appearance" role="group" aria-label="Appearance">
+          <Button size="small" appearance={dark ? "subtle" : "primary"} aria-pressed={!dark} icon={<WeatherSunny16Regular />} onClick={() => setPref("theme","light")}>Light</Button>
+          <Button size="small" appearance={dark ? "primary" : "subtle"} aria-pressed={dark} icon={<WeatherMoon16Regular />} onClick={() => setPref("theme","dark")}>Dark</Button>
+        </div>
+        <AccountMenu positioning="below-end">
+          <MenuTrigger disableButtonEnhancement>
+            <Button className="account-trigger" icon={<Person20Regular />} aria-label={"Account menu for " + accountName}>
+              <span className="account-name">{accountName}</span><ChevronDown16Regular />
+            </Button>
+          </MenuTrigger>
+          <MenuPopover>
+            <div className="account-identity">{accountName}</div>
+            <MenuList>
+              <MenuItem onClick={() => location.hash = "#/me"}>Your settings</MenuItem>
+              {me.menu.some(p => p.route === "#/admin/clients") &&
+                <MenuItem onClick={() => location.hash = "#/admin/clients"}>Sign-in and clients</MenuItem>}
+              {me.menu.some(p => p.route === "#/admin/modules") &&
+                <MenuItem onClick={() => location.hash = "#/admin/modules"}>Manage modules</MenuItem>}
+              <MenuDivider />
+              <MenuItem onClick={() => setPref("theme","system")}>{prefs.theme === "system" ? "✓ " : ""}Use system appearance</MenuItem>
+              {prefs.hidden.length > 0 && <MenuItem onClick={() => setPref("hidden",[])}>Show hidden pages ({prefs.hidden.length})</MenuItem>}
+            </MenuList>
+          </MenuPopover>
+        </AccountMenu>
         <GoTo me={me} client={client} onClient={pick} open={goTo} setOpen={setGoTo} />
       </header>
       <div className="body">

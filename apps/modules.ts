@@ -1,3 +1,7 @@
+import { activityRunner } from "../modules/dataverse/activityChanges.js";
+import { RUNS_MANIFEST, RUNS_HANDLERS } from "../modules/dataverse/runs/index.js";
+import { SOLUTIONS_MANIFEST, SOLUTIONS_HANDLERS } from "../modules/dataverse/solutions/index.js";
+import { APPS_MANIFEST, APPS_HANDLERS } from "../modules/dataverse/appsfeatures/index.js";
 /**
  * The modules every server loads (beyond the admin module), in menu order. Modules sit under their
  * platform folder (modules/dataverse, modules/tenant, later business-central, sharepoint, azure and
@@ -34,7 +38,10 @@ export const CORE_MODULES: LoadedModule[] = [
   { manifest: VARIABLES_MANIFEST, handlers: VARIABLES_HANDLERS, runners: { "variables.": VARIABLES_RUNNER } },
   { manifest: ROLES_MANIFEST, handlers: ROLES_HANDLERS, runners: { "roles.": ROLES_RUNNER } },
   { manifest: CAPACITY_MANIFEST, handlers: CAPACITY_HANDLERS },
-  { manifest: JOBS_MANIFEST, handlers: JOBS_HANDLERS },
+  { manifest: RUNS_MANIFEST, handlers: RUNS_HANDLERS, runners: { "runs.": activityRunner } },
+  { manifest: SOLUTIONS_MANIFEST, handlers: SOLUTIONS_HANDLERS },
+  { manifest: APPS_MANIFEST, handlers: APPS_HANDLERS },
+  { manifest: JOBS_MANIFEST, handlers: JOBS_HANDLERS, runners: { "jobs.": activityRunner } },
   // Tenant (Microsoft 365 / Entra)
   { manifest: LICENCES_MANIFEST, handlers: LICENCES_HANDLERS }
 ];

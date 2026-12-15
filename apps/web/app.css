@@ -298,3 +298,25 @@ a.person:hover, a.person.on { outline: 2px solid var(--link); outline-offset: 1p
 .check-option summary, .health-priorities summary { cursor: pointer; color: var(--link); }
 .health-priorities { margin-block: 12px; }
 .health-priorities p { margin: 4px 0 12px; }
+.trace-message { white-space: pre-wrap; overflow-wrap: anywhere; max-width: min(38rem, 70vw); }
+
+/* Keep the account and appearance controls reachable even with a long client name. */
+.appearance { display:flex; flex:none; padding:2px; border-radius:6px; background:var(--panel); }
+.account-trigger { flex:none; gap:4px; }
+.account-name { max-width:clamp(90px,13vw,220px); white-space:nowrap; text-overflow:ellipsis; overflow:hidden; }
+.account-identity { font-weight:600; padding:8px 12px; overflow-wrap:anywhere; max-width:260px; }
+.top .brand .product { max-width:16vw; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+@media(max-width:1180px) { .searchbtn-text, .searchbtn kbd {display:none} .top {gap:6px} .top .switcher {min-width:120px; width:180px} }
+@media(max-width:850px) {
+  .top { flex-wrap:wrap; padding:8px 10px; }
+  .top .product, .top .spacer { display:none; }
+  .top .switcher { flex:1 1 35%; width:auto; }
+  .top .appearance { margin-left:auto; }
+}
+@media(max-width:640px) {
+  .top .appearance { order:9; margin:0; }
+  .top .account-trigger { order:10; margin-left:auto; }
+  .top .switcher { flex:1 0 calc(100% - 180px); }
+  .account-name { max-width:calc(100vw - 250px); min-width:50px; }
+  .top .searchbtn { margin-left:0; }
+}

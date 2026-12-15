@@ -88,7 +88,7 @@ Approving a request runs it once as the requester. Check **Approvals** for the o
 Choose the environment and **Download Excel** to get the latest capacity, growth projections when available, saved readings and largest tables. Storage figures are in MB.
 
 ## Background jobs
-Choose the environment and the period (last day, 7 days or 30 days). The tiles count failed jobs, jobs waiting, jobs waiting over an hour and jobs running over two hours. The table lists each problem job with its type, when it was created and Microsoft's message; the job name opens it in Dataverse. **Download CSV** saves the list. The page only reads: cancelling or resuming a job is not offered yet.
+Choose the environment and the period (last day, 7 days or 30 days). Compare counts by problem across environments. Unavailable means the read failed. The table lists each problem job with its type, when it was created and Microsoft's message; the job name opens it in Dataverse. **Download CSV** saves the list. **Export all to Excel** includes every environment. With change access, choose **Cancel** on a stuck job or **Resume** on a suspended job. Check the environment, job and count, then give a reason. If approval is needed, another person must approve. Refresh after approval to check the updated totals. A job that has changed category needs a fresh review.
 
 ## Sign-in and environments
 After a successful Microsoft sign-in the tab tries to close itself. If the browser keeps it open, close it manually. Errors stay visible.
@@ -96,6 +96,8 @@ After a successful Microsoft sign-in the tab tries to close itself. If the brows
 In **Clients**, search discovered environments by tenant, name or address. Click the count to collapse or expand a tenant’s list. While searching, ticking a tenant changes only the matching environments. Clear the search to review all selections before adding them. Saved environments also have a collapsible list and a row filter. On Capacity and Role builder, search the environment picker or collapse it to leave just the current name.
 
 ## Appearance
+Use **Light** and **Dark** in the header. Choose your name for personal settings, system appearance and the administrative shortcuts you have access to. Local sessions without a Microsoft account show **Local user**.
+
 Under **Your settings**, choose a colour palette independently of System, Light or Dark. Choose **Organisation** to follow the shared branding again. Personal colours stay in this browser. Tables have alternating row backgrounds.
 
 ## Dataverse health check
@@ -196,3 +198,21 @@ Open **Admin › Health score** with organisation-wide permission to manage heal
 Set weights, red and amber deductions and the maximum score allowed with a red security finding. Leave the cap blank for no limit. Enter a deduction against a check to override the usual cost. Clear it to inherit the default. Excluded checks and zero-weight areas still appear in findings and coverage but do not affect the score or security cap.
 
 Choose an environment and **Preview score** to compare the latest complete review in recent history against your proposed settings. You need health read access. If fewer than half the checks ran or no weighted areas were measured, the score is unavailable. Preview makes no changes. **Restore defaults** changes the form only. Choose **Save scoring rules** and confirm to apply your changes.
+
+## Run history
+
+Under **Dataverse & Power Platform**, choose **Run history**. Pick a period of 1, 7, 14 or 30 days. The environment comparison counts recorded activity. Choose an environment for daily readings, recurring errors and details. Errors are grouped by component and the first line of the error message. **Latest** is the last observed result for that component. Exceptions-only tracing may hide later successes. The review reads up to 2,000 flow runs and 1,000 plug-in traces per environment.
+
+With change permission, select **Off**, **Exceptions** or **All** under **Plug-in traces**. Every tracing change applies across the selected environment and needs a reason and another person’s approval. Full tracing may record sensitive data and increase storage costs.
+
+Clear **Failures only** to see other activity. Expand a flow to open the run in Power Automate where a link is available. Expand a plug-in result to see the exception and trace. **Export all to Excel** reads the period again across environments. Treat the resulting file as internal.
+
+Choose **For a record** and paste a Dynamics record link from the selected environment or enter its GUID. A logical table name narrows the search. Match results depend on Power Automate access and retained trigger outputs. Expand a matched flow to see its steps. Review the flows checked and any access warnings before concluding that no flow ran. System jobs match the regarding record. Trace matches use correlation or a mention of the record ID.
+
+## Solutions
+
+Compare visible solutions across the selected client’s Dataverse environments. Search by solution, logical name or publisher. Microsoft solutions are hidden until you include them or choose their publisher. **Only differences** shows missing installations, version differences and changes in managed status. An unreadable environment is excluded from that comparison. Modified and installed dates are shown when available. The workbook includes all publishers.
+
+## Apps & features
+
+Switch between **Products**, **Model-driven apps** and **Features**. Products are recognised from installed solutions. Review app publication dates and managed status, or choose a feature group to compare settings across environments. Use **Only differences** to narrow the comparison. Read warnings indicate incomplete results. Export all three inventories to Excel. Installation and publication do not confirm active use or licence coverage.

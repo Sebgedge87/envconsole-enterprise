@@ -469,7 +469,7 @@ function FindClients({ reload, onAdded }: { reload: () => void; onAdded: () => v
   const clearNote = a.clear;
   // Signed in: the "sign-in has opened" note has done its job.
   useEffect(() => {
-    if (landed) (setOpened(""), clearNote());
+    if (landed) { setOpened(""); clearNote(); reload(); }
   }, [landed, clearNote]);
   const tenantsKey = st.data?.tenants.join(",") ?? "";
   // A tenant signed in to on its own: list its environments again.
@@ -548,7 +548,7 @@ function FindClients({ reload, onAdded }: { reload: () => void; onAdded: () => v
             <Button disabled={a.busy || found.loading} onClick={found.again}>
               Find clients again
             </Button>
-            <Button appearance="subtle" disabled={a.busy} onClick={() => review.open({ title: "Sign out", detail: "Disconnect your Microsoft sign-in on this PC?", action: "Sign out", submit: async () => (await a.run(() => api("/api/signin/sign-out", { method: "POST", body: {} }), "Signed out.")) && st.again() })}>
+            <Button appearance="subtle" disabled={a.busy} onClick={() => review.open({ title: "Sign out", detail: "Disconnect your Microsoft sign-in on this PC?", action: "Sign out", submit: async () => { if (await a.run(() => api("/api/signin/sign-out", { method: "POST", body: {} }), "Signed out.")) { st.again(); reload(); } } })}>
               Sign out
             </Button>
           </div>

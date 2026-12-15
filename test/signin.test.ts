@@ -98,6 +98,7 @@ describe("local mode: Sign in with Microsoft finds your clients", () => {
     assert.ok(!all.includes("refresh-one"), "the refresh token isn't stored in plain text");
     const now = await call("/api/signin/status");
     assert.deepEqual([now.json.signedIn, now.json.account], [true, "sam@example.com"]);
+    assert.equal((await call("/api/me")).json.principal.name, "Sam Example");
   });
 
   it("finds the tenants and their Dataverse environments, and marks a tenant that wants its own sign-in", async () => {
@@ -177,6 +178,7 @@ describe("local mode: Sign in with Microsoft finds your clients", () => {
     assert.equal((await call("/api/signin/app", "PUT", { appClientId: "nope" })).status, 400);
     assert.equal((await call("/api/signin/sign-out", "POST", {})).status, 200);
     assert.equal((await call("/api/signin/status")).json.signedIn, false);
+    assert.equal((await call("/api/me")).json.principal.name, "Local user");
     assert.match((await call("/api/licences/summary", "GET", undefined, "fabrikam")).json.error, /haven't signed in/);
   });
 

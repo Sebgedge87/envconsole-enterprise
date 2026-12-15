@@ -5,7 +5,7 @@ import { resolve } from "node:path";
 import { CORE_MODULES } from "../dist/apps/modules.js";
 import { ADMIN_MANIFEST } from "../dist/platform/admin/admin.js";
 
-const path = resolve(process.argv[2] ?? "../EnvironmentConsole", "src/core/usecases.ts");
+const path = resolve(process.argv.slice(2).find(arg => !arg.startsWith("--")) ?? "legacy", "src/core/usecases.ts");
 const file = ts.createSourceFile(path, readFileSync(path, "utf8"), ts.ScriptTarget.Latest);
 const array = file.statements.filter(ts.isVariableStatement).flatMap(s => [...s.declarationList.declarations])
   .find(d => d.name.getText(file) === "USE_CASES")?.initializer;
@@ -60,13 +60,19 @@ if (reviewIds.some(id => !ids.has(id)) || outcomes.size !== reviewIds.length) th
 
 const gaps = cases.filter(c => !owners.has(c.id));
 const partial = new Map([
+  ["runs", "Daily trends, recurring errors and guarded tracing available. Custom periods and heatmap outstanding."],
+  ["recordruns", "Record links, flow steps, jobs and traces available. Verify retained outputs and permissions with a test tenant."],
+  ["jobs", "Environment counts, Excel and single-job actions available. Verify live state transitions and post-change counts."],
+  ["solutions", "Version and managed status comparison available. Verify metadata visibility with a test tenant."],
+  ["appsfeatures", "Product, app and feature inventories available. Usage and licensing analysis outstanding."],
   ["healthtrend", "Trend tab uses saved runs. Historical imports and real-tenant verification remain."],
   ["overview", "Missing alerts, reachability, changes, release and usage tiles, and failure history charts."],
-  ["health", "35 of 67 checks implemented. Multi-environment runs and comparisons available. Full evidence and report exports remain."],
+  ["health", "51 of 67 checks implemented. Saved reviews support Word and Excel. Complete evidence and remaining checks are outstanding."],
   ["licences", "Counts and planning available. Reclaim and downgrade analysis still outstanding."]
 ]);
 console.log("# Original console comparison\n");
 console.log(`Compared ${cases.length} original use cases with enterprise module manifests. ${gaps.length} have no declared owner. A manifest match alone does not prove functional parity.\n`);
+console.log("The original logic and core tests are in `legacy/`. No declared owner means the feature is awaiting Enterprise wiring. See the [hand-off](HANDOFF.md).\n");
 console.log("See the [function review](design/06-function-review.md) for each decision. An unmapped use case may be merged, covered elsewhere, or deliberately dropped. Keep those decisions visible until reviewed. Additional functions 49–54 and gaps F–H are listed separately in the review.\n");
 console.log("Do not retire the original console until all gaps are closed and the owner signs off. The use-case inventory and the 54-function design review group features differently.\n");
 for (const [heading, rows] of [["Unmapped use cases", gaps], ["Declared in Enterprise", cases.filter(c => owners.has(c.id))]]) {

@@ -17,14 +17,14 @@ import { systemContext, type Principal } from "../../platform/tenancy/context.js
 import { resolve } from "node:path";
 import { randomBytes } from "node:crypto";
 import { fileURLToPath } from "node:url";
-import { aesProtector } from "../../platform/connect/delegated.js";
+import { accountStatus, aesProtector } from "../../platform/connect/delegated.js";
 import type { FetchLike } from "../../platform/connect/contract.js";
 import { localKey, localSignIn } from "./signin.js";
 
 /** The organisation id used in local mode. */
 export const LOCAL_ORG = "local";
 /** The person at the PC. */
-export const LOCAL_PRINCIPAL: Principal = { id: "local-user", kind: "staff", name: "You" };
+export const LOCAL_PRINCIPAL: Principal = { id: "local-user", kind: "staff", name: "Local user" };
 
 /** What local mode needs. */
 export interface LocalOptions {
@@ -83,6 +83,12 @@ export async function startLocal(o: LocalOptions): Promise<{ server: Server; url
     },
     authenticate: async (req) => {
       if (!localHost(req.headers.host, port)) return undefined;
+      if (req.url === "/api/me") {
+        const store = new OrgStore(backend, {orgId: LOCAL_ORG, principal: LOCAL_PRINCIPAL});
+        const account = await accountStatus(store, LOCAL_PRINCIPAL.id);
+        const name = account?.name?.trim() || account?.account?.trim() || LOCAL_PRINCIPAL.name;
+        return { orgId: LOCAL_ORG, principal: { ...LOCAL_PRINCIPAL, name } };
+      }
       return { orgId: LOCAL_ORG, principal: LOCAL_PRINCIPAL };
     }
   });

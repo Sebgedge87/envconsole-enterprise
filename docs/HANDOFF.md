@@ -1,6 +1,6 @@
 # Hand-off: where the build is and what comes next
 
-Updated 14 December 2026. Branch `claude/phase1-skeleton` (main moved to de44aaf at the owner’s request).
+Branch `codex/dataverse-area-1` combines the health work with the legacy bridge from 528f888. Run history (including For a record), Solutions, Apps & features and Background jobs are registered. See [PARITY](PARITY.md) for remaining gaps. The header shows the account menu and Light and Dark controls.
 
 Branch `codex/dataverse-health-reports` adds Word export for individual saved Dataverse reviews with an ECharts ratings chart rendered by resvg. Excel findings and Word scoring details are also available. Area 1 remains in progress.
 Admin › Health score supports organisation settings, individual deductions and exclusions, the security cap and a preview against a recent complete run.
@@ -107,7 +107,7 @@ Carry-over step 2 is every environment side by side:
 
 - **Help** is in Shared and linked from each current page. The build bundles the same guide as docs/USER-GUIDE.md. Add a section and a route in apps/web/src/help.tsx with each new page. Search and section links work locally. The comparison now has 57 original use cases without a declared owner, including merges and retired pages.
 
-Tests: 150 pass.
+Run `npm test` for the combined Enterprise and legacy suite.
 
 ## How to port (agreed 15 Dec 2026)
 **The original console's code is already in this repo, unchanged.** Wire it up; don't rewrite it.
@@ -121,10 +121,7 @@ Tests: 150 pass.
   - `modules/dataverse/jobs/index.ts` has the manifest and routes, and calls the original's `listProblemJobs` through the bridge.
   - The page is `apps/web/src/jobs.tsx`.
   - The test is `test/jobs.test.ts`.
-  - Still to do there, from the original page (`public/pages/jobs.js`):
-    - every environment side by side (`EnvMatrix`);
-    - Cancel and Resume, as a change kind on the change route;
-    - Excel instead of CSV.
+  - The page now compares environments, exports Excel and supports single-job Cancel and Resume through the change route. The API checks the current problem again before execution.
 
 **For each area:**
 1. Add a module under its platform folder. Its routes call the `legacy/src/core` functions through the bridge.

@@ -1,12 +1,6 @@
-/**
- * Background jobs (function 14): system jobs that need attention in one environment. These are jobs
- * that failed, are suspended, are waiting to start, or have run for over two hours.
- *
- * This is the worked example of wiring the original console's code through the bridge. The logic is
- * the original's legacy/src/core/jobs.ts, unchanged. This module only adds the manifest, the routes
- * and the client's read-only connection (platform/legacy/bridge.ts). Cancel and Resume are still to
- * come: each will be a change kind on the change route, like modules/dataverse/components.
- */
+import { changeActivity } from "../activityChanges.js";
+import { can } from "../../../platform/identity/permissions.js";
+import { across, excel } from "../readPage.js";
 import { jobsCsv, jobUrl, listProblemJobs, PROBLEM_LABEL, type Job } from "../../../legacy/src/core/jobs.js";
 import { legacyClient } from "../../../platform/legacy/bridge.js";
 import type { RouteCall, RouteHandler } from "../../../platform/http/server.js";
@@ -25,6 +19,8 @@ export const JOBS_MANIFEST: ModuleManifest = {
   permissions: [{ id: "jobs.read", name: "Read background jobs", description: "See system jobs that failed, are stuck or are running long." }],
   features: [{ id: F, name: "Background jobs", plan: "essentials", useCases: ["jobs"] }],
   routes: [
+    { method:"GET", path:"/api/jobs/all", permission:"jobs.read", feature:F },
+    { method:"GET", path:"/api/jobs/workbook", permission:"jobs.read", feature:F },
     { method: "GET", path: "/api/jobs/list", permission: "jobs.read", feature: F },
     { method: "GET", path: "/api/jobs/csv", permission: "jobs.read", feature: F }
   ],
@@ -34,6 +30,9 @@ export const JOBS_MANIFEST: ModuleManifest = {
   mcpTools: [],
   useCases: ["jobs"]
 };
+JOBS_MANIFEST.permissions.push({id:"jobs.change", name:"Cancel or resume background jobs", description:"Cancel or resume background jobs through the change route."});
+JOBS_MANIFEST.routes.push({method:"POST",path:"/api/jobs/state",permission:"jobs.change",feature:"jobs",changesClientSystem:true});
+
 
 /** One job as the page shows it, with its plain-words problem and a link to open it in Dynamics. */
 export interface JobRow extends Job {
@@ -48,19 +47,39 @@ export const JOB_PERIODS = [1, 7, 30] as const;
 export async function readJobs(c: RouteCall, now = new Date()): Promise<{ environment: { id: string; name: string }; days: number; jobs: JobRow[] }> {
   const env = await c.environment(c.query.get("environment"));
   if (env.kind !== "dataverse") throw new HttpError(400, "Background jobs are for Dataverse environments.");
-  const days = Number(c.query.get("days") ?? 7);
-  if (!JOB_PERIODS.includes(days as (typeof JOB_PERIODS)[number])) throw new HttpError(400, "The period is 1, 7 or 30 days.");
+  const days = period(c);
   const client = legacyClient(env, { hub: await c.systems(), connector: DATAVERSE });
   const jobs = await listProblemJobs(client, new Date(now.getTime() - days * 86_400_000), now);
-  return {
-    environment: { id: env.id, name: env.name },
-    days,
-    jobs: jobs.map((j) => ({ ...j, problemLabel: PROBLEM_LABEL[j.problem], link: jobUrl(env.address, j.id) }))
-  };
+  return { environment:{id:env.id,name:env.name},days,jobs:rows(jobs,env.address) };
+}
+
+function period(c:RouteCall) {
+  const days = Number(c.query.get("days") ?? 7);
+  if (!JOB_PERIODS.includes(days as (typeof JOB_PERIODS)[number])) throw new HttpError(400, "The period is 1, 7 or 30 days.");
+  return days;
+}
+
+function rows(jobs:Job[],address:string):JobRow[] {
+  return jobs.map(j=>({...j,problemLabel:PROBLEM_LABEL[j.problem],link:jobUrl(address,j.id)}));
+}
+
+function all(c:RouteCall) {
+  const now = new Date();
+  const since = new Date(now.getTime()-period(c)*86400000);
+  return across(c,async (dv,env)=>rows(await listProblemJobs(dv,since,now),env.address));
 }
 
 /** The background jobs module's route handlers. */
 export const JOBS_HANDLERS: Record<string, RouteHandler> = {
+  "GET /api/jobs/all": async c=>({envs:await all(c),canChange:can(c.ctx,c.access,"jobs.change")}),
+  "GET /api/jobs/workbook": async c=>{
+    const envs = await all(c);
+    return excel(c,"Background jobs",[{name:"Jobs",freezeRow:2,rows:[
+      ["Environment","Problem","Job","Type","Created","Message","Link"],
+      ...envs.flatMap(e=>e.data?.length ? e.data.map(j=>[e.name,j.problemLabel,j.name,j.type,j.created,j.message,j.link]) : [[e.name,e.error ?? "No jobs needing attention"]])
+    ]}]);
+  },
+  "POST /api/jobs/state": c=>changeActivity(c,"jobs"),
   "GET /api/jobs/list": (c) => readJobs(c),
   "GET /api/jobs/csv": async (c) => {
     const r = await readJobs(c);
