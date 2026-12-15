@@ -115,6 +115,16 @@ The console takes a picture of a Dataverse environment and compares it with the 
 
 **Snapshots** are a lighter capture of the solutions and custom processes (on or off), kept as a timeline of the last 30. Take one before and after a release, then click a snapshot to see what changed since the one before. Both only read the environment; the pictures are kept by the console.
 
+
+## Support view
+Support view keeps an inventory of one Dataverse environment for the people who support it. **Discover now** takes a snapshot: the solutions, which components came in which solution, who last changed each one and when (where Dataverse records it), the custom tables and columns, and the failures of each component over the last day (flow runs, plug-in errors and failed background jobs). A snapshot is also taken every day by the schedule (see [Schedules](#schedules)). Discovery only reads the environment; snapshots are kept by the console.
+
+The page shows the latest snapshot's figures and three views:
+- **Needs attention:** solutions that aren't on the approved list, changes made directly in a managed environment, and differences from the expected configuration.
+- **Changes:** what was added, removed or changed since the snapshot before, with who and when.
+- **Incident patterns:** failures per component over the last month, and whether they happen every time, keep coming back or happened once.
+
+The **Approved list** says which solutions and publishers are allowed in the environment (Microsoft's always are), and which snapshot is the expected configuration. A client admin can change it, and each change is kept in the audit log. **Reports** download the last day, week or month, or chosen dates, as Excel, or as a zip that adds the same data as JSON for other tools.
 ## Sign-in and environments
 After a successful Microsoft sign-in the tab tries to close itself. If the browser keeps it open, close it manually. Errors stay visible.
 
@@ -180,7 +190,7 @@ Choose a client, then open **Settings** and choose **Modules**. Review its add-o
 Open **Settings** and choose **Branding**. Review the product name, colour and layout in the preview before saving for the organisation. A personal palette in **Your settings** can override the colour you see.
 
 ## Schedules
-Settings › Schedules (for client admins) lists the jobs that run by themselves for the client you've chosen: a daily picture of each Dataverse environment for **What changed**, and a daily reading for **Capacity**. More are added as pages need them. For each job you see how often it runs, whether it's on, the hour it runs from, how the last run went (with what it found, or why it failed) and when it runs next. You can turn a job off or on, change its hour, or **Run now**. Each change is kept in the audit log. Jobs only read the client's systems. Everyone else sees the same line on the page each job feeds.
+Settings › Schedules (for client admins) lists the jobs that run by themselves for the client you've chosen: a daily picture of each Dataverse environment for **What changed**, a daily reading for **Capacity**, and a daily discovery snapshot for **Support view**. More are added as pages need them. For each job you see how often it runs, whether it's on, the hour it runs from, how the last run went (with what it found, or why it failed) and when it runs next. You can turn a job off or on, change its hour, or **Run now**. Each change is kept in the audit log. Jobs only read the client's systems. Everyone else sees the same line on the page each job feeds.
 
 On your own PC, jobs run while the console is running: it checks every five minutes. A job missed while the console was closed runs when it next starts, once for that day. The page each job feeds shows a line with its last and next run, and a link here.
 

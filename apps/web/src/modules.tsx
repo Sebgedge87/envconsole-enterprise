@@ -15,6 +15,7 @@ import { useReview } from "./dialog.js";
 import { Health } from "./health.js";
 import { Jobs } from "./jobs.js";
 import { WhatChanged } from "./changesarea.js";
+import { SupportView } from "./supportview.js";
 import { ScheduleNote, SchedulesPage } from "./schedules.js";
 import { AppsFeaturesPage, EnvCompare, ReadinessPage, SolutionCompare, Runs, Solutions } from "./dataversearea.js";
 
@@ -700,6 +701,7 @@ export const MODULE_PAGES: Record<string, { component: (p: PageProps) => ReactNo
   "#/solutioncompare": { component: SolutionCompare },
   "#/readiness": { component: ReadinessPage },
   "#/whatchanged": { component: WhatChanged },
+  "#/supportview": { component: SupportView },
   "#/admin/schedules": { component: SchedulesPage },
   "#/licences": { component: Licences },
   "#/components": { component: Components },

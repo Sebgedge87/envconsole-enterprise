@@ -54,7 +54,7 @@ body { font: 14px/1.45 "Segoe UI Variable", "Segoe UI", Inter, system-ui, sans-s
 .grid th, .grid [role=columnheader] { font-size: 12px; color: var(--text3); }
 .mono { font-family: ui-monospace, "Cascadia Code", Consolas, monospace; font-size: 12px; }
 .wrap { overflow-wrap: anywhere; }
-.chip { display: inline-block; margin-left: 8px; padding: 0 8px; border-radius: 999px; background: var(--chip); color: var(--text2); font-size: 11px; line-height: 18px; }
+.chip { display: inline-block; margin-left: 8px; padding: 0 8px; border-radius: 999px; background: var(--chip); color: var(--text2); font-size: 11px; line-height: 18px; white-space: nowrap; }
 .dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 8px; vertical-align: 1px; background: var(--text3); }
 .dot.good { background: var(--good); } .dot.red { background: var(--red); } .dot.amber { background: var(--amber); }
 .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
@@ -334,3 +334,12 @@ body { font: 14px/1.45 "Segoe UI Variable", "Segoe UI", Inter, system-ui, sans-s
 .schedule-note { margin: 0 0 12px; font-size: 13px; color: var(--text2); }
 .schedule-note a { color: var(--link); }
 .dot.grey { background: var(--text3); }
+
+/* Support view */
+.tick-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 260px), 1fr)); gap: 2px 12px; margin-bottom: 8px; }
+.approved-editor h3 { font-size: 15px; margin: 14px 0 4px; }
+.report-rows { display: grid; gap: 10px; }
+.report-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.report-row > strong { min-width: 90px; }
+.date-field { display: inline-flex; align-items: center; gap: 6px; }
+.date-field input { min-width: 0; }

@@ -9,6 +9,7 @@ import { JOBS_HANDLERS, JOBS_MANIFEST } from "../modules/dataverse/jobs/index.js
 import { APPS_HANDLERS, APPS_MANIFEST, SOLUTIONS_HANDLERS, SOLUTIONS_MANIFEST } from "../modules/dataverse/solutions/index.js";
 import { RUNS_HANDLERS, RUNS_MANIFEST } from "../modules/dataverse/runs/index.js";
 import { ENVCOMPARE_HANDLERS, ENVCOMPARE_MANIFEST } from "../modules/dataverse/envcompare/index.js";
+import { SUPPORTVIEW_HANDLERS, SUPPORTVIEW_JOBS, SUPPORTVIEW_MANIFEST } from "../modules/dataverse/supportview/index.js";
 import { WHATCHANGED_HANDLERS, WHATCHANGED_JOBS, WHATCHANGED_MANIFEST } from "../modules/dataverse/whatchanged/index.js";
 import { READINESS_HANDLERS, READINESS_MANIFEST, SOLUTIONCOMPARE_HANDLERS, SOLUTIONCOMPARE_MANIFEST } from "../modules/dataverse/solutioncompare/index.js";
 import { COMPONENTS_HANDLERS, COMPONENTS_MANIFEST, COMPONENTS_RUNNER } from "../modules/dataverse/components/index.js";
@@ -57,6 +58,7 @@ export const CORE_MODULES: LoadedModule[] = [
   { manifest: SOLUTIONCOMPARE_MANIFEST, handlers: SOLUTIONCOMPARE_HANDLERS },
   { manifest: READINESS_MANIFEST, handlers: READINESS_HANDLERS },
   { manifest: WHATCHANGED_MANIFEST, handlers: WHATCHANGED_HANDLERS, jobs: WHATCHANGED_JOBS },
+  { manifest: SUPPORTVIEW_MANIFEST, handlers: SUPPORTVIEW_HANDLERS, jobs: SUPPORTVIEW_JOBS },
   // Tenant (Microsoft 365 / Entra)
   { manifest: LICENCES_MANIFEST, handlers: LICENCES_HANDLERS }
 ];
