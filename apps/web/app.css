@@ -380,3 +380,17 @@ body { font: 14px/1.45 "Segoe UI Variable", "Segoe UI", Inter, system-ui, sans-s
 .model-diagram .dm-edge text { fill: var(--text2); font-size: 10.5px; paint-order: stroke; stroke: var(--tile); stroke-width: 4px; }
 .model-diagram .dm-arrowhead { fill: var(--text3); }
 .model-diagram .faded { opacity: .25; }
+
+/* Delete & update check */
+.pad { padding: 8px 20px; }
+.num { text-align: right; white-space: nowrap; }
+.banner { padding: 10px 14px; border-radius: 8px; margin: 0 0 12px; }
+.banner.bad { background: color-mix(in srgb, var(--red) 12%, var(--panel)); border: 1px solid color-mix(in srgb, var(--red) 40%, var(--panel)); color: var(--text); }
+.tree-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+.tree-table th { text-align: left; font-weight: 600; color: var(--text2); padding: 8px 12px; border-bottom: 1px solid var(--line-head); background: var(--tile); }
+.tree-table td { padding: 8px 12px; border-bottom: 1px solid var(--line); vertical-align: top; }
+.tree-table tr.row-bad td { background: color-mix(in srgb, var(--red) 8%, var(--panel)); }
+.fold { display: inline-block; width: 20px; border: 0; background: none; color: var(--text2); cursor: pointer; padding: 0; font: inherit; }
+.count-box { margin-top: 12px; border-top: 1px solid var(--line); padding-top: 10px; }
+.count-box > summary { cursor: pointer; font-size: 13px; margin-bottom: 8px; }
+.field-block { display: block; font-size: 13px; color: var(--text2); margin-top: 8px; }

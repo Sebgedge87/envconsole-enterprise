@@ -22,6 +22,7 @@ const topics: Record<string, string> = {
   "#/supportview": "support-view",
   "#/dependencies": "dependency-impact",
   "#/datamodel": "data-model",
+  "#/cascade": "delete-update-check",
   "#/roles": "role-builder",
   "#/licences": "licences",
   "#/health": "dataverse-health-check",

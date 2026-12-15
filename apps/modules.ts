@@ -11,6 +11,7 @@ import { RUNS_HANDLERS, RUNS_MANIFEST } from "../modules/dataverse/runs/index.js
 import { ENVCOMPARE_HANDLERS, ENVCOMPARE_MANIFEST } from "../modules/dataverse/envcompare/index.js";
 import { DEPENDENCIES_HANDLERS, DEPENDENCIES_MANIFEST } from "../modules/dataverse/dependencies/index.js";
 import { DATAMODEL_HANDLERS, DATAMODEL_MANIFEST } from "../modules/dataverse/datamodel/index.js";
+import { CASCADE_HANDLERS, CASCADE_MANIFEST } from "../modules/dataverse/cascade/index.js";
 import { SUPPORTVIEW_HANDLERS, SUPPORTVIEW_JOBS, SUPPORTVIEW_MANIFEST } from "../modules/dataverse/supportview/index.js";
 import { WHATCHANGED_HANDLERS, WHATCHANGED_JOBS, WHATCHANGED_MANIFEST } from "../modules/dataverse/whatchanged/index.js";
 import { READINESS_HANDLERS, READINESS_MANIFEST, SOLUTIONCOMPARE_HANDLERS, SOLUTIONCOMPARE_MANIFEST } from "../modules/dataverse/solutioncompare/index.js";
@@ -63,6 +64,7 @@ export const CORE_MODULES: LoadedModule[] = [
   { manifest: SUPPORTVIEW_MANIFEST, handlers: SUPPORTVIEW_HANDLERS, jobs: SUPPORTVIEW_JOBS },
   { manifest: DEPENDENCIES_MANIFEST, handlers: DEPENDENCIES_HANDLERS },
   { manifest: DATAMODEL_MANIFEST, handlers: DATAMODEL_HANDLERS },
+  { manifest: CASCADE_MANIFEST, handlers: CASCADE_HANDLERS },
   // Tenant (Microsoft 365 / Entra)
   { manifest: LICENCES_MANIFEST, handlers: LICENCES_HANDLERS }
 ];

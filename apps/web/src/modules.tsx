@@ -18,6 +18,7 @@ import { WhatChanged } from "./changesarea.js";
 import { SupportView } from "./supportview.js";
 import { DependencyImpact } from "./dependencies.js";
 import { DataModel } from "./datamodel.js";
+import { CascadeCheck } from "./cascade.js";
 import { ScheduleNote, SchedulesPage } from "./schedules.js";
 import { AppsFeaturesPage, EnvCompare, ReadinessPage, SolutionCompare, Runs, Solutions } from "./dataversearea.js";
 
@@ -706,6 +707,7 @@ export const MODULE_PAGES: Record<string, { component: (p: PageProps) => ReactNo
   "#/supportview": { component: SupportView },
   "#/dependencies": { component: DependencyImpact },
   "#/datamodel": { component: DataModel },
+  "#/cascade": { component: CascadeCheck },
   "#/admin/schedules": { component: SchedulesPage },
   "#/licences": { component: Licences },
   "#/components": { component: Components },

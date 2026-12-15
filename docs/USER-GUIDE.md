@@ -143,6 +143,11 @@ Check a list of tables against an environment. Type or paste one table per line 
 - **Relationships:** each with its cardinality, lookup column and what happens to the children when the parent is deleted, assigned, shared or re-parented.
 
 **Download Excel** saves a data dictionary (summary, tables, relationships and a matrix). **Download diagram** saves a Mermaid diagram that draw.io, Azure DevOps and GitHub wikis can import. It only reads the environment.
+
+## Delete & update check
+Before a bulk delete, owner change, share or re-parent, see what else it would do. Pick an environment, a table, what your job will do, and how many levels of relationships to follow. The page shows, table by table, what would be deleted too, which lookups would be cleared, what would block the delete, and what would change with it, as a tree you can fold. Under **Count the records your job would touch**, choose every row, the FetchXML your job uses, or a list of record IDs, and **Count** shows how many records each step would touch. If any related records would block the delete, a warning says so.
+
+**What else runs** lists the plug-in steps, cloud flows and classic workflows that start for those tables; they run once for every record, including ones changed by the cascade. **Before you run your job** gives advice for the action you chose. **Download Excel** saves the check. The page only reads: it never deletes or changes anything.
 ## Sign-in and environments
 After a successful Microsoft sign-in the tab tries to close itself. If the browser keeps it open, close it manually. Errors stay visible.
 
