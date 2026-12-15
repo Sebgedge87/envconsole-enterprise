@@ -46,6 +46,10 @@ export interface PageDef {
 export interface JobDef {
   id: string;
   schedule: "hourly" | "daily" | "monthly";
+  /** The job's name in Settings › Schedules (default: the module's name). */
+  name?: string;
+  /** One sentence on what it does, for Settings › Schedules. */
+  description?: string;
   permission: string;
   feature: string;
 }

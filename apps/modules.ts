@@ -4,12 +4,12 @@
  * shared), and the menu groups by platform (docs/design/06-function-review.md).
  */
 import { HEALTH_HANDLERS, HEALTH_MANIFEST } from "../modules/dataverse/health/index.js";
-import { CAPACITY_HANDLERS, CAPACITY_MANIFEST } from "../modules/dataverse/capacity/index.js";
+import { CAPACITY_HANDLERS, CAPACITY_JOBS, CAPACITY_MANIFEST } from "../modules/dataverse/capacity/index.js";
 import { JOBS_HANDLERS, JOBS_MANIFEST } from "../modules/dataverse/jobs/index.js";
 import { APPS_HANDLERS, APPS_MANIFEST, SOLUTIONS_HANDLERS, SOLUTIONS_MANIFEST } from "../modules/dataverse/solutions/index.js";
 import { RUNS_HANDLERS, RUNS_MANIFEST } from "../modules/dataverse/runs/index.js";
 import { ENVCOMPARE_HANDLERS, ENVCOMPARE_MANIFEST } from "../modules/dataverse/envcompare/index.js";
-import { WHATCHANGED_HANDLERS, WHATCHANGED_MANIFEST } from "../modules/dataverse/whatchanged/index.js";
+import { WHATCHANGED_HANDLERS, WHATCHANGED_JOBS, WHATCHANGED_MANIFEST } from "../modules/dataverse/whatchanged/index.js";
 import { READINESS_HANDLERS, READINESS_MANIFEST, SOLUTIONCOMPARE_HANDLERS, SOLUTIONCOMPARE_MANIFEST } from "../modules/dataverse/solutioncompare/index.js";
 import { COMPONENTS_HANDLERS, COMPONENTS_MANIFEST, COMPONENTS_RUNNER } from "../modules/dataverse/components/index.js";
 import { LICENCES_HANDLERS, LICENCES_MANIFEST } from "../modules/tenant/licences/index.js";
@@ -20,10 +20,20 @@ import type { RouteHandler } from "../platform/http/server.js";
 import type { ModuleManifest } from "../platform/kernel/manifest.js";
 
 /** A module as the server loads it: its manifest, route handlers and, for modules that change client systems, how approved changes are carried out (by change-kind prefix). */
+import type { JobWork } from "../platform/jobs/schedules.js";
+
+/** A module as the apps load it: its manifest, route handlers, change runners and job work. */
 export interface LoadedModule {
   manifest: ModuleManifest;
   handlers: Record<string, RouteHandler>;
   runners?: Record<string, ChangeRunner>;
+  /** The work of each job the manifest declares, by job id. */
+  jobs?: Record<string, JobWork>;
+}
+
+/** Every loaded module's job work, by `module/job`, for the schedules. */
+export function jobsOf(modules: LoadedModule[]): Record<string, JobWork> {
+  return Object.fromEntries(modules.flatMap((m) => Object.entries(m.jobs ?? {}).map(([id, w]) => [`${m.manifest.id}/${id}`, w])));
 }
 
 /** Every loaded module's runners, merged for the server. */
@@ -38,7 +48,7 @@ export const CORE_MODULES: LoadedModule[] = [
   { manifest: COMPONENTS_MANIFEST, handlers: COMPONENTS_HANDLERS, runners: { "components.": COMPONENTS_RUNNER } },
   { manifest: VARIABLES_MANIFEST, handlers: VARIABLES_HANDLERS, runners: { "variables.": VARIABLES_RUNNER } },
   { manifest: ROLES_MANIFEST, handlers: ROLES_HANDLERS, runners: { "roles.": ROLES_RUNNER } },
-  { manifest: CAPACITY_MANIFEST, handlers: CAPACITY_HANDLERS },
+  { manifest: CAPACITY_MANIFEST, handlers: CAPACITY_HANDLERS, jobs: CAPACITY_JOBS },
   { manifest: JOBS_MANIFEST, handlers: JOBS_HANDLERS },
   { manifest: RUNS_MANIFEST, handlers: RUNS_HANDLERS },
   { manifest: SOLUTIONS_MANIFEST, handlers: SOLUTIONS_HANDLERS },
@@ -46,7 +56,7 @@ export const CORE_MODULES: LoadedModule[] = [
   { manifest: ENVCOMPARE_MANIFEST, handlers: ENVCOMPARE_HANDLERS },
   { manifest: SOLUTIONCOMPARE_MANIFEST, handlers: SOLUTIONCOMPARE_HANDLERS },
   { manifest: READINESS_MANIFEST, handlers: READINESS_HANDLERS },
-  { manifest: WHATCHANGED_MANIFEST, handlers: WHATCHANGED_HANDLERS },
+  { manifest: WHATCHANGED_MANIFEST, handlers: WHATCHANGED_HANDLERS, jobs: WHATCHANGED_JOBS },
   // Tenant (Microsoft 365 / Entra)
   { manifest: LICENCES_MANIFEST, handlers: LICENCES_HANDLERS }
 ];

@@ -24,6 +24,7 @@ import { visibleClients, type AccessModel } from "../identity/permissions.js";
 import type { EventBus } from "../kernel/events.js";
 import type { ModuleRegistry, Entitled } from "../kernel/registry.js";
 import { RunLimitError } from "../jobs/runlimit.js";
+import { listJobs, runJobNow, saveSetting, type JobInfo, type JobRunRecord, type JobWork, type ScheduleSetting } from "../jobs/schedules.js";
 import { OrgStore, type Backend } from "../storage/store.js";
 import { checkContext, TenancyError, type Principal, type TenantContext } from "../tenancy/context.js";
 
@@ -61,6 +62,8 @@ export interface RouteCall {
   apply: (approval: Approval) => Promise<Approval>;
   /** True on a local install: the person who asked for a change may approve it themselves. */
   selfApprove: boolean;
+  /** The current client's scheduled jobs: list them, change one's setting, or run one now. */
+  schedules: { list: () => Promise<JobInfo[]>; set: (key: string, s: ScheduleSetting) => Promise<void>; run: (key: string) => Promise<JobRunRecord> };
 }
 
 /** A handler's answer: JSON by default, or a file with its type. */
@@ -93,6 +96,8 @@ export interface ServerOptions {
   runners?: Record<string, ChangeRunner>;
   /** A local install has one person, who may approve their own changes (recorded as self-approved). Never set on the hosted console. */
   selfApprove?: boolean;
+  /** The work of each module's jobs, by `module/job` (see jobs/schedules.ts). */
+  jobs?: Record<string, JobWork>;
 }
 
 /** A message that is safe to record on an approval: known errors say why, anything else gets a reference. */
@@ -156,6 +161,7 @@ export function createApiServer(o: ServerOptions): Server {
   const missing = [...routes].filter((r) => !o.handlers[r]);
   const extra = Object.keys(o.handlers).filter((h) => !routes.has(h));
   if (missing.length || extra.length) throw new Error(`Routes and handlers don't match. Missing handlers: ${missing.join(", ") || "none"}. Handlers without a route: ${extra.join(", ") || "none"}.`);
+  const sched = { registry: o.registry, works: o.jobs ?? {}, ...(o.connect ? { connect: o.connect } : {}) };
   const headers = securityHeaders(!!o.hosted);
   const log = o.log ?? ((ref, e) => console.error(`[${ref}]`, e));
 
@@ -221,6 +227,21 @@ export function createApiServer(o: ServerOptions): Server {
       body: await readBody(req),
       environment,
       selfApprove: !!o.selfApprove,
+      schedules: {
+        list: async () => listJobs(sched, store, needClient(), entitled),
+        set: async (key, s) => {
+          const cid = needClient();
+          if (!(await listJobs(sched, store, cid, entitled)).some((j) => j.key === key)) throw new HttpError(404, "There's no such job for this client.");
+          await saveSetting(store, cid, key, s);
+        },
+        run: async (key) => {
+          const cid = needClient();
+          const job = (await listJobs(sched, store, cid, entitled)).find((j) => j.key === key);
+          if (!job) throw new HttpError(404, "There's no such job for this client.");
+          if (!job.available) throw new HttpError(400, "This job can't run in this build yet.");
+          return runJobNow(sched, store, cid, key);
+        }
+      },
       systems: async () => {
         if (!o.connect) throw new HttpError(503, "Client systems can't be reached from here yet: sign-in isn't set up.");
         return o.connect(ctx, store, entitled.client);

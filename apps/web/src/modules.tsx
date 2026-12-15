@@ -15,6 +15,7 @@ import { useReview } from "./dialog.js";
 import { Health } from "./health.js";
 import { Jobs } from "./jobs.js";
 import { WhatChanged } from "./changesarea.js";
+import { ScheduleNote, SchedulesPage } from "./schedules.js";
 import { AppsFeaturesPage, EnvCompare, ReadinessPage, SolutionCompare, Runs, Solutions } from "./dataversearea.js";
 
 const num = (n: number) => n.toLocaleString();
@@ -62,6 +63,7 @@ function Capacity({ me, client }: PageProps) {
     <section>
       <Head crumb="Dataverse & Power Platform" title="Capacity" lede="How much database, file and log storage each environment uses, how fast it's growing, and where it would be at that rate. A reading is kept each day the page is opened (and on each daily run), so growth builds up over time. Read only: nothing is changed." />
       <State loading={loading} error={error} empty={!env && "This client has no Dataverse environments yet."}>
+        <ScheduleNote client={client} jobKey="capacity/capacity.daily" what="A reading is taken" />
         {picker}
         <Button icon={<ArrowDownload20Regular />} disabled={!env || workbook.busy}
           onClick={() => workbook.run(() => download(`/api/capacity/workbook?environment=${env!.id}`, "capacity.xlsx"), "Downloaded.")}>
@@ -698,6 +700,7 @@ export const MODULE_PAGES: Record<string, { component: (p: PageProps) => ReactNo
   "#/solutioncompare": { component: SolutionCompare },
   "#/readiness": { component: ReadinessPage },
   "#/whatchanged": { component: WhatChanged },
+  "#/admin/schedules": { component: SchedulesPage },
   "#/licences": { component: Licences },
   "#/components": { component: Components },
   "#/variables": { component: Variables },

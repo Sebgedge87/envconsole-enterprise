@@ -28,6 +28,7 @@ const topics: Record<string, string> = {
   "#/admin/modules": "modules",
   "#/admin/branding": "branding",
   "#/admin/approvals": "approvals",
+  "#/admin/schedules": "schedules",
   "#/admin/audit": "audit-log",
   "#/admin/billing": "licences-and-billing"
 };

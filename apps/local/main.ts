@@ -6,7 +6,8 @@
 import type { AddressInfo } from "node:net";
 import { createServer, type Server } from "node:http";
 import { ADMIN_HANDLERS, ADMIN_MANIFEST } from "../../platform/admin/admin.js";
-import { CORE_MODULES, runnersOf, type LoadedModule } from "../modules.js";
+import { CORE_MODULES, jobsOf, runnersOf, type LoadedModule } from "../modules.js";
+import { startScheduleTimer } from "../../platform/jobs/schedules.js";
 import { Directory } from "../../platform/directory/directory.js";
 import { EventBus } from "../../platform/kernel/events.js";
 import { ModuleRegistry } from "../../platform/kernel/registry.js";
@@ -35,6 +36,8 @@ export interface LocalOptions {
   staticDir?: string;
   /** The modules to load besides admin (default: the core functions). */
   modules?: LoadedModule[];
+  /** Run scheduled jobs while the console is running (default true). */
+  schedules?: boolean;
   /** How client systems are reached. Default: the person's own sign-in to each client (see signin.ts). */
   connect?: ServerOptions["connect"];
   /** The key that encrypts saved sign-ins (default: a key file in the data folder; a passed-in backend without a data folder gets a key for this run only). */
@@ -91,6 +94,7 @@ export async function startLocal(o: LocalOptions): Promise<{ server: Server; url
     staticDir,
     // One person at this PC: they approve their own changes, with a reason where needed, and the audit log says so.
     selfApprove: true,
+    jobs: jobsOf(modules),
     ...(o.log ? { log: o.log } : {}),
     connect: o.connect ?? signIn.connect,
     outside: async (req, res, url) => {
@@ -103,6 +107,11 @@ export async function startLocal(o: LocalOptions): Promise<{ server: Server; url
     }
   });
   await new Promise<void>((done) => server.listen(port, "127.0.0.1", done));
+  // Scheduled jobs (Settings › Schedules) run while the console is running, checked every five minutes.
+  if (o.schedules !== false) {
+    const stop = startScheduleTimer({ registry, works: jobsOf(modules), connect: o.connect ?? signIn.connect, log: (e) => console.error("A scheduled job failed:", e) }, backend, LOCAL_ORG);
+    server.on("close", stop);
+  }
   port = (server.address() as AddressInfo).port;
   // Windows may send http://localhost (Microsoft's sign-in comes back there) to ::1, so listen there too when it's free.
   const v6 = createServer((req, res) => server.emit("request", req, res));

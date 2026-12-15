@@ -7,6 +7,7 @@
  * needs the Power Platform or Dynamics 365 administrator role, but this module only ever sends GET,
  * and only to the capacity endpoint. Without the role, the answer names the role to ask for.
  */
+import type { JobWork } from "../../../platform/jobs/schedules.js";
 import { buildXlsx, type XSheet } from "../../../platform/documents/xlsx.js";
 import { ConnectorError, type Reader } from "../../../platform/connect/contract.js";
 import type { ConnectorHub } from "../../../platform/connect/hub.js";
@@ -34,7 +35,7 @@ export const CAPACITY_MANIFEST: ModuleManifest = {
     { method: "GET", path: "/api/capacity/history", permission: "capacity.read", feature: F }
   ],
   pages: [{ route: "#/capacity", title: "Capacity", group: "Dataverse & Power Platform", permission: "capacity.read", feature: F }],
-  jobs: [{ id: "capacity.daily", schedule: "daily", permission: "capacity.read", feature: F }],
+  jobs: [{ id: "capacity.daily", schedule: "daily", name: "Capacity: daily reading", description: "Reads each Dataverse environment's database, file and log storage and keeps the day's reading, for the growth chart. Reads only.", permission: "capacity.read", feature: F }],
   reports: [{ id: "capacity.workbook", name: "Capacity", audience: "internal", formats: ["xlsx"], feature: F }],
   mcpTools: [],
   useCases: ["capacity"]
@@ -220,6 +221,20 @@ export async function readAllCapacity(hub: ConnectorHub, store: OrgStore, enviro
   }
   return out;
 }
+
+/** The daily job: a capacity reading for each Dataverse environment of the client. */
+export const CAPACITY_JOBS: Record<string, JobWork> = {
+  "capacity.daily": async ({ store, environments, systems, now }) => {
+    const dv = environments.filter((e) => e.kind === "dataverse");
+    if (!dv.length) return "No Dataverse environments.";
+    const r = await readAllCapacity(await systems(), store, dv, now);
+    const name = (id: string) => dv.find((e) => e.id === id)?.name ?? id;
+    const ok = r.filter((x) => x.ok).map((x) => name(x.environmentId));
+    const bad = r.filter((x) => !x.ok).map((x) => `${name(x.environmentId)}: ${x.error}`);
+    if (!ok.length) throw new Error(bad.join("; "));
+    return [`Read ${ok.join(", ")}`, ...bad.map((b) => `couldn't read ${b}`)].join("; ");
+  }
+};
 
 /** The capacity module's route handlers. */
 export const CAPACITY_HANDLERS: Record<string, RouteHandler> = {

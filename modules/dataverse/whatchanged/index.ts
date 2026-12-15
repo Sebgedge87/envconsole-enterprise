@@ -17,6 +17,7 @@ import { writeAudit } from "../../../platform/audit/audit.js";
 import type { RouteCall, RouteHandler } from "../../../platform/http/server.js";
 import { HttpError } from "../../../platform/http/server.js";
 import type { ModuleManifest } from "../../../platform/kernel/manifest.js";
+import type { JobWork } from "../../../platform/jobs/schedules.js";
 import { DATAVERSE } from "../../../connectors/dataverse/index.js";
 
 const F = "whatchanged";
@@ -42,7 +43,7 @@ export const WHATCHANGED_MANIFEST: ModuleManifest = {
     { method: "POST", path: "/api/whatchanged/snapshot", permission: "whatchanged.run", feature: F, changesClientSystem: false }
   ],
   pages: [{ route: "#/whatchanged", title: "What changed", group: "Dataverse & Power Platform", permission: "whatchanged.read", feature: F }],
-  jobs: [{ id: "whatchanged.daily", schedule: "daily", permission: "whatchanged.read", feature: F }],
+  jobs: [{ id: "whatchanged.daily", schedule: "daily", name: "What changed: daily picture", description: "Takes a picture of each Dataverse environment and records what changed since the day before. Reads only.", permission: "whatchanged.read", feature: F }],
   reports: [{ id: "whatchanged.workbook", name: "What changed", audience: "internal", formats: ["xlsx"], feature: F }],
   mcpTools: [],
   useCases: ["changes", "baselines"]
@@ -83,6 +84,27 @@ export async function readSnapshots(c: RouteCall): Promise<{ id: string; name: s
   const repo = new SnapshotRepository(legacyStore(c.store, c.ctx));
   return { id: e.id, name: e.name, timeline: snapshotTimeline(await repo.history(legacyEnv(e).url)) };
 }
+
+/** The daily job: today's picture of each Dataverse environment of the client. One failing doesn't stop the others. */
+export const WHATCHANGED_JOBS: Record<string, JobWork> = {
+  "whatchanged.daily": async ({ ctx, store, environments, systems }) => {
+    const envs = environments.filter((e) => e.kind === "dataverse");
+    if (!envs.length) return "No Dataverse environments.";
+    const hub = await systems();
+    const lines: string[] = [];
+    const failed: string[] = [];
+    for (const e of envs) {
+      try {
+        const r = await dailyChanges(legacyClient(e, { hub, connector: DATAVERSE }), legacyEnv(e), legacyStore(store, ctx));
+        lines.push(`${e.name}: ${r.since ? `${r.counts.total} change${r.counts.total === 1 ? "" : "s"}` : "first picture"}`);
+      } catch (err) {
+        failed.push(`${e.name}: ${(err as Error).message.split("\n")[0]}`);
+      }
+    }
+    if (!lines.length) throw new Error(failed.join("; "));
+    return [...lines, ...failed.map((f) => `couldn't read ${f}`)].join("; ");
+  }
+};
 
 /** The What changed module's route handlers. */
 export const WHATCHANGED_HANDLERS: Record<string, RouteHandler> = {

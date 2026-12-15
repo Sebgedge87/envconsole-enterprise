@@ -51,6 +51,9 @@ export const ADMIN_MANIFEST: ModuleManifest = {
     get("approvals/waiting", "client.read"),
     change("POST", "approvals/decide", "changes.approve"),
     change("POST", "approvals/cancel", "client.read"),
+    get("schedules", "client.read"),
+    change("PUT", "schedules", "client.manage"),
+    change("POST", "schedules/run", "client.manage"),
     get("risk", "client.read"),
     change("PUT", "risk", "org.manage"),
     get("audit", "org.audit.read"),
@@ -66,6 +69,7 @@ export const ADMIN_MANIFEST: ModuleManifest = {
     { route: "#/admin/modules", title: "Modules", group: "Admin", permission: "modules.manage", feature: F },
     { route: "#/admin/branding", title: "Branding", group: "Admin", permission: "org.branding.manage", feature: F },
     { route: "#/admin/approvals", title: "Approvals", group: "Admin", permission: "client.read", feature: F },
+    { route: "#/admin/schedules", title: "Schedules", group: "Admin", permission: "client.manage", feature: F },
     { route: "#/admin/audit", title: "Audit log", group: "Admin", permission: "org.audit.read", feature: F },
     { route: "#/admin/billing", title: "Licences & billing", group: "Admin", permission: "org.billing.read", feature: F }
   ],
@@ -234,6 +238,25 @@ export const ADMIN_HANDLERS: Record<string, RouteHandler> = {
     const decided = await decideApproval(store, ctx, id, b.approve, str(b, "note", false), { selfApprove });
     await writeAudit(store, ctx, { what: b.approve ? "approval.approved" : "approval.rejected", clientId, environment: decided.environmentId, result: "ok", detail: { id, kind: decided.kind, ...(decided.selfApproved ? { selfApproved: true } : {}) } });
     return b.approve ? apply(decided) : decided;
+  },
+  // Scheduled jobs for the current client: what runs, when, and how the last run went.
+  "GET /api/admin/schedules": async ({ schedules, access, ctx }) => ({ jobs: await schedules.list(), canManage: can(ctx, access, "client.manage") }),
+  "PUT /api/admin/schedules": async ({ ctx, store, body, schedules }) => {
+    const b = obj(body);
+    const clientId = needClient(ctx.clientId);
+    const key = str(b, "key") as string;
+    if (typeof b.on !== "boolean" || !Number.isInteger(b.hour) || (b.hour as number) < 0 || (b.hour as number) > 23) throw new HttpError(400, '"on" must be true or false, and "hour" 0 to 23.');
+    await schedules.set(key, { on: b.on, hour: b.hour as number });
+    await writeAudit(store, ctx, { what: "schedule.changed", clientId, result: "ok", detail: { key, on: b.on, hour: b.hour } });
+    return { jobs: await schedules.list() };
+  },
+  "POST /api/admin/schedules/run": async ({ ctx, store, body, schedules }) => {
+    const b = obj(body);
+    const clientId = needClient(ctx.clientId);
+    const key = str(b, "key") as string;
+    const run = await schedules.run(key);
+    await writeAudit(store, ctx, { what: "schedule.run", clientId, result: run.ok ? "ok" : "failed", detail: { key, ...(run.error ? { error: run.error } : {}) } });
+    return run;
   },
   "GET /api/admin/risk": async ({ store }) => ({ limits: ITEM_LIMITS, overrides: JSON.parse((await store.getState("risk-overrides")) ?? "{}") as Record<string, Risk> }),
   "PUT /api/admin/risk": async ({ ctx, store, body }) => {

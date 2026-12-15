@@ -9,6 +9,7 @@ import { ArrowDownload20Regular, Camera20Regular, ChevronLeft20Regular, ChevronR
 import { useState } from "react";
 import { api, download } from "./api.js";
 import { DataTable, Section, useEnvironment, type Column } from "./kit.js";
+import { ScheduleNote } from "./schedules.js";
 import { Head, NeedClient, State, useAction, useData, type PageProps } from "./pages.js";
 
 const CRUMB = "Dataverse & Power Platform";
@@ -99,6 +100,7 @@ export function WhatChanged({ me, client }: PageProps) {
     <section>
       <Head crumb={CRUMB} title="What changed" lede="What changed in an environment each day: solutions, components, the data model, settings and apps, and processes turned on or off. Each picture of the environment is compared with the one before. It only reads the environment." />
       <State loading={loading} error={error} empty={!env && "This client has no Dataverse environments yet."}>
+        <ScheduleNote client={client} jobKey="whatchanged/whatchanged.daily" what="A picture of each environment is taken" />
         {picker}
         <div className="row-form">
           <Button appearance="primary" icon={<Camera20Regular />} disabled={!env || run.busy} onClick={record}>{run.busy ? "Taking today's picture…" : "Take today's picture now"}</Button>
@@ -113,7 +115,7 @@ export function WhatChanged({ me, client }: PageProps) {
           </>}>
           <State loading={data.loading && !m} error={data.error}>
             <Calendar month={month} days={days} chosen={day?.id} onChoose={setChosen} />
-            {!days.length && <p className="tile-sub">The first picture is the starting point; changes show from the second day on. Take one now. Taking it automatically each day comes with schedules.</p>}
+            {!days.length && <p className="tile-sub">The first picture is the starting point; changes show from the second day on. Take one now, or let the schedule take it.</p>}
           </State>
         </Section>
         {s && days.length > 0 && (
