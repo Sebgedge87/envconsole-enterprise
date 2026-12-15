@@ -24,6 +24,7 @@ import { SecurityRoles } from "./security.js";
 import { UserSettings } from "./usersettings.js";
 import { AuditExplorer } from "./auditexplorer.js";
 import { UsagePage } from "./usage.js";
+import { ExpiringPage } from "./expiring.js";
 import { ScheduleNote, SchedulesPage } from "./schedules.js";
 import { AppsFeaturesPage, EnvCompare, ReadinessPage, SolutionCompare, Runs, Solutions } from "./dataversearea.js";
 
@@ -718,6 +719,7 @@ export const MODULE_PAGES: Record<string, { component: (p: PageProps) => ReactNo
   "#/usersettings": { component: UserSettings },
   "#/auditexplorer": { component: AuditExplorer },
   "#/usage": { component: UsagePage },
+  "#/expiring": { component: ExpiringPage },
   "#/admin/schedules": { component: SchedulesPage },
   "#/licences": { component: Licences },
   "#/components": { component: Components },

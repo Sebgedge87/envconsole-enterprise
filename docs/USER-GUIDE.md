@@ -187,6 +187,15 @@ To connect Application Insights, someone who can manage the client pastes its **
 
 **Power Pages**: each environment's sites, with security checks (anonymous access, global-scope table permissions, sign-up settings, security headers and more), table permissions, web roles and changes in the last 30 days. Checks that need a look come first; passing ones are folded away. **Compare a site between two environments** lists what differs. Code isn't shown, as it can hold secrets.
 
+## Expiring & broken
+Lists trial environments that are ending and connections that have stopped working, so they can be fixed before something stops. It only reads.
+
+Choose **Check now** (anyone who can run checks), or let the daily check do it. Each item shows when it ends, who made it, **what stops** if nothing is done (the cloud flows that use a broken connection, on ones first, and the connection references pointing at it) and a **Fix** link to the right place in Power Platform. Filter by **Trials** or **Connections** and by how soon. **Download Excel** saves the latest check. A source that couldn't be read, such as an environment where the account isn't an admin, is named at the top; the rest still shows.
+
+**Reminders due** lists the reminders the checks have worked out: 60, 30, 14, 7 and 1 days before a trial ends, once it has ended, and once when a connection stops working. Each is given once. They'll be posted to Teams and email when Alerts is set up.
+
+Trials need the Power Platform administrator or Dynamics 365 administrator role; connections need that role or Environment Admin in each environment. App registration secrets are on the Tenant pages, and Key Vault and Azure alerts on the Azure pages.
+
 ## Sign-in and environments
 After a successful Microsoft sign-in the tab tries to close itself. If the browser keeps it open, close it manually. Errors stay visible.
 

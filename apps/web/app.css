@@ -428,3 +428,6 @@ body { font: 14px/1.45 "Segoe UI Variable", "Segoe UI", Inter, system-ui, sans-s
 .changes td.old, .changes td.new { min-width: 80px; }
 .fine-checks { margin: 8px 0 12px; }
 .fine-checks > summary { cursor: pointer; color: var(--text2); }
+.stops { margin: 0; padding-left: 16px; }
+.stops li { margin: 0; }
+.reminders { overflow-wrap: anywhere; }
