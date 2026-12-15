@@ -148,6 +148,15 @@ Check a list of tables against an environment. Type or paste one table per line 
 Before a bulk delete, owner change, share or re-parent, see what else it would do. Pick an environment, a table, what your job will do, and how many levels of relationships to follow. The page shows, table by table, what would be deleted too, which lookups would be cleared, what would block the delete, and what would change with it, as a tree you can fold. Under **Count the records your job would touch**, choose every row, the FetchXML your job uses, or a list of record IDs, and **Count** shows how many records each step would touch. If any related records would block the delete, a warning says so.
 
 **What else runs** lists the plug-in steps, cloud flows and classic workflows that start for those tables; they run once for every record, including ones changed by the cascade. **Before you run your job** gives advice for the action you chose. **Download Excel** saves the check. The page only reads: it never deletes or changes anything.
+## Connection handover
+When someone leaves or hands their work over, move their cloud flows onto another account's connections, usually a service account. Pick an environment, type the sign-in names of the person handing over and the account taking over, and choose **Check what would move**. Nothing changes yet.
+
+The page lists each connector the person made a connection for, and the other account's connection that will be used. If the other account has more than one, choose which. Connections can't be made for someone else: the account taking over makes its own first (Power Automate › Connections), then checks again. Connectors with no connection to move to are skipped. Reading every connection needs the Power Platform administrator role, or Environment Admin for the environment.
+
+**Solution flows** move through their connection references: one change moves every flow that uses the reference. **Flows outside solutions** are turned off, given the other account's connections and turned back on. Tick whether to turn solution flows off and on again so they pick up the new connection, and whether the other account should also own the flows. Give a reason and choose **Hand over**. It goes through the change route: it needs the **Hand flows over** permission, waits for approval in production, and logs every step in the audit log.
+
+**Handovers made here** lists earlier handovers. **Download** saves a handover's record as an Excel file. **Undo** puts the connection references, and the flows' definitions, owners and on/off state, back as they were; it needs a reason too.
+
 ## Sign-in and environments
 After a successful Microsoft sign-in the tab tries to close itself. If the browser keeps it open, close it manually. Errors stay visible.
 

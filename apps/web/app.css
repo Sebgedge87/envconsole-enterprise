@@ -394,3 +394,9 @@ body { font: 14px/1.45 "Segoe UI Variable", "Segoe UI", Inter, system-ui, sans-s
 .count-box { margin-top: 12px; border-top: 1px solid var(--line); padding-top: 10px; }
 .count-box > summary { cursor: pointer; font-size: 13px; margin-bottom: 8px; }
 .field-block { display: block; font-size: 13px; color: var(--text2); margin-top: 8px; }
+.banner.warn { background: color-mix(in srgb, var(--amber) 16%, var(--panel)); border: 1px solid color-mix(in srgb, var(--amber) 45%, var(--panel)); color: var(--text); }
+.nowrap { white-space: nowrap; }
+.undo-box { border-top: 1px solid var(--line); }
+.undo-box p { margin: 0 0 10px; }
+.row-form.wrap .fui-Field { min-width: min(260px, 100%); flex: 1 1 220px; }
+.row-form .row-form { margin-bottom: 0; }

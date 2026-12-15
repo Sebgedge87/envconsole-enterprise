@@ -23,6 +23,7 @@ const topics: Record<string, string> = {
   "#/dependencies": "dependency-impact",
   "#/datamodel": "data-model",
   "#/cascade": "delete-update-check",
+  "#/handover": "connection-handover",
   "#/roles": "role-builder",
   "#/licences": "licences",
   "#/health": "dataverse-health-check",

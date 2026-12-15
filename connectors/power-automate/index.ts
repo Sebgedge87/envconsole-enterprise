@@ -8,9 +8,9 @@ import { createReader, type ConnectorManifest, type Reader, type ReaderOptions }
 export const POWER_AUTOMATE: ConnectorManifest = {
   id: "power-automate",
   name: "Power Automate and Power Platform admin",
-  hosts: [/^api\.flow\.microsoft\.com$/i, /^api\.bap\.microsoft\.com$/i],
+  hosts: [/^api\.flow\.microsoft\.com$/i, /^api\.bap\.microsoft\.com$/i, /^api\.powerapps\.com$/i],
   tenantPermissions: ["Power Automate: Flows.Read.All (delegated)", "Power Platform administrator or Dynamics 365 administrator role, for capacity (read only)"],
-  resource: (base) => (/api\.bap\./i.test(base) ? "https://service.powerapps.com/" : "https://service.flow.microsoft.com/")
+  resource: (base) => (/api\.bap\.|api\.powerapps\./i.test(base) ? "https://service.powerapps.com/" : "https://service.flow.microsoft.com/")
 };
 
 /** A reader for one environment's flows. */
@@ -22,4 +22,10 @@ export function flowReader(environmentId: string, o: Omit<ReaderOptions, "base">
 /** A reader for the Power Platform admin API (environments and capacity). */
 export function adminReader(o: Omit<ReaderOptions, "base">): Reader {
   return createReader(POWER_AUTOMATE, { ...o, base: "https://api.bap.microsoft.com/providers/Microsoft.BusinessAppPlatform/scopes/admin/" });
+}
+
+/** A reader for one environment's connections, through the Power Apps admin API (connection handover). */
+export function connectionsReader(environmentId: string, o: Omit<ReaderOptions, "base">): Reader {
+  if (!/^[A-Za-z0-9-]{1,80}$/.test(environmentId)) throw new Error("Not a valid Power Platform environment id.");
+  return createReader(POWER_AUTOMATE, { ...o, base: `https://api.powerapps.com/providers/Microsoft.PowerApps/scopes/admin/environments/${environmentId}/` });
 }
