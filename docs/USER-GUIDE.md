@@ -178,6 +178,15 @@ Answers "who changed this?" from Dataverse's audit log. It only reads.
 
 If nothing shows, auditing may be off for the environment or the table. Microsoft Purview audit exports from the original console aren't here yet: starting a Purview search changes the client's tenant, so it waits for agreement as a change.
 
+## Usage & performance
+Shows how many people sign in each month and how fast pages load. It only reads.
+
+**Usage**: choose an environment and a period (6, 12 or 24 months). Sign-ins come from Dataverse's audit log, so **Log access** must be on in the environment's audit settings. Page loads come from Application Insights. A note at the top names any source that is missing or couldn't be read. The tiles show the latest month; the charts show people signing in and the time within which 95% of pages loaded. Below are the slowest and busiest pages, use by app and by table (forms and views apart). **Download Excel** saves it all. Finished months are kept in the console, so the history stays when Application Insights drops old data.
+
+To connect Application Insights, someone who can manage the client pastes its **Application ID** (Application Insights > API Access) at the bottom of the page. Saving it is recorded in the audit log. Leave the field empty and choose **Disconnect** to stop reading it.
+
+**Power Pages**: each environment's sites, with security checks (anonymous access, global-scope table permissions, sign-up settings, security headers and more), table permissions, web roles and changes in the last 30 days. Checks that need a look come first; passing ones are folded away. **Compare a site between two environments** lists what differs. Code isn't shown, as it can hold secrets.
+
 ## Sign-in and environments
 After a successful Microsoft sign-in the tab tries to close itself. If the browser keeps it open, close it manually. Errors stay visible.
 

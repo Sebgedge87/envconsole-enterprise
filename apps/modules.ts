@@ -12,6 +12,7 @@ import { ENVCOMPARE_HANDLERS, ENVCOMPARE_MANIFEST } from "../modules/dataverse/e
 import { DEPENDENCIES_HANDLERS, DEPENDENCIES_MANIFEST } from "../modules/dataverse/dependencies/index.js";
 import { DATAMODEL_HANDLERS, DATAMODEL_MANIFEST } from "../modules/dataverse/datamodel/index.js";
 import { CASCADE_HANDLERS, CASCADE_MANIFEST } from "../modules/dataverse/cascade/index.js";
+import { USAGE_HANDLERS, USAGE_MANIFEST } from "../modules/dataverse/usage/index.js";
 import { AUDITEXPLORER_HANDLERS, AUDITEXPLORER_MANIFEST } from "../modules/dataverse/auditexplorer/index.js";
 import { USERSETTINGS_HANDLERS, USERSETTINGS_MANIFEST, USERSETTINGS_RUNNER } from "../modules/dataverse/usersettings/index.js";
 import { SECURITY_HANDLERS, SECURITY_MANIFEST, SECURITY_RUNNER } from "../modules/dataverse/security/index.js";
@@ -72,6 +73,7 @@ export const CORE_MODULES: LoadedModule[] = [
   { manifest: SECURITY_MANIFEST, handlers: SECURITY_HANDLERS, runners: { "security.": SECURITY_RUNNER } },
   { manifest: USERSETTINGS_MANIFEST, handlers: USERSETTINGS_HANDLERS, runners: { "usersettings.": USERSETTINGS_RUNNER } },
   { manifest: AUDITEXPLORER_MANIFEST, handlers: AUDITEXPLORER_HANDLERS },
+  { manifest: USAGE_MANIFEST, handlers: USAGE_HANDLERS },
   { manifest: HANDOVER_MANIFEST, handlers: HANDOVER_HANDLERS, runners: { "handover.": HANDOVER_RUNNER } },
   // Tenant (Microsoft 365 / Entra)
   { manifest: LICENCES_MANIFEST, handlers: LICENCES_HANDLERS }

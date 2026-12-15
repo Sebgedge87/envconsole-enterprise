@@ -1,6 +1,6 @@
 # Original console comparison
 
-Compared 69 original use cases with enterprise module manifests. 39 have no declared owner. A manifest match alone does not prove functional parity.
+Compared 69 original use cases with enterprise module manifests. 37 have no declared owner. A manifest match alone does not prove functional parity.
 
 **Code:** every original feature's logic and its core tests are already in `legacy/` (copied unchanged on 15 Dec 2026). "No declared owner" means no module wires it up yet, not that the code is missing. See "How to port" in [HANDOFF](HANDOFF.md).
 
@@ -15,7 +15,6 @@ Do not retire the original console until all gaps are closed and the owner signs
 | Overview | Alerts | `alerts` | Keep · #36 Alerts (with everything expiring) (Shared) | Unmapped |
 | Overview | Area overviews | `area` | Drop page · Page descriptions | Unmapped |
 | Monitoring | Flow runs for a record | `recordruns` | Keep · #13 Run history (with "for a record") (Dataverse & Power Platform) | Unmapped |
-| Monitoring | Usage & performance | `usage` | Keep · #15 Usage & performance (with Power Pages and the page-open test) (Dataverse & Power Platform), #26 BC usage & performance (Business Central) | Unmapped |
 | Monitoring | Improvements | `improvements` | Merged · #39 Value delivered (Shared) | Unmapped |
 | Monitoring | Value delivered | `value` | Keep · #39 Value delivered (Shared) | Unmapped |
 | Monitoring | Expiring & broken | `expiring` | Keep · #21 Expiring & broken (connections, trials) (Dataverse & Power Platform), #31 Expiring (Key Vault) (Azure), #34 App registrations and guests (expiring secrets and certificates) (Tenant) | Unmapped |
@@ -31,7 +30,6 @@ Do not retire the original console until all gaps are closed and the owner signs
 | Solutions | Solution checker | `checker` | Folded · #12 Dataverse health check (Dataverse & Power Platform) | Unmapped |
 | Solutions | Unmanaged layers | `layers` | Merged · #12 Dataverse health check (Dataverse & Power Platform) | Unmapped |
 | Data & automation | Plugin & integration checks | `plugins` | Folded · #12 Dataverse health check (Dataverse & Power Platform) | Unmapped |
-| Data & automation | Power Pages sites | `powerpages` | Folded · #12 Dataverse health check (Dataverse & Power Platform) | Unmapped |
 | Security & users | Audit | `audit` | Folded · #12 Dataverse health check (Dataverse & Power Platform) | Unmapped |
 | Security & users | User activity | `useractivity` | Merged · #33 Licences & activity (Tenant) | Unmapped |
 | Tenant | Tenant environments & DLP | `governance` | Keep · #32 Tenant environments & DLP (Tenant) | Unmapped |
@@ -61,6 +59,7 @@ Do not retire the original console until all gaps are closed and the owner signs
 | Monitoring | Run history | `runs` | Keep · #13 Run history (with "for a record") (Dataverse & Power Platform) | runs |
 | Monitoring | Background jobs | `jobs` | Keep · #14 Background jobs (Dataverse & Power Platform) | jobs |
 | Monitoring | Health trends | `healthtrend` | Merged · #12 Dataverse health check (Dataverse & Power Platform) | health · Trend tab uses saved runs. Historical imports and real-tenant verification remain. |
+| Monitoring | Usage & performance | `usage` | Keep · #15 Usage & performance (with Power Pages and the page-open test) (Dataverse & Power Platform), #26 BC usage & performance (Business Central) | usage |
 | Reviews | Health check | `health` | Keep · #12 Dataverse health check (Dataverse & Power Platform) | health · All 67 checks run: 35 rewritten, 32 through the original code (read-only bridge). Multi-environment runs, comparisons, score model editor, Word, Excel and Power BI exports. |
 | Solutions | Installed solutions | `solutions` | Merged · #6 Solutions (Dataverse & Power Platform) | solutions |
 | Solutions | Apps & features | `appsfeatures` | Keep · #7 Apps & features (Dataverse & Power Platform) | appsfeatures |
@@ -73,6 +72,7 @@ Do not retire the original console until all gaps are closed and the owner signs
 | Solutions | What changed | `changes` | Keep · #10 What changed (Dataverse & Power Platform) | whatchanged |
 | Solutions | Connections & variables | `config` | Keep · #2 Connections & variables (Dataverse & Power Platform) | variables |
 | Data & automation | Flows & plugins on/off | `components` | Keep · #1 Flows & plug-ins (Dataverse & Power Platform) | components |
+| Data & automation | Power Pages sites | `powerpages` | Folded · #12 Dataverse health check (Dataverse & Power Platform) | usage |
 | Data & automation | Connection handover | `handover` | Keep · #3 Connection handover (Dataverse & Power Platform) | handover |
 | Data & automation | Data model | `datamodel` | Keep · #4 Data model (Dataverse & Power Platform) | datamodel |
 | Data & automation | Data model drift | `drift` | Merged · #8 Environment compare (Dataverse & Power Platform) | envcompare |
