@@ -222,7 +222,7 @@ it("rates customer workflows at both thresholds and preserves open findings acro
   assert.ok(ms.sent.every((r) => r.method === "GET"));
 });
 
-it("rates all 43 implemented checks, excluding platform activity and retaining only summaries", async (t) => {
+it("rates all 48 implemented checks, excluding platform activity and retaining only summaries", async (t) => {
   const admin = { _roletemplateid_value: "627090FF-40A3-4053-8790-584EDC5BE201" };
   const roles = { systemuserroles_association: [admin, {}, {}, {}, {}] };
   const privateId = "private-sample";
@@ -260,6 +260,7 @@ it("rates all 43 implemented checks, excluding platform activity and retaining o
     ["GET", /userqueries/, 200, { value: [{ fetchxml: '<condition operator="like" value="%private-sample"/>' }] }],
     ["GET", /msdyn_analysisresults/, 200, { value: [{ msdyn_name:"r1", msdyn_resulttype:"Failed" }] }],
     ["GET", /organizations.*isauditenabled/, 200, { value: [{ isauditenabled:true }] }],
+    ["GET", /organizations$/, 200, { value: [{ enabletdsendpoint: true }] }],
     ["GET", /organizations/, 200, { value: [{ plugintracelogsetting: 2 }] }],
     ["GET", /plugintracelogs/, 200, { value: [
       ...Array(49).fill({ exceptiondetails: privateId, mode: 0, performanceexecutionduration: 60000 }),
@@ -284,7 +285,7 @@ it("rates all 43 implemented checks, excluding platform activity and retaining o
   const s = await moduleServer([health], ms);
   t.after(s.close);
   const run = (await s.call(path, "con", post)).json;
-  assert.equal(run.coverage.ran, 43);
+  assert.equal(run.coverage.ran, 48);
   assert.equal(run.coverage.total, 67);
   assert.equal(typeof run.coverage.score, "number");
   const proposed = { ...defaultModel, securityCap: null, red: 0, amber: 0 };
@@ -340,7 +341,7 @@ it("runs only selected sources and prevents partial reviews from replacing overv
   const s = await moduleServer([health], ms);
   t.after(s.close);
   const choose = (checks: string[]) => s.call(path, "con", { method: "POST", body: { checks } });
-  assert.equal((await s.call(history, "con")).json.available.length, 43);
+  assert.equal((await s.call(history, "con")).json.available.length, 48);
   assert.equal((await choose([])).status, 400);
   assert.equal((await choose(["unknown"])).status, 400);
   assert.equal(ms.sent.length, 0);
@@ -496,4 +497,85 @@ it("counts inventories without awarding points and applies production audit and 
   }
   assert.equal(ms.sent.filter(r => r.url.includes("solutions?")).length, 2);
   assert.deepEqual(scoreChecks([{id:"a",area:"security",rating:"info"}],1), {ran:1,total:1,score:null});
+});
+
+it("compares custom roles with the administrator baseline and resolves unnamed privileges once", async t => {
+  const admin = "aaaaaaaa-0000-0000-0000-000000000001";
+  const custom = "aaaaaaaa-0000-0000-0000-000000000002";
+  const grants = Array.from({length:8}, (_, i) => ({ PrivilegeId:"p"+i, Depth:i < 4 ? 3 : 0 }));
+  const names = grants.map((g,i) => ({privilegeid:g.PrivilegeId, name:"prvThing"+i}));
+  names[0]!.name = "prvActOnBehalfOfAnotherUser";
+  const ms = fakeMicrosoft([
+    ["GET", /roles\?/, 200, {value:[{roleid:admin,_roletemplateid_value:"627090ff-40a3-4053-8790-584edc5be201"}, {roleid:custom}]}],
+    ["GET", /RetrieveRolePrivilegesRole.*000001/, 200, {RolePrivileges:Array.from({length:10}, (_,i) => ({PrivilegeId:"p"+i, Depth:"Global"}))}],
+    ["GET", /RetrieveRolePrivilegesRole.*000002/, 200, {RolePrivileges:grants}],
+    ["GET", /privileges\?/, 200, {value:names}]
+  ]);
+  const s = await moduleServer([health], ms);
+  t.after(s.close);
+  const run = async (...ids:number[]) => (await s.call(path, "con", {method:"POST", body:{checks:ids.map(i => legacyIds.get("c"+i))}})).json;
+  const first = await run(16,17,33);
+  assert.deepEqual(first.findings.map((f:CheckResult) => f.rating), ["info","red","red"]);
+  assert.equal(ms.sent.filter(r => r.url.includes("roles?")).length, 1);
+  assert.equal(ms.sent.filter(r => r.url.includes("privileges?")).length, 1);
+  assert.ok(!JSON.stringify(first).includes(custom));
+  grants[3]!.Depth = 0;
+  names[0]!.name = "prvDeleteAccount";
+  const second = await run(16,17);
+  assert.deepEqual(second.findings.map((f:CheckResult) => f.rating), ["green","amber"]);
+  names.length = 0;
+  const third = await run(17);
+  assert.equal(third.findings[0].rating, "not-run");
+  assert.equal(ms.sent.filter(r => r.url.includes(admin)).length, 2);
+});
+
+it("summarises endpoint, API and security settings without retaining addresses or client names", async t => {
+  const endpoint = {name:"private-sample", authtype:6, url:"https://example.com/private-sample"};
+  const settings = {orgdborgsettings:"<EnableTDSEndpoint>false</EnableTDSEndpoint>", blockedattachments:"exe;js;vbs;ps1;bat;cmd;hta;msi;scr;jar;dll", inactivitytimeoutenabled:false};
+  const ms = fakeMicrosoft([
+    ["GET", /serviceendpoints/, 200, {value:[endpoint,{name:"Microsoft.Example",authtype:1},{name:"other",solutionid:"ms",authtype:1}]}],
+    ["GET", /solutions/, 200, {value:[{solutionid:"ms",publisherid:{customizationprefix:"msdyn"}}]}],
+    ["GET", /customapis/, 200, {value:[{uniquename:"ex_test",isprivate:false},{uniquename:"ex_private",isprivate:true},{uniquename:"msdyn_other"}]}],
+    ["GET", /organizations/, 200, {value:[settings]}]
+  ]);
+  const s = await moduleServer([health], ms);
+  t.after(s.close);
+  const run = async (env:string) => (await s.call("/api/health/run?environment="+env,"alex",{method:"POST",body:{checks:[48,49,54].map(i => legacyIds.get("c"+i))}})).json;
+  const dev = await run("dev");
+  assert.deepEqual(dev.findings.map((f:CheckResult) => f.rating), ["amber","amber","green"]);
+  assert.match(dev.findings[1].detail, /1 of 2/);
+  assert.doesNotMatch(JSON.stringify(dev), /private-sample|example\.com/);
+  endpoint.authtype = 1;
+  const prod = await run("prod");
+  assert.deepEqual(prod.findings.map((f:CheckResult) => f.rating), ["red","amber","amber"]);
+  assert.ok(ms.sent.every(r => r.method === "GET"));
+});
+
+it("keeps independent role checks usable without a baseline and avoids scoring a truncated role list", async t => {
+  const role = {roleid:"aaaaaaaa-0000-0000-0000-000000000002"};
+  const roots = [role];
+  const ms = fakeMicrosoft([
+    ["GET", /roles\?/, 200, {value:roots}],
+    ["GET", /RetrieveRolePrivilegesRole/, 200, {RolePrivileges:[{PrivilegeId:"p1",PrivilegeName:"prvBulkDelete",Depth:0}]}]
+  ]);
+  const s = await moduleServer([health], ms);
+  t.after(s.close);
+  const run = async () => (await s.call(path,"con",{method:"POST",body:{checks:[16,17].map(i => legacyIds.get("c"+i))}})).json;
+  const missing = await run();
+  assert.deepEqual(missing.findings.map((f:CheckResult) => f.rating), ["not-run","amber"]);
+  roots.push(...Array(60).fill(role));
+  const limited = await run();
+  assert.equal(limited.coverage.ran, 0);
+  assert.match(limited.findings[0].detail, /60 custom roles/);
+  assert.equal(ms.sent.filter(r => r.url.includes("RetrieveRolePrivilegesRole")).length, 1);
+});
+
+it("does not award a pass when organisation settings are incomplete", async t => {
+  const ms = fakeMicrosoft([["GET", /organizations$/, 200, {value:[{inactivitytimeoutenabled:true}]}]]);
+  const s = await moduleServer([health], ms);
+  t.after(s.close);
+  const review = (await s.call(path,"con",{method:"POST",body:{checks:[legacyIds.get("c54")]}})).json;
+  assert.equal(review.findings[0].rating, "not-run");
+  assert.equal(review.coverage.ran, 0);
+  assert.equal(ms.sent.length, 1);
 });

@@ -29,7 +29,7 @@ const rank = { red: 0, amber: 1, "not-run": 2, green: 3, info: 4 };
 
 interface Check { id: string; area: string; name: string }
 const labels: Record<string, string> = {
-  microsoft: "Microsoft health rule sets", storage: "Data and storage", processes: "Processes", security: "Security and access", design: "Process design", configuration: "ALM and configuration"
+  integrations: "Plug-ins and integrations", microsoft: "Microsoft health rule sets", storage: "Data and storage", processes: "Processes", security: "Security and access", design: "Process design", configuration: "ALM and configuration"
 };
 function CheckPicker({ available, envs, current, close, run }: {
   available: Check[]; envs: Env[]; current: string; close: () => void; run: (ids: string[], targets: Env[]) => void;

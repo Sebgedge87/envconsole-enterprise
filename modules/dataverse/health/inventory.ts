@@ -1,3 +1,4 @@
+import { rootRoles } from "./governance.js";
 import { microsoftPublisher, type Publisher } from "./deprecated.js";
 import { list, result, source, unavailable } from "./source.js";
 
@@ -11,9 +12,8 @@ const apps = source(["design.model-driven-apps"], "model-driven apps", async rea
   return [info(`${rows.length} model-driven apps, including ${custom} custom apps. Consider separate apps for teams with different tasks.`)];
 });
 
-const roles = source(["security.custom-security-roles"], "root security roles", async reader => {
-  const rows = await list<{ _roletemplateid_value?: string | null }>(reader,
-    "roles?$select=roleid,_roletemplateid_value&$filter=_parentroleid_value eq null");
+const roles = source(["security.custom-security-roles"], "root security roles", async (reader, _, context) => {
+  const rows = await rootRoles(reader, context);
   const custom = rows.filter(r => !r._roletemplateid_value).length;
   return [info(`${custom} of ${rows.length} root security roles have no standard role template.`)];
 });

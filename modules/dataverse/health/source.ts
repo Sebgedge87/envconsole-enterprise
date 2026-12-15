@@ -5,7 +5,14 @@ import type { Finding } from "./deprecated.js";
 class IncompleteList extends Error {}
 
 type Outcome = Pick<Finding, "rating" | "detail">;
-export interface RunContext { production?: boolean; counts?: Map<string, number>; stopped(): boolean; tables?: string[] }
+export interface RootRole { roleid: string; _roletemplateid_value?: string | null }
+export interface RunContext {
+  stopped(): boolean;
+  production?: boolean;
+  rootRoles?: RootRole[];
+  counts?: Map<string, number>;
+  tables?: string[];
+}
 export interface Source {
   ids: string[];
   read(reader: Reader, selected: Set<string>, context: RunContext): Promise<Finding[]>;
