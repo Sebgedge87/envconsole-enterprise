@@ -1,0 +1,104 @@
+/**
+ * What changed (function 10), with environment snapshots.
+ *
+ * Each day the console takes a picture of one Dataverse environment (solutions, components, the data
+ * model, settings, apps, and processes on or off) and keeps what changed since the day before. The page
+ * shows a month as a calendar, a day's changes, the month rolled up, and an Excel download. Snapshots
+ * are the lighter capture of solutions and custom processes, kept as a timeline (the last 30).
+ *
+ * The logic is the original console's legacy/src/core/changes.ts and baselines.ts, unchanged, through
+ * the bridge. Read only towards the client: recording a day or a snapshot reads the environment with
+ * GET and writes only to the console's own storage (and the audit log).
+ */
+import { changesWorkbook, dailyChanges, monthChanges, monthDays, type DayRecord, type MonthChanges } from "../../../legacy/src/core/changes.js";
+import { captureSnapshot, SnapshotRepository, snapshotTimeline, type TimelinePoint } from "../../../legacy/src/core/baselines.js";
+import { legacyClient, legacyEnv, legacyStore } from "../../../platform/legacy/bridge.js";
+import { writeAudit } from "../../../platform/audit/audit.js";
+import type { RouteCall, RouteHandler } from "../../../platform/http/server.js";
+import { HttpError } from "../../../platform/http/server.js";
+import type { ModuleManifest } from "../../../platform/kernel/manifest.js";
+import { DATAVERSE } from "../../../connectors/dataverse/index.js";
+
+const F = "whatchanged";
+const MONTH = /^\d{4}-(0[1-9]|1[0-2])$/;
+const XLSX = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
+
+/** The What changed module's manifest. */
+export const WHATCHANGED_MANIFEST: ModuleManifest = {
+  id: "whatchanged",
+  version: "1.0.0",
+  name: "What changed",
+  dependsOn: [],
+  permissions: [
+    { id: "whatchanged.read", name: "See what changed", description: "See what changed in an environment each day, and its snapshots." },
+    { id: "whatchanged.run", name: "Record what changed", description: "Take today's picture of an environment, or a snapshot, now. Reads the environment only." }
+  ],
+  features: [{ id: F, name: "What changed", plan: "essentials", useCases: ["changes", "baselines"] }],
+  routes: [
+    { method: "GET", path: "/api/whatchanged/month", permission: "whatchanged.read", feature: F },
+    { method: "GET", path: "/api/whatchanged/xlsx", permission: "whatchanged.read", feature: F },
+    { method: "POST", path: "/api/whatchanged/record", permission: "whatchanged.run", feature: F, changesClientSystem: false },
+    { method: "GET", path: "/api/whatchanged/snapshots", permission: "whatchanged.read", feature: F },
+    { method: "POST", path: "/api/whatchanged/snapshot", permission: "whatchanged.run", feature: F, changesClientSystem: false }
+  ],
+  pages: [{ route: "#/whatchanged", title: "What changed", group: "Dataverse & Power Platform", permission: "whatchanged.read", feature: F }],
+  jobs: [{ id: "whatchanged.daily", schedule: "daily", permission: "whatchanged.read", feature: F }],
+  reports: [{ id: "whatchanged.workbook", name: "What changed", audience: "internal", formats: ["xlsx"], feature: F }],
+  mcpTools: [],
+  useCases: ["changes", "baselines"]
+};
+
+async function dataverse(c: RouteCall, id: unknown) {
+  const e = await c.environment(typeof id === "string" ? id : null);
+  if (e.kind !== "dataverse") throw new HttpError(400, `${e.name} isn't a Dataverse environment.`);
+  return e;
+}
+
+function monthOf(c: RouteCall): string {
+  const m = c.query.get("month") || new Date().toISOString().slice(0, 7);
+  if (!MONTH.test(m)) throw new HttpError(400, "The month must look like 2026-12.");
+  return m;
+}
+
+/** One environment's days in a month, with the month rolled up. */
+export async function readMonth(c: RouteCall): Promise<{ id: string; name: string; month: string; days: DayRecord[]; summary: MonthChanges }> {
+  const e = await dataverse(c, c.query.get("env"));
+  const month = monthOf(c);
+  const days = await monthDays(legacyStore(c.store, c.ctx), legacyEnv(e).url, month);
+  return { id: e.id, name: e.name, month, days, summary: monthChanges(month, days) };
+}
+
+/** Takes today's picture of the environment in the body now, and records what changed since the last one. */
+export async function recordToday(c: RouteCall): Promise<DayRecord> {
+  const e = await dataverse(c, (c.body as { environment?: unknown } | undefined)?.environment);
+  const hub = await c.systems();
+  const record = await dailyChanges(legacyClient(e, { hub, connector: DATAVERSE }), legacyEnv(e), legacyStore(c.store, c.ctx));
+  await writeAudit(c.store, c.ctx, { what: "whatchanged.recorded", clientId: c.ctx.clientId, environment: e.id, result: "ok", detail: { day: record.id, changes: record.counts.total } });
+  return record;
+}
+
+/** The environment's saved snapshots as a timeline (oldest first), with what changed at each step. */
+export async function readSnapshots(c: RouteCall): Promise<{ id: string; name: string; timeline: TimelinePoint[] }> {
+  const e = await dataverse(c, c.query.get("env"));
+  const repo = new SnapshotRepository(legacyStore(c.store, c.ctx));
+  return { id: e.id, name: e.name, timeline: snapshotTimeline(await repo.history(legacyEnv(e).url)) };
+}
+
+/** The What changed module's route handlers. */
+export const WHATCHANGED_HANDLERS: Record<string, RouteHandler> = {
+  "GET /api/whatchanged/month": (c) => readMonth(c),
+  "GET /api/whatchanged/xlsx": async (c) => {
+    const r = await readMonth(c);
+    return { file: changesWorkbook(r.name, r.days), type: XLSX, name: `changes-${r.id}-${r.month}.xlsx` };
+  },
+  "POST /api/whatchanged/record": (c) => recordToday(c),
+  "GET /api/whatchanged/snapshots": (c) => readSnapshots(c),
+  "POST /api/whatchanged/snapshot": async (c) => {
+    const e = await dataverse(c, (c.body as { environment?: unknown } | undefined)?.environment);
+    const hub = await c.systems();
+    const snap = await captureSnapshot(legacyClient(e, { hub, connector: DATAVERSE }));
+    const saved = await new SnapshotRepository(legacyStore(c.store, c.ctx)).save(snap);
+    await writeAudit(c.store, c.ctx, { what: "whatchanged.snapshot", clientId: c.ctx.clientId, environment: e.id, result: "ok", detail: { changes: saved.changes.length } });
+    return { capturedAt: saved.snapshot.capturedAt, changes: saved.changes, first: !saved.previous };
+  }
+};

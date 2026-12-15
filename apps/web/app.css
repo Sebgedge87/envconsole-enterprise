@@ -311,3 +311,21 @@ body { font: 14px/1.45 "Segoe UI Variable", "Segoe UI", Inter, system-ui, sans-s
 /* A pill picker with its label above it */
 .picked { display: grid; gap: 4px; margin-bottom: 10px; }
 .picked-label { font-size: 13px; font-weight: 600; color: var(--text2); }
+
+/* What changed: month calendar and snapshot list */
+.two-col { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr)); gap: 12px; }
+.calendar { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; }
+.cal-head { font-size: 12px; color: var(--text3); text-align: center; padding: 2px 0; }
+.cal-cell { min-height: 52px; border-radius: 6px; background: var(--tile); border: 1px solid transparent; display: flex; flex-direction: column; align-items: flex-start; justify-content: space-between; padding: 4px 6px; font: inherit; color: var(--text2); text-align: left; }
+.cal-cell.empty { background: transparent; }
+.cal-cell.rec { cursor: pointer; color: var(--text); background: var(--panel); border-color: var(--line-head); }
+.cal-cell.rec.has { background: color-mix(in srgb, var(--link) 12%, var(--panel)); }
+.cal-cell.rec:hover { border-color: var(--link); }
+.cal-cell.on { outline: 2px solid var(--link); outline-offset: -1px; }
+.cal-day { font-size: 12px; }
+.cal-count { font-size: 18px; font-weight: 600; align-self: flex-end; font-variant-numeric: tabular-nums; }
+.cal-cell:not(.has) .cal-count { color: var(--text3); font-weight: 400; }
+.snap-list { display: flex; gap: 8px; overflow-x: auto; padding-bottom: 6px; margin-bottom: 8px; }
+.snap { flex: 0 0 auto; display: grid; gap: 2px; text-align: left; font: inherit; color: var(--text); background: var(--panel); border: 1px solid var(--line-head); border-radius: 6px; padding: 6px 10px; cursor: pointer; }
+.snap.on { border-color: var(--link); box-shadow: inset 0 0 0 1px var(--link); }
+@media (max-width: 600px) { .cal-cell { min-height: 42px; padding: 3px 4px; } .cal-count { font-size: 15px; } }

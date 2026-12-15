@@ -14,6 +14,7 @@ import { Components, Variables } from "./sidebyside.js";
 import { useReview } from "./dialog.js";
 import { Health } from "./health.js";
 import { Jobs } from "./jobs.js";
+import { WhatChanged } from "./changesarea.js";
 import { AppsFeaturesPage, EnvCompare, ReadinessPage, SolutionCompare, Runs, Solutions } from "./dataversearea.js";
 
 const num = (n: number) => n.toLocaleString();
@@ -696,6 +697,7 @@ export const MODULE_PAGES: Record<string, { component: (p: PageProps) => ReactNo
   "#/envcompare": { component: EnvCompare },
   "#/solutioncompare": { component: SolutionCompare },
   "#/readiness": { component: ReadinessPage },
+  "#/whatchanged": { component: WhatChanged },
   "#/licences": { component: Licences },
   "#/components": { component: Components },
   "#/variables": { component: Variables },

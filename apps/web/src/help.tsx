@@ -18,6 +18,7 @@ const topics: Record<string, string> = {
   "#/envcompare": "environment-compare",
   "#/solutioncompare": "solution-compare",
   "#/readiness": "deployment-readiness",
+  "#/whatchanged": "what-changed",
   "#/roles": "role-builder",
   "#/licences": "licences",
   "#/health": "dataverse-health-check",

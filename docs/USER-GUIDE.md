@@ -110,6 +110,11 @@ Pick the two environments (**From** and **To**) and a solution, then **Compare**
 ## Deployment readiness
 Pick the environment you're deploying to and **Check**. The console looks for connection references with no connection (blocked), environment variables with no value, unmanaged changes that could override the deployment, and unmanaged solutions in a managed environment. To check a particular deployment, also pick the source environment and one of its solutions: the check then compares the solution's version, the other solutions it needs, and any new environment variables and connection references. A check that couldn't be completed says so, and the result isn't a full go-ahead. Microsoft still checks everything again during import. Read only.
 
+## What changed
+The console takes a picture of a Dataverse environment and compares it with the one before: solutions, components, the data model, settings and apps, and processes turned on or off. Pick an environment; the month shows as a calendar, with the number of changes on each day. Click a day to see its changes: what was added, changed or removed, which solution or publisher it belongs to, and who changed it, where known. Under the calendar, the month is rolled up, with who and which solutions changed most. **Take today's picture now** records today, and **Download Excel** saves the month. Taking the picture automatically each day comes with schedules, in a later step. The first picture is only a starting point, so changes show from the second one on.
+
+**Snapshots** are a lighter capture of the solutions and custom processes (on or off), kept as a timeline of the last 30. Take one before and after a release, then click a snapshot to see what changed since the one before. Both only read the environment; the pictures are kept by the console.
+
 ## Sign-in and environments
 After a successful Microsoft sign-in the tab tries to close itself. If the browser keeps it open, close it manually. Errors stay visible.
 
