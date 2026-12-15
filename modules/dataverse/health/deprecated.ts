@@ -31,6 +31,7 @@ export interface Finding {
   title: string;
   rating: "red" | "amber" | "green" | "not-run";
   detail: string;
+  support?: { observation: string; rule?: string; advice?: string; source?: string; count?: number; effort?: string }[];
   change?: "New" | "Still open" | "Fixed";
 }
 

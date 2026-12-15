@@ -30,7 +30,16 @@ export function fromLegacy(id: string, title: string, list: LegacyFinding[]): Fi
   const lines = (rating === "green" ? ok : worst).map((f) => [f.summary, rating !== "green" ? f.recommendation : undefined,
     rating !== "green" && f.effort ? `Estimated effort: ${({ S: "small", M: "medium", L: "large" })[f.effort]}.` : undefined,
     rating !== "green" && f.quickWin ? "Quick win." : undefined].filter(Boolean).join(" "));
-  return { id, title, rating, detail: lines.join(" ").slice(0, 2000) };
+  // Keep each rule's aggregate result, including lower-rated issues hidden by the headline.
+  // Evidence labels, raw errors and individual record values stay out of saved history.
+  const support = ok.map(f => ({
+    observation: f.summary, rule: f.criteria, count: f.evidence.length,
+    source: f.title + " (" + f.rag + ")",
+    ...(f.recommendation ? { advice: f.recommendation } : {}),
+    ...(f.effort ? { effort: ({ S: "Small", M: "Medium", L: "Large" })[f.effort] + (f.quickWin ? " · quick win" : "") } : {})
+  }));
+  for (const _ of errors) support.push({ observation: "A related rule could not run.", rule: "", source: title, count: 0 });
+  return { id, title, rating, detail: lines.join(" ").slice(0, 2000), support };
 }
 
 /** A read-only Graph reader for the original code, or undefined where Graph isn't connected. */

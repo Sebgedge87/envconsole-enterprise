@@ -1,3 +1,4 @@
+import { HealthDownload } from "./health-download.js";
 import { ActionDialog, useReview } from "./dialog.js";
 import { Button, Checkbox, Input } from "@fluentui/react-components";
 import { useEffect, useRef, useState } from "react";
@@ -117,9 +118,13 @@ function CheckPicker({ available, envs, current, close, run }: {
   </ActionDialog>;
 }
 
-function Findings({ result, available, envId }: { result: Result; available: Check[]; envId: string }) {
+function Findings({ result, available, envId, me }: { me: PageProps["me"]; result: Result; available: Check[]; envId: string }) {
   const dl = useAction();
-  const get = (format: "docx" | "xlsx") => dl.run(() => download(`/api/health/report?environment=${envId}&id=${result.id}&format=${format}`, `health.${format}`), "Downloaded.");
+  const [format, get] = useState("");
+  const [rating, selectRating] = useState("");
+  const allowed = (path: string) => me.menu.some(p => p.route === path);
+  const env = encodeURIComponent(envId);
+  const extra = (label: string, path: string) => <Button disabled={dl.busy} onClick={() => dl.run(() => download(path, label), "Downloaded.")}>{label}</Button>;
   const [area, choose] = useState("");
   const group = (id: string) => available.find((c) => c.id === id)?.area ?? "configuration";
   const rows = [...result.findings].sort((a, b) => rank[a.rating] - rank[b.rating]);
@@ -127,18 +132,43 @@ function Findings({ result, available, envId }: { result: Result; available: Che
   const selected = result.checks?.length ?? 1;
   const needed = Math.ceil(result.coverage.total / 2);
   return <Section title="Health findings" sub={date(result.at)} actions={result.incomplete ? undefined : <>
-      <Button size="small" icon={<ArrowDownload20Regular />} disabled={dl.busy} onClick={() => get("docx")}>Word</Button>
-      <Button size="small" icon={<ArrowDownload20Regular />} disabled={dl.busy} onClick={() => get("xlsx")}>Excel</Button>
+      <Button appearance="primary" icon={<ArrowDownload20Regular />} onClick={() => get("zip")}>Download pack</Button>
+      {["docx", "xlsx", "html"].map((f,i) => <Button key={f} onClick={() => get(f)}>{["Word", "Excel", "HTML"][i]}</Button>)}
     </>}>
-    {dl.note}
-    <p>{result.incomplete ? "Stopped. This incomplete run is excluded from comparisons." :
-      `${result.coverage.ran} of ${selected} selected ${selected === 1 ? "check" : "checks"} ran. ${result.coverage.score === null ? "A score requires at least " + needed + " of " + result.coverage.total + " checks." : "Score " + result.coverage.score + " from " + result.coverage.ran + " of " + result.coverage.total + " checks."}`}</p>
+    {format && <HealthDownload me={me} format={format} close={() => get("")}
+      path={`/api/health/report?environment=${env}&id=${encodeURIComponent(result.id)}&format=${format}`} />}
+    <div className="health-metrics">
+      <div className="score-readout"><span>Health score</span><strong>{result.coverage.score ?? "Unscored"}</strong>
+        <small>{result.coverage.ran} of {selected} selected checks ran · {result.coverage.total} eligible</small></div>
+      {(["red","amber","green","not-run"] as const).map(key => {
+        const count = rows.filter(f => f.rating === key).length;
+        return <button key={key} className={`metric ${key}`} aria-pressed={rating === key}
+          onClick={() => { choose(""); selectRating(rating === key ? "" : key); }}>
+          <span>{ratings[key]}</span><strong>{count}</strong><span className="meter"><i style={{ width: (100 * count / Math.max(1, rows.length)) + "%" }} /></span>
+        </button>;
+      })}
+    </div>
+    {result.incomplete ? <p>Stopped early. Excluded from comparisons.</p> : result.coverage.score === null && <p>Scoring requires at least {needed} checks and a measured area with positive weight.</p>}
+    <details className="support-files"><summary>More downloads</summary>
+      <p>Power BI includes full saved checks across this client’s environments.</p>
+      <div className="pills">{extra("Power BI Excel", "/api/health/powerbi")}{extra("Power BI JSON", "/api/health/powerbi?format=download-json")}</div>
+      {(allowed("#/licences") || allowed("#/auditexplorer") || allowed("#/jobs")) && <>
+        <p>Live reads for internal use. These files may contain personal data and are separate from the saved report.</p>
+        <div className="pills">
+          {allowed("#/licences") && extra("Tenant licences · Excel", "/api/licences/workbook")}
+          {allowed("#/auditexplorer") && extra("Sign-ins & audit · Excel", "/api/auditexplorer/summary?format=xlsx&environment=" + env)}
+          {allowed("#/auditexplorer") && extra("Sign-ins & audit · HTML", "/api/auditexplorer/summary?format=html&environment=" + env)}
+          {allowed("#/jobs") && extra("Background jobs · CSV", "/api/jobs/csv?days=7&environment=" + env)}
+        </div>
+      </>}
+      {dl.note}
+    </details>
     {rows.some((f) => f.id === "dialogs") && <p className="small muted">Dialog definitions, Responsible Contact and retired products count as one check.</p>}
     <div className="pills" role="group" aria-label="Findings by area">
       {["", ...areas].map((a) => <Button size="small" key={a} aria-pressed={a === area} appearance={a === area ? "primary" : "secondary"}
-        onClick={() => choose(a)}>{a ? labels[a] ?? a : "All areas"} · {rows.filter((f) => !a || group(f.id) === a).length}</Button>)}
+        onClick={() => { choose(a); if (!a) selectRating(""); }}>{a ? labels[a] ?? a : "All areas"} · {rows.filter(f => (!rating || rating === f.rating) && (!a || group(f.id) === a)).length}</Button>)}
     </div>
-    <DataTable label="Findings" rows={rows.filter((f) => !area || group(f.id) === area)} rowKey={(f) => f.id} columns={[
+    <DataTable label="Findings" rows={rows.filter(f => (!rating || rating === f.rating) && (!area || group(f.id) === area))} rowKey={(f) => f.id} columns={[
       { key: "title", label: "Feature", head: true, value: (f) => f.title },
       { key: "rating", label: "Rating", value: (f) => ratings[f.rating], render: (f) =>
         <span className="health-rating"><span className={`dot ${f.rating === "green" ? "good" : f.rating === "not-run" ? "grey" : f.rating}`} />{ratings[f.rating]}</span> },
@@ -204,7 +234,7 @@ function Comparison({ reviews }: { reviews: ReviewRow[] }) {
   </Section>;
 }
 
-function Results({ id, name, envs, client }: { id: string; name: string; envs: Env[]; client: string }) {
+function Results({ id, name, envs, client, me }: { me: PageProps["me"]; id: string; name: string; envs: Env[]; client: string }) {
   const [progress, update] = useState<Progress>();
   const [reviews, show] = useState<ReviewRow[]>([]);
   const cancelled = useRef(false);
@@ -279,7 +309,7 @@ function Results({ id, name, envs, client }: { id: string; name: string; envs: E
       {start.note}
       {stop.note}
       <State loading={loading && !data} error={error} empty={!result && "No saved checks for this environment."}>
-        {result && <Findings key={result.id} result={result} available={data?.available ?? []} envId={id} />}
+        {result && <Findings me={me} key={result.id} result={result} available={data?.available ?? []} envId={id} />}
         <Section title="Recent runs" sub="The last 30 runs for this environment.">
           <DataTable label="Recent runs" rows={data?.runs ?? []} rowKey={(r) => r.id} columns={[
             { key: "date", label: "Date", head: true, value: (r) => r.at, render: (r) => date(r.at) },
@@ -337,15 +367,15 @@ function Trends({ id }: { id: string }) {
   </State>;
 }
 
-type Model = { weights: Record<string, number>; red: number; amber: number; securityCap: number };
+type Model = { overrides?: Record<string, { red: number; amber: number }>; weights: Record<string, number>; red: number; amber: number; securityCap: number };
 const AREA_LABELS: Record<string, string> = { security: "Security", processes: "Processes and jobs", configuration: "Configuration and ALM", integrations: "Integrations and plug-ins", design: "Design", storage: "Data and storage", portals: "Power Pages", scripts: "Scripts", microsoft: "Microsoft rule sets" };
 
 /** The health score model: area weights and points lost, used by every later run. */
-function ScoreModel() {
-  const { data, loading, error, again } = useData<{ model: Model; default: Model; canEdit: boolean }>("/api/health/model");
+export function ScoreModel() {
+  const { data, loading, error, again } = useData<{ model: Model; default: Model; catalogue: Check[]; canEdit: boolean }>("/api/health/model");
   const [draft, setDraft] = useState<Model>();
   const save = useAction();
-  const dl = useAction();
+  const [filter, search] = useState("");
   useEffect(() => { if (data) setDraft(data.model); }, [data]);
   const m = draft;
   const num = (v: string) => Math.max(0, Math.min(100, Math.round(Number(v) || 0)));
@@ -356,7 +386,8 @@ function ScoreModel() {
   const totalWeight = m ? Object.values(m.weights).reduce((a, b) => a + b, 0) : 0;
   return <State loading={loading} error={error}>
     {m && data && <>
-      <Section title="Score model" sub="How the health score is worked out. Each area starts at 100 and loses points for each red and amber check; the score is the weighted average of the areas, capped while a security check is red. Each run keeps the model it was scored with, so a change only affects later runs.">
+      <Head title="Health score" lede="These settings apply to future Dataverse checks across the organisation. Previous scores stay unchanged." />
+      <Section title="Area weights and default deductions" sub="How the health score is worked out. Each area starts at 100 and loses points for each red and amber check; the score is the weighted average of the areas, capped while a security check is red. Each run keeps the model it was scored with, so a change only affects later runs.">
         <div className="model-grid">
           {Object.keys(data.default.weights).map((a) => field(`${AREA_LABELS[a] ?? a} (${totalWeight ? Math.round((m.weights[a]! / totalWeight) * 100) : 0}%)`, m.weights[a] ?? 0, (n) => setDraft({ ...m, weights: { ...m.weights, [a]: n } })))}
         </div>
@@ -365,15 +396,37 @@ function ScoreModel() {
           {field("Points lost for an amber check", m.amber, (n) => setDraft({ ...m, amber: n }))}
           {field("Highest score while a security check is red", m.securityCap, (n) => setDraft({ ...m, securityCap: n }))}
         </div>
+      </Section>
+      <Section title="Deductions by check" sub="Each check uses the defaults until you customise it. Amber cannot cost more than red.">
+        <Input type="search" aria-label="Find a scoring rule" placeholder="Find a check" value={filter} onChange={(_,d) => search(d.value)} />
+        {Object.entries(AREA_LABELS).map(([key, label]) => {
+          const checks = data.catalogue.filter(c => c.area === key && (label + " " + c.name).toLowerCase().includes(filter.trim().toLowerCase()));
+          return !!checks.length && <details className="score-group" key={key} open={!!filter.trim()}>
+            <summary>{label} · {checks.filter(c => m.overrides?.[c.id]).length} custom / {checks.length}</summary>
+            {checks.map(c => {
+              const cost = m.overrides?.[c.id];
+              const update = (next?: { red: number; amber: number }) => {
+                const overrides = { ...m.overrides };
+                if (next) overrides[c.id] = next;
+                else delete overrides[c.id];
+                setDraft({ ...m, overrides });
+              };
+              return <div key={c.id} className="score-row" role="group" aria-label={c.name}>
+                <strong>{c.name}</strong>
+                {cost ? <>
+                  {field("Red", cost.red, red => update({ ...cost, red }))}
+                  {field("Amber", cost.amber, amber => update({ ...cost, amber }))}
+                </> : <span>Red {m.red} · Amber {m.amber}</span>}
+                <Button size="small" disabled={!data.canEdit} onClick={() => update(cost ? undefined : { red: m.red, amber: m.amber })}>{cost ? "Use defaults" : "Customise"}</Button>
+              </div>;
+            })}
+          </details>;
+        })}
         {data.canEdit ? <div className="row-form">
           <Button appearance="primary" disabled={save.busy} onClick={() => save.run(async () => { await api("/api/health/model", { method: "PUT", body: { model: m } }); again(); }, "Saved. The next run uses this model.")}>Save</Button>
           <Button disabled={save.busy} onClick={() => save.run(async () => { await api("/api/health/model", { method: "PUT", body: { reset: true } }); again(); }, "Put back to the default.")}>Use the default</Button>
-        </div> : <p className="tile-sub">A client admin can change the model.</p>}
+        </div> : <p className="tile-sub">An organisation admin can change the model.</p>}
         {save.note}
-      </Section>
-      <Section title="Power BI" sub="Every Dataverse environment's full runs as two flat tables (runs and checks), to load into a Power BI report.">
-        <Button icon={<ArrowDownload20Regular />} disabled={dl.busy} onClick={() => dl.run(() => download("/api/health/powerbi", "health-powerbi.xlsx"), "Downloaded.")}>Download for Power BI</Button>
-        {dl.note}
       </Section>
     </>}
   </State>;
@@ -381,20 +434,26 @@ function ScoreModel() {
 
 /** Read-only Dataverse health findings and previous runs for the selected client. */
 export function Health({ me, client }: PageProps) {
-  const [tab, setTab] = useState<"checks" | "trend" | "model">("checks");
+  const power = useAction();
+  const [tab, setTab] = useState<"checks" | "trend">("checks");
   const { env, list, picker, loading, error } = useEnvironment(client);
   if (!client) return <NeedClient me={me} />;
   return (
     <section>
       <Head crumb="Dataverse & Power Platform" title="Health check"
-        lede="Review access, automation, storage, performance, mailboxes and configuration. Checks are read-only. Download a run as Word or Excel, and set how the score is worked out." />
+        lede="Review access, automation, storage, performance, mailboxes and configuration. Checks are read-only. Review the findings or download a report and supporting detail." />
       <State loading={loading} error={error} empty={!env && "No Dataverse environments yet."}>
         {picker}
         <div className="row-form">
-          {([["checks", "Checks"], ["trend", "Trend"], ["model", "Score model & Power BI"]] as const).map(([k, l]) =>
+          {([["checks", "Checks"], ["trend", "Trend"]] as const).map(([k, l]) =>
             <Button key={k} appearance={tab === k ? "primary" : "secondary"} aria-pressed={tab === k} onClick={() => setTab(k)}>{l}</Button>)}
+          <Button appearance="subtle" disabled={power.busy} onClick={() => power.run(() => download("/api/health/powerbi", "health-powerbi.xlsx"), "Downloaded.")}>Power BI Excel</Button>
+          {me.selfApprove && <Button disabled={power.busy}
+            onClick={() => power.run(() => download("/api/health/powerbi?format=project&origin=" + encodeURIComponent(location.origin), "Health-Power-BI.zip"),
+              "Extract the ZIP, open Health.pbip in Power BI Desktop and select Refresh while the local console is running.")}>Power BI project</Button>}
         </div>
-        {env && (tab === "trend" ? <Trends key={env.id} id={env.id} /> : tab === "model" ? <ScoreModel /> : <Results key={JSON.stringify([client, env.id])} id={env.id} name={env.name} envs={list} client={client} />)}
+        {power.note}
+        {env && (tab === "trend" ? <Trends key={env.id} id={env.id} /> : <Results me={me} key={JSON.stringify([client, env.id])} id={env.id} name={env.name} envs={list} client={client} />)}
       </State>
     </section>
   );

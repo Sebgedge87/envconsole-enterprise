@@ -2,6 +2,7 @@
  * Licences: what the client's tenant has bought, assigned and has spare, and who holds a licence.
  * Microsoft Graph and Dataverse, read only. Ported from the current console's licences.ts.
  */
+import { buildXlsx, type XCell } from "../../../platform/documents/xlsx.js";
 import { ConnectorError } from "../../../platform/connect/contract.js";
 import type { ConnectorHub } from "../../../platform/connect/hub.js";
 import type { RouteHandler } from "../../../platform/http/server.js";
@@ -21,13 +22,16 @@ export const LICENCES_MANIFEST: ModuleManifest = {
   permissions: [{ id: "licences.read", name: "Read licences", description: "See licences bought, assigned and spare, and who holds each." }],
   features: [{ id: F, name: "Licence summary", plan: "essentials", useCases: ["licences"] }],
   routes: [
+    { method: "GET", path: "/api/licences/workbook", permission: "licences.read", feature: F },
     { method: "GET", path: "/api/licences/environments", permission: "licences.read", feature: F },
     { method: "GET", path: "/api/licences/summary", permission: "licences.read", feature: F },
     { method: "GET", path: "/api/licences/holders", permission: "licences.read", feature: F }
   ],
   pages: [{ route: "#/licences", title: "Licences", group: "Tenant", permission: "licences.read", feature: F }],
   jobs: [],
-  reports: [],
+  reports: [{ id: "licences.workbook", name: "Tenant licences", feature: F, audience: "internal", formats: ["xlsx"],
+    description: "Live Microsoft Graph licence totals and Dynamics 365 and Power Platform holders. Contains personal data.",
+    page: "#/licences", route: "/api/licences/workbook" }],
   mcpTools: [],
   useCases: ["licences"]
 };
@@ -172,6 +176,25 @@ async function envUsers(client: ReturnType<typeof dataverseReader>) {
 
 /** The licences module's route handlers. */
 export const LICENCES_HANDLERS: Record<string, RouteHandler> = {
+  "GET /api/licences/workbook": async c => {
+    const hub = await c.systems();
+    const licences = await tenantLicences(hub);
+    const head = (...titles: string[]) => titles.map((v): XCell => ({ v, s: "head" }));
+    const rows: XCell[][] = [head("Licence", "Code", "Purchased", "Assigned", "Spare", "Status")];
+    const people: XCell[][] = [head("Licence", "Name", "Sign-in", "Account enabled")];
+    for (const l of licences) {
+      rows.push([l.name, l.code, l.purchased, l.assigned, l.spare, l.status]);
+      if (!l.dynamics || !l.assigned) continue;
+      const holders = await licenceHolders(hub, l.skuId);
+      for (const h of holders) people.push([l.name, h.name, h.login, h.enabled ? "Yes" : "No"]);
+      if (holders.length >= 5000) people.push([l.name, "Limited to 5,000 holders"]);
+    }
+    const file = buildXlsx([
+      { name: "Licences", rows, widths: [42, 30, 16, 16, 14, 18], freezeRow: 1, filter: `A1:F${rows.length}` },
+      { name: "Dynamics and platform holders", rows: people, widths: [42, 34, 48, 22], freezeRow: 1, filter: `A1:D${people.length}` }
+    ], { title: "Tenant licences", brand: (await c.directory.branding()).colour.slice(1) });
+    return { file, type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", name: "tenant-licences-" + new Date().toISOString().slice(0,10) + ".xlsx" };
+  },
   "GET /api/licences/environments": async (c) => {
     if (!c.ctx.clientId) throw new HttpError(400, "Choose a client first.");
     const envs = (await c.directory.environments(c.ctx.clientId)).filter((e) => e.kind === "dataverse");

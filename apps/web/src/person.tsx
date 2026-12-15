@@ -19,15 +19,12 @@ export function initials(name: string): string {
   return letters.toUpperCase();
 }
 
-/** Only authorised administration pages, shared by the cog and profile. */
-export function SettingsMenu({ me, profile = false }: { me: Me; profile?: boolean }) {
+/** Only authorised administration pages, inside the profile menu. */
+function SettingsMenu({ me }: { me: Me }) {
   const pages = me.menu.filter(p => p.group === "Admin" && p.route !== "#/admin/approvals");
   if (!me.isAdmin || !pages.length) return null;
   return <Menu>
-    <MenuTrigger disableButtonEnhancement={!profile}>
-      {profile ? <MenuItem icon={<Settings20Regular />}>Administration</MenuItem> :
-        <Button aria-label="Settings" appearance="subtle" icon={<Settings20Regular />} />}
-    </MenuTrigger>
+    <MenuTrigger><MenuItem icon={<Settings20Regular />}>Administration</MenuItem></MenuTrigger>
     <MenuPopover className="settings-popover"><MenuList>
       <MenuGroupHeader>Administration</MenuGroupHeader>
       {pages.map(p => <MenuItemLink key={p.route} href={p.route}>{p.title}</MenuItemLink>)}
@@ -85,7 +82,7 @@ export function PersonMenu({ me, on, narrow, canSignOut }: { me: Me; on: boolean
             </MenuGroup>
             <MenuDivider />
             <MenuItemLink href="#/me" icon={<Person20Regular />}>Your settings</MenuItemLink>
-            <SettingsMenu me={me} profile />
+            <SettingsMenu me={me} />
             <MenuItemLink href="#/help" icon={<QuestionCircle20Regular />}>Help</MenuItemLink>
             {signedIn && canSignOut && <MenuItem icon={<SignOut20Regular />} onClick={() => setConfirm(true)}>Sign out of Microsoft…</MenuItem>}
             <MenuDivider />

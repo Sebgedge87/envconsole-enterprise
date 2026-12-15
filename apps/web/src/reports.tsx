@@ -1,3 +1,4 @@
+import { HealthDownload } from "./health-download.js";
 /**
  * Reports: every report the person may make for the chosen client, gathered from the modules. A report
  * with a route is made here on demand; one that needs choices made on its page links there.
@@ -24,18 +25,19 @@ interface Report {
 interface Environment { id: string; name: string; kind: string; production: boolean }
 
 const AUDIENCE: Record<Report["audience"], string> = { internal: "For your team", client: "For the client", both: "For your team or the client" };
-const FORMAT: Record<string, string> = { xlsx: "Excel", docx: "Word", zip: "Zip", csv: "CSV", pdf: "PDF" };
+const FORMAT: Record<string, string> = { xlsx: "Excel", docx: "Word", html: "HTML", zip: "Report pack", csv: "CSV", pdf: "PDF" };
 const PERIODS = [{ value: "day", label: "Day" }, { value: "week", label: "Week" }, { value: "month", label: "Month" }];
 const thisMonth = () => new Date().toISOString().slice(0, 7);
 
 /** One report: its choices and a download button, or a link to the page it is made on. */
-function ReportCard({ r, environments }: { r: Report; environments: Environment[] }) {
+function ReportCard({ r, environments, me }: { me: PageProps["me"]; r: Report; environments: Environment[] }) {
   const dataverse = environments.filter((e) => e.kind === "dataverse").sort((a, b) => Number(b.production) - Number(a.production) || a.name.localeCompare(b.name));
   const [env, setEnv] = useState(dataverse[0]?.id ?? "");
   const [format, setFormat] = useState(r.formats[0] ?? "xlsx");
   const [month, setMonth] = useState(thisMonth());
   const [period, setPeriod] = useState("week");
   const dl = useAction();
+  const [prompt, show] = useState(false);
   const ask = r.ask ?? {};
   const url = () => {
     const q = new URLSearchParams({ format });
@@ -55,18 +57,19 @@ function ReportCard({ r, environments }: { r: Report; environments: Environment[
       {r.formats.length > 1 && <Field label="Format"><Choice label="Format" value={format} onChange={setFormat} options={r.formats.map((f) => ({ value: f, label: FORMAT[f] ?? f }))} /></Field>}
       <div className="row-form">
         <Button appearance="primary" icon={<ArrowDownload20Regular />} disabled={!ready || dl.busy}
-          onClick={() => dl.run(() => download(url(), `${r.id}.${format}`), "Downloaded.")}>
+          onClick={() => r.route === "/api/health/report" ? show(true) : dl.run(() => download(url(), `${r.id}.${format}`), "Downloaded.")}>
           {dl.busy ? "Making…" : `Download ${FORMAT[format] ?? format}`}
         </Button>
         <a className="open-link" href={r.page} aria-label={`Open the page for ${r.name}`}>Open page →</a>
       </div>
+      {prompt && <HealthDownload me={me} path={url()} format={format} close={() => show(false)} />}
       {dl.note}
     </div> : <p className="tile-sub">Made on its page, where you choose what goes in it. <a className="open-link" href={r.page}>Open page →</a></p>}
   </Section>;
 }
 
 /** The Reports page. */
-export function Reports({ client }: PageProps) {
+export function Reports({ client, me }: PageProps) {
   const { data, error, loading } = useData<{ reports: Report[]; environments: Environment[] }>(client ? "/api/overview/reports" : null);
   const [who, setWho] = useState("all");
   // Reports made here first, then those made on their own page.
@@ -80,7 +83,7 @@ export function Reports({ client }: PageProps) {
           { value: "all", label: "All reports" }, { value: "internal", label: "For your team" }, { value: "client", label: "For the client" }
         ]} />
         <div className="report-grid">
-          {shown.map((r) => <ReportCard key={r.id} r={r} environments={data.environments} />)}
+          {shown.map((r) => <ReportCard me={me} key={r.id} r={r} environments={data.environments} />)}
         </div>
       </>}
     </State>

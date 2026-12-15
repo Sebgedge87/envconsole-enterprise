@@ -6,16 +6,17 @@
  *   (an Excel workbook of flat tables, or JSON).
  * Everything here is built from saved runs: nothing is read from client systems.
  */
+import { createHash } from "node:crypto";
 import { svgToPng } from "../../../legacy/src/core/reportcharts.js";
 import { buildDocx, type Block, type Cell } from "../../../legacy/src/core/docx.js";
 import { buildXlsx, type XCell } from "../../../platform/documents/xlsx.js";
-import { defaultModel } from "../../../platform/health/score.js";
+import { defaultModel, type HealthModel } from "../../../platform/health/score.js";
 import type { OrgStore } from "../../../platform/storage/store.js";
 import { catalogue } from "./catalogue.js";
 import type { Finding } from "./deprecated.js";
 
 /** The score model's shape. */
-export type ScoreModel = typeof defaultModel;
+export type ScoreModel = HealthModel;
 type Area = keyof ScoreModel["weights"];
 
 /** Plain names for the areas. */
@@ -39,7 +40,19 @@ export function parseModel(input: unknown): ScoreModel {
   const red = int(o.red ?? defaultModel.red, 0, 100, "Points lost for a red check");
   const amber = int(o.amber ?? defaultModel.amber, 0, 100, "Points lost for an amber check");
   if (amber > red) throw new Error("An amber check can't cost more points than a red one.");
-  return { weights, red, amber, securityCap: int(o.securityCap ?? defaultModel.securityCap, 0, 100, "The cap with a red security check") };
+  const overrides: NonNullable<HealthModel["overrides"]> = {};
+  if (o.overrides !== undefined) {
+    if (!o.overrides || typeof o.overrides !== "object" || Array.isArray(o.overrides)) throw new Error("Invalid check settings.");
+    for (const [id, cost] of Object.entries(o.overrides)) {
+      const check = catalogue.find(c => c.id === id);
+      if (!check) throw new Error("Unknown check.");
+      const r = int(cost?.red, 0, 100, check.name + " red deduction");
+      const a = int(cost?.amber, 0, 100, check.name + " amber deduction");
+      if (a > r) throw new Error(check.name + " cannot cost more for amber than red.");
+      overrides[id] = { red: r, amber: a };
+    }
+  }
+  return { weights, red, amber, ...(Object.keys(overrides).length ? { overrides } : {}), securityCap: int(o.securityCap ?? defaultModel.securityCap, 0, 100, "The cap with a red security check") };
 }
 
 /** The organisation's score model, or the default. */
@@ -115,13 +128,23 @@ function ratingChart(run: SavedRun) {
   return svgToPng(`<svg xmlns="http://www.w3.org/2000/svg" width="540" height="128" font-size="15" fill="#22384E">${bars}</svg>`);
 }
 
+interface ReportDetails { client: string; preparedBy?: string; branding?: { productName: string; colour: string } }
+
+function supportingRows(run: SavedRun) {
+  return sorted(run.findings).map(f => ({
+    ...f, area: AREA_NAMES[areaOf.get(f.id) ?? "configuration"],
+    notes: f.support?.length ? f.support : [{ observation: f.detail } as NonNullable<Finding["support"]>[number]]
+  }));
+}
+
 /** One run as an Excel workbook: a summary by area and every finding. Pure. */
-export function healthWorkbook(run: SavedRun, envName: string, brand = ""): Buffer {
+export function healthWorkbook(run: SavedRun, envName: string, brand = "", details?: ReportDetails): Buffer {
   const H = (t: string): XCell => ({ v: t, s: "head" });
   const style = (r: string) => (r === "red" ? "red" : r === "amber" ? "amber" : r === "green" ? "green" : "muted");
   const summary: XCell[][] = [
     [{ v: "Dataverse health check", s: "title" }],
     [{ v: `${envName}, ${when(run.at)} UTC. ${run.coverage.ran} of ${run.coverage.total} checks ran.`, s: "muted" }],
+    ...(details ? [[`Client: ${details.client}`], [`Prepared by: ${details.preparedBy ?? "—"}`]] : []),
     [scopeNote(run)],
     ["Health score", run.coverage.score ?? "Unscored"],
     [changes(run)],
@@ -137,11 +160,21 @@ export function healthWorkbook(run: SavedRun, envName: string, brand = ""): Buff
   ordered.forEach((f, i) => {
     if (f.rating === "red" || f.rating === "amber") actions.push(findings[i + 1]!);
   });
+  const support: XCell[][] = [
+    ["Area", "Check", "Check ID", "Rating", "Source or rule", "Observation", "Rating criteria", "Evidence items", "Recommendation", "Effort"].map(H),
+    ...supportingRows(run).flatMap(f => f.notes.map((n): XCell[] => [
+      f.area, f.title, f.id, { v: RATING[f.rating], s: style(f.rating) }, { v: n.source ?? "", s: "wrap" },
+      { v: n.observation, s: "wrap" }, { v: n.rule ?? "", s: "wrap" }, n.count ?? "",
+      { v: n.advice ?? "", s: "wrap" }, n.effort ?? ""
+    ]))
+  ];
+  summary.push([], ["Supporting detail"], ["Blank cells mean the run did not save that information. Evidence counts refer to examples returned, not necessarily all affected records."]);
   return buildXlsx([
     { name: "Summary", rows: summary, widths: [30, 12, 12, 12, 12] },
     { name: "Findings", rows: findings, widths: [24, 40, 10, 14, 90], freezeRow: 1, filter: `A1:E${findings.length}` },
-    { name: "Priorities", rows: actions, widths: [24, 40, 12, 18, 90, 22, 16], freezeRow: 1, filter: `A1:G${actions.length}` }
-  ], { title: "Dataverse health check", brand: brand.replace(/^#/, "") });
+    { name: "Priorities", rows: actions, widths: [24, 40, 12, 18, 90, 22, 16], freezeRow: 1, filter: `A1:G${actions.length}` },
+    { name: "Supporting detail", rows: support, widths: [22, 38, 38, 14, 36, 62, 48, 18, 60, 22], freezeRow: 1, filter: `A1:J${support.length}` }
+  ], { title: "Dataverse health check", author: details?.preparedBy, brand: brand.replace(/^#/, "") });
 }
 
 const FILL: Record<string, string> = { red: "FDECEC", amber: "FFF3DE", green: "E7F5EE", "not-run": "EEF2F6" };
@@ -149,7 +182,7 @@ const INK: Record<string, string> = { red: "C62828", amber: "B26A00", green: "16
 const ratingCell = (r: string): Cell => ({ runs: [{ text: RATING[r] ?? r, bold: true, color: INK[r] ?? "5B7086" }], fill: FILL[r], center: true });
 
 /** One run as a Word document: summary, areas, what to do first, then every finding by area. Pure. */
-export function healthDocx(run: SavedRun, o: { envName: string; client: string; preparedBy?: string; branding?: { productName: string; colour: string } }): Buffer {
+export function healthDocx(run: SavedRun, o: ReportDetails & { envName: string }): Buffer {
   const counts = areaCounts(run);
   const red = run.findings.filter((f) => f.rating === "red");
   const amber = run.findings.filter((f) => f.rating === "amber");
@@ -189,20 +222,23 @@ export function healthDocx(run: SavedRun, o: { envName: string; client: string; 
     { kind: "p", runs: ["The score combines measured areas using their weights. At least half the eligible checks must run and a measured area must have a positive weight. One check can cover several findings, so finding counts can differ from coverage."] });
   if (run.model) {
     const { red, amber, securityCap, weights } = run.model;
-    b.push({ kind: "p", runs: [`Each measured area starts at 100 and loses ${red} points per red check and ${amber} per amber check, down to zero. A red security check caps the overall score at ${securityCap}.`] },
+    b.push({ kind: "p", runs: [`Each measured area starts at 100 and by default loses ${red} points per red check and ${amber} per amber check, down to zero. A red security check caps the overall score at ${securityCap}.`] },
       { kind: "table", header: ["Area", "Weight"], rows: (Object.keys(weights) as Area[]).map(area => [[AREA_NAMES[area]], [String(weights[area])]]) });
+    const custom = Object.entries(run.model.overrides ?? {});
+    if (custom.length) b.push({ kind: "table", header: ["Custom deductions", "Red", "Amber"],
+      rows: custom.map(([id, cost]) => [[catalogue.find(c => c.id === id)?.name ?? id], [String(cost.red)], [String(cost.amber)]]) });
   }
-  return buildDocx(b, { title: `Dataverse health check: ${o.client}`, footer: `${o.client} · ${o.envName} · ${when(run.at)}` });
+  return buildDocx(b, { author: o.preparedBy, title: `Dataverse health check: ${o.client}`, footer: `${o.client} · ${o.envName} · ${when(run.at)}` });
 }
 
 /** Every environment's full runs as flat tables for Power BI. Pure. */
 export function powerBiTables(envs: { id: string; name: string; runs: SavedRun[] }[]) {
   const runs: { environment: string; run: string; at: string; score: number | null; ran: number; total: number; red: number; amber: number }[] = [];
-  const checks: { environment: string; run: string; at: string; check: string; title: string; area: string; rating: string }[] = [];
+  const checks: { environment: string; run: string; at: string; check: string; title: string; area: string; rating: string; change: string }[] = [];
   for (const e of envs)
     for (const r of e.runs.filter((x) => !x.incomplete && !x.subset)) {
       runs.push({ environment: e.name, run: r.id, at: r.at, score: r.coverage.score, ran: r.coverage.ran, total: r.coverage.total, red: r.findings.filter((f) => f.rating === "red").length, amber: r.findings.filter((f) => f.rating === "amber").length });
-      for (const f of r.findings) checks.push({ environment: e.name, run: r.id, at: r.at, check: f.id, title: f.title, area: AREA_NAMES[areaOf.get(f.id) ?? "configuration"], rating: RATING[f.rating] ?? f.rating });
+      for (const f of r.findings) checks.push({ environment: e.name, run: r.id, at: r.at, check: f.id, title: f.title, area: AREA_NAMES[areaOf.get(f.id) ?? "configuration"], rating: RATING[f.rating] ?? f.rating, change: f.change ?? "" });
     }
   return { runs, checks };
 }
@@ -216,6 +252,70 @@ export function powerBiWorkbook(t: ReturnType<typeof powerBiTables>): Buffer {
   });
   return buildXlsx([
     sheet("Runs", t.runs, ["environment", "run", "at", "score", "ran", "total", "red", "amber"]),
-    sheet("Checks", t.checks, ["environment", "run", "at", "check", "title", "area", "rating"])
+    sheet("Checks", t.checks, ["environment", "run", "at", "check", "title", "area", "rating", "change"])
   ], { title: "Health check for Power BI" });
+}
+
+/** Offline, read-only report. All finding text is escaped and the only script filters local markup. */
+export function healthHtml(run: SavedRun, o: ReportDetails & { envName: string }): string {
+  const esc = (v: string) => v.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+  const rows = supportingRows(run);
+  const script = `
+    const byId = id => document.getElementById(id);
+    const rows = [...document.querySelectorAll('article')];
+    function update() {
+      let count = 0;
+      for (const row of rows) {
+        row.hidden = ['area','rating','change'].some(k => byId(k).value && row.dataset[k] !== byId(k).value)
+          || !row.textContent.toLowerCase().includes(byId('query').value.trim().toLowerCase());
+        if (!row.hidden) count++;
+      }
+      byId('count').textContent = count + ' of ' + rows.length + ' findings';
+    }
+    byId('filters').oninput = update;
+    byId('reset').onclick = () => { document.querySelectorAll('select,input').forEach(el => el.value = ''); update(); };
+    byId('expand').onclick = () => {
+      const shown = rows.filter(r => !r.hidden).map(r => r.querySelector('details'));
+      const open = shown.some(d => !d.open);
+      shown.forEach(d => d.open = open);
+    };
+    byId('print').onclick = () => window.print();
+    let closed = [];
+    window.onbeforeprint = () => { closed = [...document.querySelectorAll('details:not([open])')]; closed.forEach(d => d.open = true); };
+    window.onafterprint = () => closed.forEach(d => d.open = false);
+    update();`;
+  const hash = createHash("sha256").update(script).digest("base64");
+  const colour = o.branding?.colour && /^#[0-9a-f]{6}$/i.test(o.branding.colour) ? o.branding.colour : "#184566";
+  const filter = (key: string, label: string, values: string[]) =>
+    `<label>${label}<select id="${key}"><option value="">All</option>${[...new Set(values)].filter(Boolean).map(v => `<option>${esc(v)}</option>`).join("")}</select></label>`;
+  const note = (label: string, text?: string) => text ? `<p><b>${label}</b> ${esc(text)}</p>` : "";
+  return `<!doctype html><html lang="en-GB"><meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'sha256-${hash}'; base-uri 'none'; form-action 'none'">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>${esc(o.client)} · Dataverse health check</title>
+<style>
+*{box-sizing:border-box;min-width:0}body{margin:auto;max-width:1080px;padding:clamp(12px,4vw,42px);font:15px/1.5 system-ui;background:#f2f5f9;color:#162d45;overflow-wrap:anywhere}
+header,article,section,aside{background:white;padding:18px 22px;border-radius:16px;box-shadow:0 3px 12px #1832480d;margin-bottom:14px}
+header{background:${colour};color:white;padding:26px}h1,h2,p{margin:5px 0}h1{line-height:1.2}h2{font-size:18px}
+aside,#filters,nav{display:flex;flex-wrap:wrap;gap:12px;align-items:end}aside div,label{flex:1 1 120px}strong{display:block;font-size:26px}
+input,button,select{font:inherit;background:white;border:1px solid #a5b6c9;border-radius:9px;color:inherit;padding:9px 12px}button,summary{cursor:pointer}input,select{width:100%;display:block}button:hover,summary:hover{color:${colour}}nav{margin-top:14px}
+small,summary,label{font-weight:600}article{border-left:5px solid #71839b}article[data-rating=Red]{border-color:#bb3740}article[data-rating=Amber]{border-color:#d38b14}article[data-rating=Green]{border-color:#18815a}
+details{margin-top:10px}details div{border-top:1px solid #dee6ef;padding:8px 0}#count{margin:16px 0}
+@media print{body{padding:0;background:white}header{color:#162d45;background:white}section,summary{display:none}article{break-inside:avoid;box-shadow:none}}
+</style>
+<header>${esc(o.branding?.productName ?? "Env Console")} · Dataverse health check
+<h1>${esc(o.client)}</h1><p>${esc(o.envName)} · ${esc(when(run.at))} UTC</p>${note("Prepared by", o.preparedBy)}</header>
+<aside><div>Score<strong>${run.coverage.score ?? "Unscored"}</strong></div><div>Checks run<strong>${run.coverage.ran} / ${run.coverage.total}</strong></div>
+${Object.entries(RATING).map(([k,v]) => `<div>${v}<strong>${rows.filter(f => f.rating === k).length}</strong></div>`).join("")}</aside>
+<p>${esc(changes(run))}</p><p>${esc(scopeNote(run))}</p>
+<p>Counts describe findings. One check may produce several findings. Supporting detail depends on what the run saved.</p>
+<section><div id="filters"><label>Search<input id="query" type="search" placeholder="Find a check"></label>
+${filter("area","Area", rows.map(f => f.area))}${filter("rating","Rating",Object.values(RATING))}${filter("change","Change",rows.map(f => f.change ?? ""))}</div>
+<nav><button id="reset">Clear filters</button><button id="expand">Expand / collapse details</button><button id="print">Print / save PDF</button></nav></section>
+<p id="count" role="status"></p>
+${rows.map(f => `<article data-area="${esc(f.area)}" data-rating="${esc(RATING[f.rating]!)}" data-change="${esc(f.change ?? "")}">
+<small>${esc(f.area)} · ${esc(RATING[f.rating]!)} ${esc(f.change ?? "")}</small><h2>${esc(f.title)}</h2><p>${esc(f.detail)}</p>
+<details><summary>Supporting detail</summary>${note("Check ID",f.id)}
+${f.notes.map(n => `<div>${note("Source", n.source)}${note("Observation",n.observation)}${note("Rating criteria",n.rule)}${note("Recommendation",n.advice)}${note("Effort",n.effort)}${note("Evidence examples counted",n.count?.toString())}</div>`).join("")}</details></article>`).join("")}
+<script>${script}</script></html>`;
 }

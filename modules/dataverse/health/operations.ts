@@ -12,7 +12,7 @@ const steps = source(["design.plugin-steps-without-filtering-attributes", "desig
     const custom = all.filter((s) => !firstParty.test(s.plugintypeid?.typename ?? ""));
     const updates = custom.filter((s) => s.sdkmessageid.name === "Update" && !s.filteringattributes?.trim()).length;
     const reads = custom.filter((s) => s.mode === 0 && ["Retrieve", "RetrieveMultiple"].includes(s.sdkmessageid.name)).length;
-    return [result(`${updates} Update steps run for every field change.`, "Limit each step to the fields it uses.", updates > 0, updates >= 10),
+    return [result(`${updates} Update steps run for every field change.`, "Limit each step to the fields it uses.", updates > 0, updates >= 10, "Red at 10 or more. Amber from 1 to 9."),
       result(`${reads} synchronous steps run when records are read.`, "Review the impact on form and list loading times.", reads > 0)];
   });
 
@@ -35,7 +35,7 @@ const tracing = source(["security.plugin-trace-log-level", "processes.plugin-err
     const errors = custom.filter((t) => t.exceptiondetails?.trim()).length;
     const durations = custom.filter((t) => t.mode !== 1 && t.performanceexecutionduration != null).map((t) => t.performanceexecutionduration!);
     const worst = Math.max(0, ...durations);
-    return [setting, result(`${errors} recorded plug-in errors in seven days.`, "Review repeated exceptions in the trace log.", errors > 0, errors >= 50),
+    return [setting, result(`${errors} recorded plug-in errors in seven days.`, "Review repeated exceptions in the trace log.", errors > 0, errors >= 50, "Red at 50 or more. Amber from 1 to 49."),
       !durations.length ? unavailable("No synchronous run durations were recorded in seven days.") : result(`Longest recorded synchronous run in seven days was ${worst / 1000} seconds.${level === 1 ? " Only exceptions were recorded." : ""}`,
         "Move slow work outside the save transaction.", worst >= 10000, worst >= 60000)];
   });
@@ -95,8 +95,8 @@ const jobs = source(["processes.failed-system-jobs", "processes.stuck-system-job
     const failed = ours.filter((j) => j.statuscode === 31).length;
     const stuck = ours.filter((j) => j.statuscode !== 31 && (j.statecode === 1 || j.statuscode === 20 ||
       (j.statecode === 0 && Date.parse(j.createdon) <= now - 3600000))).length;
-    return [result(`${failed} failed jobs in 30 days.`, "Review recurring failures in System Jobs.", failed > 0, failed >= 20),
-      result(`${stuck} suspended, waiting or long-running jobs in 30 days.`, "Check waiting conditions and long-running operations.", stuck > 0, stuck >= 20)];
+    return [result(`${failed} failed jobs in 30 days.`, "Review recurring failures in System Jobs.", failed > 0, failed >= 20, "Red at 20 or more. Amber from 1 to 19."),
+      result(`${stuck} suspended, waiting or long-running jobs in 30 days.`, "Check waiting conditions and long-running operations.", stuck > 0, stuck >= 20, "Red at 20 or more. Amber from 1 to 19.")];
   });
 
 export const operationSources = [steps, tracing, imports, mail, jobs];

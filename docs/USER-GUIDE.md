@@ -5,7 +5,7 @@ Written page by page as each page is built. Examples use made-up names (Example 
 ## Home and Overview
 Choose a client, then use **Workspace** beside the client name to change the page, sidebar and search results together. **Power Platform** groups pages by task. Select a heading to collapse it. **Tenant** groups Capacity with Licences. Other workspaces depend on your permissions and the selected client’s add-ons.
 
-Admins can open the cog or choose **Administration** from their profile to see permitted settings. Use **Modules** to enable the client’s add-ons and check the relevant modules are on. Everyone can open **Your settings** from their profile.
+Admins choose **Administration** from their profile to see permitted settings. Use **Modules** to enable the client’s add-ons and check the relevant modules are on. Everyone can open **Your settings** from their profile.
 
 For daily failure charts, open **Run history** and **Background jobs** for seven days in the environments to compare. Overview uses saved counts only. Each chart covers seven UTC dates including the read day. Readings with different end dates appear separately. Missing, capped or unavailable sources are left out. A trace and a job can relate to the same incident. **Cycle** moves between failure types every eight seconds. Choose a type or **Pause** to stop. Hovering over the charts or focusing them holds the display. Reduced motion turns off automatic cycling and animation.
 
@@ -132,6 +132,8 @@ Choose the environment and **Download Excel** to get the latest capacity, growth
 Choose the environment and the period (last day, 7 days or 30 days). The tiles count failed jobs, jobs waiting, jobs waiting over an hour and jobs running over two hours. The table lists each problem job with its type, when it was created and Microsoft's message; the job name opens it in Dataverse. **Download CSV** saves the list. The page only reads: cancelling or resuming a job is not offered yet.
 
 ## Run history
+Use the chart selector for daily volumes, failures or 95th-percentile duration. The heatmap groups failures by weekday and UTC hour. Choose a populated cell to filter the detailed run and trace tables. Clear the hour to return to the period. The CSV covers all failures for the period.
+
 Choose the environment and period. The tiles show flow runs and how many succeeded, failed flow runs, plug-in errors, and whether the plug-in trace log is on (if it's off, plug-in errors aren't logged). **Failures per day** charts failed flow runs and plug-in errors together. **Failing most** ranks flows and plug-ins by failures, with the last error. The two tables list each flow run and plug-in log with the error behind it; untick **Failures only** to see everything. **Download CSV** saves the failures. Read only.
 
 ## Solutions
@@ -288,9 +290,18 @@ Choose an environment and open **Trend** inside **Health check**. Switch between
 **What changed** compares the two latest eligible reviews by finding ID. A red or amber finding without a previous reading says **Not checked before**. A missing current reading cannot count as an improvement. The trend uses the last 100 saved runs and excludes stopped, targeted and wholly unreadable reviews. Opening Trend reads saved data only.
 
 
-**Download** a finished run as **Word** (executive summary, ratings chart where available, priorities, changes by area and scoring method) or **Excel** (Summary, Findings and a Priorities sheet for assigning owners and due dates to red and amber items) from the buttons beside **Health findings**. Only summaries are kept and exported, never individual records.
+Select a rating card to filter findings. Select it again to clear it. One check can produce several findings.
 
-**Score model & Power BI** shows how the score is worked out: each area's weight, the points lost for each red and amber check, and the highest score while a security check is red. A client admin can change these and choose **Save**; **Use the default** puts them back. Each run keeps the model it was scored with, so a change only affects later runs. **Download for Power BI** saves every Dataverse environment's full runs as two flat tables (runs and checks) to load into a Power BI report.
+Choose **Word**, **Excel**, **HTML** or **Download pack** on a saved run. Confirm the client name and who prepared the report. Edits apply only to this export. The pack includes a Word review, an Excel workbook with priorities and supporting detail, and an offline, read-only HTML page. Search and filter in HTML, expand supporting detail or print the filtered findings to PDF. The file contains all findings even when filters hide some. Share it only with authorised recipients. New runs include sources, rules, observations and evidence counts where supplied. Individual client records are excluded.
+
+**More downloads** offers separate live reads where permitted. Tenant licences includes SKU totals and Dynamics 365 and Power Platform holders. Sign-ins and audit covers sign-in history and 30 days of changes. Background jobs covers seven days. These can include personal data. The licences and audit reports are also available from Reports.
+
+**Power BI Excel** exports saved full runs. In local mode, **Power BI project** downloads a ZIP for this client. Extract it, open **Health.pbip** in Power BI Desktop and refresh from the running console on the same PC. Choose Anonymous only for the local loopback address. The time and environment slicers control score, coverage and finding breakdowns. The model uses the latest 100 saved runs per environment, excluding stopped and targeted checks. Keep the project and imported data private. The two .pq files can also be used in Power Query. Publishing and scheduled cloud refresh are separate.
+
+## Health score
+Organisation admins open the profile menu and choose **Administration → Health score**. Set area weights, default deductions and the security cap. Expand an area and choose **Customise** to set different red and amber deductions for a specific check. **Use defaults** removes an individual override. **Save** applies the draft to future checks across the organisation. Historical scores retain their saved model.
+
+
 ## Roles and permissions
 Open **Settings** and choose **Roles & permissions** to see which console permissions each role grants. Choose **New role** to define a role. Assign it in **Users & groups**. For Dataverse security roles, use **Role builder** instead.
 
@@ -301,6 +312,8 @@ Open **Settings** and choose **Users & groups**. Check the scope of each assignm
 Choose a client, then open **Settings** and choose **Modules**. Review its add-ons and enabled modules before saving. A disabled module is unavailable across that client’s menu, pages, jobs, tools and reports. To hide a page only for yourself, use **Your settings**.
 
 ## Branding
+Open your profile menu to choose **Sepia** for warm paper tones or **Slate** for a muted blue-grey background. Both sit between Light and Dark. Your choice stays in this browser and keeps the selected brand colour.
+
 Open **Settings** and choose **Branding**. Review the product name, colour and layout in the preview before saving for the organisation. The colour is used for buttons, selected choices, links, highlights and charts; in dark mode a lighter shade of it is used for text and links so they stay readable. **Tinted menu** also tints the background, **Brand colour header** colours the top bar, and **Neutral** keeps the background grey while buttons and links still use the colour. If a personal palette overrides the shared colour, choose **Use organisation colour** in the warning. This resets only this browser’s palette and leaves any unsaved branding edits in place.
 
 ## Schedules

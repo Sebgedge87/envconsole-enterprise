@@ -166,7 +166,7 @@ it("keeps every legacy selection mapped to its permanent ID and gates nine Power
 
 it("rates customer workflows at both thresholds and preserves open findings across denied reads", async (t) => {
   const rows = [
-    ...Array(24).fill({ mode: 0, solutionid: "private" }),
+    ...Array(24).fill({ mode: 0, solutionid: "private-workflow-fixture" }),
     ...Array(9).fill({ mode: 1 }),
     { mode: 0, solutionid: "MS" }, { mode: 1, solutionid: "ms" }
   ];
@@ -177,14 +177,14 @@ it("rates customer workflows at both thresholds and preserves open findings acro
   ]);
   let denied = false;
   const s = await moduleServer([health], { fetch: async (...args: Parameters<typeof fetch>) => {
-    if (denied && /workflows.*mode/.test(String(args[0]))) return new Response("private", { status: 403 });
+    if (denied && /workflows.*mode/.test(String(args[0]))) return new Response("private-workflow-fixture", { status: 403 });
     return ms.fetch(...args);
   } });
   t.after(s.close);
   const run = async () => (await s.call(path, "con", post)).json;
   const first = await run();
   assert.deepEqual(first.findings.slice(3, 5).map((f: CheckResult) => f.rating), ["amber", "amber"]);
-  assert.doesNotMatch(JSON.stringify(first), /private/);
+  assert.doesNotMatch(JSON.stringify(first), /private-workflow-fixture/);
   const calls = ms.sent.filter((r) => r.url.includes("workflows") && r.url.includes("mode"));
   assert.equal(calls.length, 1);
   assert.match(decodeURIComponent(calls[0]!.url), /type eq 1 and category eq 0 and statecode eq 1/);

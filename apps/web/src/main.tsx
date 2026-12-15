@@ -5,7 +5,7 @@ import { Reports } from "./reports.js";
  * pages the person may open, for features the client has), and one white panel for the page.
  * Fluent UI React v9 for controls; the soft shell look from design direction 01.
  */
-import { Button, FluentProvider, MessageBar, MessageBarBody, OverlayDrawer, DrawerBody, DrawerHeader, DrawerHeaderTitle, Spinner } from "@fluentui/react-components";
+import { Menu as WorkspaceMenu, MenuTrigger, MenuPopover, MenuList, MenuItemRadio, Button, FluentProvider, MessageBar, MessageBarBody, OverlayDrawer, DrawerBody, DrawerHeader, DrawerHeaderTitle, Spinner } from "@fluentui/react-components";
 import { QuestionCircle20Regular, DocumentArrowDown20Regular, HeartPulse20Regular, Pin20Regular, Search20Regular, ArrowLeft20Regular, Apps20Regular, Checkmark20Regular, DataUsage20Regular, Key20Regular, Flow20Regular, Braces20Regular, PersonLock20Regular, Building20Regular, Dismiss20Regular, History20Regular, Home20Regular, Navigation20Regular, PaintBrush20Regular, People20Regular, Receipt20Regular, ShieldPerson20Regular, Document20Regular, Clock20Regular, Pulse20Regular, Box20Regular, AppGeneric20Regular, ArrowSwap20Regular, BranchCompare20Regular, Rocket20Regular, CalendarLtr20Regular, CalendarClock20Regular, DatabaseSearch20Regular, BranchFork20Regular, DatabaseLink20Regular, DeleteDismiss20Regular, PersonSwap20Regular, ShieldKeyhole20Regular, PersonSettings20Regular, DocumentSearch20Regular, Gauge20Regular, CalendarError20Regular } from "@fluentui/react-icons";
 import { StrictMode, useCallback, useEffect, useMemo, useState, type ReactElement } from "react";
 import { createRoot } from "react-dom/client";
@@ -16,7 +16,7 @@ import { Choice } from "./choice.js";
 import { MODULE_PAGES } from "./modules.js";
 import { accentFor, brandThemes } from "./brandtheme.js";
 import { GoTo, YourSettings, noteRecent, usePrefs, type ThemeChoice } from "./prefs.js";
-import { PersonMenu, SettingsMenu } from "./person.js";
+import { PersonMenu } from "./person.js";
 
 const ICONS: Record<string, ReactElement> = {
   "#/admin/clients": <Building20Regular />,
@@ -83,7 +83,7 @@ function useDark(choice: ThemeChoice): boolean {
     if (choice === "system") delete document.documentElement.dataset.theme;
     else document.documentElement.dataset.theme = choice;
   }, [choice]);
-  return choice === "dark" || (choice === "system" && system);
+  return choice === "slate" || choice === "dark" || (choice === "system" && system);
 }
 
 function useNarrow(): boolean {
@@ -259,7 +259,7 @@ function App() {
 
   if (!me)
     return (
-      <FluentProvider theme={brandThemes(BOOT_COLOUR)[dark ? "dark" : "light"]}>
+      <FluentProvider theme={brandThemes(BOOT_COLOUR)[prefs.theme === "slate" || prefs.theme === "sepia" ? prefs.theme : dark ? "dark" : "light"]}>
         <div className="boot">
         {error ? (
           <MessageBar intent="error">
@@ -304,26 +304,32 @@ function App() {
   const initials = b.productName.split(/\s+/).map((w) => w[0]).join("").slice(0, 2).toUpperCase();
 
   return (
-    <FluentProvider theme={brandThemes(b.colour)[dark ? "dark" : "light"]} style={{ ["--brand" as string]: b.colour, ["--link" as string]: accentFor(b.colour, dark) }}>
+    <FluentProvider theme={brandThemes(b.colour)[prefs.theme === "slate" || prefs.theme === "sepia" ? prefs.theme : dark ? "dark" : "light"]} style={{ ["--brand" as string]: b.colour, ["--link" as string]: prefs.theme === "slate" ? "color-mix(in srgb, " + b.colour + " 18%, white)" : prefs.theme === "sepia" ? "color-mix(in srgb, " + b.colour + " 70%, black)" : accentFor(b.colour, dark) }}>
       <div className={`shell lvl-${b.level}`}>
       <a className="skip" href="#main">Skip to the page</a>
       <header className="top">
         {narrow && <Button appearance="subtle" icon={<Navigation20Regular />} aria-label="Open the menu" onClick={() => setDrawer(true)} />}
-        <SettingsMenu me={me} />
         <a href="#/" className="brand">
           {b.logo ? <img src={b.logo} alt="" className="logo" /> : <span className="logo mark" aria-hidden="true">{initials}</span>}
           <span className="product">{b.productName}</span>
         </a>
-        <ClientSwitcher me={me} value={client} onChange={changeClient} />
-        {client && workspaces.length > 1 && <Choice list label="Workspace" className="workspace-switch"
-          options={workspaces} value={workspaces.find(w => w.label === workspace)!.value}
-          onChange={path => { setDrawer(false); location.hash = path; }} />}
         <button type="button" className="searchbtn" onClick={() => setGoTo(true)} aria-haspopup="dialog" aria-keyshortcuts="Control+K /" aria-label="Go to a page, client or environment (Ctrl+K)">
           <Search20Regular aria-hidden="true" />
           <span className="searchbtn-text">Go to a page or environment…</span>
           <kbd>Ctrl K</kbd>
         </button>
-        <span className="spacer" />
+        <div className="workspace-controls">
+          <ClientSwitcher me={me} value={client} onChange={changeClient} />
+          {client && workspaces.length > 1 && <WorkspaceMenu checkedValues={{ workspace: [workspace] }}>
+            <MenuTrigger disableButtonEnhancement>
+              <Button className="workspace-switch" aria-label={`Workspace: ${workspace}`}>{workspace}<span aria-hidden="true">⌄</span></Button>
+            </MenuTrigger>
+            <MenuPopover><MenuList aria-label="Workspaces">
+              {workspaces.map(w => <MenuItemRadio key={w.value} name="workspace" value={w.label}
+                onClick={() => { setDrawer(false); location.hash = w.value; }}>{w.label}</MenuItemRadio>)}
+            </MenuList></MenuPopover>
+          </WorkspaceMenu>}
+        </div>
         <PersonMenu me={me} on={hash === "#/me"} narrow={narrow} canSignOut={me.menu.some((p) => p.route === "#/admin/clients")} />
         <GoTo me={scopedMe} client={client} onClient={changeClient} open={goTo} setOpen={setGoTo} />
       </header>

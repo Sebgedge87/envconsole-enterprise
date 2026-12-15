@@ -6,10 +6,10 @@
  */
 import { Button, Checkbox, Link } from "@fluentui/react-components";
 import { ArrowDownload20Regular, ArrowClockwise20Regular } from "@fluentui/react-icons";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { download } from "./api.js";
 import { Choice } from "./choice.js";
-import { DataTable, EnvMatrix, EnvNotices, LineChart, Section, useEnvironment, type Column, type MatrixEnv } from "./kit.js";
+import { BarChart, Sparkline, StackedColumns, DataTable, EnvMatrix, EnvNotices, LineChart, Section, useEnvironment, type Column, type MatrixEnv } from "./kit.js";
 import { Head, NeedClient, State, useAction, useData, type PageProps } from "./pages.js";
 
 const CRUMB = "Dataverse & Power Platform";
@@ -56,19 +56,103 @@ const LOG_COLUMNS: Column<PluginLog>[] = [
   { key: "exception", label: "Error", value: (l) => l.exception ?? "", render: (l) => <span className="small">{firstLine(l.exception)}</span> }
 ];
 
+const week = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
+function timeSlot(at: string) {
+  const d = new Date(at);
+  return ((d.getUTCDay() + 6) % 7) * 24 + d.getUTCHours();
+}
+
+function RunDashboard({ report: r, slot, onSlot, source, select }: { source: string; select: (v: string) => void; report: RunReport; slot?: number; onSlot: (v?: number) => void }) {
+  const [metric, pick] = useState("volume");
+
+  const flow = r.flows.available;
+  const plugin = !r.plugins.error && (r.plugins.setting !== "off" || r.plugins.logs.length > 0);
+  const totals = r.totals;
+  const successful = r.flows.runs.filter(x => x.status === "succeeded").length;
+  const durations = r.flows.runs.filter(x => x.durationMs != null && x.durationMs >= 0);
+  const p95 = (values: number[]) => values.sort((a,b) => a-b)[Math.ceil(.95 * values.length) - 1];
+  const latency = p95(durations.map(x => x.durationMs!));
+  const dailyLatency = r.daily.flatMap(d => {
+    const v = p95(durations.filter(x => x.start.slice(0,10) === d.day).map(x => x.durationMs!));
+    return v === undefined ? [] : [{ at: d.day, v }];
+  });
+  const buckets = Array<number>(168).fill(0);
+  const add = (at: string) => { const i = timeSlot(at); if (Number.isFinite(i)) buckets[i]!++; };
+  if (source !== "plugin") r.flows.runs.filter(x => x.status === "failed").forEach(x => add(x.start));
+  if (source !== "flow") r.plugins.logs.filter(x => x.failed).forEach(x => add(x.at));
+  const peak = Math.max(...buckets);
+  const series = metric === "volume" ? [
+    { name: "Succeeded", tone: "good" as const, values: r.daily.map(d => d.flowSucceeded) },
+    { name: "Other", tone: "muted" as const, values: r.daily.map(d => d.flowOther) },
+    { name: "Failed", tone: "bad" as const, values: r.daily.map(d => d.flowFailed) }
+  ] : [
+    ...(flow ? [{ name: "Failed flows", tone: "bad" as const, values: r.daily.map(d => d.flowFailed) }] : []),
+    ...(plugin ? [{ name: "Plug-in errors", tone: "warn" as const, values: r.daily.map(d => d.pluginFailed) }] : [])
+  ];
+  return <>
+    <div className="tiles cards telemetry" aria-label="Run statistics">
+      <div className="tile"><span className="tile-label">Cloud flow runs</span><strong className="tile-value">{flow ? totals.flowRuns : "—"}</strong>
+        <span className="tile-sub">{flow && totals.flowRuns ? Math.round(100 * successful / totals.flowRuns) + "% succeeded" : "No recorded runs"}</span>
+        {flow && <Sparkline label="Runs" points={r.daily.map(d => ({ at: d.day, v: d.flowFailed + d.flowOther + d.flowSucceeded }))} />}</div>
+      <div className="tile"><span className="tile-label">Failed flows</span><strong className="tile-value tone-bad">{flow ? totals.flowFailed : "—"}</strong>
+        {flow && <Sparkline tone="bad" label="Flow failures" points={r.daily.map(d => ({ at: d.day, v: d.flowFailed }))} />}</div>
+      <div className="tile"><span className="tile-label">Plug-in errors</span><strong className="tile-value tone-warn">{plugin ? totals.pluginFailed : "—"}</strong>
+        <span className="tile-sub">{totals.pluginLogged} traces · {r.plugins.setting ? TRACE[r.plugins.setting] : "Unknown"}</span>
+        {plugin && <Sparkline tone="warn" label="Plug-in errors" points={r.daily.map(d => ({ at: d.day, v: d.pluginFailed }))} />}</div>
+      <div className="tile"><span className="tile-label">Flow duration · p95</span><strong className="tile-value">{latency == null ? "—" : secs(latency)}</strong>
+        <span className="tile-sub">95% finished within this time</span><Sparkline points={dailyLatency} label="Daily p95 in milliseconds" /></div>
+    </div>
+    {r.flows.error && <p>{r.flows.error}</p>}
+    {r.plugins.error && <p>{r.plugins.error}</p>}
+    {r.plugins.setting && <p className="tile-sub">Plug-in trace log · {TRACE_SUB[r.plugins.setting]}</p>}
+    {(totals.flowRuns >= 2000 || totals.pluginLogged >= 2000) && <p>Limited to 2,000 entries per source. Totals and charts may be partial.</p>}
+    <div className="monitor-grid">
+      <Section title="Daily activity" sub="UTC · first and last days can be partial.">
+        <Choice label="Chart" value={metric} onChange={pick} options={[{ value: "volume", label: "Runs" }, { value: "errors", label: "Failures" }, { value: "latency", label: "Duration" }]} />
+        {metric === "latency" ? dailyLatency.length ? <LineChart points={dailyLatency} label="Flow duration · p95" format={secs} /> : <p>No durations recorded.</p> :
+          (metric === "volume" && !flow) || !series.length ? <p>No readings available.</p> :
+          <StackedColumns categories={r.daily.map(d => d.day.slice(5).split("-").reverse().join("/"))} label="Daily activity" height={230} series={series} />}
+      </Section>
+      <Section title="Top failing components" sub="Up to six flows and plug-ins, ranked by failure count.">
+        {r.top.length ? <BarChart rows={[...r.top].sort((a,b) => b.failures - a.failures).slice(0,6).map(x => ({ name: x.name, v: x.failures, tone: x.kind === "flow" ? "bad" : "warn" }))} height={230} label="Failures by component" /> : <p>No failures recorded.</p>}
+      </Section>
+    </div>
+    <Section title="When failures happen" sub="Select an hour to filter the records below. Darker cells contain more failures. Times are UTC."
+      actions={slot !== undefined && <Button onClick={() => onSlot()}>Clear hour</Button>}>
+      <Choice label="Heatmap source" value={source} onChange={v => { select(v); onSlot(); }} options={[{value:"all",label:"All"}, {value:"flow",label:"Flows"}, {value:"plugin",label:"Plug-ins"}]} />
+      <div className="scroll"><div className="heat-grid">
+        <span />{Array.from({length:24}, (_,h) => <span key={h}>{h}</span>)}
+        {week.map((label,i) => <div key={label} className="heat-row"><span>{label}</span>
+          {buckets.slice(i*24,i*24+24).map((value,h) => {
+            const index = i*24+h;
+            const title = `${label} ${h}:00 UTC · ${value} failures`;
+            return <button key={h} title={title} aria-label={title} disabled={!value} aria-pressed={slot === index}
+              onClick={() => onSlot(slot === index ? undefined : index)}
+              style={{ background: value ? `color-mix(in srgb, var(--link) ${Math.round(15 + 80 * value / peak)}%, var(--panel))` : undefined }} />;
+          })}</div>)}
+      </div></div>
+      <p className="tile-sub">{slot === undefined ? `Peak · ${peak} recorded failures in one weekday/hour slot` : `Showing failures for ${week[Math.floor(slot/24)]} ${slot%24}:00–${slot%24}:59 UTC`}</p>
+    </Section>
+  </>;
+}
+
 /** The Run history page. */
 export function Runs({ me, client }: PageProps) {
   const { env, picker, loading, error } = useEnvironment(client);
   const [days, setDays] = useState("7");
   const [failedOnly, setFailedOnly] = useState(true);
+  const [slot, setSlot] = useState<number>();
+  const [source, setSource] = useState("all");
   const csv = useAction();
   const q = env ? `environment=${env.id}&days=${days}` : "";
   const answer = useData<RunReport>(env ? `/api/runs/report?${q}` : null);
   if (!client) return <NeedClient me={me} />;
   const r = answer.data;
-  const runs = (r?.flows.runs ?? []).filter((x) => !failedOnly || x.status === "failed");
-  const logs = (r?.plugins.logs ?? []).filter((x) => !failedOnly || x.failed);
-  const rate = r && r.totals.flowRuns ? Math.round((100 * (r.totals.flowRuns - r.totals.flowFailed)) / r.totals.flowRuns) : undefined;
+  const runs = (r?.flows.runs ?? []).filter(x => slot === undefined ? !failedOnly || x.status === "failed" :
+    source !== "plugin" && x.status === "failed" && timeSlot(x.start) === slot);
+  const logs = (r?.plugins.logs ?? []).filter(x => slot === undefined ? !failedOnly || x.failed :
+    source !== "flow" && x.failed && timeSlot(x.at) === slot);
+  useEffect(() => { setSlot(undefined); setSource("all"); }, [q, r]);
   return (
     <section>
       <Head crumb={CRUMB} title="Run history" lede="Cloud flow runs and plug-in errors in one environment, with the error behind each failure and the components failing most. Read only." />
@@ -78,27 +162,17 @@ export function Runs({ me, client }: PageProps) {
           <Choice label="Period" value={days} onChange={setDays} options={PERIODS} />
           <Button appearance="subtle" icon={<ArrowClockwise20Regular />} onClick={answer.again} disabled={answer.loading}>Refresh</Button>
         </div>
-        <State loading={answer.loading && !r} error={answer.error}>
+        <State loading={answer.loading} error={answer.error}>
           {r && (
             <>
-              <div className="tiles cards" aria-label="Totals">
-                <div className="tile"><div className="tile-label">Flow runs</div><div className="tile-value">{r.totals.flowRuns}</div><div className="tile-sub">{rate === undefined ? "None in this period" : `${rate}% succeeded`}</div></div>
-                <div className="tile"><div className="tile-label">Failed flow runs</div><div className="tile-value">{r.totals.flowFailed}</div></div>
-                <div className="tile"><div className="tile-label">Plug-in errors</div><div className="tile-value">{r.totals.pluginFailed}</div><div className="tile-sub">of {r.totals.pluginLogged} logged</div></div>
-                <div className="tile"><div className="tile-label">Plug-in trace log</div><div className="tile-value">{r.plugins.setting ? TRACE[r.plugins.setting] : "Unknown"}</div><div className="tile-sub">{r.plugins.setting ? TRACE_SUB[r.plugins.setting] : "Couldn't be read"}</div></div>
-              </div>
-              {r.flows.error && <p className="tile-sub matrix-note">{r.flows.error}</p>}
-              {r.plugins.error && <p className="tile-sub matrix-note">Plug-in trace logs couldn't be read: {r.plugins.error}</p>}
-              <Section title="Failures per day" sub="Failed flow runs and plug-in errors together, by day (UTC).">
-                <LineChart label="Failures" integer format={(v) => String(Math.round(v))} points={r.daily.map((d) => ({ at: d.day.slice(5), v: d.flowFailed + d.pluginFailed }))} />
-              </Section>
+              <RunDashboard report={r} source={source} select={setSource} slot={slot} onSlot={setSlot} />
               <Section title="Failing most" sub="Flows and plug-ins by number of failures in the period." flush>
                 <DataTable rows={r.top} columns={TOP_COLUMNS} viewOwner={me} label="Failing most" rowKey={(g) => `${g.kind}:${g.name}`} initialSort={{ key: "failures", desc: true }} empty="Nothing failed in this period." />
               </Section>
               <Section title="Cloud flow runs" sub={n(runs.length, failedOnly ? "failed run" : "run")} flush
                 actions={<>
-                  <Checkbox label="Failures only" checked={failedOnly} onChange={(_, d) => setFailedOnly(!!d.checked)} />
-                  <Button icon={<ArrowDownload20Regular />} disabled={csv.busy} onClick={() => csv.run(() => download(`/api/runs/csv?${q}`, "run-history.csv"), "Downloaded.")}>Download CSV</Button>
+                  <Checkbox label="Failures only" disabled={slot !== undefined} checked={failedOnly || slot !== undefined} onChange={(_, d) => setFailedOnly(!!d.checked)} />
+                  <Button icon={<ArrowDownload20Regular />} disabled={csv.busy} onClick={() => csv.run(() => download(`/api/runs/csv?${q}`, "run-history.csv"), "Downloaded.")}>All failures CSV</Button>
                 </>}>
                 {csv.note}
                 <DataTable rows={runs} columns={FLOW_COLUMNS} viewOwner={me} label="Cloud flow runs" rowKey={(x) => x.id} initialSort={{ key: "start", desc: true }} empty={r.flows.available ? "No runs to show." : "Flow run history isn't available in this environment."} />

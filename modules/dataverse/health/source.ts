@@ -4,7 +4,7 @@ import type { Finding } from "./deprecated.js";
 
 class IncompleteList extends Error {}
 
-type Outcome = Pick<Finding, "rating" | "detail">;
+type Outcome = Pick<Finding, "rating" | "detail" | "support">;
 export interface RunContext { stopped(): boolean; tables?: string[] }
 export interface Source {
   ids: string[];
@@ -21,9 +21,11 @@ export function source(ids: string[], permission: string, read: (reader: Reader,
   return { ids, async read(reader, selected, context) {
     const result = await read(reader, selected, context).catch((error) => error instanceof IncompleteList
       ? checks.map(() => unavailable(error.message)) : []);
-    return checks.map(({ id, name }, i) => ({
-      id, title: name, ...(result[i] ?? unavailable("Check read access to " + permission + " and try again."))
-    }));
+    return checks.map(({ id, name }, i) => {
+      const outcome = result[i] ?? unavailable("Check read access to " + permission + " and try again.");
+      const notes = outcome.support ?? [{ observation: outcome.detail }];
+      return { id, title: name, ...outcome, support: notes.map(note => ({ ...note, source: permission })) };
+    });
   } };
 }
 
@@ -40,6 +42,6 @@ export function unavailable(detail: string): Outcome {
 }
 
 /** Apply the check thresholds to an aggregate without storing any tenant records. */
-export function result(detail: string, advice: string, amber: boolean, red = false): Outcome {
-  return { rating: red ? "red" : amber ? "amber" : "green", detail: amber || red ? detail + " " + advice : detail };
+export function result(detail: string, advice: string, amber: boolean, red = false, rule?: string): Outcome {
+  return { support: [{ observation: detail, ...(rule ? { rule } : {}), ...(amber || red ? { advice } : {}) }], rating: red ? "red" : amber ? "amber" : "green", detail: amber || red ? detail + " " + advice : detail };
 }

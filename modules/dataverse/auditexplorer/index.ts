@@ -13,7 +13,9 @@ import { sinceDate, untilDate } from "../../../legacy/src/core/util.js";
 import { DATAVERSE } from "../../../connectors/dataverse/index.js";
 import type { Environment } from "../../../platform/directory/directory.js";
 import { buildXlsx, type XCell } from "../../../platform/documents/xlsx.js";
-import { legacyClient } from "../../../platform/legacy/bridge.js";
+import { auditSummary, renderAuditHtml, renderAuditCsv } from "../../../legacy/src/core/auditsummary.js";
+import { csvWorkbook } from "../../../legacy/src/core/sheetexport.js";
+import { legacyClient, legacyEnv } from "../../../platform/legacy/bridge.js";
 import type { RouteCall, RouteHandler } from "../../../platform/http/server.js";
 import { HttpError } from "../../../platform/http/server.js";
 import type { ModuleManifest } from "../../../platform/kernel/manifest.js";
@@ -33,6 +35,7 @@ export const AUDITEXPLORER_MANIFEST: ModuleManifest = {
   permissions: [{ id: "auditexplorer.read", name: "Explore the audit log", description: "See what people did, a record's history, bulk jobs and where a change came from, from Dataverse's audit log." }],
   features: [{ id: F, name: "Audit explorer", plan: "professional", useCases: ["auditexplorer"] }],
   routes: [
+    { method: "GET", path: "/api/auditexplorer/summary", permission: "auditexplorer.read", feature: F },
     { method: "GET", path: "/api/auditexplorer/people", permission: "auditexplorer.read", feature: F },
     { method: "GET", path: "/api/auditexplorer/activity", permission: "auditexplorer.read", feature: F },
     { method: "GET", path: "/api/auditexplorer/record", permission: "auditexplorer.read", feature: F },
@@ -41,7 +44,9 @@ export const AUDITEXPLORER_MANIFEST: ModuleManifest = {
   ],
   pages: [{ route: "#/auditexplorer", title: "Audit explorer", group: "Access & security", permission: "auditexplorer.read", feature: F }],
   jobs: [],
-  reports: [],
+  reports: [{ id: "audit.summary", name: "Sign-ins and audit", audience: "internal", formats: ["xlsx", "html"], feature: F,
+    description: "Live Dataverse sign-ins and changes by person and table. Contains personal data.",
+    page: "#/auditexplorer", route: "/api/auditexplorer/summary", ask: { environment: "environment" } }],
   mcpTools: [],
   useCases: ["auditexplorer"]
 };
@@ -194,6 +199,22 @@ export function activityWorkbook(title: string, sub: string, rows: { environment
 /** The audit explorer module's route handlers. Every one reads only. */
 export const AUDITEXPLORER_HANDLERS: Record<string, RouteHandler> = {
   // People (and application users) whose name or sign-in contains the text, across every environment.
+  "GET /api/auditexplorer/summary": async c => {
+    const env = await c.environment(c.query.get("environment"));
+    if (env.kind !== "dataverse") throw new HttpError(400, "Choose a Dataverse environment.");
+    const client = legacyClient(env, { hub: await c.systems(), connector: DATAVERSE });
+    const result = await auditSummary(client, legacyEnv(env), { days: 30 });
+    const name = "sign-ins-and-audit-" + env.id + "-" + new Date().toISOString().slice(0, 10);
+    if (c.query.get("format") === "html") {
+      const organisation = (await c.directory.clients()).find(x => x.id === c.ctx.clientId)?.name;
+      return { file: renderAuditHtml([result], { client: organisation, preparedBy: c.ctx.principal.name }),
+        type: "text/html; charset=utf-8", name: name + ".html" };
+    }
+    const notes = [env.name, "Changes over 30 days", !result.settings.userAccessAudit && "Sign-in logging off",
+      result.signIns.error && "Sign-ins unavailable", result.changes.error && "Changes unavailable",
+      (result.signIns.capped || result.changes.capped) && "Partial results"].filter(Boolean).join(" · ");
+    return { file: csvWorkbook(renderAuditCsv([result]), "Sign-ins and audit", notes), type: XLSX, name: name + ".xlsx" };
+  },
   "GET /api/auditexplorer/people": async (c) => {
     const text = (c.query.get("q") ?? "").trim();
     if (text.length < 2 || text.length > 200) return { people: [], errors: {} };

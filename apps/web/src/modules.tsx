@@ -13,7 +13,7 @@ import { Choice } from "./choice.js";
 import { EnvMatrix, type MatrixEnv, DataTable, LineChart, Section, useChange, useEnvironment, type Column } from "./kit.js";
 import { Components, Variables } from "./sidebyside.js";
 import { useReview } from "./dialog.js";
-import { Health } from "./health.js";
+import { Health, ScoreModel } from "./health.js";
 import { Jobs } from "./jobs.js";
 import { WhatChanged } from "./changesarea.js";
 import { SupportView } from "./supportview.js";
@@ -701,6 +701,7 @@ function Approvals({ me, client }: PageProps) {
 
 /** The pages this file adds, by route. */
 export const MODULE_PAGES: Record<string, { component: (p: PageProps) => ReactNode }> = {
+  "#/admin/health-score": { component: ScoreModel },
   "#/health": { component: Health },
   "#/capacity": { component: Capacity },
   "#/bc": { component: BusinessCentral },

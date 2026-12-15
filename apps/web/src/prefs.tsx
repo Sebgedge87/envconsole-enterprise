@@ -11,10 +11,12 @@ import { Choice } from "./choice.js";
 import { Section } from "./kit.js";
 
 /** Light, dark, or the same as Windows. */
-export type ThemeChoice = "system" | "light" | "dark";
+export type ThemeChoice = "system" | "light" | "slate" | "sepia" | "dark";
 export const THEME_OPTIONS: { value: ThemeChoice; label: string }[] = [
   { value: "system", label: "System" },
   { value: "light", label: "Light" },
+  { value: "sepia", label: "Sepia" },
+  { value: "slate", label: "Slate" },
   { value: "dark", label: "Dark" }
 ];
 
@@ -52,7 +54,7 @@ const list = (key: string): string[] => {
 export function readPrefs(): Prefs {
   const t = remembered(KEYS.theme);
   const colour = remembered(KEYS.palette);
-  return { palette: PALETTES.find(([, c]) => c === colour)?.[1] ?? "", theme: t === "light" || t === "dark" ? t : "system", pinned: list(KEYS.pinned), hidden: list(KEYS.hidden), recent: list(KEYS.recent) };
+  return { palette: PALETTES.find(([, c]) => c === colour)?.[1] ?? "", theme: t === "light" || t === "dark" || t === "slate" || t === "sepia" ? t : "system", pinned: list(KEYS.pinned), hidden: list(KEYS.hidden), recent: list(KEYS.recent) };
 }
 
 /** Changes one setting and tells every part of the shell that uses it. */

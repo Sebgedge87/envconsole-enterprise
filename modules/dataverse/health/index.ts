@@ -1,3 +1,4 @@
+import { healthProject } from "./bi-project.js";
 import { schemaSources } from "./schema.js";
 import { healthTrend } from "./trend.js";
 import { catalogue } from "./catalogue.js";
@@ -20,7 +21,8 @@ import { storageSources } from "./storage.js";
 import { operationSources } from "./operations.js";
 import { flowSources } from "./flows.js";
 import { legacyChecks, legacyFindings } from "./legacy.js";
-import { healthDocx, healthWorkbook, loadModel, parseModel, powerBiTables, powerBiWorkbook, saveModel, type SavedRun } from "./reports.js";
+import { zipStore } from "../../../platform/documents/zip.js";
+import { healthHtml, healthDocx, healthWorkbook, loadModel, parseModel, powerBiTables, powerBiWorkbook, saveModel, type SavedRun } from "./reports.js";
 import { writeAudit } from "../../../platform/audit/audit.js";
 
 const sources = [...accessSources, ...operationSources, ...flowSources, ...configurationSources, ...storageSources, ...performanceSources, ...schemaSources];
@@ -38,16 +40,18 @@ export const HEALTH_MANIFEST: ModuleManifest = {
     { method: "GET", path: "/api/health/history", permission: "health.read", feature },
     { method: "POST", path: "/api/health/run", permission: "health.run", changesClientSystem: false, feature },
     { method: "POST", path: "/api/health/stop", permission: "health.run", changesClientSystem: false, feature },
+    { method: "POST", path: "/api/health/report", changesClientSystem: false, permission: "health.read", feature },
     { method: "GET", path: "/api/health/report", permission: "health.read", feature },
     { method: "GET", path: "/api/health/powerbi", permission: "health.read", feature },
     { method: "GET", path: "/api/health/model", permission: "health.read", feature },
-    { method: "PUT", path: "/api/health/model", permission: "client.manage", changesClientSystem: false, feature }
+    { method: "PUT", path: "/api/health/model", permission: "org.manage", changesClientSystem: false, feature }
   ],
-  pages: [{ route: "#/health", title: "Health check", group: "Health & monitoring", permission: "health.read", feature }],
+  pages: [{ route: "#/admin/health-score", title: "Health score", group: "Admin", permission: "org.manage", feature },
+    { route: "#/health", title: "Health check", group: "Health & monitoring", permission: "health.read", feature }],
   tiles: [{ id: "score", name: "Health score", route: "#/health", permission: "health.read", feature }],
   jobs: [],
   reports: [
-    { id: "health.report", name: "Health check report", audience: "both", formats: ["docx", "xlsx"], feature,
+    { id: "health.report", name: "Health check report", audience: "both", formats: ["docx", "xlsx", "html", "zip"], feature,
       description: "The latest finished health check for an environment: score, findings and what to do about them.",
       page: "#/health", route: "/api/health/report", ask: { environment: "environment" } },
     { id: "health.powerbi", name: "Health checks for Power BI", audience: "internal", formats: ["xlsx"], feature,
@@ -110,32 +114,55 @@ async function chosenRun(c: RouteCall, history: (limit?: number) => Promise<Run[
   return run;
 }
 
+function reportName(value: unknown, label: string) {
+  if (typeof value !== "string" || !value.trim() || value.trim().length > 100 || /[\x00-\x1f]/.test(value))
+    throw new HttpError(400, `Enter ${label} using up to 100 characters.`);
+  return value.trim();
+}
+
+async function report(c: RouteCall, custom = false) {
+  const { env, history } = await scope(c);
+  const run = await chosenRun(c, history) as unknown as SavedRun;
+  const body = c.body as { client?: unknown; preparedBy?: unknown } | undefined;
+  const client = custom ? reportName(body?.client, "a client name") :
+    (await c.directory.clients()).find(x => x.id === c.ctx.clientId)?.name ?? "Client";
+  const preparedBy = custom ? reportName(body?.preparedBy, "who prepared the report") : c.ctx.principal.name;
+  const branding = await c.directory.branding();
+  const details = { envName: env.name, client, preparedBy, branding };
+  const base = `health-${env.name.replace(/[^A-Za-z0-9_-]/g, "-")}-${run.at.slice(0,10)}`;
+  const word = () => healthDocx(run, details);
+  const excel = () => healthWorkbook(run, env.name, branding.colour, details);
+  const html = () => healthHtml(run, details);
+  switch (c.query.get("format") ?? "xlsx") {
+    case "docx": return { file: word(), type: DOCX, name: base + ".docx" };
+    case "xlsx": return { file: excel(), type: XLSX, name: base + ".xlsx" };
+    case "html": return { file: html(), type: "text/html; charset=utf-8", name: base + ".html" };
+    case "zip": return { file: zipStore([["Health check.docx", word()], ["Supporting detail.xlsx", excel()], ["Health check.html", html()]]), type: "application/zip", name: base + ".zip" };
+    default: throw new HttpError(400, "Choose Word, Excel, HTML or ZIP.");
+  }
+}
+
 /** Read history and run one job per environment, stopping between reads. */
 export const HEALTH_HANDLERS: Record<string, RouteHandler> = {
-  "GET /api/health/report": async (c) => {
-    const { env, history } = await scope(c);
-    const run = await chosenRun(c, history);
-    const format = c.query.get("format") ?? "xlsx";
-    const day = run.at.slice(0, 10);
-    if (format === "xlsx") return { file: healthWorkbook(run as unknown as SavedRun, env.name, (await c.directory.branding()).colour), type: XLSX, name: `health-${env.name}-${day}.xlsx` };
-    if (format === "docx") {
-      const client = (await c.directory.clients()).find((x) => x.id === c.ctx.clientId)?.name ?? "Client";
-      return { file: healthDocx(run as unknown as SavedRun, { envName: env.name, client, branding: await c.directory.branding(), ...(c.ctx.principal.name ? { preparedBy: c.ctx.principal.name } : {}) }), type: DOCX, name: `health-${env.name}-${day}.docx` };
-    }
-    throw new HttpError(400, "Choose xlsx or docx.");
-  },
+  "GET /api/health/report": c => report(c),
+  "POST /api/health/report": c => report(c, true),
   // Every Dataverse environment's full runs as flat tables, for a Power BI report.
   "GET /api/health/powerbi": async (c) => {
     if (!c.ctx.clientId) throw new HttpError(400, "Choose a client first.");
+    if (c.query.get("format") === "project") {
+      if (!c.selfApprove) throw new HttpError(400, "Power BI project generation requires local mode.");
+      return { file: healthProject(c.ctx.clientId, c.query.get("origin") ?? ""), type: "application/zip", name: "Health-Power-BI.zip" };
+    }
     const envs = (await c.directory.environments(c.ctx.clientId)).filter((e) => e.kind === "dataverse");
     const tables = powerBiTables(await Promise.all(envs.map(async (e) => ({
       id: e.id, name: e.name,
       runs: (await c.store.listRecords<Run>(`client/${c.ctx.clientId}/health/dataverse/${e.id}`, 100)).map((r) => r.data as unknown as SavedRun)
     }))));
     if (c.query.get("format") === "json") return tables;
+    if (c.query.get("format") === "download-json") return { file: Buffer.from(JSON.stringify(tables)), type: "application/json", name: "Health.json" };
     return { file: powerBiWorkbook(tables), type: XLSX, name: "health-powerbi.xlsx" };
   },
-  "GET /api/health/model": async (c) => ({ model: await loadModel(c.store), default: defaultModel, canEdit: can(c.ctx, c.access, "client.manage") }),
+  "GET /api/health/model": async (c) => ({ model: await loadModel(c.store), default: defaultModel, catalogue: catalogue.map(({ id, area, name }) => ({ id, area, name })), canEdit: can(c.ctx, c.access, "org.manage") }),
   "PUT /api/health/model": async (c) => {
     const body = (c.body ?? {}) as { model?: unknown; reset?: boolean };
     let model: typeof defaultModel | null = null;

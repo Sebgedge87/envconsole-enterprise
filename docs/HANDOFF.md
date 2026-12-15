@@ -2,6 +2,10 @@
 
 Updated 14 December 2026. Branch `claude/phase1-skeleton` (main moved to de44aaf at the owner’s request).
 
+## Reporting and monitoring update
+
+Health report downloads accept client and author details by POST. Word, supporting Excel and offline HTML are available together as a ZIP. Licence and audit reports are separate live reads with source permissions. Local mode generates a refreshable Power BI project. Desktop verification is outstanding. The organisation-wide health model now supports per-check deductions under Administration. Run history includes daily charts and an hourly failure heatmap. The profile menu is the administration entry point.
+
 ## Workspace update
 
 The client workspace picker uses authorised menu entries. Tenant contains Capacity and Licences. Business Central lists admin centre environments. SharePoint lists Graph sites. Assistant filters saved overview figures locally. MCP offers client_overview over stateless HTTP. Other BC and SharePoint features and model-backed chat remain outstanding. The administration menu uses organisation or client management permission and filters each destination separately.

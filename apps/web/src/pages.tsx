@@ -883,7 +883,7 @@ function BrandingPage({ me, reload }: PageProps) {
   const ok = ratio >= 4.5;
   const shown = ok ? b.colour : me.branding.colour;
   const root = document.documentElement.dataset.theme;
-  const pageDark = root === "dark" || (!root && matchMedia("(prefers-color-scheme: dark)").matches);
+  const pageDark = root === "slate" || root === "dark" || (!root && matchMedia("(prefers-color-scheme: dark)").matches);
   const save = async () => {
     if (await a.run(() => api("/api/admin/branding", { method: "PUT", body: b }))) reload();
   };
@@ -949,7 +949,7 @@ function BrandingPage({ me, reload }: PageProps) {
               <b />
               <span />
               <span />
-              <FluentProvider theme={brandThemes(shown)[pageDark ? "dark" : "light"]} className="pv-sample" style={{ ["--link" as string]: accentFor(shown, pageDark) }}>
+              <FluentProvider theme={brandThemes(shown)[root === "slate" || root === "sepia" ? root : pageDark ? "dark" : "light"]} className="pv-sample" style={{ ["--link" as string]: accentFor(shown, pageDark) }}>
                 <Button appearance="primary" size="small" tabIndex={-1}>Save</Button>
                 <a href="#/admin/branding" tabIndex={-1} onClick={(e) => e.preventDefault()}>A link</a>
               </FluentProvider>

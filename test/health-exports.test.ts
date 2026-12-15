@@ -33,3 +33,26 @@ it("Excel keeps fixed findings out of the branded priorities sheet", () => {
   assert.match(part("xl/worksheets/sheet3.xml"), /Failed jobs/);
   assert.doesNotMatch(part("xl/worksheets/sheet3.xml"), /Stuck jobs/);
 });
+
+import { healthHtml, parseModel } from "../modules/dataverse/health/reports.js";
+import { healthProject } from "../modules/dataverse/health/bi-project.js";
+import { scoreChecks } from "../platform/health/score.js";
+
+it("scores overrides independently and validates the catalogue", () => {
+  const id = "processes.failed-system-jobs";
+  const model = parseModel({ ...defaultModel, overrides: { [id]: { red: 33, amber: 9 } } });
+  assert.equal(scoreChecks([{ id, area: "processes", rating: "red" }], 1, model).score, 67);
+  assert.throws(() => parseModel({ ...defaultModel, overrides: { unknown: { red: 2, amber: 1 } } }));
+});
+
+it("escapes report inputs and limits Power BI refresh to loopback", () => {
+  const html = healthHtml(run, { client: "<script>bad()</script>", preparedBy: "A & B", envName: "Dev" });
+  assert.doesNotMatch(html, /<script>bad/);
+  assert.match(html, /A &amp; B/);
+  assert.throws(() => healthProject("demo", "https://example.org"));
+  const files = zipFiles(healthProject("demo", "http://127.0.0.1:4851"), () => true);
+  const model = JSON.parse(files.find(f => f.name.endsWith("model.bim"))!.data.toString()).model;
+  assert.equal(model.tables.length, 2);
+  assert.equal(model.relationships.length, 1);
+  assert.equal(files.filter(f => f.name.endsWith("/page.json")).length, 2);
+});
