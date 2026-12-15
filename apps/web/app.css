@@ -641,3 +641,16 @@ section > .fui-Dropdown, section > .pills, section > .row-form { margin-bottom: 
 .overview-charts { margin-bottom: 20px; }
 .split { margin-bottom: 20px; }
 .card .pad, .card > p.empty { padding-left: 20px; padding-right: 20px; }
+/* Risk register matrix. */
+.risk-top { align-items: start; }
+.risk-matrix { display: grid; gap: 4px; max-width: 360px; }
+.risk-row { display: grid; grid-template-columns: 20px repeat(5, minmax(0, 1fr)); gap: 4px; }
+.risk-axis { display: grid; place-items: center; font-size: 12px; color: var(--text3); }
+.risk-cell { aspect-ratio: 1; border: 1px solid transparent; border-radius: 6px; font: 600 15px/1 inherit; color: var(--text); cursor: pointer; opacity: .45; }
+.risk-cell.has { opacity: 1; }
+.risk-cell.on { outline: 2px solid var(--text); outline-offset: 1px; }
+.risk-cell.tone-bad { background: color-mix(in srgb, var(--red) 35%, var(--panel)); }
+.risk-cell.tone-warn { background: color-mix(in srgb, var(--amber) 35%, var(--panel)); }
+.risk-cell.tone-good { background: color-mix(in srgb, var(--good) 28%, var(--panel)); }
+.risk-legend { margin-top: 6px; }
+.risk-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); }

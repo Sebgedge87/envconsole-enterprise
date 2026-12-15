@@ -248,6 +248,8 @@ It would become a new function on the list of 54, probably shared across platfor
 
 - Alerts centre (`modules/dataverse/alerts`): legacy `evaluateAlerts` through the bridge, hourly job, acknowledge (records under `client/<id>/alerts/ack`), Teams webhook (validated by legacy `validateWebhook`; address never returned by GET), overview tile.
 
+- Risk register (`modules/dataverse/risks`): legacy `registerItems` over live `liveFullCheck`; items kept under `client/<id>/risks`; people-owned fields (status, owner, scoring, golive, approach, concerns, resolution) survive refresh; workbook via `renderMatrixBook`/`renderRiskBook`.
+
 ## How to check work
 - Run `npm test`.
 - Check pages in a browser (Playwright, which is already installed in most sandboxes):

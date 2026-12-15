@@ -321,6 +321,13 @@ Open **Alerts** (Health & monitoring). It lists what needs attention now in each
 
 Choose **Acknowledge** when you've seen an alert: it moves to **Acknowledged** and isn't posted to Teams. **Put back** returns it. To have new alerts posted to a Teams channel, paste the channel's incoming webhook or Teams Workflows webhook address under **Post new alerts to Teams**. Only Microsoft webhook addresses are accepted. Each alert is posted once (again after 14 days if it's still there). Acknowledging and the Teams setting are kept in the audit log.
 
+## Risk register
+Open **Risk register** (Health & monitoring). **Refresh from health check** reads every Dataverse environment and turns each technical risk and each red or amber finding into a register item (ids like HC-TR-01 or HC-TD-05, so a refresh updates the same item). It only reads. Items the check no longer finds stay, marked **No longer found**, until you close them. **Add item** adds your own risk or issue (ids MAN-001 and on).
+
+The matrix shows open items by impact (up) and likelihood (across); choose a square to list its items. A score of 15 or more is red, 6 or more amber. Choose the pencil on an item to set its status (Open, In progress, Accepted, Mitigated, Closed), owner, impact, likelihood, whether it blocks go-live, approach, concerns and resolution. A refresh never overwrites what you set. Every change is kept in the audit log.
+
+**Register (Excel)** downloads the register scored on the 5 × 5 matrix; **With loss ranges (FAIR)** adds money ranges per risk. Both are made from a live read and not kept.
+
 ## Monthly service
 Open **Monthly service** (Shared). Pick a month and choose **Audit this month** to read every Dataverse environment of the client: health score, red and amber findings, changes, active users, storage, page load and what was fixed. It only reads. The audit also runs by itself on the 1st for the month just finished. Then download the **Client service report** (Word, for the client) or the **Technical audit** (Excel, for your team). Anything that couldn't be read shows as a dash, with the reason under **Notes**.
 

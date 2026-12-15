@@ -25,6 +25,7 @@ const topics: Record<string, string> = {
   "#/whatchanged": "what-changed",
   "#/monthly": "monthly-service",
   "#/alerts": "alerts",
+  "#/risks": "risk-register",
   "#/supportview": "support-view",
   "#/dependencies": "dependency-impact",
   "#/datamodel": "data-model",

@@ -23,6 +23,7 @@ import { SECURITY_HANDLERS, SECURITY_MANIFEST, SECURITY_RUNNER } from "../module
 import { HANDOVER_HANDLERS, HANDOVER_MANIFEST, HANDOVER_RUNNER } from "../modules/dataverse/handover/index.js";
 import { SUPPORTVIEW_HANDLERS, SUPPORTVIEW_JOBS, SUPPORTVIEW_MANIFEST } from "../modules/dataverse/supportview/index.js";
 import { ALERTS_HANDLERS, ALERTS_JOBS, ALERTS_MANIFEST, ALERTS_TILES } from "../modules/dataverse/alerts/index.js";
+import { RISKS_HANDLERS, RISKS_MANIFEST, RISKS_TILES } from "../modules/dataverse/risks/index.js";
 import { MONTHLY_HANDLERS, MONTHLY_JOBS, MONTHLY_MANIFEST } from "../modules/dataverse/monthly/index.js";
 import { WHATCHANGED_TILES, WHATCHANGED_HANDLERS, WHATCHANGED_JOBS, WHATCHANGED_MANIFEST } from "../modules/dataverse/whatchanged/index.js";
 import { READINESS_HANDLERS, READINESS_MANIFEST, SOLUTIONCOMPARE_HANDLERS, SOLUTIONCOMPARE_MANIFEST } from "../modules/dataverse/solutioncompare/index.js";
@@ -84,6 +85,7 @@ export const CORE_MODULES: LoadedModule[] = [
   { manifest: READINESS_MANIFEST, handlers: READINESS_HANDLERS },
   { manifest: WHATCHANGED_MANIFEST, handlers: WHATCHANGED_HANDLERS, tiles: WHATCHANGED_TILES, jobs: WHATCHANGED_JOBS },
   { manifest: ALERTS_MANIFEST, handlers: ALERTS_HANDLERS, tiles: ALERTS_TILES, jobs: ALERTS_JOBS },
+  { manifest: RISKS_MANIFEST, handlers: RISKS_HANDLERS, tiles: RISKS_TILES },
   { manifest: MONTHLY_MANIFEST, handlers: MONTHLY_HANDLERS, jobs: MONTHLY_JOBS },
   { manifest: SUPPORTVIEW_MANIFEST, handlers: SUPPORTVIEW_HANDLERS, jobs: SUPPORTVIEW_JOBS },
   { manifest: DEPENDENCIES_MANIFEST, handlers: DEPENDENCIES_HANDLERS },
