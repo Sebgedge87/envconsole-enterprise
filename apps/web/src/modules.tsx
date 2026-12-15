@@ -28,6 +28,7 @@ import { UsagePage } from "./usage.js";
 import { MonthlyPage } from "./monthly.js";
 import { AlertsPage } from "./alerts.js";
 import { RisksPage } from "./risks.js";
+import { InvestigatePage } from "./investigate.js";
 import { ExpiringPage } from "./expiring.js";
 import { ScheduleNote, SchedulesPage } from "./schedules.js";
 import { AppsFeaturesPage, EnvCompare, ReadinessPage, SolutionCompare, Runs, Solutions } from "./dataversearea.js";
@@ -722,6 +723,7 @@ export const MODULE_PAGES: Record<string, { component: (p: PageProps) => ReactNo
   "#/monthly": { component: MonthlyPage },
   "#/alerts": { component: AlertsPage },
   "#/risks": { component: RisksPage },
+  "#/investigate": { component: InvestigatePage },
   "#/supportview": { component: SupportView },
   "#/dependencies": { component: DependencyImpact },
   "#/datamodel": { component: DataModel },

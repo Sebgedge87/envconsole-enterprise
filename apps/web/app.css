@@ -654,3 +654,5 @@ section > .fui-Dropdown, section > .pills, section > .row-form { margin-bottom: 
 .risk-cell.tone-good { background: color-mix(in srgb, var(--good) 28%, var(--panel)); }
 .risk-legend { margin-top: 6px; }
 .risk-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+pre.trace { max-height: 280px; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; font-size: 12px; background: var(--tile); padding: 8px; border-radius: 6px; }
+.row-form.tight { gap: 8px; margin: 0; align-items: center; flex-wrap: nowrap; }

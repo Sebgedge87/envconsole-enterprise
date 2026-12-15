@@ -44,6 +44,7 @@ const ICONS: Record<string, ReactElement> = {
   "#/monthly": <DocumentArrowDown20Regular />,
   "#/alerts": <Alert20Regular />,
   "#/risks": <Warning20Regular />,
+  "#/investigate": <Search20Regular />,
   "#/supportview": <DatabaseSearch20Regular />,
   "#/dependencies": <BranchFork20Regular />,
   "#/datamodel": <DatabaseLink20Regular />,

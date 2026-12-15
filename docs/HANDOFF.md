@@ -250,6 +250,8 @@ It would become a new function on the list of 54, probably shared across platfor
 
 - Risk register (`modules/dataverse/risks`): legacy `registerItems` over live `liveFullCheck`; items kept under `client/<id>/risks`; people-owned fields (status, owner, scoring, golive, approach, concerns, resolution) survive refresh; workbook via `renderMatrixBook`/`renderRiskBook`.
 
+- Record investigation (`modules/dataverse/investigate`): legacy `recordRuns`, `runSteps` (Power Automate connector) and `recordPluginLogs`; POST (long read, changesClientSystem false), nothing stored, audited with the record id only.
+
 ## How to check work
 - Run `npm test`.
 - Check pages in a browser (Playwright, which is already installed in most sandboxes):

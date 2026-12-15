@@ -328,6 +328,15 @@ The matrix shows open items by impact (up) and likelihood (across); choose a squ
 
 **Register (Excel)** downloads the register scored on the 5 × 5 matrix; **With loss ranges (FAIR)** adds money ranges per risk. Both are made from a live read and not kept.
 
+## Record investigation
+Open **Record investigation** (Apps & automation). Choose the environment, paste the record's id (the GUID after `?id=` in its address), optionally its table's logical name (such as `account`, which makes it faster), and how far back to look. Choose **Investigate** to see:
+- every cloud flow run that touched the record, with its status and error; choose **Steps** on a run to see each step in order and where a failed run stopped, or **Open →** to open it in Power Automate;
+- plug-in trace logs for the record, with the error text (tracing must be on, at least for exceptions);
+- system jobs about the record;
+- which flows were checked and what starts them.
+
+It only reads, and nothing about the record is kept. The audit log notes that you looked, and at which record id. Reading flow runs needs the Power Automate permission Flows.Read.All.
+
 ## Monthly service
 Open **Monthly service** (Shared). Pick a month and choose **Audit this month** to read every Dataverse environment of the client: health score, red and amber findings, changes, active users, storage, page load and what was fixed. It only reads. The audit also runs by itself on the 1st for the month just finished. Then download the **Client service report** (Word, for the client) or the **Technical audit** (Excel, for your team). Anything that couldn't be read shows as a dash, with the reason under **Notes**.
 
