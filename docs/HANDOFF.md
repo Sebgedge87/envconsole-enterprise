@@ -185,8 +185,8 @@ Function numbers are from the list of 54 in `06-function-review.md`. Sources are
 7. **SharePoint (27–29, 54).** Function 54 is new (agree first).
    - Site reports, library and folder sizes, sampled sharing and item permissions with creator/editor attribution, storage growth, health, internal Excel, nested folder browsing, daily health history, client Word summaries, and approval-gated sharing-link and guest removal through the change route (`SP_RUNNER`) are available.
    - **Sources:** `sharepoint.ts`; pages `sp.js`, `spoverview.js`, `spsites.js`.
-8. **Azure (30, 31, 51).** Function 51 is new (agree first).
-   - Wired client subscription health checks, resource counts, resource-level inventory, Dataverse link matching, daily score history, Key Vault expiry metadata, internal Excel workbook and client Word summaries. Application Insights queries and shared alerts remain.
+8. **Azure (30, 31, 51).** Function 51 approved by owner.
+   - Wired client subscription health checks, resource counts, resource-level inventory, Dataverse link matching, daily score history, scoped Application Insights telemetry, Key Vault expiry metadata, shared Alerts integration, internal Excel workbook and client Word summaries.
    - **Sources:** `azure.ts`, `keyvault.ts`; page `azure.js`.
 9. **Shared:** Alerts (36), Reports (37), client and technical reports (38), Value delivered with improvements (39), monthly record (40), Risk register (41), weekly digest with Message Center (42), Release wave (43), Help (45), What the console can read (50, new: agree first).
    - Reports includes the tenant workbooks and links to BC and SharePoint exports, filtered by permissions. Audit log and CSV can isolate connection sign-ins and sign-outs. Hosted access history is still outstanding.

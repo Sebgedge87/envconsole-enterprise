@@ -12,10 +12,10 @@ const access = {permission:"azure.read",feature:"review"};
 const useCases = ["azure","expiring"];
 export const AZURE_MANIFEST:ModuleManifest = {
   id:"azure", name:"Azure", version:"1.0.0", dependsOn:[],
-  permissions:[{id:access.permission,name:"Read Azure health",description:"Read subscription health, resource inventory and Key Vault expiry metadata."}],
+  permissions:[{id:access.permission,name:"Read Azure health",description:"Read subscription health, resource inventory, Application Insights telemetry and Key Vault expiry metadata."}],
   features:[{id:access.feature,name:"Subscription review",plan:"essentials",useCases}],
   pages:[{route:"#/azure",title:"Health and expiry",group:"Azure",...access}],
-  routes:["health","inventory","expiry","client","workbook"].map(op=>({method:"GET" as const,path:"/api/azure/"+op,...access})),
+  routes:["health","inventory","insights","expiry","client","workbook"].map(op=>({method:"GET" as const,path:"/api/azure/"+op,...access})),
   jobs:[],reports: [
     {id:"azure.client",name:"Azure client health summary",description:"Select the scope on the review page and download a Word summary.",page:"#/azure",formats:["docx"],audience:"client",feature:access.feature},
     {id:"azure.review",name:"Azure subscription review",description:"Export subscription health findings, resource inventory and Key Vault expiry metadata to Excel.",page:"#/azure",formats:["xlsx"],audience:"internal",feature:access.feature}
@@ -33,6 +33,18 @@ export interface AzureResourceRow {
   sku?: string;
 }
 
+/** 24-hour Application Insights telemetry summary for one component. */
+export interface AzureInsightsRow {
+  name: string;
+  resourceGroup: string;
+  appId: string;
+  exceptions24h?: number;
+  requests24h?: number;
+  failedRequests24h?: number;
+  p95Ms?: number;
+  error?: string;
+}
+
 /** Computes a 0–100 health score from Azure findings (null when incomplete). */
 function azureScore(findings: AzureFinding[], incomplete: boolean): { value: number | null; label: string } {
   if (incomplete) return { value: null, label: "Incomplete" };
@@ -48,6 +60,8 @@ function resourceGroupOf(id: string): string {
   return m?.[1] ?? "";
 }
 
+const APP_INSIGHTS_ORIGIN = "https://api.applicationinsights.io";
+
 // Both original readers enumerate subscriptions. Supply only the client's directory
 // entry and constrain every subsequent request, including pagination.
 async function scoped(c:RouteCall):Promise<AzureDeps & {subscription:string; envId:string; envName:string}> {
@@ -58,6 +72,7 @@ async function scoped(c:RouteCall):Promise<AzureDeps & {subscription:string; env
   const reader = (await c.systems()).use(AZURE);
   const prefix = "/subscriptions/"+subscription+"/";
   const vaults = new Set<string>();
+  const insightsApps = new Set<string>();
   return {
     subscription,
     envId: env.id,
@@ -71,7 +86,9 @@ async function scoped(c:RouteCall):Promise<AzureDeps & {subscription:string; env
         return Response.json({value:[{subscriptionId:subscription,displayName:env.name}]});
       const arm = u.origin===ARM && path.startsWith(prefix) && !/%2f|%5c|%25/i.test(path);
       const metadata = vaults.has(u.origin) && /^\/(secrets|certificates)$/.test(path);
-      if (!arm && !metadata) throw new Error("This read is outside the configured subscription or metadata scope.");
+      const aiMatch = u.origin===APP_INSIGHTS_ORIGIN ? /^\/v1\/apps\/([a-f0-9-]{36})\/query$/.exec(path) : null;
+      const ai = !!aiMatch && insightsApps.has(aiMatch[1]!);
+      if (!arm && !metadata && !ai) throw new Error("This read is outside the configured subscription or metadata scope.");
       reader.onRead?.("azure");
       const options = {...init,redirect:"error" as const};
       const response = await (reader.fetch ?? fetch)(url,options);
@@ -82,6 +99,13 @@ async function scoped(c:RouteCall):Promise<AzureDeps & {subscription:string; env
           if (/^[a-z0-9-]{3,24}$/i.test(v.name) && v.id?.toLowerCase().startsWith(prefix) &&
               v.id.toLowerCase().endsWith("/providers/microsoft.keyvault/vaults/"+v.name.toLowerCase()))
             vaults.add("https://"+v.name.toLowerCase()+".vault.azure.net");
+        }
+      }
+      if (arm && path===prefix+"providers/microsoft.insights/components") {
+        const body = await response.clone().json() as {value?:{properties?:{AppId?:string}}[]};
+        for (const comp of body.value??[]) {
+          const appId = String(comp.properties?.AppId ?? "").toLowerCase();
+          if (/^[a-f0-9]{8}(-[a-f0-9]{4}){3}-[a-f0-9]{12}$/.test(appId)) insightsApps.add(appId);
         }
       }
       return response;
@@ -115,6 +139,48 @@ async function readInventory(deps: AzureDeps & { subscription: string }): Promis
     .sort((a, b) => a.resourceGroup.localeCompare(b.resourceGroup) || a.type.localeCompare(b.type) || a.name.localeCompare(b.name));
 }
 
+async function readInsights(deps: AzureDeps & { subscription: string }): Promise<AzureInsightsRow[]> {
+  const comps = await armGet<{ id?: string; name?: string; properties?: { AppId?: string } }>(
+    `/subscriptions/${deps.subscription}/providers/Microsoft.Insights/components?api-version=2020-02-02`,
+    deps
+  );
+  const out: AzureInsightsRow[] = [];
+  for (const c of comps.slice(0, 20)) {
+    const appId = String(c.properties?.AppId ?? "");
+    const name = String(c.name ?? "");
+    const resourceGroup = resourceGroupOf(String(c.id ?? ""));
+    if (!/^[a-f0-9]{8}(-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(appId)) continue;
+    const runKql = async (kql: string) => {
+      const token = await deps.token?.(APP_INSIGHTS_ORIGIN);
+      const r = await deps.fetchImpl!(`${APP_INSIGHTS_ORIGIN}/v1/apps/${appId}/query?query=${encodeURIComponent(kql)}`, {
+        method: "GET",
+        headers: { authorization: `Bearer ${token ?? ""}`, accept: "application/json" }
+      });
+      if (!r.ok) throw new Error(`HTTP ${r.status}`);
+      const json = JSON.parse(await r.text()) as { tables?: { rows?: unknown[][] }[] };
+      return json.tables?.[0]?.rows?.[0] ?? [];
+    };
+    try {
+      const [excRow, reqRow] = await Promise.all([
+        runKql("exceptions | where timestamp > ago(1d) | summarize count()"),
+        runKql("requests | where timestamp > ago(1d) | summarize count(), countif(success == false), percentile(duration, 95)")
+      ]);
+      out.push({
+        name,
+        resourceGroup,
+        appId,
+        exceptions24h: Number(excRow[0] ?? 0),
+        requests24h: Number(reqRow[0] ?? 0),
+        failedRequests24h: Number(reqRow[1] ?? 0),
+        p95Ms: Number.isFinite(Number(reqRow[2])) ? Math.round(Number(reqRow[2])) : undefined
+      });
+    } catch (e) {
+      out.push({ name, resourceGroup, appId, error: (e as Error).message });
+    }
+  }
+  return out;
+}
+
 async function readHealth(c: RouteCall) {
   const deps = await scoped(c);
   const client = await optionalDataverse(c);
@@ -124,6 +190,20 @@ async function readHealth(c: RouteCall) {
   const today = new Date().toISOString().slice(0, 10);
   if (score.value !== null) await c.store.putRecord(scores, today, { at: today, v: score.value });
   const history = (await c.store.listRecords<{ at: string; v: number }>(scores, 1000)).map((x) => x.data).slice(-90);
+  // Publish red/amber findings to the shared client alerts store (no cross-module import).
+  const extAlerts = r.findings
+    .filter((f) => f.rag === "red" || f.rag === "amber")
+    .slice(0, 50)
+    .map((f, i) => ({
+      id: `azure:${deps.envId}:${f.kind}:${f.resource}:${i}`,
+      env: deps.envName,
+      severity: f.rag === "red" ? "critical" : "warning",
+      category: `Azure · ${f.kind}`,
+      title: `${f.resource}: ${f.title}`,
+      detail: f.recommendation,
+      at: new Date().toISOString()
+    }));
+  await c.store.putRecord(`client/${c.ctx.clientId}/alerts/external`, `azure-health-${deps.envId}`, extAlerts);
   return { ...r, score, history };
 }
 
@@ -138,7 +218,28 @@ export const AZURE_HANDLERS:Record<string,RouteHandler> = {
     const resources = await readInventory(deps);
     return { subscription: deps.subscription, count: resources.length, resources };
   },
-  "GET /api/azure/expiry":async c=>keyVaultItems(await scoped(c),new Date()),
+  "GET /api/azure/insights": async (c) => {
+    const deps = await scoped(c);
+    return { subscription: deps.subscription, components: await readInsights(deps) };
+  },
+  "GET /api/azure/expiry": async (c) => {
+    const deps = await scoped(c);
+    const res = await keyVaultItems(deps, new Date());
+    const extAlerts = res.items
+      .filter((i) => i.status === "expired" || i.status === "soon")
+      .slice(0, 50)
+      .map((i) => ({
+        id: `azure-kv:${deps.envId}:${i.key}`,
+        env: deps.envName,
+        severity: i.status === "expired" ? "critical" : "warning",
+        category: "Azure · Key Vault",
+        title: `${i.owner ? `${i.owner} / ` : ""}${i.name} (${i.kind}) ${i.status === "expired" ? "has expired" : "expires soon"}`,
+        detail: i.date ? `Expiry date: ${i.date.slice(0, 10)}` : "Check Key Vault expiry.",
+        at: new Date().toISOString()
+      }));
+    await c.store.putRecord(`client/${c.ctx.clientId}/alerts/external`, `azure-expiry-${deps.envId}`, extAlerts);
+    return res;
+  },
   "GET /api/azure/workbook": async (c) => {
     const deps = await scoped(c);
     const [health, inventory, expiry] = await Promise.all([

@@ -73,3 +73,39 @@ it("reads Azure resource inventory, matches Dataverse links, records score histo
   assert.ok(ms.sent.every((r) => r.method === "GET"));
 });
 
+it("queries scoped Application Insights telemetry and surfaces Azure alerts in the shared Alerts centre", async (t) => {
+  const address = "12345678-1234-1234-1234-123456789012";
+  const prefix = "/subscriptions/" + address + "/";
+  const appId = "aaaaaaaa-1111-2222-3333-444444444444";
+  const kvId = prefix + "resourceGroups/rg-sec/providers/Microsoft.KeyVault/vaults/kv-main";
+  const ms = fakeMicrosoft([
+    ["GET", /Microsoft\.Insights\/components/, 200, { value: [{ id: `${prefix}resourceGroups/rg-obs/providers/Microsoft.Insights/components/ai-main`, name: "ai-main", properties: { AppId: appId } }] }],
+    ["GET", new RegExp(`api\\.applicationinsights\\.io/v1/apps/${appId}/query\\?query=exceptions`), 200, { tables: [{ rows: [[12]] }] }],
+    ["GET", new RegExp(`api\\.applicationinsights\\.io/v1/apps/${appId}/query\\?query=requests`), 200, { tables: [{ rows: [[250, 5, 420.4]] }] }],
+    ["GET", /Microsoft\.KeyVault\/vaults\?/, 200, { value: [{ id: kvId, name: "kv-main" }] }],
+    ["GET", /kv-main\.vault\.azure\.net\/secrets\?/, 200, { value: [{ id: "https://kv-main.vault.azure.net/secrets/api-key", attributes: { exp: 1000 } }] }],
+    ["GET", /kv-main\.vault\.azure\.net\/certificates\?/, 200, { value: [] }],
+    ["GET", /.*/, 200, { value: [] }]
+  ]);
+  const s = await moduleServer(CORE_MODULES, ms);
+  t.after(s.close);
+  await s.call("/api/admin/environments", "alex", { method: "POST", body: { kind: "azure", id: "cloud", name: "Cloud", address, production: false } });
+
+  const ins = await s.call("/api/azure/insights?env=cloud", "vic");
+  assert.equal(ins.status, 200);
+  assert.equal(ins.json.components.length, 1);
+  assert.equal(ins.json.components[0].exceptions24h, 12);
+  assert.equal(ins.json.components[0].requests24h, 250);
+  assert.equal(ins.json.components[0].failedRequests24h, 5);
+  assert.equal(ins.json.components[0].p95Ms, 420);
+
+  // Key Vault expiry publishes an alert to the shared Alerts centre without cross-module imports.
+  const exp = await s.call("/api/azure/expiry?env=cloud", "vic");
+  assert.equal(exp.status, 200);
+  const alerts = await s.call("/api/alerts/list", "vic");
+  assert.equal(alerts.status, 200);
+  assert.ok(alerts.json.check.alerts.some((a: { id: string; severity: string }) => a.id.startsWith("azure-kv:cloud:") && a.severity === "critical"));
+  assert.ok(ms.sent.every((r) => r.method === "GET"));
+});
+
+

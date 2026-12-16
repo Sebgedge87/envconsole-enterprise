@@ -10,14 +10,15 @@ type Expiry = {errors:string[];items:{key:string;status:string;owner?:string;nam
 type AzureFindingRow = {rag:string;resource:string;kind:string;where:string;title:string;recommendation:string;usedByDataverse?:boolean};
 type AzureReport = {errors:string[];counts:Record<string,number>;findings:AzureFindingRow[];dataverseHosts?:string[];score?:{value:number|null;label:string};history?:{at:string;v:number}[]};
 type Inventory = {count:number;resources:{id:string;name:string;type:string;location:string;resourceGroup:string;kind?:string;sku?:string}[]};
-type View = "Health" | "Resources" | "Key Vault";
+type Insights = {components:{name:string;resourceGroup:string;appId:string;exceptions24h?:number;requests24h?:number;failedRequests24h?:number;p95Ms?:number;error?:string}[]};
+type View = "Health" | "Resources" | "Insights" | "Key Vault";
 
 function Review({id,view,dataverse}:{id:string;view:View;dataverse:string}) {
   const action=useAction();
   const q="env="+encodeURIComponent(id)+(dataverse?"&dataverse="+encodeURIComponent(dataverse):"");
-  const endpoint=view==="Health"?"health":view==="Resources"?"inventory":"expiry";
-  const {data,loading,error,again} = useData<AzureReport|Inventory|Expiry>(`/api/azure/${endpoint}?${q}`);
-  const title=view==="Health"?"Subscription health":view==="Resources"?"Resource inventory":"Key Vault expiry";
+  const endpoint=view==="Health"?"health":view==="Resources"?"inventory":view==="Insights"?"insights":"expiry";
+  const {data,loading,error,again} = useData<AzureReport|Inventory|Insights|Expiry>(`/api/azure/${endpoint}?${q}`);
+  const title=view==="Health"?"Subscription health":view==="Resources"?"Resource inventory":view==="Insights"?"Application Insights (last 24 hours)":"Key Vault expiry";
   return <Section title={title} actions={<>
     {view==="Health" && <>
       <Button disabled={action.busy} onClick={()=>action.run(()=>download("/api/azure/workbook?"+q,"azure-review.xlsx"),"Downloaded.")}>Export to Excel</Button>
@@ -51,6 +52,16 @@ function Review({id,view,dataverse}:{id:string;view:View;dataverse:string}) {
           {key:"location",label:"Location",value:r=>r.location},
           {key:"sku",label:"SKU",value:r=>r.sku??""}
         ]}/>
+      ) : "components" in data ? (
+        <DataTable label="Application Insights components" rows={data.components} rowKey={r=>r.appId} empty="No Application Insights components found in this subscription." columns={[
+          {key:"name",label:"Component",head:true,value:r=>r.name},
+          {key:"group",label:"Resource group",value:r=>r.resourceGroup},
+          {key:"exc",label:"Exceptions (24h)",numeric:true,value:r=>r.exceptions24h??""},
+          {key:"req",label:"Requests (24h)",numeric:true,value:r=>r.requests24h??""},
+          {key:"fail",label:"Failed (24h)",numeric:true,value:r=>r.failedRequests24h??""},
+          {key:"p95",label:"P95 (ms)",numeric:true,value:r=>r.p95Ms??""},
+          {key:"note",label:"Status",value:r=>r.error??"OK"}
+        ]}/>
       ) : <DataTable label="Vault items" rows={data.items} rowKey={x=>x.key} columns={[
         {key:"status",label:"Status",value:x=>x.status},{key:"owner",label:"Vault",value:x=>x.owner??""},
         {key:"name",label:"Item",head:true,value:x=>x.name},{key:"kind",label:"Type",value:x=>x.kind},
@@ -60,7 +71,7 @@ function Review({id,view,dataverse}:{id:string;view:View;dataverse:string}) {
   </Section>;
 }
 
-/** Azure subscription health, resource inventory, Dataverse link matching and Key Vault expiry metadata. */
+/** Azure subscription health, resource inventory, Application Insights telemetry, Dataverse link matching and Key Vault expiry metadata. */
 export function Azure() {
   const {data,loading,error} = useData<{id:string;name:string;kind:string}[]>("/api/admin/environments");
   const [selected,select] = useState("");
@@ -75,7 +86,7 @@ export function Azure() {
       {id && <>
         <div className="row-form">
           <Choice label="Subscription" value={id} onChange={select} options={subs.map(x=>({value:x.id,label:x.name}))}/>
-          <Choice label="Review" value={view} onChange={(v)=>choose(v as View)} options={["Health","Resources","Key Vault"].map(value=>({value,label:value}))}/>
+          <Choice label="Review" value={view} onChange={(v)=>choose(v as View)} options={["Health","Resources","Insights","Key Vault"].map(value=>({value,label:value}))}/>
           {view==="Health" && !!dvs.length && <Choice label="Match Dataverse links" value={dataverse} onChange={pickDv} options={[{value:"",label:"None"},...dvs.map(x=>({value:x.id,label:x.name}))]}/>}
         </div>
         <Review key={`${id}:${view}:${dataverse}`} id={id} view={view} dataverse={dataverse}/>
