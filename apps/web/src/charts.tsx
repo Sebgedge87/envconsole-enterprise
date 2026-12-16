@@ -195,3 +195,24 @@ export function ReadingChart({ points, label, format, integer, height = 170 }: S
     <div style={{ height, width: "100%" }} ref={host} />
   </div>;
 }
+
+/** Line colours after the accent, in a fixed order (never cycled; a series past these folds into the last). */
+const LINE_COLOURS = ["#0f8a7e", "#b4561f", "#7a4fbf", "#c23b7a", "#5f6b7a"];
+
+/** Several readings over time on one axis, one line each, with a legend. Dates line up across lines. */
+export function MultiLineChart({ series, label, format = plain, height = 220 }: { series: { name: string; points: { at: string; v: number }[] }[]; label: string; format?: (v: number) => string; height?: number }) {
+  const xs = [...new Set(series.flatMap((s) => s.points.map((p) => p.at)))].sort();
+  const host = useEChart((t) => ({
+    grid: { top: 30, bottom: 4, left: 8, right: 12, containLabel: true },
+    legend: { top: 0, left: 0, type: "scroll", itemWidth: 14, itemHeight: 2, textStyle: { color: t.text, fontSize: 12 } },
+    tooltip: { ...tooltip(t), trigger: "axis", valueFormatter: format },
+    xAxis: { type: "category", data: xs, boundaryGap: false, axisLabel: { color: t.text, hideOverlap: true, fontSize: 10 }, axisTick: { show: false }, axisLine: { lineStyle: { color: t.line } } },
+    yAxis: { type: "value", scale: true, axisLabel: { color: t.text, formatter: format, fontSize: 10 }, splitLine: { lineStyle: { color: t.line } } },
+    series: series.map((s, i) => {
+      const at = new Map(s.points.map((p) => [p.at, p.v]));
+      const colour = i === 0 ? t.tone("accent") : LINE_COLOURS[Math.min(i - 1, LINE_COLOURS.length - 1)];
+      return { name: s.name, type: "line", connectNulls: true, showSymbol: xs.length <= 12, symbolSize: 8, lineStyle: { width: 2, color: colour }, itemStyle: { color: colour, borderColor: t.panel, borderWidth: 2 }, data: xs.map((x) => at.get(x) ?? null) };
+    })
+  }), [series, label]);
+  return <div ref={host} className="chart" role="img" aria-label={`${label}: ${series.map((s) => `${s.name} ${s.points.length ? format(s.points.at(-1)!.v) : "none"} latest`).join(", ")}`} style={{ height }} />;
+}

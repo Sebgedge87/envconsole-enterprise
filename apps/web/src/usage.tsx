@@ -169,6 +169,15 @@ export function UsagePage({ me, client }: PageProps) {
   </section>;
 }
 
+/** Power Pages on its own page, so it's in the menu (the same view as the Usage & performance tab). */
+export function PowerPagesPage({ me, client }: PageProps) {
+  if (!client) return <NeedClient me={me} />;
+  return <section>
+    <Head crumb={CRUMB} title="Power Pages" lede="Each environment's Power Pages sites: status, visits and page load, with a site compared between two environments. Reads only." />
+    <PowerPagesTab me={me} />
+  </section>;
+}
+
 interface Timing {
   target:{name:string}; firstMs?:number; avgMs?:number; medianMs?:number; dataAvgMs?:number;
   errors:string[]; runs:{ms?:number}[];

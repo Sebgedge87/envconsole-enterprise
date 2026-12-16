@@ -1,6 +1,6 @@
 // Bundles the web shell (React + Fluent UI) into dist/web with its page and styles.
 import { build } from "esbuild";
-import { copyFile, mkdir, readFile } from "node:fs/promises";
+import { copyFile, cp, mkdir, readFile } from "node:fs/promises";
 import { execFileSync } from "node:child_process";
 
 // Shown in the person menu, so it's easy to tell which copy is running.
@@ -24,3 +24,5 @@ await build({
 });
 await copyFile("apps/web/index.html", "dist/web/index.html");
 await copyFile("apps/web/app.css", "dist/web/app.css");
+// Help screenshots (made from the fictional demo by scripts/help-shots.mjs), when there are any.
+await cp("apps/web/help", "dist/web/help", { recursive: true }).catch(() => {});

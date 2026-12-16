@@ -3,6 +3,7 @@ import { it } from "node:test";
 import { healthDocx, healthWorkbook, type SavedRun } from "../modules/dataverse/health/reports.js";
 import { defaultModel } from "../platform/health/score.js";
 import { zipFiles } from "../platform/documents/zip.js";
+import { embeddedData } from "../platform/documents/powerbi.js";
 
 const run: SavedRun = {
   id: "demo", at: "2026-01-03T12:00:00Z", subset: true, incomplete: false,
@@ -62,6 +63,6 @@ it("escapes report inputs and builds a static Power BI report with evidence", ()
   assert.equal(model.tables.length, 5);
   assert.equal(model.relationships.length, 3);
   assert.doesNotMatch(bim, /Web\.Contents/, "the data is embedded, nothing refreshes");
-  assert.match(bim, /Sam Example/);
+  assert.match(embeddedData(bim), /Sam Example/);
   assert.equal(files.filter(f => f.name.endsWith("/page.json")).length, 3);
 });

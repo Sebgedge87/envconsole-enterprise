@@ -47,10 +47,10 @@ export const MONTHLY_MANIFEST: ModuleManifest = {
   reports: [
     { id: "monthly.service", name: "Monthly client service report", audience: "client", formats: ["docx"], feature: F,
       description: "One document for the client: each environment's health, what changed, what got better, usage and what Microsoft turns on next.",
-      page: "#/monthly", route: "/api/monthly/report", ask: { month: "month" } },
+      page: "#/monthly", route: "/api/monthly/report", ask: { month: "month" }, run: { route: "/api/monthly/run", environments: "each" } },
     { id: "monthly.audit", name: "Monthly technical audit", audience: "internal", formats: ["xlsx"], feature: F,
       description: "Every figure from the month's audit for every environment, with each one's changes by area.",
-      page: "#/monthly", route: "/api/monthly/workbook", ask: { month: "month" } }
+      page: "#/monthly", route: "/api/monthly/workbook", ask: { month: "month" }, run: { route: "/api/monthly/run", environments: "each" } }
   ],
   mcpTools: [],
   useCases: ["monthly", "service"]

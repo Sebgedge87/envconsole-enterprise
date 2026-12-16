@@ -53,9 +53,11 @@ function Current({ options }: { options?: Options }) {
   const rows = useMemo(() => {
     const m = new Map<string, { login: string; name: string; cells: Record<string, Person> }>();
     for (const e of envs) for (const u of d?.results[e.id]?.users ?? []) {
-      const r = m.get(u.login.toLowerCase()) ?? { login: u.login, name: u.name, cells: {} };
+      // Application and some system users have no sign-in name: key them by name instead.
+      const key = (u.login || u.name || "").toLowerCase();
+      const r = m.get(key) ?? { login: u.login ?? "", name: u.name, cells: {} };
       r.cells[e.id] = u;
-      m.set(u.login.toLowerCase(), r);
+      m.set(key, r);
     }
     return [...m.values()];
   }, [d]);
@@ -72,7 +74,7 @@ function Current({ options }: { options?: Options }) {
     </div>
     <Section title={`${rows.length} people`} sub="Enabled people and their date, time, time zone, language and page size. Own formats means the person changed them from the organisation's defaults." flush
       actions={<Button disabled={loading} onClick={again}>Refresh</Button>}>
-      <EnvMatrix rows={shown} envs={envs} label="People" rowKey={(r) => r.login} differs={differs} empty="Nobody matches these filters."
+      <EnvMatrix rows={shown} envs={envs} label="People" rowKey={(r) => r.login || r.name} differs={differs} empty="Nobody matches these filters."
         toolbar={<><Checkbox label="Only people with their own formats" checked={own} onChange={(_, x) => setOwn(!!x.checked)} /><Checkbox label="Only where environments differ" checked={diff} onChange={(_, x) => setDiff(!!x.checked)} /></>}
         columns={[{ key: "name", label: "Person", value: (r) => `${r.name} ${r.login}`, render: (r) => <>{r.name}<div className="tile-sub">{r.login}</div></> }]}
         cell={(r, e) => {

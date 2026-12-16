@@ -100,7 +100,12 @@ export class ModuleRegistry {
       const route = r.route ? m.routes.find((x) => x.method === "GET" && x.path === r.route) : undefined;
       return this.featureOn(m.id, r.feature, e) && !!page && this.featureOn(m.id, page.feature, e) && can(ctx, access, page.permission)
         && (!r.route || (!!route && this.featureOn(m.id, route.feature, e) && can(ctx, access, route.permission)));
-    }).map((r) => ({ ...r, module: m.id })));
+    }).map((r) => {
+      // Offer the run only to people allowed to run it.
+      const run = r.run ? m.routes.find((x) => x.method === "POST" && x.path === r.run!.route) : undefined;
+      const { run: _, ...rest } = r;
+      return { ...rest, ...(r.run && run && this.featureOn(m.id, run.feature, e) && can(ctx, access, run.permission) ? { run: r.run } : {}), module: m.id };
+    }));
   }
 
   /** The MCP tools to list for a person and client, filtered the same way as the menu. */

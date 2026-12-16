@@ -15,6 +15,9 @@ import type { Snapshot } from "./tenant.js";
 
 const display=(v:number|null)=>v===null?"—":v.toLocaleString("en-GB",{maximumFractionDigits:3});
 const toGb=(v:number|null)=>v===null?null:Math.round((v/1024)*1000)/1000;
+/** Remaining as a share of the allowance (negative when over), to one decimal place. */
+const pctLeft=(m:{remaining:number|null;total:number|null})=>m.remaining===null||!m.total?null:Math.round((m.remaining/m.total)*1000)/10;
+const pctText=(m:{remaining:number|null;total:number|null})=>{const p=pctLeft(m);return p===null?"—":p<0?`${Math.abs(p)}% over`:`${p}% remaining`;};
 const note="Environment storage comes from Power Platform. Counts are Dataverse daily readings. Table sizes are supplied measurements in MB. Blank values are unknown. Counts do not measure storage.";
 
 function project(d:Snapshot){
@@ -35,7 +38,7 @@ function project(d:Snapshot){
     ["Log",d.allowance.log]
   ] as const).map(([Meter,m])=>({
     Meter,UsedMB:m.used,AllowanceMB:m.total,RemainingMB:m.remaining,
-    UsedGB:toGb(m.used),AllowanceGB:toGb(m.total),RemainingGB:toGb(m.remaining),
+    UsedGB:toGb(m.used),AllowanceGB:toGb(m.total),RemainingGB:toGb(m.remaining),PercentRemaining:pctLeft(m),
     Status:m.remaining===null?"Unknown":m.remaining<0?"Over allowance":"Within allowance"
   })):[];
   const Recommendations=(d.recommendations??[]).map(r=>({
@@ -59,8 +62,9 @@ function project(d:Snapshot){
   return staticProject({
     title:"Capacity",overview:"Tenant storage",pages,
     data,measureTable:"Environments",measures,
-    numeric:["DatabaseMB","FileMB","LogMB","Records","TotalMB","DatabaseGB","FileGB","LogGB","TotalGB","ReportedRecords","InactiveDays","PotentialMB","PotentialGB","UsedMB","AllowanceMB","RemainingMB","UsedGB","AllowanceGB","RemainingGB"],
-    relationships:Tables.length?[{name:"TablesByEnvironment",fromTable:"Tables",fromColumn:"EnvironmentId",toTable:"Environments",toColumn:"EnvironmentId"}]:[],
+    numeric:["DatabaseMB","FileMB","LogMB","Records","TotalMB","DatabaseGB","FileGB","LogGB","TotalGB","ReportedRecords","InactiveDays","PotentialMB","PotentialGB","UsedMB","AllowanceMB","RemainingMB","UsedGB","AllowanceGB","RemainingGB","PercentRemaining"],
+    // A relationship needs each environment id once; skip it rather than fail the load if one repeats.
+    relationships:Tables.length&&new Set(Environments.map(e=>e.EnvironmentId)).size===Environments.length?[{name:"TablesByEnvironment",fromTable:"Tables",fromColumn:"EnvironmentId",toTable:"Environments",toColumn:"EnvironmentId"}]:[],
     readme:[d.client,d.at,"Extract this folder and open Capacity.pbip in Power BI Desktop. All data is embedded inside the project — it works fully offline with no live connection.",note,...d.warnings].join("\n"),
     draw(page,first,visual){
       if(page==="Recommendations"){
@@ -73,10 +77,11 @@ function project(d:Snapshot){
       if(first){
         ["Total GB","Database GB","File GB","Log GB"].forEach((m,i)=>visual("card",340+232*i,16,222,115,{Values:["Environments."+m]}));
         if(Allowances.length){
-          visual("stackedBarChart",16,145,740,265,{Category:["Environments.Environment"],Y:["Environments.Database GB","Environments.File GB","Environments.Log GB"]});
-          visual("clusteredBarChart",772,145,492,265,{Category:["Allowances.Meter"],Y:["Allowances.UsedGB","Allowances.AllowanceGB"]});
+          visual("barChart",16,145,740,265,{Category:["Environments.Environment"],Y:["Environments.Database GB","Environments.File GB","Environments.Log GB"]});
+          visual("clusteredBarChart",772,145,492,140,{Category:["Allowances.Meter"],Y:["Allowances.UsedGB","Allowances.AllowanceGB"]});
+          visual("tableEx",772,290,492,120,{Values:["Allowances.Meter","Allowances.UsedGB","Allowances.RemainingGB","Allowances.AllowanceGB","Allowances.PercentRemaining"]});
         }else{
-          visual("stackedBarChart",16,145,1248,265,{Category:["Environments.Environment"],Y:["Environments.Database GB","Environments.File GB","Environments.Log GB"]});
+          visual("barChart",16,145,1248,265,{Category:["Environments.Environment"],Y:["Environments.Database GB","Environments.File GB","Environments.Log GB"]});
         }
         visual("tableEx",16,424,1248,276,{Values:["Environment","Kind","TotalGB","DatabaseGB","FileGB","LogGB","ReportedRecords","LastSignIn","Coverage"].map(k=>"Environments."+k)});
       }else{
@@ -114,10 +119,11 @@ function buildCapacityWord(d:Snapshot):Buffer {
     blocks.push({
       kind:"table",
       caption:"Tenant storage vs allowance",
-      header:["Meter","Used MB","Allowance MB","Remaining / Over MB","Status"],
+      header:["Meter","Used GB","Total GB","Remaining / Over GB","% remaining / over","Status"],
       rows:([["Database",a.database],["File",a.file],["Log",a.log],["Total",a.total]] as const).map(([lbl,m])=>[
-        [lbl],[display(m.used)],[display(m.total)],
-        [m.remaining===null?"—":m.remaining<0?`Over by ${display(Math.abs(m.remaining))}`:display(m.remaining)],
+        [lbl],[display(toGb(m.used))],[display(toGb(m.total))],
+        [m.remaining===null?"—":m.remaining<0?`Over by ${display(toGb(Math.abs(m.remaining)))}`:display(toGb(m.remaining))],
+        [pctText(m)],
         [m.remaining===null?"Unknown":m.remaining<0?{text:"Over allowance",bold:true,color:"C50F1F"}:{text:"Within allowance",color:"107C10"}]
       ])
     });
@@ -189,6 +195,7 @@ export function capacityFile(d:Snapshot,format:string){
     if(d.allowance){
       tenantRows.push(["Tenant allowance",d.allowance.database.total,d.allowance.file.total,d.allowance.log.total,d.allowance.total.total,null]);
       tenantRows.push(["Remaining / Over (-)",d.allowance.database.remaining,d.allowance.file.remaining,d.allowance.log.remaining,d.allowance.total.remaining,null]);
+      tenantRows.push(["% remaining / over (-)",pctLeft(d.allowance.database),pctLeft(d.allowance.file),pctLeft(d.allowance.log),pctLeft(d.allowance.total),null]);
     }
     const file=buildXlsx([
       sheet("Tenant",headers,tenantRows),

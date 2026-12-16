@@ -53,7 +53,7 @@ export const EXPIRING_MANIFEST: ModuleManifest = {
   jobs: [{ id: "expiring.daily", schedule: "daily", name: "Expiring & broken: daily check", description: "Checks trial environments and connections, keeps the result and works out which reminders are due. Reads only.", permission: "expiring.read", feature: F }],
   reports: [{ id: "expiring.workbook", name: "Expiring & broken", audience: "internal", formats: ["xlsx"], feature: F,
     description: "Secrets, certificates, trials and connections that have ended, stopped working or end soon, from the latest check.",
-    page: "#/expiring", route: "/api/expiring/workbook" }],
+    page: "#/expiring", route: "/api/expiring/workbook", run: { route: "/api/expiring/check" } }],
   mcpTools: [],
   useCases: ["expiring"]
 };

@@ -46,7 +46,8 @@ export const USAGE_MANIFEST: ModuleManifest = {
     { method: "GET", path: "/api/usage/powerpages", permission: "usage.read", feature: F },
     { method: "GET", path: "/api/usage/powerpages/compare", permission: "usage.read", feature: F }
   ],
-  pages: [{ route: "#/usage", title: "Usage & performance", group: "Health & monitoring", permission: "usage.read", feature: F }],
+  pages: [{ route: "#/usage", title: "Usage & performance", group: "Health & monitoring", permission: "usage.read", feature: F },
+    { route: "#/powerpages", title: "Power Pages", group: "Apps & automation", permission: "usage.read", feature: F }],
   tiles: [{ id: "pageload", name: "Page load", route: "#/usage", permission: "usage.read", feature: F }],
   jobs: [],
   reports: [{ id: "usage.workbook", name: "Usage & performance", audience: "both", formats: ["xlsx"], feature: F,
@@ -213,7 +214,9 @@ export const USAGE_TILES: Record<string, TileWork> = {
       value: s(last.p95Ms), sub: `95% of pages in ${worst.name}, ${last.month}. ${last.views.toLocaleString("en-GB")} page views.`,
       tone: last.p95Ms > 6000 ? "bad" : last.p95Ms > 3000 ? "warn" : "good",
       ...(worst.m.length > 1 ? { trend: worst.m.slice(-12).map((x) => ({ at: x.month, v: Math.round(x.p95Ms) })) } : {}),
-      parts: rows.map((r) => ({ name: r.name, v: Math.round(r.m.at(-1)!.p95Ms) })), partsLabel: "Page load, 95% of pages (ms)"
+      parts: rows.map((r) => ({ name: r.name, v: Math.round(r.m.at(-1)!.p95Ms) })), partsLabel: "Page load, 95% of pages (ms)",
+      series: rows.filter((r) => r.m.length > 1).map((r) => ({ name: r.name, points: r.m.slice(-12).map((x) => ({ at: x.month, v: Math.round(x.p95Ms / 100) / 10 })) })),
+      seriesLabel: "Page load by month, 95% of pages (seconds)"
     };
   }
 };

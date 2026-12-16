@@ -41,6 +41,18 @@ describe("reports", () => {
     assert.equal(vic.status, 200);
   });
 
+  it("offers to run a report's function first, only to people allowed to run it", async () => {
+    const bad = { ...EXPIRING_MANIFEST, reports: [{ ...EXPIRING_MANIFEST.reports[0]!, run: { route: "/api/expiring/workbook", poll: "/api/expiring/check" } }] };
+    const problems = manifestProblems(bad).join("\n");
+    assert.match(problems, /isn't one of its POST routes/);
+    const alex = await s.call("/api/overview/reports");
+    const byId = (j: { reports: { id: string; run?: { route: string } }[] }, id: string) => j.reports.find((x) => x.id === id);
+    assert.equal(byId(alex.json, "expiring.workbook")?.run?.route, "/api/expiring/check");
+    assert.equal(byId(alex.json, "health.report")?.run?.route, "/api/health/batch");
+    const vic = await s.call("/api/overview/reports", "vic");
+    for (const r of vic.json.reports as { run?: unknown }[]) assert.equal(r.run, undefined);
+  });
+
   it("makes a report through its route and says when nothing is kept yet", async () => {
     const r = await s.call("/api/expiring/workbook?format=xlsx");
     assert.equal(r.status, 404);

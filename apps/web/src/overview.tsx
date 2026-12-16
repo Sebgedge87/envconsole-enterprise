@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { remember, remembered, type Me } from "./api.js";
 import { Choice } from "./choice.js";
 import { ActionDialog } from "./dialog.js";
-import { BarChart, DataTable, LineChart, Section, Sparkline, StackedColumns, type Tone } from "./kit.js";
+import { BarChart, DataTable, LineChart, MultiLineChart, Section, Sparkline, StackedColumns, type Tone } from "./kit.js";
 import { Head, State, useData } from "./pages.js";
 
 interface Environment {
@@ -64,6 +64,8 @@ interface ModuleTile {
   trend?: { at: string; v: number }[];
   parts?: { name: string; v: number; tone?: Tone; group?: string }[];
   partsLabel?: string;
+  series?: { name: string; points: { at: string; v: number }[] }[];
+  seriesLabel?: string;
   failures?: FailureSeries[];
   empty?: boolean;
   error?: string;
@@ -245,8 +247,12 @@ function FailureHistory({ tiles }: { tiles: ModuleTile[] }) {
 /** Charts from the modules' tiles: each breakdown with something to compare, next to a link to its page. */
 function TileCharts({ tiles }: { tiles: ModuleTile[] }) {
   const charted = tiles.filter((t) => t.parts && t.parts.filter((p) => p.v).length > 1);
-  if (!charted.length) return null;
+  const lines = tiles.filter((t) => t.series?.some((s) => s.points.length > 1));
+  if (!charted.length && !lines.length) return null;
   return <div className="overview-charts">
+    {lines.map((t) => <Section key={`${t.id}-lines`} title={t.seriesLabel ?? t.name} actions={<a className="open-link" href={t.route} aria-label={`Open ${t.name}`}>Open →</a>}>
+      <MultiLineChart series={t.series!.filter((s) => s.points.length > 1).slice(0, 6)} label={t.seriesLabel ?? t.name} />
+    </Section>)}
     {charted.map((t) => <Section key={t.id} title={t.partsLabel ?? t.name} actions={<a className="open-link" href={t.route} aria-label={`Open ${t.name}`}>Open →</a>}>
       <PartsChart t={t} />
     </Section>)}

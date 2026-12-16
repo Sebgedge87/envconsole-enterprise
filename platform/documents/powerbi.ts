@@ -1,3 +1,4 @@
+import { deflateRawSync, inflateRawSync } from "node:zlib";
 import { zipStore } from "./zip.js";
 
 const schema = "https://developer.microsoft.com/json-schemas/fabric/";
@@ -43,14 +44,15 @@ export function staticProject(o:Project):Buffer {
     const dated = columns.some((c) => c.dataType === "dateTime");
     const expression = [
       "let",
-      `  Source = Json.Document(${mText(JSON.stringify(rows))}),`,
+      // Embedded the way Power BI's own "Enter data" does: deflated JSON as Base64, so it loads offline.
+      `  Source = Json.Document(Binary.Decompress(Binary.FromText(${mText(deflateRawSync(Buffer.from(JSON.stringify(rows), "utf8")).toString("base64"))}, BinaryEncoding.Base64), Compression.Deflate), 65001),`,
       `  Rows = Table.FromRecords(Source, {${columns.map((c) => JSON.stringify(c.name)).join(", ")}}, MissingField.UseNull),`,
       ...(dated ? ['  Utc = Table.TransformColumns(Rows, {{"RanAt", each DateTimeZone.RemoveZone(DateTimeZone.FromText(_)), type datetime}}),'] : []),
       `  Typed = Table.TransformColumnTypes(${dated ? "Utc" : "Rows"}, {${types.join(", ")}})`,
       "in Typed"
     ];
     return { name, columns, partitions: [{ name, mode: "import", source: { type: "m", expression } }],
-      ...(name === o.measureTable ? { measures: Object.entries(measures).map(([key, expression]) => ({ name: key, expression, formatString: key === "Average score" ? "0.0" : "#,0" })) } : {}) };
+      ...(name === o.measureTable ? { measures: Object.entries(measures).map(([key, expression]) => ({ name: key, expression, formatString: key === "Average score" ? "0.0" : / GB$/.test(key) ? "#,0.00" : "#,0" })) } : {}) };
   });
   json(model + "/model.bim", { name: title, compatibilityLevel: 1567, model: { culture: "en-GB", defaultPowerBIDataSourceVersion: "powerBI_V3",
     tables: queries, relationships:o.relationships } });
@@ -79,4 +81,14 @@ export function staticProject(o:Project):Buffer {
   }
   files.push(["README.txt",o.readme]);
   return zipStore(files);
+}
+
+/** The data embedded in a project's model.bim text, as JSON text (one array per table, joined), for checking what a project holds. */
+export function embeddedData(bimText: string): string {
+  const tables = (JSON.parse(bimText) as { model: { tables: { partitions?: { source: { expression: string[] | string } }[] }[] } }).model.tables;
+  return tables.flatMap((t) => t.partitions ?? []).map((p) => {
+    const m = [p.source.expression].flat().join("\n");
+    const inner = /Binary\.FromText\(([\s\S]*?), BinaryEncoding\.Base64\)/.exec(m)?.[1] ?? "";
+    return inflateRawSync(Buffer.from(inner.replace(/[" &]/g, ""), "base64")).toString("utf8");
+  }).join("\n");
 }

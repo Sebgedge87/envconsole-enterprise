@@ -73,6 +73,23 @@ export interface ReportDef {
   route?: string;
   /** What the person chooses first, and the query name each goes in. */
   ask?: { environment?: string; month?: string; period?: string };
+  /**
+   * What gathers the kept data the report is made from, so the Reports page can run it when there's
+   * nothing to report on yet (the download answers 404 or 409, or `ready` says so).
+   */
+  run?: ReportRun;
+}
+
+/** How the Reports page runs a report's function first. */
+export interface ReportRun {
+  /** One of the module's POST routes. */
+  route: string;
+  /** The chosen environments go one call each as `{ environment }`, or in one call as `{ environments: [...] }`. Without it, one call covers the client. */
+  environments?: "each" | "list";
+  /** A GET route to poll while the run carries on in the background; it is finished when it no longer reports `status: "running"`. */
+  poll?: string;
+  /** A GET route (given the chosen environment) whose `runs` list is empty, or holds only incomplete runs, until there's something to report on. */
+  ready?: string;
 }
 
 /** A tile a module adds to the client's overview, filled from what the console has kept (never a live read). */
@@ -153,6 +170,8 @@ export function manifestProblems(m: ModuleManifest, known: ReadonlySet<string> =
     if (!features.has(x.feature)) p.push(`${m.id}: report ${x.id} names no feature of this module.`);
     if (!m.pages.some((pg) => pg.route === x.page)) p.push(`${m.id}: report ${x.id} is made on ${x.page}, which isn't one of its pages.`);
     if (x.route && !m.routes.some((r) => r.method === "GET" && r.path === x.route)) p.push(`${m.id}: report ${x.id} uses ${x.route}, which isn't one of its GET routes.`);
+    if (x.run && !m.routes.some((r) => r.method === "POST" && r.path === x.run!.route)) p.push(`${m.id}: report ${x.id} runs ${x.run.route}, which isn't one of its POST routes.`);
+    for (const g of [x.run?.poll, x.run?.ready]) if (g && !m.routes.some((r) => r.method === "GET" && r.path === g)) p.push(`${m.id}: report ${x.id} reads ${g}, which isn't one of its GET routes.`);
     if (!x.formats.length) p.push(`${m.id}: report ${x.id} has no format.`);
   }
   for (const x of m.tiles ?? []) {

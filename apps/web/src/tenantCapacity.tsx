@@ -155,15 +155,21 @@ export function TenantCapacity() {
               <div key={label} className="tile">
                 <div className="tile-sub">{label}</div>
                 <strong className="tile-value">
-                  {records ? count(n) : hasCap ? `${size(usedVal, unit)} of ${size(meter.total, unit)}` : size(n, unit)}
+                  {records ? count(n) : hasCap ? `${size(usedVal, unit)} ${unit} used` : size(n, unit)}
                 </strong>
-                {rem !== null && (
-                  <div className="tile-sub">
-                    {rem < 0
-                      ? <span className="chip bad">Over by {size(Math.abs(rem), unit)} {unit}</span>
-                      : <span className="chip ok">{size(rem, unit)} {unit} remaining</span>}
-                  </div>
-                )}
+                {hasCap && rem !== null && meter.total ? (() => {
+                  const pct = Math.round((Math.abs(rem) / meter.total) * 100);
+                  const usedPct = Math.min(100, Math.round(((usedVal ?? 0) / meter.total) * 100));
+                  return <>
+                    <div className={`cap-meter${rem < 0 ? " over" : usedPct >= 80 ? " near" : ""}`} role="meter" aria-valuemin={0} aria-valuemax={100} aria-valuenow={usedPct} aria-label={`${label}: ${usedPct}% used`}><span style={{ width: `${usedPct}%` }} /></div>
+                    <div className="tile-sub">
+                      {rem < 0
+                        ? <><span className="chip bad">{size(Math.abs(rem), unit)} {unit} over · {pct}% over</span></>
+                        : <><span className="chip ok">{size(rem, unit)} {unit} remaining · {pct}% remaining</span></>}
+                    </div>
+                    <div className="tile-sub">Total {size(meter.total, unit)} {unit}</div>
+                  </>;
+                })() : null}
               </div>
             );
           })}

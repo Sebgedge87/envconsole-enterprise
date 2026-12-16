@@ -3,6 +3,7 @@ import { it } from "node:test";
 import { CAPACITY_MANIFEST, CAPACITY_HANDLERS } from "../modules/dataverse/capacity/index.js";
 import { readXlsx } from "../platform/documents/xlsx.js";
 import { zipFiles } from "../platform/documents/zip.js";
+import { embeddedData } from "../platform/documents/powerbi.js";
 import { fakeMicrosoft, moduleServer } from "./modulekit.js";
 
 it("reports the whole tenant, including unknown counts and sizes, and exports one consistent snapshot",async()=>{
@@ -47,7 +48,7 @@ it("reports the whole tenant, including unknown counts and sizes, and exports on
     const bim=JSON.parse(files.find(f=>f.name.endsWith("model.bim"))!.data.toString());
     assert.equal(bim.model.relationships.length,1);
     assert.equal(bim.model.tables.length,2);
-    assert.match(JSON.stringify(bim),/123.5/);
+    assert.match(embeddedData(JSON.stringify(bim)),/123.5/);
     assert.equal(ms.sent.length,reads);
   }finally{s.close();}
 });

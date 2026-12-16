@@ -6,9 +6,9 @@ import { HealthDownload } from "./health-download.js";
 import { Button, Field, Input } from "@fluentui/react-components";
 import { ArrowDownload20Regular } from "@fluentui/react-icons";
 import { useState } from "react";
-import { api, currentClientId, download, downloadFile } from "./api.js";
+import { api, ApiError, currentClientId, download, downloadFile } from "./api.js";
 import { Choice } from "./choice.js";
-import { Section } from "./kit.js";
+import { EnvPills, Section } from "./kit.js";
 import { Head, State, useAction, useData, type PageProps } from "./pages.js";
 import { finishTrackedTask, notifyDownloadError, notifyDownloadReady, startTrackedTask, updateTrackedTask } from "./progress.js";
 
@@ -22,6 +22,7 @@ interface Report {
   page: string;
   route?: string;
   ask?: { environment?: string; month?: string; period?: string };
+  run?: { route: string; environments?: "each" | "list"; poll?: string; ready?: string };
 }
 interface Environment { id: string; name: string; kind: string; production: boolean }
 interface TenantJobStatus {
@@ -71,6 +72,51 @@ async function downloadTenantCapacity(format: string, formatLabel: string): Prom
   }
 }
 
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+const running = (j: unknown) => { const o = j as { status?: string; batch?: { status?: string } | null }; return (o.batch?.status ?? o.status) === "running"; };
+
+/** Runs a report's function for the chosen environments, with progress that stays visible across pages. */
+export async function runReportFunction(r: Report, envIds: string[], names: Record<string, string>, extra: Record<string, string>): Promise<void> {
+  const run = r.run;
+  if (!run) return;
+  const id = `report-run-${r.id}`;
+  startTrackedTask(id, `${r.name}: running`, "Starting");
+  try {
+    if (run.environments === "each") {
+      for (const [i, env] of envIds.entries()) {
+        updateTrackedTask(id, { detail: names[env] ?? env, done: i, total: envIds.length });
+        await api(run.route, { method: "POST", body: { ...extra, environment: env } });
+      }
+    } else {
+      await api(run.route, { method: "POST", body: run.environments === "list" ? { ...extra, environments: envIds } : extra });
+    }
+    if (run.poll) {
+      let j: unknown = await api(run.poll);
+      while (running(j)) {
+        const b = (j as { batch?: { items?: { status: string; envName?: string }[] } }).batch;
+        const items = b?.items ?? [];
+        const done = items.filter((x) => x.status !== "queued" && x.status !== "running").length;
+        updateTrackedTask(id, { detail: items.find((x) => x.status === "running")?.envName ?? "Working", done, total: items.length || undefined });
+        await sleep(1500);
+        j = await api(run.poll);
+      }
+    }
+  } finally {
+    finishTrackedTask(id);
+  }
+}
+
+/** Whether a report has nothing to be made from yet: the `ready` route lists no finished run. */
+async function notReady(r: Report, ask: string | undefined, env: string): Promise<boolean> {
+  if (!r.run?.ready) return false;
+  try {
+    const j = await api<{ runs?: { incomplete?: boolean }[] }>(`${r.run.ready}${ask && env ? `?${ask}=${encodeURIComponent(env)}` : ""}`);
+    return Array.isArray(j.runs) && !j.runs.some((x) => !x.incomplete);
+  } catch (e) {
+    return e instanceof ApiError && e.status === 404;
+  }
+}
+
 /** One report: its choices and a download button, or a link to the page it is made on. */
 function ReportCard({ r, environments, me }: { me: PageProps["me"]; r: Report; environments: Environment[] }) {
   const dataverse = environments.filter((e) => e.kind === "dataverse").sort((a, b) => Number(b.production) - Number(a.production) || a.name.localeCompare(b.name));
@@ -80,7 +126,11 @@ function ReportCard({ r, environments, me }: { me: PageProps["me"]; r: Report; e
   const [period, setPeriod] = useState("week");
   const dl = useAction();
   const [prompt, show] = useState(false);
+  const [needsRun, setNeedsRun] = useState(false);
+  const [chosen, setChosen] = useState<Set<string>>(new Set());
   const ask = r.ask ?? {};
+  const names = Object.fromEntries(dataverse.map((e) => [e.id, e.name]));
+  const offerRun = () => { setChosen(new Set(env ? [env] : dataverse.map((e) => e.id))); setNeedsRun(true); };
   const url = () => {
     const q = new URLSearchParams({ format });
     if (ask.environment) q.set(ask.environment, env);
@@ -89,6 +139,12 @@ function ReportCard({ r, environments, me }: { me: PageProps["me"]; r: Report; e
     return `${r.route}?${q}`;
   };
   const ready = !ask.environment || !!env;
+  // A report made on its own page: the whole card opens that page.
+  if (!r.route) return <a className="report-link" href={r.page} aria-label={`${r.name}: open its page`}>
+    <Section title={r.name} sub={<><span className="chip">{AUDIENCE[r.audience]}</span> {r.description}</>}>
+      <p className="tile-sub">Made on its page, where you choose what goes in it. <span className="open-link">Open page →</span></p>
+    </Section>
+  </a>;
   return <Section title={r.name} sub={<><span className="chip">{AUDIENCE[r.audience]}</span> {r.description}</>}>
     {r.route ? <div className="report-form">
       {ask.environment && (dataverse.length > 1
@@ -101,18 +157,36 @@ function ReportCard({ r, environments, me }: { me: PageProps["me"]; r: Report; e
       {r.formats.length > 1 && <Field label="Format"><Choice label="Format" value={format} onChange={setFormat} options={r.formats.map((f) => ({ value: f, label: FORMAT[f] ?? f }))} /></Field>}
       <div className="row-form">
         <Button appearance="primary" icon={<ArrowDownload20Regular />} disabled={!ready || dl.busy}
-          onClick={() => r.route === "/api/health/report"
-            ? show(true)
-            : r.route === "/api/capacity/tenant"
-              ? void downloadTenantCapacity(format, FORMAT[format] ?? format)
-              : dl.run(() => download(url(), `${r.id}.${format}`), "Downloaded.")}>
+          onClick={async () => {
+            if (await notReady(r, ask.environment, env)) return offerRun();
+            if (r.route === "/api/health/report") return show(true);
+            if (r.route === "/api/capacity/tenant") return void downloadTenantCapacity(format, FORMAT[format] ?? format);
+            await dl.run(async () => {
+              try { await download(url(), `${r.id}.${format}`); }
+              catch (e) { if (r.run && e instanceof ApiError && (e.status === 404 || e.status === 409)) { offerRun(); throw new Error(`${e.message} Run it below, then the file downloads.`); } throw e; }
+            }, "Downloaded.");
+          }}>
           {dl.busy ? "Making…" : `Download ${FORMAT[format] ?? format}`}
         </Button>
         <a className="open-link" href={r.page} aria-label={`Open the page for ${r.name}`}>Open page →</a>
       </div>
+      {needsRun && r.run && <div className="report-run" role="group" aria-label={`Run ${r.name} first`}>
+        <p className="tile-sub">This hasn't been run{ask.month ? ` for ${month}` : ""} yet. {r.run.environments ? "Choose the environments, then run it. The file downloads when it finishes." : "Run it now. The file downloads when it finishes."}</p>
+        {r.run.environments && <EnvPills envs={dataverse} chosen={chosen} onChange={setChosen} label="Environments to run" />}
+        <div className="row-form">
+          <Button appearance="primary" disabled={dl.busy || (!!r.run.environments && !chosen.size)} onClick={() => dl.run(async () => {
+            const envIds = dataverse.map((e) => e.id).filter((id) => chosen.has(id));
+            await runReportFunction(r, envIds, names, ask.month ? { month } : {});
+            setNeedsRun(false);
+            if (r.route === "/api/health/report") { if (envIds.length && !envIds.includes(env)) setEnv(envIds[0]!); show(true); return; }
+            await download(url(), `${r.id}.${format}`);
+          }, "Ran and downloaded.")}>{dl.busy ? "Running…" : "Run and download"}</Button>
+          <Button appearance="subtle" onClick={() => setNeedsRun(false)}>Cancel</Button>
+        </div>
+      </div>}
       {prompt && <HealthDownload me={me} path={url()} format={format} close={() => show(false)} />}
       {dl.note}
-    </div> : <p className="tile-sub">Made on its page, where you choose what goes in it. <a className="open-link" href={r.page}>Open page →</a></p>}
+    </div> : null}
   </Section>;
 }
 

@@ -63,7 +63,7 @@ export const SUPPORTVIEW_MANIFEST: ModuleManifest = {
     {id:"supportview.wave",name:"Release wave impact",audience:"internal",formats:["docx","xlsx"],feature:F,page:"#/releasewave",description:"Match release plans against a saved discovery snapshot."},
     { id: "supportview.report", name: "Configuration discovery", audience: "internal", formats: ["xlsx", "zip"], feature: F,
     description: "What changed in an environment's configuration over a period, against the approved baseline. Needs discovery snapshots.",
-    page: "#/supportview", route: "/api/supportview/report", ask: { environment: "env", period: "period" } }],
+    page: "#/supportview", route: "/api/supportview/report", ask: { environment: "env", period: "period" }, run: { route: "/api/supportview/discover", environments: "each" } }],
   mcpTools: [],
   useCases: ["discovery","digest","messagecenter","releasewave"]
 };

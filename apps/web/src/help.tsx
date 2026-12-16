@@ -39,6 +39,7 @@ const topics: Record<string, string> = {
   "#/usersettings": "user-settings",
   "#/auditexplorer": "audit-explorer",
   "#/usage": "usage-performance",
+  "#/powerpages": "usage-performance",
   "#/expiring": "expiring-broken",
   "#/reports": "reports",
   "#/roles": "role-builder",
@@ -114,7 +115,7 @@ function content(lines: string[]) {
 
 /** The route a help topic belongs to (the first page that links to it). */
 const routeOf = (id: string) => Object.entries(topics).find(([r, t]) => t === id && r !== "#/")?.[0];
-const shotFor = (id: string) => `help/${id}.webp`;
+const shotFor = (id: string) => `help/${id}.jpg`;
 
 /** A screenshot of the page, made from the demo by scripts/help-shots.mjs; hidden if there isn't one. */
 function Shot({ id, title, thumb }: { id: string; title: string; thumb?: boolean }) {

@@ -267,12 +267,14 @@ export const CAPACITY_TILES: Record<string, TileWork> = {
   database: async ({ store, environments }) => {
     const byDate = new Map<string, number>();
     const parts: { name: string; v: number }[] = [];
+    const series: { name: string; points: { at: string; v: number }[] }[] = [];
     let growth = 0;
     for (const env of environments.filter((e) => e.kind === "dataverse")) {
       const h = await capacityHistory(store, env);
       if (!h.length) continue;
       parts.push({ name: env.name, v: Math.round(h.at(-1)!.databaseMb) });
       for (const r of h.slice(-60)) byDate.set(r.date, (byDate.get(r.date) ?? 0) + r.databaseMb);
+      if (h.length > 1) series.push({ name: env.name, points: h.slice(-30).map((r) => ({ at: r.date, v: Math.round(r.databaseMb / 102.4) / 10 })) });
       growth += capacityGrowth(h)?.perMonthMb.database ?? 0;
     }
     if (!parts.length) return undefined;
@@ -283,7 +285,8 @@ export const CAPACITY_TILES: Record<string, TileWork> = {
       sub: growth ? `${growth > 0 ? "+" : ""}${gb(growth)} a month` : "Growth needs a week of readings",
       tone: "neutral",
       trend: [...byDate].sort(([a], [b]) => a.localeCompare(b)).map(([at, v]) => ({ at, v: Math.round(v) })),
-      parts, partsLabel: "Database storage by environment (MB)"
+      parts, partsLabel: "Database storage by environment (MB)",
+      series, seriesLabel: "Database storage over time (GB)"
     };
   }
 };

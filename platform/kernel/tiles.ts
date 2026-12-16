@@ -31,6 +31,10 @@ export interface TileReading {
   /** What the breakdown shows, for its chart's title. */
   partsLabel?: string;
   failures?: FailureSeries[];
+  /** Readings over time, one line each (usually per environment), for a line chart on the overview. */
+  series?: { name: string; points: { at: string; v: number }[] }[];
+  /** What the lines show, for the chart's title. */
+  seriesLabel?: string;
 }
 
 /** A tile's work. Undefined when there's nothing kept yet (the tile then says so). */

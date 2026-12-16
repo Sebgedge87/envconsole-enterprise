@@ -93,7 +93,8 @@ export const HEALTH_MANIFEST: ModuleManifest = {
     { id: "health.value", name: "Value delivered", audience: "both", formats: ["docx","xlsx"], feature, page: "#/value", description: "Compare saved health reviews and export the estimated time and savings." },
     { id: "health.report", name: "Health check report", audience: "both", formats: ["docx", "xlsx", "html", "zip"], feature,
       description: "The latest finished health check for an environment: score, findings and what to do about them.",
-      page: "#/health", route: "/api/health/report", ask: { environment: "environment" } },
+      page: "#/health", route: "/api/health/report", ask: { environment: "environment" },
+      run: { route: "/api/health/batch", environments: "list", poll: "/api/health/batch", ready: "/api/health/history" } },
     { id: "health.powerbi", name: "Health checks for Power BI", audience: "internal", formats: ["xlsx"], feature,
       description: "Every kept health check run for every Dataverse environment, as flat tables for a Power BI report.",
       page: "#/health", route: "/api/health/powerbi" }
@@ -732,7 +733,9 @@ export const HEALTH_TILES: Record<string, TileWork> = {
       tone: !worst ? "neutral" : (worst.run.coverage.score as number) < 60 ? "bad" : (worst.run.coverage.score as number) < 80 ? "warn" : "good",
       ...(worst && worst.trend.length > 1 ? { trend: worst.trend } : {}),
       parts: latest.flatMap((x) => [{ name: x.env, group: "Red", v: red(x.run), tone: "bad" as const }, { name: x.env, group: "Amber", v: amber(x.run), tone: "warn" as const }]),
-      partsLabel: "Findings by environment"
+      partsLabel: "Findings by environment",
+      series: latest.filter((x) => x.trend.length > 1).map((x) => ({ name: x.env, points: x.trend })),
+      seriesLabel: "Health score over time"
     };
   }
 };
