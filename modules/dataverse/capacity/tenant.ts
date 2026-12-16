@@ -406,13 +406,19 @@ export async function tenantCapacity(c:RouteCall) {
   const key=JSON.stringify([scope,request]);
   if(c.query.has("progress"))return {progress:running.get(key)??null};
   let data=saved?.data;
+  let freshlyCollected=false;
+  if(!data && !token && format && c.query.get("refresh")!=="1"){
+    const today=new Date(now).toISOString().slice(0,10);
+    const savedRows=await listSavedHistory(c,client,now).catch(()=>[]);
+    if(savedRows[0]?.date===today)data=savedRows[0].data;
+  }
   if(!data){
     const progress={detail:"Discovering environments"};
     if(request){
       if(running.has(key))throw new HttpError(409,"This collection is already running.");
       running.set(key,progress);
     }
-    try{data=await collect(c,client,progress);}
+    try{data=await collect(c,client,progress);freshlyCollected=true;}
     finally{if(request)running.delete(key);}
   }
   const body=(c.body ?? {}) as {csv?:unknown;environment?:unknown};
@@ -421,7 +427,14 @@ export async function tenantCapacity(c:RouteCall) {
     const envId=typeof body.environment==="string" && body.environment.trim()?body.environment.trim():undefined;
     data=withSizes(data,body.csv,envId);
   }
-  if(format)return capacityFile(data,format);
+  if(format){
+    if(freshlyCollected){
+      const snapshot=storeCopy(scope,data);
+      const history=await saveSnapshot(c,client,data,now).catch(()=>[] as SavedCapacitySummary[]);
+      jobs.set(scope,{status:"done",startedAt:now,progress:{detail:"Done"},data,snapshot,history,until:now+900000});
+    }
+    return capacityFile(data,format);
+  }
   const snapshot=storeCopy(scope,data);
   const history=await saveSnapshot(c,client,data,now).catch(()=>[] as SavedCapacitySummary[]);
   const currentJob=jobs.get(scope);

@@ -1,4 +1,4 @@
-import { PendingWork } from "./progress.js";
+import { PendingWork, ReadyDownloads } from "./progress.js";
 import { Help, helpLink } from "./help.js";
 import { Reports } from "./reports.js";
 /**
@@ -339,6 +339,7 @@ function App() {
           {hash.split("?")[0] !== "#/help" && me.menu.some((p) => p.route === "#/help") && (
             <Button as="a" className="page-help" appearance="subtle" size="small" icon={<QuestionCircle20Regular />} href={helpLink(hash)}>Help</Button>
           )}
+          <ReadyDownloads />
           {error && (
             <MessageBar intent="error">
               <MessageBarBody>{error}</MessageBarBody>

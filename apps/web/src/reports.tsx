@@ -6,10 +6,11 @@ import { HealthDownload } from "./health-download.js";
 import { Button, Field, Input } from "@fluentui/react-components";
 import { ArrowDownload20Regular } from "@fluentui/react-icons";
 import { useState } from "react";
-import { download } from "./api.js";
+import { api, currentClientId, download, downloadFile } from "./api.js";
 import { Choice } from "./choice.js";
 import { Section } from "./kit.js";
 import { Head, State, useAction, useData, type PageProps } from "./pages.js";
+import { finishTrackedTask, notifyDownloadError, notifyDownloadReady, startTrackedTask, updateTrackedTask } from "./progress.js";
 
 interface Report {
   id: string;
@@ -23,11 +24,52 @@ interface Report {
   ask?: { environment?: string; month?: string; period?: string };
 }
 interface Environment { id: string; name: string; kind: string; production: boolean }
+interface TenantJobStatus {
+  status: "idle" | "running" | "done" | "error";
+  startedAt?: number;
+  progress?: { detail: string; done?: number; total?: number };
+  report?: { snapshot: string };
+  error?: string;
+}
 
 const AUDIENCE: Record<Report["audience"], string> = { internal: "For your team", client: "For the client", both: "For your team or the client" };
 const FORMAT: Record<string, string> = { powerbi: "Power BI", xlsx: "Excel", docx: "Word", html: "HTML", zip: "Report pack", csv: "CSV", pdf: "PDF" };
 const PERIODS = [{ value: "day", label: "Day" }, { value: "week", label: "Week" }, { value: "month", label: "Month" }];
 const thisMonth = () => new Date().toISOString().slice(0, 7);
+
+/** Run a Tenant capacity download through the server-side job so live progress and the finished file survive page navigation. */
+async function downloadTenantCapacity(format: string, formatLabel: string): Promise<void> {
+  const client = currentClientId() ?? undefined;
+  const taskId = `tenant-capacity-${client ?? "default"}-${format}`;
+  const title = `Tenant capacity (${formatLabel})`;
+  const ext = format === "powerbi" ? "zip" : format;
+  try {
+    let status = await api<TenantJobStatus>("/api/capacity/tenant?job=start", { method: "POST", body: { refresh: false }, client });
+    if (status.status === "running") {
+      startTrackedTask(taskId, title, status.progress?.detail ?? "Discovering environments", status.startedAt);
+      if (status.progress) updateTrackedTask(taskId, status.progress);
+      while (status.status === "running") {
+        await new Promise((r) => setTimeout(r, 1200));
+        status = await api<TenantJobStatus>("/api/capacity/tenant?job=status", { client });
+        if (status.status === "running" && status.progress) updateTrackedTask(taskId, status.progress);
+      }
+    }
+    if (status.status === "error") {
+      finishTrackedTask(taskId);
+      notifyDownloadError(title, status.error ?? "Collection failed.");
+      return;
+    }
+    const snap = status.report?.snapshot;
+    updateTrackedTask(taskId, { detail: `Building ${formatLabel} file…`, done: undefined, total: undefined });
+    const fileUrl = snap ? `/api/capacity/tenant?snapshot=${encodeURIComponent(snap)}&format=${encodeURIComponent(format)}` : `/api/capacity/tenant?format=${encodeURIComponent(format)}`;
+    const { url, filename } = await downloadFile(fileUrl, `tenant-capacity.${ext}`, undefined, client);
+    finishTrackedTask(taskId);
+    notifyDownloadReady(title, filename, url);
+  } catch (e) {
+    finishTrackedTask(taskId);
+    notifyDownloadError(title, e instanceof Error ? e.message : "The download failed.");
+  }
+}
 
 /** One report: its choices and a download button, or a link to the page it is made on. */
 function ReportCard({ r, environments, me }: { me: PageProps["me"]; r: Report; environments: Environment[] }) {
@@ -57,7 +99,11 @@ function ReportCard({ r, environments, me }: { me: PageProps["me"]; r: Report; e
       {r.formats.length > 1 && <Field label="Format"><Choice label="Format" value={format} onChange={setFormat} options={r.formats.map((f) => ({ value: f, label: FORMAT[f] ?? f }))} /></Field>}
       <div className="row-form">
         <Button appearance="primary" icon={<ArrowDownload20Regular />} disabled={!ready || dl.busy}
-          onClick={() => r.route === "/api/health/report" ? show(true) : dl.run(() => download(url(), `${r.id}.${format}`), "Downloaded.")}>
+          onClick={() => r.route === "/api/health/report"
+            ? show(true)
+            : r.route === "/api/capacity/tenant"
+              ? void downloadTenantCapacity(format, FORMAT[format] ?? format)
+              : dl.run(() => download(url(), `${r.id}.${format}`), "Downloaded.")}>
           {dl.busy ? "Making…" : `Download ${FORMAT[format] ?? format}`}
         </Button>
         <a className="open-link" href={r.page} aria-label={`Open the page for ${r.name}`}>Open page →</a>

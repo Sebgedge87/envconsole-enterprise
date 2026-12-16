@@ -75,17 +75,24 @@ export async function api<T>(path: string, init: { method?: string; body?: unkno
   return data as T;
 }
 
-/** Downloads a file from the API (sent with the client header) and saves it; with `post`, it is asked for by POST with that JSON body. */
-export async function download(path: string, fallbackName: string, post?: unknown): Promise<void> {
-  const headers: Record<string, string> = currentClient ? { "x-client": currentClient } : {};
+/** Downloads a file from the API, triggers the browser save, and returns the blob URL and filename so the caller can offer a re-download button. */
+export async function downloadFile(path: string, fallbackName: string, post?: unknown, client?: string): Promise<{ url: string; filename: string }> {
+  const c = client ?? currentClient;
+  const headers: Record<string, string> = c ? { "x-client": c } : {};
   const r = await fetch(path, post === undefined ? { headers } : { method: "POST", headers: { ...headers, "content-type": "application/json" }, body: JSON.stringify(post) });
   if (!r.ok) throw new ApiError(r.status, ((await r.json().catch(() => ({}))) as { error?: string }).error ?? "The download failed.");
-  const name = /filename="([^"]+)"/.exec(r.headers.get("content-disposition") ?? "")?.[1] ?? fallbackName;
+  const filename = /filename="([^"]+)"/.exec(r.headers.get("content-disposition") ?? "")?.[1] ?? fallbackName;
   const url = URL.createObjectURL(await r.blob());
   const a = document.createElement("a");
   a.href = url;
-  a.download = name;
+  a.download = filename;
   a.click();
+  return { url, filename };
+}
+
+/** Downloads a file from the API (sent with the client header) and saves it; with `post`, it is asked for by POST with that JSON body. */
+export async function download(path: string, fallbackName: string, post?: unknown): Promise<void> {
+  const { url } = await downloadFile(path, fallbackName, post);
   setTimeout(() => URL.revokeObjectURL(url), 10_000);
 }
 
