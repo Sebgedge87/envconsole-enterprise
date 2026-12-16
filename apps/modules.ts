@@ -1,3 +1,4 @@
+import { AZURE_MANIFEST, AZURE_HANDLERS } from "../modules/azure/index.js";
 import { REGISTRATIONS_HANDLERS, REGISTRATIONS_MANIFEST } from "../modules/tenant/registrations/index.js";
 import { GOVERNANCE_HANDLERS, GOVERNANCE_MANIFEST } from "../modules/tenant/governance/index.js";
 import { BC_MANIFEST, BC_HANDLERS } from "../modules/business-central/index.js";
@@ -71,6 +72,7 @@ export function runnersOf(modules: LoadedModule[]): Record<string, ChangeRunner>
 /** The core functions from pack 2. */
 export const CORE_MODULES: LoadedModule[] = [
   { manifest: BC_MANIFEST, handlers: BC_HANDLERS },
+  { manifest: AZURE_MANIFEST, handlers: AZURE_HANDLERS },
   { manifest: SP_MANIFEST, handlers: SP_HANDLERS },
   { manifest: ASSISTANT_MANIFEST, handlers: ASSISTANT_HANDLERS },
   // Dataverse & Power Platform

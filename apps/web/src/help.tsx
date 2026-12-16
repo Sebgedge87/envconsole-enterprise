@@ -12,6 +12,7 @@ const topics: Record<string, string> = {
   "#/variables": "connections-variables",
   "#/capacity": "capacity",
   "#/bc": "business-central",
+  "#/azure": "azure",
   "#/sharepoint": "sharepoint",
   "#/assistant": "assistant",
   "#/mcp": "mcp-connector",

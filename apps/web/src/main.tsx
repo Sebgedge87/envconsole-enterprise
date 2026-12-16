@@ -283,7 +283,7 @@ function App() {
     : me.branding;
   const settingsPages = me.isAdmin ? me.menu.filter(isSettings) : [];
   const route = hash.split("?")[0]!;
-  const workspaceGroups = ["Tenant", "Business Central", "SharePoint", "Assistant & MCP"];
+  const workspaceGroups = ["Tenant", "Business Central", "SharePoint", "Azure", "Assistant & MCP"];
   const pageGroup = me.menu.find(p => p.route === route)?.group;
   const workspace = workspaceGroups.find(g => g === pageGroup) ?? "Power Platform";
   const workspaces = [{ label: "Power Platform", value: "#/overview" }];

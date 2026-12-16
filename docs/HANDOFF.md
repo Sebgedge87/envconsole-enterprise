@@ -182,6 +182,7 @@ Function numbers are from the list of 54 in `06-function-review.md`. Sources are
    - Site reports, library and folder sizes, sampled sharing and item permissions, storage growth, health and internal Excel are available. Link and guest removal, creator attribution, deeper folder navigation, health history and client wording remain.
    - **Sources:** `sharepoint.ts`; pages `sp.js`, `spoverview.js`, `spsites.js`.
 8. **Azure (30, 31, 51).** Function 51 is new (agree first).
+   - Wired the client subscription health checks, resource counts and Key Vault expiry metadata. Remaining work includes resource-level inventory, Dataverse links, Insights, history, score, shared alerts and reports.
    - **Sources:** `azure.ts`, `keyvault.ts`; page `azure.js`.
 9. **Shared:** Alerts (36), Reports (37), client and technical reports (38), Value delivered with improvements (39), monthly record (40), Risk register (41), weekly digest with Message Center (42), Release wave (43), Help (45), What the console can read (50, new: agree first).
    - **Sources:** `alerts.ts`, `monitoring.ts`, `report.ts`, `servicereport.ts`, `monthlymessage.ts`, `monthlyrun.ts`, `valuereport.ts`, `improvements.ts`, `riskregister.ts`, `digest.ts`, `messagecenter.ts`, `releaseplans.ts`, `releasereport.ts`; pages `alerts.js`, `reports.js`, `value.js`, `improvements.js`, `risks.js`, `digest.js`, `releasewave.js`, `help.js`.

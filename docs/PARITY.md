@@ -1,6 +1,6 @@
 # Original console comparison
 
-Compared 69 original use cases with enterprise module manifests. 20 have no declared owner. A manifest match alone does not prove functional parity.
+Compared 69 original use cases with enterprise module manifests. 19 have no declared owner. A manifest match alone does not prove functional parity.
 
 Original logic and core tests are in `legacy/`. A missing owner means the Enterprise wiring remains to be reviewed. See [HANDOFF](HANDOFF.md).
 
@@ -15,7 +15,6 @@ Do not retire the original console until all gaps are closed and the owner signs
 | Overview | Area overviews | `area` | Drop page · Page descriptions | Unmapped |
 | Monitoring | Improvements | `improvements` | Merged · #39 Value delivered (Shared) | Unmapped |
 | Monitoring | Value delivered | `value` | Keep · #39 Value delivered (Shared) | Unmapped |
-| Monitoring | Azure | `azure` | Merged · #30 Azure health check (with resource inventory) (Azure) | Unmapped |
 | Reviews | Build checklist | `checklist` | Folded · #12 Dataverse health check (Dataverse & Power Platform) | Unmapped |
 | Reviews | Weekly digest | `digest` | Keep · #42 Weekly digest (with Message Center) (Shared) | Unmapped |
 | Reviews | Release wave impact | `releasewave` | Keep · #43 Release wave impact (Shared) | Unmapped |
@@ -45,8 +44,9 @@ Do not retire the original console until all gaps are closed and the owner signs
 | Monitoring | Background jobs | `jobs` | Keep · #14 Background jobs (Dataverse & Power Platform) | jobs |
 | Monitoring | Health trends | `healthtrend` | Merged · #12 Dataverse health check (Dataverse & Power Platform) | health · Trend tab uses saved runs. Historical imports and real-tenant verification remain. |
 | Monitoring | Usage & performance | `usage` | Keep · #15 Usage & performance (with Power Pages and the page-open test) (Dataverse & Power Platform), #26 BC usage & performance (Business Central) | business-central, usage |
-| Monitoring | Expiring & broken | `expiring` | Keep · #21 Expiring & broken (connections, trials) (Dataverse & Power Platform), #31 Expiring (Key Vault) (Azure), #34 App registrations and guests (expiring secrets and certificates) (Tenant) | expiring, registrations |
+| Monitoring | Expiring & broken | `expiring` | Keep · #21 Expiring & broken (connections, trials) (Dataverse & Power Platform), #31 Expiring (Key Vault) (Azure), #34 App registrations and guests (expiring secrets and certificates) (Tenant) | azure, expiring, registrations |
 | Monitoring | Scheduled monitoring | `monitoring` | Drop page · Schedules under Settings | alerts |
+| Monitoring | Azure | `azure` | Merged · #30 Azure health check (with resource inventory) (Azure) | azure · Live subscription checks and resource counts. Full inventory, history, score and reports remain. |
 | Reviews | Health check | `health` | Keep · #12 Dataverse health check (Dataverse & Power Platform) | health · All 67 checks run: 35 rewritten, 32 through the original code (read-only bridge). Multi-environment runs, comparisons, score model editor, Word, Excel and Power BI exports. |
 | Reviews | Risk & tech debt register | `risks` | Keep · #41 Risk & tech debt register (Shared) | risks |
 | Reviews | Monthly audits | `monthly` | Keep · #40 Monthly record (behind the reports, not a page) (Shared) | monthly |

@@ -60,6 +60,7 @@ if (reviewIds.some(id => !ids.has(id)) || outcomes.size !== reviewIds.length) th
 
 const gaps = cases.filter(c => !owners.has(c.id));
 const partial = new Map([
+  ["azure","Live subscription checks and resource counts. Full inventory, history, score and reports remain."],
   ["sp","Site and library storage, growth and top-level folders. Deeper folder navigation outstanding."],
   ["spaccess","Sampled links, guests and permission reads. Creator attribution and guarded removals outstanding."],
   ["sphealth","Live checks and internal workbook. Health history and client reports remain."],

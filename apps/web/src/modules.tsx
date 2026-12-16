@@ -1,3 +1,4 @@
+import { Azure } from "./azure.js";
 import { Registrations } from "./registrations.js";
 import { LicenceActivity } from "./licenceactivity.js";
 import { Governance } from "./governance.js";
@@ -716,6 +717,7 @@ export const MODULE_PAGES: Record<string, { component: (p: PageProps) => ReactNo
   "#/health": { component: Health },
   "#/capacity": { component: Capacity },
   "#/bc": { component: BusinessCentral },
+  "#/azure": { component: Azure },
   "#/sharepoint": { component: SharePoint },
   "#/assistant": { component: Assistant },
   "#/mcp": { component: Mcp },

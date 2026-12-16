@@ -40,6 +40,9 @@ Choose a source environment below the table. **Apps and updates** shows publishe
 
 **Usage** reads monthly telemetry. A client manager can enter the Application ID from Application Insights. It needs read access to the resource. Page load times are in milliseconds. A missing sign-in count means telemetry was unavailable.
 
+## Azure
+Choose **Azure → Health and expiry**. Add the subscription as an Azure environment on the client first, using its subscription ID as the address. The connection needs Reader access. **Health** lists counts and findings, with at most 50 detailed checks per resource type. **Key Vault** lists enabled secret and certificate metadata for up to 50 vaults. Grant Key Vault Reader or list permission for this check. No secret values are requested. Missing access or an unavailable check can leave gaps even when the table is empty.
+
 ## SharePoint
 Select **Review site** to read storage, access and health. The inventory shows the owner and activity date when the Graph usage report identifies the site. Unknown activity is distinct from inactivity. Storage readings are kept once per UTC day for each reviewed site. A projection needs at least seven days of history, a known limit and positive growth.
 
