@@ -32,7 +32,7 @@ export async function startDemo(port=4851) {
   const transport=demoTransport(), cache=new TokenCache();
   const modules=[{manifest:ADMIN_MANIFEST,handlers:ADMIN_HANDLERS},...CORE_MODULES];
   const handlers:Record<string,RouteHandler>=Object.assign({},...modules.map(m=>m.handlers));
-  const allowed=new Set(["PUT /api/health/checklist","POST /api/health/run","POST /api/health/stop","POST /api/health/report",
+  const allowed=new Set(["POST /api/capacity/tenant","PUT /api/health/checklist","POST /api/health/run","POST /api/health/stop","POST /api/health/report",
     "POST /api/supportview/discover","POST /api/assistant/query","POST /api/assistant/mcp","POST /api/business-central/capture"]);
   for(const route of Object.keys(handlers)) {
     if(!route.startsWith("GET ") && !allowed.has(route))

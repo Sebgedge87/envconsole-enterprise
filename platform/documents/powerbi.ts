@@ -1,0 +1,76 @@
+import { zipStore } from "./zip.js";
+
+const schema = "https://developer.microsoft.com/json-schemas/fabric/";
+const item = schema + "item/";
+const definition = item + "report/definition/";
+type Type = "string" | "double" | "dateTime" | "boolean";
+type Row = Record<string, string | number | boolean | null>;
+const DATES = new Set(["RanAt"]);
+const typeOf = (rows: Row[], col: string): Type => DATES.has(col) ? "dateTime"
+  : rows.some((r) => typeof r[col] === "number") ? "double" : rows.some((r) => typeof r[col] === "boolean") ? "boolean" : "string";
+
+type Visual = (kind:string,x:number,y:number,width:number,height:number,roles:Record<string,string[]>)=>void;
+interface Project {
+  title:string; data:Record<string,Row[]>; pages:string[]; overview:string; readme:string;
+  numeric?:string[]; measureTable:string; measures:Record<string,string>;
+  relationships:{name:string;fromTable:string;fromColumn:string;toTable:string;toColumn:string}[];
+  draw:(page:string,first:boolean,visual:Visual)=>void;
+}
+/** A self-contained Desktop project. Only schema names supplied by code enter M expressions. */
+export function staticProject(o:Project):Buffer {
+  const {title,data,pages,measures}=o;
+  const model=title+".SemanticModel", report=title+".Report";
+  const mText=(s:string)=>'"'+s.replace(/#/g,"#(#)").replace(/"/g,'""')+'"';
+  const files: [string, string][] = [];
+  const json = (path: string, data: object) => files.push([path, JSON.stringify(data, null, 2)]);
+  json(title+".pbip", { $schema: schema + "pbip/pbipProperties/1.0.0/schema.json", version: "1.0",
+    artifacts: [{ report: { path: report } }], settings: { enableAutoRecovery: true } });
+  json(model + "/definition.pbism", { $schema: item + "semanticModel/definitionProperties/1.0.0/schema.json", version: "1.0" });
+  const queries = Object.keys(data).map((name) => {
+    const rows = data[name]!;
+    const names = [...new Set(rows.flatMap((r) => Object.keys(r)))];
+    const columns = names.map((column) => {
+      const dataType = o.numeric?.includes(column) ? "double" : typeOf(rows, column);
+      return { name: column, dataType, sourceColumn: column, summarizeBy: "none", ...(dataType === "dateTime" ? { formatString: "yyyy-MM-dd HH:mm" } : {}) };
+    });
+    const types = columns.map((c) => `{"${c.name}", ${c.dataType === "double" ? "type number" : c.dataType === "dateTime" ? "type datetime" : c.dataType === "boolean" ? "type logical" : "type text"}}`);
+    const dated = columns.some((c) => c.dataType === "dateTime");
+    const expression = [
+      "let",
+      `  Source = Json.Document(${mText(JSON.stringify(rows))}),`,
+      `  Rows = Table.FromRecords(Source, {${columns.map((c) => JSON.stringify(c.name)).join(", ")}}, MissingField.UseNull),`,
+      ...(dated ? ['  Utc = Table.TransformColumns(Rows, {{"RanAt", each DateTimeZone.RemoveZone(DateTimeZone.FromText(_)), type datetime}}),'] : []),
+      `  Typed = Table.TransformColumnTypes(${dated ? "Utc" : "Rows"}, {${types.join(", ")}})`,
+      "in Typed"
+    ];
+    return { name, columns, partitions: [{ name, mode: "import", source: { type: "m", expression } }],
+      ...(name === o.measureTable ? { measures: Object.entries(measures).map(([key, expression]) => ({ name: key, expression, formatString: key === "Average score" ? "0.0" : "#,0" })) } : {}) };
+  });
+  json(model + "/model.bim", { name: title, compatibilityLevel: 1567, model: { culture: "en-GB", defaultPowerBIDataSourceVersion: "powerBI_V3",
+    tables: queries, relationships:o.relationships } });
+  json(report + "/definition.pbir", { $schema: item + "report/definitionProperties/2.0.0/schema.json", version: "4.0", datasetReference: { byPath: { path: "../" + model } } });
+  const root = report + "/definition/";
+  json(root + "version.json", { $schema: definition + "versionMetadata/1.0.0/schema.json", version: "2.0.0" });
+  json(root + "report.json", { $schema: definition + "report/2.0.0/schema.json", themeCollection: {} });
+  json(root + "pages/pages.json", { $schema: definition + "pagesMetadata/1.0.0/schema.json", pageOrder: pages, activePageName: pages[0] });
+  for (const page of pages) {
+    const path = root + "pages/" + page + "/";
+    const first = page === pages[0];
+    json(path + "page.json", { $schema: definition + "page/2.0.0/schema.json", name: page,
+      displayName: first ? o.overview : page, displayOption: "FitToPage", width: 1280, height: 720 });
+    let z = 0;
+    const visual = (visualType: string, x: number, y: number, width: number, height: number, roles: Record<string, string[]>) => {
+      const name = page + "Visual" + (++z);
+      const queryState = Object.fromEntries(Object.entries(roles).map(([role, props]) => [role, { projections: props.map(prop => {
+        const [entity, property] = prop.split(".");
+        const kind = Object.hasOwn(measures, property!) ? "Measure" : "Column";
+        return { field: { [kind]: { Expression: { SourceRef: { Entity: entity } }, Property: property } }, queryRef: prop };
+      }) }] ));
+      json(path + "visuals/" + name + "/visual.json", { $schema: definition + "visualContainer/2.1.0/schema.json", name,
+        position: { x, y, z, width, height, tabOrder: z }, visual: { visualType, query: { queryState } } });
+    };
+    o.draw(page,first,visual);
+  }
+  files.push(["README.txt",o.readme]);
+  return zipStore(files);
+}

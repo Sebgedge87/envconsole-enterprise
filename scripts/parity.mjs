@@ -81,6 +81,7 @@ const partial = new Map([
   ["governance", "Environment inventory, policy scope, blocked flow references and Excel. Validate optional owner and activity metadata with a test tenant."],
   ["healthtrend", "Trend tab uses saved runs. Historical imports and real-tenant verification remain."],
   ["overview", "Module tiles available. Verify coverage for each workspace."],
+  ["capacity","Tenant discovery, environment storage, table counts and optional measured-size CSV. Word, Excel and static Power BI exports. Verify against a live tenant."],
   ["checker","Existing jobs grouped by solution, severity counts and rule guidance. Read only."],
   ["audit","Live environment, table and column settings, plus guarded environment, table and column auditing changes through the change route and approval runner."],
   ["layers","Live unmanaged layers, component solution stack, Excel export and guarded layer removal through the change route and approval runner."],

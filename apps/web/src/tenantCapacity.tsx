@@ -1,0 +1,74 @@
+import { Button, Field } from "@fluentui/react-components";
+import { useState } from "react";
+import { api, download } from "./api.js";
+import { DataTable, Section } from "./kit.js";
+import { State, useAction, useData } from "./pages.js";
+
+type Measure=number|null;
+interface Volume {database:Measure;file:Measure;log:Measure;records:Measure}
+interface Environment extends Volume {id:string;name:string;kind:string;total:Measure;coverage:string;updated:string}
+interface Table extends Volume {id:string;environment:string;table:string;name:string;measured:string}
+interface Report {snapshot:string;at:string;client:string;warnings:string[];totals:Volume & {total:Measure};environments:Environment[];tables:Table[]}
+const num=(n:Measure)=>n===null?"—":n.toLocaleString("en-GB",{maximumFractionDigits:3});
+const path="/api/capacity/tenant";
+const metrics=(["database","file","log","records"] as const).map((key,i)=>({
+  key,label:["Database MB","File MB","Log MB","Records"][i]!,numeric:true,
+  value:(r:Volume)=>r[key]??undefined,render:(r:Volume)=>num(r[key])
+}));
+export function TenantCapacity() {
+  const {data,loading,error,again}=useData<Report>(path);
+  const [imported,set]=useState<Report>();
+  const [filter,select]=useState("");
+  const action=useAction();
+  const d=imported??data;
+  const source=path+"?snapshot="+d?.snapshot;
+  const save=(format:string)=>action.run(()=>download(source+"&format="+format,"tenant-capacity."+format),"Downloaded.");
+  return <Section title="Tenant capacity report" sub="Environment totals are measured separately from Dataverse daily record counts. A dash means the measurement is unavailable."
+    actions={<Button disabled={loading||action.busy} onClick={()=>{set(undefined);select("");action.clear();again();}}>Refresh tenant</Button>}>
+    <State loading={loading} error={error}>
+      {d && <>
+        <p>{d.client} · {d.environments.length} environments · {new Date(d.at).toLocaleString()}</p>
+        {d.warnings.map(w=><p key={w} role="status" className="banner warn">{w}</p>)}
+        <div className="tiles cards">
+          {([["Reported MB",d.totals.total],...metrics.map(m=>[m.label,d.totals[m.key]] as const)] as const).map(([label,n])=>
+            <div key={label} className="tile"><div className="tile-sub">{label}</div><strong className="tile-value">{num(n)}</strong></div>)}
+        </div>
+        <div className="pills">
+          {Object.entries({docx:"Word",xlsx:"Excel",powerbi:"Power BI"}).map(([fmt,label])=>
+            <Button key={fmt} disabled={action.busy} onClick={()=>save(fmt)}>Download {label}</Button>)}
+        </div>
+        {action.note}
+        <DataTable<Environment> rows={d.environments} rowKey={r=>r.id} label="Environment storage" initialSort={{key:"total",desc:true}} columns={[
+          {key:"environment",label:"Environment",head:true,value:r=>r.name,render:r=><Button aria-pressed={filter===r.id} onClick={()=>select(filter===r.id?"":r.id)}>{r.name}</Button>},
+          {key:"kind",label:"Type",value:r=>r.kind},
+          {key:"total",label:"Reported MB",numeric:true,value:r=>r.total??undefined,render:r=>num(r.total)},...metrics,
+          {key:"status",label:"Coverage",value:r=>r.coverage},
+          {key:"date",label:"Updated",value:r=>r.updated?.slice(0,10)},
+          {key:"id",label:"Environment ID",value:r=>r.id}
+        ]}/>
+        <details>
+          <summary>Add measured table sizes</summary>
+          <p>Download the template. Copy measured sizes from Power Platform storage reporting in MB, using a period for decimals. Enter the measurement date as YYYY-MM-DD. Leave unknown sizes blank. Importing replaces this report’s table measurements only.</p>
+          <Button onClick={()=>save("template")} disabled={action.busy}>Download size template</Button>
+          <Field label="Import completed CSV">
+            <input style={{maxWidth:"100%"}} type="file" accept=".csv" disabled={action.busy} onChange={e=>{
+              const file=e.target.files?.[0];e.target.value="";
+              if(file)void action.run(async()=>{
+                if(file.size>950000)throw new Error("Keep the CSV below 950 KB. Remove rows without measurements.");
+                set(await api<Report>(source,{method:"POST",body:{csv:await file.text()}}));
+              },"Measured sizes included in this report and its downloads.");
+            }}/>
+          </Field>
+        </details>
+        <h3>Tables · {d.environments.find(e=>e.id===filter)?.name??"All environments"}</h3>
+        {filter?<Button onClick={()=>select("")}>Show all environments</Button>:<p>Choose an environment above to restrict the table list. Downloads always cover the tenant.</p>}
+        <DataTable<Table> pageSize={50} key={filter} rows={filter?d.tables.filter(r=>r.id===filter):d.tables} rowKey={r=>r.id+"/"+r.table} label="Table storage" initialSort={{key:"records",desc:true}} columns={[
+          {key:"environment",label:"Environment",value:r=>r.environment},
+          {key:"table",label:"Table",head:true,value:r=>r.name},
+          {key:"logical",label:"Logical name",value:r=>r.table},...metrics,
+          {key:"measured",label:"Size measured",value:r=>r.measured}
+        ]}/>
+      </>}
+    </State>
+  </Section>;
+}

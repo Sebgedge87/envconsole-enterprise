@@ -179,6 +179,12 @@ For an emergency change to a managed role, preview the change, type the exact ro
 Approving a request runs it once as the requester. Check **Approvals** for the outcome. If privileges changed while waiting, review the role and plan again. Use **Changes made here** to download the record or undo a change. Undoing a managed role change also requires approval.
 
 ## Capacity
+
+Choose **Tenant capacity report** for all environments returned to the current connection plus registered Dataverse environments. The report deduplicates Power Platform IDs. Database, file and log totals use reported MB. Missing readings are excluded. Select an environment name to filter the table list. A zero is a measured zero. A dash means unknown. Daily counts exclude private and intersect tables.
+
+**Add measured table sizes** provides a CSV template keyed by Power Platform environment ID and table logical name. Enter database, file and log MB from the storage breakdown and an ISO measurement date. Leave unknown sizes blank. Measurements are temporary, do not replace environment totals and are never inferred from record counts.
+
+Download **Word** for the summary and top 25 tables per environment, **Excel** for all rows and coverage, or **Power BI** for an offline project. Extract the ZIP and open Capacity.pbip in Power BI Desktop. The report is a snapshot. For a new reading choose **Refresh tenant** and reapply the CSV. Download copies expire after 15 minutes or earlier on restart or eviction.
 Choose the environment and **Download Excel** to get the latest capacity, growth projections when available, saved readings and largest tables. Storage figures are in MB.
 
 ## Background jobs

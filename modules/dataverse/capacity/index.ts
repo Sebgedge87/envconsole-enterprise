@@ -1,3 +1,6 @@
+import { tableCounts, powerPlatformId } from "./counts.js";
+export { powerPlatformId } from "./counts.js";
+import { tenantCapacity } from "./tenant.js";
 /**
  * Capacity and growth: how much Dataverse database, file and log storage an environment uses, one
  * reading kept per environment per day so growth and a projection build up, and the tables with the
@@ -31,6 +34,8 @@ export const CAPACITY_MANIFEST: ModuleManifest = {
   permissions: [{ id: "capacity.read", name: "Read capacity", description: "See storage use, growth and the largest tables." }],
   features: [{ id: F, name: "Capacity and growth", plan: "essentials", useCases: ["capacity"] }],
   routes: [
+    { method: "GET", path: "/api/capacity/tenant", permission: "capacity.read", feature: F },
+    { method: "POST", path: "/api/capacity/tenant", permission: "capacity.read", feature: F, changesClientSystem: false },
     { method: "GET", path: "/api/capacity/workbook", permission: "capacity.read", feature: F },
     { method: "GET", path: "/api/capacity/report", permission: "capacity.read", feature: F },
     { method: "GET", path: "/api/capacity/history", permission: "capacity.read", feature: F }
@@ -38,7 +43,9 @@ export const CAPACITY_MANIFEST: ModuleManifest = {
   pages: [{ route: "#/capacity", title: "Capacity", group: "Tenant", permission: "capacity.read", feature: F }],
   tiles: [{ id: "database", name: "Database storage", route: "#/capacity", permission: "capacity.read", feature: F }],
   jobs: [{ id: "capacity.daily", schedule: "daily", name: "Capacity: daily reading", description: "Reads each Dataverse environment's database, file and log storage and keeps the day's reading, for the growth chart. Reads only.", permission: "capacity.read", feature: F }],
-  reports: [{ id: "capacity.workbook", name: "Capacity", audience: "internal", formats: ["xlsx"], feature: F,
+  reports: [{ id: "capacity.tenant", name: "Tenant capacity", audience: "internal", formats: ["docx","xlsx","powerbi"], feature: F,
+    description: "Storage by environment and daily table record counts. Add table sizes on the Capacity page.",
+    page: "#/capacity", route: "/api/capacity/tenant" }, { id: "capacity.workbook", name: "Capacity", audience: "internal", formats: ["xlsx"], feature: F,
     description: "Database, file and log storage for an environment, its growth and the largest tables. Reads the environment now.",
     page: "#/capacity", route: "/api/capacity/workbook", ask: { environment: "environment" } }],
   mcpTools: [],
@@ -82,13 +89,6 @@ export const ROLE_NEEDED =
   "Capacity needs the Power Platform administrator or Dynamics 365 administrator role on the account the console signs in with. The console only reads capacity with it; nothing is changed.";
 
 const TYPES: Record<string, "databaseMb" | "fileMb" | "logMb"> = { database: "databaseMb", file: "fileMb", log: "logMb" };
-
-/** An environment's Power Platform id, from Dataverse (RetrieveCurrentOrganization). Reads only. */
-export async function powerPlatformId(dataverse: Reader): Promise<string | undefined> {
-  const r = await dataverse.get<{ Detail?: { EnvironmentId?: string } }>("RetrieveCurrentOrganization(AccessType=@p)?@p=Microsoft.Dynamics.CRM.EndpointAccessType'Default'");
-  const id = r?.Detail?.EnvironmentId;
-  return id && /^[A-Za-z0-9-]{1,80}$/.test(id) ? id : undefined;
-}
 
 /**
  * Today's database, file and log use from the Power Platform admin API. One GET, to the capacity
@@ -159,25 +159,8 @@ export function capacityGrowth(history: CapacityReading[]): CapacityGrowth | und
 
 /** The tables with the most records (Dataverse's daily counts), leaving out intersect and private tables. Reads only. */
 export async function largestTables(dataverse: Reader, top = 15): Promise<{ table: string; name: string; records: number }[]> {
-  const defs = await dataverse.all<{ LogicalName: string; DisplayName?: { UserLocalizedLabel?: { Label?: string } | null }; IsIntersect?: boolean; IsPrivate?: boolean }>(
-    "EntityDefinitions?$select=LogicalName,DisplayName,IsIntersect,IsPrivate",
-    5000
-  );
-  const tables = defs.filter((d) => !d.IsIntersect && !d.IsPrivate && /^[a-z0-9_]+$/.test(d.LogicalName));
-  const counts: { table: string; name: string; records: number }[] = [];
-  for (let i = 0; i < tables.length; i += 50) {
-    const batch = tables.slice(i, i + 50);
-    const r = await dataverse
-      .get<{ EntityRecordCountCollection?: { Keys?: string[]; Values?: number[] } }>(`RetrieveTotalRecordCount(EntityNames=@p)?@p=[${batch.map((t) => `'${t.LogicalName}'`).join(",")}]`)
-      .catch(() => ({}) as { EntityRecordCountCollection?: { Keys?: string[]; Values?: number[] } });
-    const keys = r.EntityRecordCountCollection?.Keys ?? [];
-    const values = r.EntityRecordCountCollection?.Values ?? [];
-    keys.forEach((k, j) => {
-      const t = batch.find((b) => b.LogicalName === k);
-      counts.push({ table: k, name: t?.DisplayName?.UserLocalizedLabel?.Label ?? k, records: Number(values[j] ?? 0) });
-    });
-  }
-  return counts.filter((c) => c.records > 0).sort((a, b) => b.records - a.records).slice(0, top);
+  const counts=await tableCounts(dataverse);
+  return counts.flatMap(t=>t.records ? [{...t,records:t.records}]:[]).slice(0,top);
 }
 
 /**
@@ -242,6 +225,8 @@ export const CAPACITY_JOBS: Record<string, JobWork> = {
 
 /** The capacity module's route handlers. */
 export const CAPACITY_HANDLERS: Record<string, RouteHandler> = {
+  "GET /api/capacity/tenant": tenantCapacity,
+  "POST /api/capacity/tenant": tenantCapacity,
   "GET /api/capacity/workbook": async (c) => {
     const env = await c.environment(c.query.get("environment"));
     const r = await capacityReport(await c.systems(), c.store, env);
