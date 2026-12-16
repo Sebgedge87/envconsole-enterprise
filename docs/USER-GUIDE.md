@@ -41,6 +41,8 @@ Choose a source environment below the table. **Apps and updates** shows publishe
 **Usage** reads monthly telemetry. A client manager can enter the Application ID from Application Insights. It needs read access to the resource. Page load times are in milliseconds. A missing sign-in count means telemetry was unavailable.
 
 ## Value delivered
+Monthly comparisons use completed licence reviews from Licences & activity, finished months saved by Usage & performance, whole UTC days seen in uncapped Run history reads and monthly captures from Business Central. Open those pages regularly to build history. Flow success covers only recorded days. Business Central needs the add-on and two successful captures. Licence savings assume a drop in holders represents paid licences released. Check billing before using that figure.
+
 Open **Health and monitoring → Value delivered** and choose the first and last months. For each Dataverse environment, the latest completed full review before the period is the baseline. If none exists, the first completed full review in the period is used. Compare it with the last completed full review in the period. The report looks back through the latest 100 saved runs per environment. A dash means there is no comparison.
 
 Only red or amber checks that turned green count as fixed. Skipped checks do not earn savings. Administrators can edit the estimated weekly minutes per fix and hourly cost per client. A zero hourly rate omits the cash estimate. Review the assumptions before sharing Word or Excel files. The CSV contains the underlying improvement figures.

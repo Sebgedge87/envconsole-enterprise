@@ -1,3 +1,4 @@
+import { saveLicenceMonth } from "../../../legacy/src/core/improvements.js";
 /**
  * Licences: what the client's tenant has bought, assigned and has spare, and who holds a licence.
  * Microsoft Graph and Dataverse, read only. Ported from the current console's licences.ts.
@@ -232,6 +233,7 @@ async function activity(c:RouteCall) {
       r.reason="Incomplete coverage. Check use before changing this licence.";
     }
   }
+  if (review && !warnings.length) await saveLicenceMonth(store,review);
   return {reports,review,warnings};
 }
 

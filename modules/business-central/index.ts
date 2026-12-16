@@ -71,6 +71,7 @@ export const BC_HANDLERS: Record<string, RouteHandler> = {
     const env = select("environment");
     const month = new Date().toISOString().slice(0,7);
     const audit = await bcMonthlyAudit(store,read,env,month,{admin,storage:admin?await bcStorage(read):undefined});
+    await store.putRecord("value-bc",encodeURIComponent(env.name.toLowerCase()),env.name);
     await writeAudit(c.store,c.ctx,{what:"bc.monthly",clientId:c.ctx.clientId,environment:env.name,result:"ok",detail:{month,score:audit.score}});
     return {month,errors:audit.errors};
   },

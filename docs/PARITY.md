@@ -42,8 +42,8 @@ Do not retire the original console until all gaps are closed and the owner signs
 | Monitoring | Background jobs | `jobs` | Keep · #14 Background jobs (Dataverse & Power Platform) | jobs |
 | Monitoring | Health trends | `healthtrend` | Merged · #12 Dataverse health check (Dataverse & Power Platform) | health · Trend tab uses saved runs. Historical imports and real-tenant verification remain. |
 | Monitoring | Usage & performance | `usage` | Keep · #15 Usage & performance (with Power Pages and the page-open test) (Dataverse & Power Platform), #26 BC usage & performance (Business Central) | business-central, usage |
-| Monitoring | Improvements | `improvements` | Merged · #39 Value delivered (Shared) | health · Dataverse health changes, estimates and CSV. Process and licence history remain. |
-| Monitoring | Value delivered | `value` | Keep · #39 Value delivered (Shared) | health · Health comparisons and estimates with Word and Excel. Other monthly data sources and charts remain. |
+| Monitoring | Improvements | `improvements` | Merged · #39 Value delivered (Shared) | health · Recorded days only. Historical imports remain. |
+| Monitoring | Value delivered | `value` | Keep · #39 Value delivered (Shared) | health · Health, licence, BC, flow and performance comparisons. Validate estimates with client billing. |
 | Monitoring | Expiring & broken | `expiring` | Keep · #21 Expiring & broken (connections, trials) (Dataverse & Power Platform), #31 Expiring (Key Vault) (Azure), #34 App registrations and guests (expiring secrets and certificates) (Tenant) | azure, expiring, registrations |
 | Monitoring | Scheduled monitoring | `monitoring` | Drop page · Schedules under Settings | alerts |
 | Monitoring | Azure | `azure` | Merged · #30 Azure health check (with resource inventory) (Azure) | azure · Live subscription checks and resource counts. Full inventory, history, score and reports remain. |

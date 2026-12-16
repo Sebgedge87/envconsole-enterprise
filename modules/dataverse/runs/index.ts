@@ -6,7 +6,7 @@
  */
 import { buildRunReport, fetchRunData, type RunReport } from "../../../legacy/src/core/runs.js";
 import { csvCell } from "../../../legacy/src/core/util.js";
-import { legacyClient, legacyEnv } from "../../../platform/legacy/bridge.js";
+import { legacyClient, legacyEnv, legacyStore } from "../../../platform/legacy/bridge.js";
 import type { RouteCall, RouteHandler } from "../../../platform/http/server.js";
 import { HttpError } from "../../../platform/http/server.js";
 import type { ModuleManifest } from "../../../platform/kernel/manifest.js";
@@ -51,6 +51,15 @@ export async function readRuns(c: RouteCall, now = new Date()): Promise<RunRepor
   const since = new Date(now.getTime() - days * 86_400_000);
   const client = legacyClient(env, { hub: await c.systems(), connector: DATAVERSE });
   const report = buildRunReport(await fetchRunData(client, since, { maxFlows: 2000, maxLogs: 2000 }), legacyEnv(env), since);
+  // Keep only whole UTC days from uncapped reads. Reuse the run history response.
+  if (report.flows.available && report.flows.runs.length < 2000 && !report.plugins.error && report.plugins.logs.length < 2000) {
+    const store = legacyStore(c.store,c.ctx);
+    const collection = "process|"+new URL(env.address).host.toLowerCase();
+    for (const day of report.daily) {
+      if (day.day > since.toISOString().slice(0,10) && day.day < now.toISOString().slice(0,10))
+        await store.putRecord(collection,day.day,day);
+    }
+  }
   if (days === 7) {
     const groups: Record<string, Record<string, number>> = {};
     if (report.flows.available && report.flows.runs.length < 2000) groups["Cloud flows"] = failureDays(now);
