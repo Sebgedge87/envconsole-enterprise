@@ -88,14 +88,14 @@ export function TenantCapacity() {
         ]}/>
         <details>
           <summary>Add measured table sizes</summary>
-          <p>Download the template. Copy measured sizes from Power Platform storage reporting in MB, using a period for decimals. Enter the measurement date as YYYY-MM-DD. Leave unknown sizes blank. Importing replaces this report’s table measurements only.</p>
+          <p>Table sizes are populated automatically where Microsoft exposes them. Otherwise, download the template (or select an environment above and drop a CSV downloaded directly from Power Platform Admin Center › Licensing › Dataverse). Leave unknown sizes blank.</p>
           <Button onClick={()=>save("template")} disabled={action.busy}>Download size template</Button>
-          <Field label="Import completed CSV">
+          <Field label="Import completed CSV or PPAC table export">
             <input style={{maxWidth:"100%"}} type="file" accept=".csv" disabled={action.busy} onChange={e=>{
               const file=e.target.files?.[0];e.target.value="";
               if(file)void action.run(async()=>{
                 if(file.size>950000)throw new Error("Keep the CSV below 950 KB. Remove rows without measurements.");
-                set(await api<Report>(source,{method:"POST",body:{csv:await file.text()}}));
+                set(await api<Report>(source,{method:"POST",body:{csv:await file.text(),...(filter?{environment:filter}:{})}}));
               },"Measured sizes included in this report and its downloads.");
             }}/>
           </Field>

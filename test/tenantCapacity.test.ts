@@ -82,3 +82,47 @@ it("reports live capacity progress only to the requester and clears it on comple
   }finally{resume();await report;}
   assert.equal(await status("vic"),null);
 });
+
+it("captures automatic table-level storage when exposed and accepts direct PPAC table CSVs", async () => {
+  const ms = fakeMicrosoft([
+    ["GET", /admin\/environments\?/, 200, {
+      value: [{
+        name: "acme",
+        properties: {
+          displayName: "PROD",
+          linkedEnvironmentMetadata: { instanceUrl: "https://acme.crm11.dynamics.com/" },
+          capacity: [{ capacityType: "Database", actualConsumption: 512, capacityUnit: "MB" }]
+        }
+      }]
+    }],
+    ["GET", /admin\/environments\/acme\/storage\/tables\?/, 200, {
+      value: [
+        { tableName: "ContactBase", databaseSizeInMb: 42.5, fileSizeInMb: 1.25, logSizeInMb: 0, measuredOn: "2026-12-16T00:00:00Z" }
+      ]
+    }],
+    ["GET", /EntityDefinitions/, 200, { value: [{ LogicalName: "contact" }, { LogicalName: "account" }] }],
+    ["GET", /RetrieveTotalRecordCount/, 200, { EntityRecordCountCollection: { Keys: ["contact", "account"], Values: [100, 50] } }]
+  ]);
+  const s = await moduleServer([{ manifest: CAPACITY_MANIFEST, handlers: CAPACITY_HANDLERS }], ms);
+  try {
+    const report = (await s.call("/api/capacity/tenant", "vic")).json;
+    const contact = report.tables.find((t: { table: string }) => t.table === "contact");
+    assert.equal(contact.database, 42.5);
+    assert.equal(contact.file, 1.25);
+    assert.equal(contact.measured, "2026-12-16");
+
+    // Direct PPAC CSV import updates account from AccountBase without reformatting.
+    const ppacCsv = "Table Name,Database Size (MB),File Size (MB),Log Size (MB)\nAccountBase,88.2,0,1.5";
+    const enriched = (await s.call(`/api/capacity/tenant?snapshot=${report.snapshot}`, "vic", {
+      method: "POST",
+      body: { csv: ppacCsv, environment: "acme" }
+    })).json;
+    const account = enriched.tables.find((t: { table: string }) => t.table === "account");
+    assert.equal(account.database, 88.2);
+    assert.equal(account.log, 1.5);
+    assert.ok(ms.sent.every((r) => r.method === "GET"));
+  } finally {
+    s.close();
+  }
+});
+

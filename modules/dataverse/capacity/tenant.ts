@@ -33,6 +33,41 @@ function storage(meters:Meter[]) {
 }
 const validId=(id:string)=>/^[a-z0-9-]{1,80}$/i.test(id);
 const host=(url?:string)=>url && URL.canParse(url)?new URL(url).hostname:"";
+interface TableStorageItem {
+  tableName?: string;
+  logicalName?: string;
+  name?: string;
+  databaseSizeInMb?: number;
+  databaseMb?: number;
+  fileSizeInMb?: number;
+  fileMb?: number;
+  logSizeInMb?: number;
+  logMb?: number;
+  measuredOn?: string;
+  updatedOn?: string;
+}
+
+const normTableName = (raw: string) => raw.trim().toLowerCase().replace(/base$/, "");
+const nonNeg = (n: unknown): number | null => (typeof n === "number" && Number.isFinite(n) && n >= 0 ? n : null);
+
+async function autoTableStorage(admin: ReturnType<typeof adminReader>, envId: string): Promise<Map<string, Space & { measured: string }>> {
+  const out = new Map<string, Space & { measured: string }>();
+  if (!validId(envId)) return out;
+  const res = await admin.get<{ value?: TableStorageItem[] }>(`environments/${encodeURIComponent(envId)}/storage/tables?api-version=2021-04-01`).catch(() => undefined);
+  for (const row of res?.value ?? []) {
+    const raw = row.logicalName ?? row.tableName ?? row.name ?? "";
+    const table = normTableName(raw);
+    if (!table || !/^[a-z0-9_]{1,128}$/.test(table)) continue;
+    const database = nonNeg(row.databaseSizeInMb ?? row.databaseMb);
+    const file = nonNeg(row.fileSizeInMb ?? row.fileMb);
+    const log = nonNeg(row.logSizeInMb ?? row.logMb);
+    if (database === null && file === null && log === null) continue;
+    const measured = (row.measuredOn ?? row.updatedOn ?? new Date().toISOString()).slice(0, 10);
+    out.set(table, { database, file, log, measured });
+  }
+  return out;
+}
+
 interface Progress {detail:string;done?:number;total?:number}
 const running=new Map<string,Progress>();
 async function collect(c:RouteCall,clientId:string,progress:Progress):Promise<Snapshot> {
@@ -78,11 +113,20 @@ async function collect(c:RouteCall,clientId:string,progress:Progress):Promise<Sn
       }
     }
     const counts=address?await tableCounts(dataverseReader(address,hub.use(DATAVERSE))).catch(()=>[]):[];
+    const measuredTables=await autoTableStorage(admin,id);
     if(!address)notes.push("Dataverse endpoint unavailable or unverified");
     else if(!counts.length)notes.push("Table counts unavailable");
     else if(counts.some(t=>t.records===null))notes.push("Record counts incomplete");
     if(counts.length>=100000)notes.push("Table limit reached");
-    for(const t of counts)tables.push({...t,id,environment:name,...blank(),measured:""});
+    const seen=new Set<string>();
+    for(const t of counts){
+      const m=measuredTables.get(t.table);
+      seen.add(t.table);
+      tables.push({...t,id,environment:name,...(m?{database:m.database,file:m.file,log:m.log,measured:m.measured}:{...blank(),measured:""})});
+    }
+    for(const [table,m] of measuredTables){
+      if(!seen.has(table))tables.push({id,environment:name,table,name:table,records:null,database:m.database,file:m.file,log:m.log,measured:m.measured});
+    }
     environments.push({...space,id,name,kind:r.properties?.environmentSku??"",records:sum(counts.map(t=>t.records)),coverage:notes.join(" · ")||"Read"});
   }
   if(environments.some(e=>e.coverage!=="Read"))warnings.push("Totals include only reported values. Missing readings are unknown.");
@@ -92,33 +136,90 @@ async function collect(c:RouteCall,clientId:string,progress:Progress):Promise<Sn
     totals:{database:total("database"),file:total("file"),log:total("log"),records:total("records"),total:total("total")}};
 }
 
-// A record count cannot be converted to bytes. Join measured sizes by immutable environment ID.
-export function withSizes(data:Snapshot,csv:string):Snapshot {
+const parseMb = (raw: string, unitScale = 1): number | null => {
+  const s = raw.trim().replace(/,/g, "");
+  if (!s || s === "-" || s === "—") return null;
+  const m = /^(\d+(?:\.\d+)?)\s*(mb|gb|kb|bytes)?$/i.exec(s);
+  if (!m) return Number.NaN;
+  const num = Number(m[1]);
+  if (!Number.isFinite(num) || !Number.isSafeInteger(Math.trunc(num))) return Number.NaN;
+  const suffix = m[2]?.toLowerCase();
+  const scale = suffix === "gb" ? 1024 : suffix === "kb" ? 1 / 1024 : suffix === "bytes" ? 1 / 1048576 : suffix === "mb" ? 1 : unitScale;
+  return num * scale;
+};
+
+const headerScale = (h: string) => (/\(gb\)|\bgb\b/i.test(h) ? 1024 : /\(kb\)|\bkb\b/i.test(h) ? 1 / 1024 : 1);
+
+/** Merge measured per-table storage sizes from the console CSV template or a Power Platform Admin Center table storage CSV. */
+export function withSizes(data:Snapshot,csv:string,environmentId?:string):Snapshot {
   const [header,...rows]=parseCsv(csv);
-  if(header?.map(c=>c.trim().toLowerCase()).join(",")!=="environmentid,table,databasemb,filemb,logmb,measuredon" || !rows.length)
-    throw new HttpError(400,"Use the CSV template with at least one measured table.");
-  const tables=data.tables.map(t=>({...t,...blank(),measured:""}));
+  if(!header?.length || !rows.length) throw new HttpError(400,"Use the CSV template or a Power Platform Admin Center table CSV with at least one measured table.");
+  const cols=header.map(c=>c.trim().toLowerCase());
+  const isTemplate=cols.join(",")==="environmentid,table,databasemb,filemb,logmb,measuredon";
+  const tables=data.tables.map(t=>({...t}));
   const index=new Map(tables.map(t=>[t.id.toLowerCase()+"/"+t.table,t]));
   const envs=new Map(data.environments.map(e=>[e.id.toLowerCase(),e]));
   let added=0;
-  for(const [i,row] of rows.entries()){
-    const [id="",table="",db="",file="",log="",date=""]=row.map(v=>v.trim());
-    const e=envs.get(id.toLowerCase());
-    const fail=()=>new HttpError(400,"Check the environment ID, logical table name, sizes and ISO date on CSV row "+(i+2)+". Each table can appear once per environment.");
-    if(!db && !file && !log)continue;
-    if(row.length!==6 || !e || !/^[a-z0-9_]{1,128}$/i.test(table) || !/^\d{4}-\d{2}-\d{2}$/.test(date) ||
-       !Number.isFinite(Date.parse(date)) || new Date(date).toISOString().slice(0,10)!==date)throw fail();
-    const key=id.toLowerCase()+"/"+table.toLowerCase();
-    const t=index.get(key)??{id:e.id,environment:e.name,table:table.toLowerCase(),name:table,records:null,...blank(),measured:""};
-    if(t.measured)throw fail();
-    const parse=(s:string)=>{
-      if(!s)return null;
-      if(!/^\d+(\.\d+)?$/.test(s)||!Number.isSafeInteger(Math.trunc(Number(s))))throw fail();
-      return Number(s);
-    };
-    Object.assign(t,{database:parse(db),file:parse(file),log:parse(log),measured:date});
-    if(!index.has(key)){tables.push(t);index.set(key,t);}
-    added++;
+
+  if(isTemplate){
+    for(const t of tables) Object.assign(t,{...blank(),measured:""});
+    for(const [i,row] of rows.entries()){
+      const [id="",table="",db="",file="",log="",date=""]=row.map(v=>v.trim());
+      const e=envs.get(id.toLowerCase());
+      const fail=()=>new HttpError(400,"Check the environment ID, logical table name, sizes and ISO date on CSV row "+(i+2)+". Each table can appear once per environment.");
+      if(!db && !file && !log)continue;
+      if(row.length!==6 || !e || !/^[a-z0-9_]{1,128}$/i.test(table) || !/^\d{4}-\d{2}-\d{2}$/.test(date) ||
+         !Number.isFinite(Date.parse(date)) || new Date(date).toISOString().slice(0,10)!==date)throw fail();
+      const key=id.toLowerCase()+"/"+table.toLowerCase();
+      const t=index.get(key)??{id:e.id,environment:e.name,table:table.toLowerCase(),name:table,records:null,...blank(),measured:""};
+      if(t.measured)throw fail();
+      const parse=(s:string)=>{
+        if(!s)return null;
+        if(!/^\d+(\.\d+)?$/.test(s)||!Number.isSafeInteger(Math.trunc(Number(s))))throw fail();
+        return Number(s);
+      };
+      Object.assign(t,{database:parse(db),file:parse(file),log:parse(log),measured:date});
+      if(!index.has(key)){tables.push(t);index.set(key,t);}
+      added++;
+    }
+  } else {
+    // Power Platform Admin Center "Download all tables" CSV for a chosen environment (or single-env snapshot).
+    const targetEnv=environmentId?envs.get(environmentId.toLowerCase()):(data.environments.length===1?data.environments[0]:undefined);
+    const tableIdx=cols.findIndex(c=>/^(table|table name|entity|entity name|logical name)$/.test(c));
+    const dbIdx=cols.findIndex(c=>/database|^(size|storage)(\s*\((mb|gb|kb)\))?$/.test(c));
+    const fileIdx=cols.findIndex(c=>/\bfile\b/.test(c));
+    const logIdx=cols.findIndex(c=>/\blog\b/.test(c));
+    const dateIdx=cols.findIndex(c=>/date|measured/.test(c));
+    if(tableIdx<0 || (dbIdx<0 && fileIdx<0 && logIdx<0))
+      throw new HttpError(400,"Use the CSV template with at least one measured table, or select an environment and import a Power Platform Admin Center table storage CSV.");
+    if(!targetEnv)
+      throw new HttpError(400,"Choose an environment in the table above before importing a Power Platform Admin Center table CSV.");
+    const today=new Date().toISOString().slice(0,10);
+    const dbScale=dbIdx>=0?headerScale(cols[dbIdx]!):1;
+    const fileScale=fileIdx>=0?headerScale(cols[fileIdx]!):1;
+    const logScale=logIdx>=0?headerScale(cols[logIdx]!):1;
+    const seen=new Set<string>();
+    for(const [i,row] of rows.entries()){
+      const rawTable=row[tableIdx]?.trim()??"";
+      if(!rawTable)continue;
+      const table=normTableName(rawTable);
+      if(!/^[a-z0-9_]{1,128}$/.test(table))continue;
+      const db=dbIdx>=0?parseMb(row[dbIdx]??"",dbScale):null;
+      const file=fileIdx>=0?parseMb(row[fileIdx]??"",fileScale):null;
+      const log=logIdx>=0?parseMb(row[logIdx]??"",logScale):null;
+      if(Number.isNaN(db)||Number.isNaN(file)||Number.isNaN(log))
+        throw new HttpError(400,"Check the size values on CSV row "+(i+2)+".");
+      if(db===null && file===null && log===null)continue;
+      const rawDate=dateIdx>=0?(row[dateIdx]?.trim()??""):"";
+      const date=/^\d{4}-\d{2}-\d{2}$/.test(rawDate)?rawDate:today;
+      const key=targetEnv.id.toLowerCase()+"/"+table;
+      if(seen.has(key))continue;
+      seen.add(key);
+      const t=index.get(key)??{id:targetEnv.id,environment:targetEnv.name,table,name:table,records:null,...blank(),measured:""};
+      Object.assign(t,{database:db??t.database,file:file??t.file,log:log??t.log,measured:date});
+      if(!index.has(key)){tables.push(t);index.set(key,t);}
+      added++;
+    }
   }
   if(!added)throw new HttpError(400,"Enter at least one table size in MB.");
   return {...data,tables};
@@ -149,10 +250,11 @@ export async function tenantCapacity(c:RouteCall) {
     try{data=await collect(c,client,progress);}
     finally{if(request)running.delete(key);}
   }
-  const csv=(c.body as {csv?:unknown}|undefined)?.csv;
-  if(csv!==undefined){
-    if(typeof csv!=="string")throw new HttpError(400,"Choose a CSV file.");
-    data=withSizes(data,csv);
+  const body=(c.body ?? {}) as {csv?:unknown;environment?:unknown};
+  if(body.csv!==undefined){
+    if(typeof body.csv!=="string")throw new HttpError(400,"Choose a CSV file.");
+    const envId=typeof body.environment==="string" && body.environment.trim()?body.environment.trim():undefined;
+    data=withSizes(data,body.csv,envId);
   }
   if(format)return capacityFile(data,format);
   const snapshot=randomUUID();
