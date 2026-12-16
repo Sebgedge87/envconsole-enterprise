@@ -1,3 +1,6 @@
+import { legacyClient } from "../../../platform/legacy/bridge.js";
+import { checkerRuns, checkerResults, CheckerNotInstalledError } from "../../../legacy/src/core/solutionchecker.js";
+import { getSystemAudit, listTableAudit, listColumnAudit } from "../../../legacy/src/core/audit.js";
 import { settings, valueReport } from "./value.js";
 import { healthProject } from "./bi-project.js";
 import { schemaSources } from "./schema.js";
@@ -39,8 +42,10 @@ export const HEALTH_MANIFEST: ModuleManifest = {
     { id: "health.read", name: "Read health", description: "Read saved health checks." },
     { id: "health.run", name: "Run health", description: "Run or stop a health check." }
   ],
-  features: [{ id: feature, name: "Health check", plan: "essentials", useCases: ["health", "healthtrend", "value", "improvements"] }],
+  features: [{ id: feature, name: "Health check", plan: "essentials", useCases: ["health", "healthtrend", "value", "improvements", "checker", "plugins", "audit"] }],
   routes: [
+    { method: "GET", path: "/api/health/checker", permission: "health.read", feature },
+    { method: "GET", path: "/api/health/auditing", permission: "health.read", feature },
     { method: "GET", path: "/api/health/value", permission: "health.read", feature },
     { method: "PUT", path: "/api/health/value-settings", permission: "org.manage", changesClientSystem: false, feature },
     { method: "GET", path: "/api/health/trend", permission: "health.read", feature },
@@ -67,7 +72,7 @@ export const HEALTH_MANIFEST: ModuleManifest = {
       description: "Every kept health check run for every Dataverse environment, as flat tables for a Power BI report.",
       page: "#/health", route: "/api/health/powerbi" }
   ],
-  mcpTools: [], useCases: ["health", "healthtrend", "value", "improvements"]
+  mcpTools: [], useCases: ["health", "healthtrend", "value", "improvements", "checker", "plugins", "audit"]
 };
 
 export interface Run {
@@ -162,6 +167,27 @@ async function report(c: RouteCall, custom = false) {
 
 /** Read history and run one job per environment, stopping between reads. */
 export const HEALTH_HANDLERS: Record<string, RouteHandler> = {
+  "GET /api/health/checker": async c=>{
+    const {env}=await scope(c);
+    const run=c.query.get("run");
+    if (run!==null && !/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(run))
+      throw new HttpError(400,"Choose a valid Solution Checker run.");
+    const client=legacyClient(env,{hub:await c.systems(),connector:DATAVERSE});
+    try { return run ? await checkerResults(client,run) : await checkerRuns(client); }
+    catch(e) {
+      if (e instanceof CheckerNotInstalledError) throw new HttpError(404,"Solution Checker is not installed in this environment.");
+      throw e;
+    }
+  },
+  "GET /api/health/auditing": async c=>{
+    const {env}=await scope(c);
+    const table=c.query.get("table");
+    if (table!==null && !/^[a-z0-9_]{1,128}$/.test(table)) throw new HttpError(400,"Choose a table logical name.");
+    const client=legacyClient(env,{hub:await c.systems(),connector:DATAVERSE});
+    if (table) return listColumnAudit(client,table);
+    const [system,tables]=await Promise.all([getSystemAudit(client),listTableAudit(client)]);
+    return {system,tables};
+  },
   "GET /api/health/value": c=>valueReport(c,can(c.ctx,c.access,"org.manage")),
   "PUT /api/health/value-settings": settings,
   "GET /api/health/report": c => report(c),

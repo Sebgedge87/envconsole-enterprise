@@ -1,6 +1,6 @@
 # Original console comparison
 
-Compared 69 original use cases with enterprise module manifests. 10 have no declared owner. A manifest match alone does not prove functional parity.
+Compared 69 original use cases with enterprise module manifests. 7 have no declared owner. A manifest match alone does not prove functional parity.
 
 Original logic and core tests are in `legacy/`. A missing owner means the Enterprise wiring remains to be reviewed. See [HANDOFF](HANDOFF.md).
 
@@ -14,10 +14,7 @@ Do not retire the original console until all gaps are closed and the owner signs
 |---|---|---|---|---|
 | Overview | Area overviews | `area` | Drop page · Page descriptions | Unmapped |
 | Reviews | Build checklist | `checklist` | Folded · #12 Dataverse health check (Dataverse & Power Platform) | Unmapped |
-| Solutions | Solution checker | `checker` | Folded · #12 Dataverse health check (Dataverse & Power Platform) | Unmapped |
 | Solutions | Unmanaged layers | `layers` | Merged · #12 Dataverse health check (Dataverse & Power Platform) | Unmapped |
-| Data & automation | Plugin & integration checks | `plugins` | Folded · #12 Dataverse health check (Dataverse & Power Platform) | Unmapped |
-| Security & users | Audit | `audit` | Folded · #12 Dataverse health check (Dataverse & Power Platform) | Unmapped |
 | Console | CLI | `cli` | Drop page · Local CLI only | Unmapped |
 | Console | Settings | `settings` | Elsewhere · Your settings and Admin, schedules and scoring still needed | Unmapped |
 | Reviews | Tech debt register (old address) | `register` | Drop page · Retire old address | Unmapped |
@@ -51,6 +48,7 @@ Do not retire the original console until all gaps are closed and the owner signs
 | Solutions | Apps & features | `appsfeatures` | Keep · #7 Apps & features (Dataverse & Power Platform) | appsfeatures |
 | Solutions | Environment compare | `envcompare` | Keep · #8 Environment compare (Dataverse & Power Platform) | envcompare |
 | Solutions | Solution compare | `compare` | Merged · #8 Environment compare (Dataverse & Power Platform) | solutioncompare |
+| Solutions | Solution checker | `checker` | Folded · #12 Dataverse health check (Dataverse & Power Platform) | health · Existing jobs grouped by solution, severity counts and rule guidance. Read only. |
 | Solutions | Dependency impact | `dependencies` | Keep · #9 Dependency impact (Dataverse & Power Platform) | dependencies |
 | Solutions | Deployment readiness | `readiness` | Merged · #8 Environment compare (Dataverse & Power Platform) | readiness |
 | Solutions | Environment snapshots | `baselines` | Merged · #10 What changed (Dataverse & Power Platform) | whatchanged |
@@ -58,6 +56,7 @@ Do not retire the original console until all gaps are closed and the owner signs
 | Solutions | What changed | `changes` | Keep · #10 What changed (Dataverse & Power Platform) | whatchanged |
 | Solutions | Connections & variables | `config` | Keep · #2 Connections & variables (Dataverse & Power Platform) | variables |
 | Data & automation | Flows & plugins on/off | `components` | Keep · #1 Flows & plug-ins (Dataverse & Power Platform) | components |
+| Data & automation | Plugin & integration checks | `plugins` | Folded · #12 Dataverse health check (Dataverse & Power Platform) | health · All seven review checks selectable together in the Health check picker. |
 | Data & automation | Power Pages sites | `powerpages` | Folded · #12 Dataverse health check (Dataverse & Power Platform) | usage |
 | Data & automation | Connection handover | `handover` | Keep · #3 Connection handover (Dataverse & Power Platform) | handover |
 | Data & automation | Data model | `datamodel` | Keep · #4 Data model (Dataverse & Power Platform) | datamodel |
@@ -66,6 +65,7 @@ Do not retire the original console until all gaps are closed and the owner signs
 | Security & users | Security roles | `security` | Keep · #16 Security roles (Dataverse & Power Platform) | security |
 | Security & users | Role builder | `rolebuilder` | Keep · #17 Role builder (Dataverse & Power Platform) | roles |
 | Security & users | User settings | `usersettings` | Keep · #18 User settings (Dataverse & Power Platform) | usersettings |
+| Security & users | Audit | `audit` | Folded · #12 Dataverse health check (Dataverse & Power Platform) | health · Live environment, table and column settings. Approved changes still to wire. |
 | Security & users | Audit explorer | `auditexplorer` | Keep · #19 Audit explorer (Dataverse & Power Platform) | auditexplorer |
 | Security & users | User activity | `useractivity` | Merged · #33 Licences & activity (Tenant) | licences |
 | Tenant | Tenant environments & DLP | `governance` | Keep · #32 Tenant environments & DLP (Tenant) | governance · Environment inventory, policy scope, blocked flow references and Excel. Validate optional owner and activity metadata with a test tenant. |

@@ -1,3 +1,4 @@
+import { Checker, Auditing } from "./health-details.js";
 import { HealthDownload } from "./health-download.js";
 import { ActionDialog, useReview } from "./dialog.js";
 import { Button, Checkbox, Input } from "@fluentui/react-components";
@@ -29,7 +30,7 @@ const date = (iso: string) => new Date(iso).toLocaleString("en-GB");
 const ratings = { red: "Red", amber: "Amber", green: "Green", "not-run": "Not run" };
 const rank = { red: 0, amber: 1, "not-run": 2, green: 3 };
 
-interface Check { id: string; area: string; name: string }
+interface Check { legacy:string[]; id: string; area: string; name: string }
 const labels: Record<string, string> = {
   storage: "Data and storage", processes: "Processes", security: "Security and access", design: "Process design", configuration: "ALM and configuration",
   portals: "Power Pages", integrations: "Integrations and plug-ins", scripts: "Scripts", microsoft: "Microsoft rule sets"
@@ -84,6 +85,14 @@ function CheckPicker({ available, envs, current, close, run }: {
       <Button size="small" onClick={() => pick(all)}>Select all</Button>
       <Button size="small" onClick={() => pick([])}>Clear all</Button>
       <span aria-live="polite">{picked.length} of {all.length} selected</span>
+    </div>
+    <div className="pills">
+      {Object.entries({"Plug-ins and integrations":["c4","c5","c11","c12","c47","c49","c51"],"Auditing":["c19"],"Unmanaged layers":["c59"]}).map(([label,ids])=>{
+        const subset=available.filter(c=>c.legacy.some(id=>ids.includes(id)));
+        return subset.length>0 && <Button key={label} size="small" onClick={()=>{
+          pick(subset.map(c=>c.id)); searchFor(""); expand(subset.map(c=>c.area));
+        }}>Select only {label}</Button>;
+      })}
     </div>
     <Input type="search" aria-label="Find a check" placeholder="Find a check" value={search} onChange={(_, d) => { searchFor(d.value); expand(d.value.trim() ? areas : []); }} />
     {visible.length > 0 && <div className="check-tools">
@@ -435,7 +444,7 @@ export function ScoreModel() {
 /** Read-only Dataverse health findings and previous runs for the selected client. */
 export function Health({ me, client }: PageProps) {
   const power = useAction();
-  const [tab, setTab] = useState<"checks" | "trend">("checks");
+  const [tab, setTab] = useState<"checks" | "trend" | "checker" | "audit">("checks");
   const { env, list, picker, loading, error } = useEnvironment(client);
   if (!client) return <NeedClient me={me} />;
   return (
@@ -445,7 +454,7 @@ export function Health({ me, client }: PageProps) {
       <State loading={loading} error={error} empty={!env && "No Dataverse environments yet."}>
         {picker}
         <div className="row-form">
-          {([["checks", "Checks"], ["trend", "Trend"]] as const).map(([k, l]) =>
+          {([["checks", "Checks"], ["trend", "Trend"], ["checker","Solution Checker"], ["audit","Auditing"]] as const).map(([k, l]) =>
             <Button key={k} appearance={tab === k ? "primary" : "secondary"} aria-pressed={tab === k} onClick={() => setTab(k)}>{l}</Button>)}
           <Button appearance="subtle" disabled={power.busy} onClick={() => power.run(() => download("/api/health/powerbi", "health-powerbi.xlsx"), "Downloaded.")}>Power BI Excel</Button>
           {me.selfApprove && <Button disabled={power.busy}
@@ -453,7 +462,8 @@ export function Health({ me, client }: PageProps) {
               "Extract the ZIP, open Health.pbip in Power BI Desktop and select Refresh while the local console is running.")}>Power BI project</Button>}
         </div>
         {power.note}
-        {env && (tab === "trend" ? <Trends key={env.id} id={env.id} /> : <Results me={me} key={JSON.stringify([client, env.id])} id={env.id} name={env.name} envs={list} client={client} />)}
+        {env && (tab === "checker" ? <Checker key={env.id} id={env.id}/> :
+          tab === "audit" ? <Auditing key={env.id} id={env.id}/> : tab === "trend" ? <Trends key={env.id} id={env.id} /> : <Results me={me} key={JSON.stringify([client, env.id])} id={env.id} name={env.name} envs={list} client={client} />)}
       </State>
     </section>
   );

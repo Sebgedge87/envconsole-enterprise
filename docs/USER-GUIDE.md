@@ -300,6 +300,12 @@ Under **Your settings**, choose a colour palette independently of System, Light 
 
 ## Dataverse health check
 
+**Solution Checker** reads existing Microsoft jobs. Switch between the latest run per solution or rule set and all runs. Select a name for severity totals and individual findings. Where Microsoft provided a Learn or Docs link, the rule opens its guidance. No new job starts.
+
+**Auditing** reads the environment settings and retention period. Choose a table to see column settings. These views cannot change auditing.
+
+For a focused health run, open **Run health check** and select only plug-ins and integrations, auditing or unmanaged layers. Each shortcut replaces the current selection. Review the checks before choosing **Run**.
+
 Under **Power Platform → Health & monitoring**, open **Health check** and choose an environment. Choose **Run health check** to see the checks available for this build and plan. Expand an area to read its checks or use the separate checkbox to select the group. Searching expands matches and limits group selection to matching checks. **Select all** and **Clear all** apply to the whole list. All are selected initially. Choose **None** to start over, tick an area or individual checks, or use **Find a check**. While searching, the area checkbox applies to matching checks only. Choose **Run** to read Dataverse without changing it.
 
 **Environments** starts with the current environment. Select several or choose **All environments** to run the same checks in each, one at a time. Search narrows the buttons and preserves your selection. Review the names before choosing **Run**. Keep this page open until the last environment finishes. Each review counts towards the hourly run limit.
