@@ -197,13 +197,8 @@ Function numbers are from the list of 54 in `06-function-review.md`. Sources are
     - `npm run demo` runs a separate in-memory client on loopback port 4851. The original demo transport supplies all platforms. Discovery and health are populated on startup. Sign-in, external collection and client changes are blocked.
     - **Sources:** `assistant.ts`, `assistanttools.ts`, `src/mcp`, `src/demo`.
 11. **Hosted sign-in with Entra** (pack 1). Windows sign-in keys now use the original DPAPI protector with verified migration. Validate on Windows. Hosted Entra uses App Service Authentication and independent token verification. See HOSTED.md for configuration and pending staging checks.
-12. **Carry-over items, as their pages arrive** (`05-carry-over.md`):
-    - 1.5: page groups with tabs;
-    - 1.7: a help link on every page;
-    - 1.8: a Refresh button on every page that reads live;
-    - 1.9: environment colours on badges everywhere;
-    - 3.6: a link to Licences to reclaim;
-    - 5.7: a link to the handover page.
+12. **Carry-over items (`05-carry-over.md`):**
+    - Done: 1.5 (page groups with tabs), 1.7 (help link on every page, checked by `test/webkit.test.ts`), 1.8 (Refresh buttons on live pages), 1.9 (consistent environment badge colours across `useEnvironment`, `EnvPills`, `EnvMatrix` and `EnvBadge`), 3.6 (link to Licences to reclaim on Licences), 5.7 (link to Connection handover on Connections & variables).
 13. **Design packs 4–8 only where an area needs new design.** A straight carry-over works from the original page and the function review. New functions (49–54, the vulnerability scanner) are designed and agreed with the owner before they're built.
 14. **Moving a current install (phase 7):** finish `pcx migrate`. A file store or Azure tables install becomes one organisation, with its environments grouped into clients by project (pack 1, part 8).
     - The bundle importer targets local files or an existing Azure Table and previews duplicate records. Monthly, change, process and performance records now follow the client. Remaining work includes source export verification, archive reconciliation and a live Azure rehearsal.

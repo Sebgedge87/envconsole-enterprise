@@ -133,7 +133,8 @@ export function Components({ me, client }: PageProps) {
       </div>
       <State loading={data.loading} error={data.error} empty={data.data && !envs.length && "This client has no Dataverse environments yet."}>
         <EnvNotices envs={envs} errors={data.data?.errors} notes={data.data?.notes} />
-        <Section title={KIND_NAMES[kind] ?? "Components"} sub="Rows marked Differs are on in some environments and off in others. — means it isn't in that environment." flush>
+        <Section title={KIND_NAMES[kind] ?? "Components"} sub="Rows marked Differs are on in some environments and off in others. — means it isn't in that environment." flush
+          actions={<Button disabled={data.loading} onClick={data.again}>Refresh</Button>}>
           <EnvMatrix
             rows={shown}
             envs={envs}
@@ -414,7 +415,8 @@ export function Variables({ me, client }: PageProps) {
       <Head crumb="Dataverse & Power Platform" title="Connections & variables" lede="Every environment side by side: each environment variable's value, which connection references have a connection, who owns them, and which flows use each. Secrets show by name only: their values stay in Azure Key Vault. Setting a value in two or more environments waits for someone else's approval." />
       <State loading={data.loading && !d} error={data.error} empty={d && !envs.length && "This client has no Dataverse environments yet."}>
         <EnvNotices envs={envs} errors={d?.errors} notes={d?.notes} />
-        <Section title="Environment variables" sub="Cells that differ between environments are marked. “default” means no value is set here, so the default is used." flush>
+        <Section title="Environment variables" sub="Cells that differ between environments are marked. “default” means no value is set here, so the default is used." flush
+          actions={<Button disabled={data.loading} onClick={data.again}>Refresh</Button>}>
           <EnvMatrix
             rows={shownVars}
             envs={readable}
@@ -448,7 +450,8 @@ export function Variables({ me, client }: PageProps) {
           />
         </Section>
         {editing && <VariableEditor row={editing} envs={readable} close={() => setEditing(null)} refresh={data.again} />}
-        <Section title="Connection references" sub="Which connections flows use. One with no connection stops its flows running." flush>
+        <Section title="Connection references" sub="Which connections flows use. One with no connection stops its flows running." flush
+          actions={me.menu.some((p) => p.route === "#/handover") ? <Button as="a" href="#/handover">Connection handover</Button> : undefined}>
           <EnvMatrix
             rows={shownRefs}
             envs={readable}

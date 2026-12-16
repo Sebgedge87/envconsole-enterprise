@@ -121,6 +121,8 @@ body { font: 14px/1.45 "Segoe UI Variable", "Segoe UI", Inter, system-ui, sans-s
 .env-buttons { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 20px; }
 .env-buttons .fui-Button[aria-pressed=false], .pills .fui-Button[aria-checked=false] { font-weight: 400; }
 .prod-dot { display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: var(--amber); margin-left: 8px; }
+.env-dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 7px; flex: 0 0 auto; vertical-align: middle; box-shadow: 0 0 0 1px rgba(255, 255, 255, .45); }
+.env-badge { display: inline-flex; align-items: center; }
 .env-select { max-width: 360px; margin-bottom: 20px; }
 .seg { display: flex; flex-wrap: wrap; gap: 10px; margin: -4px 0 18px; }
 .tiles.cards .tile { background: var(--panel); border: 1px solid var(--line-head); padding: 16px 18px; }

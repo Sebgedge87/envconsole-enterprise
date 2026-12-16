@@ -45,7 +45,7 @@ function brief(s: Settings, o?: Options): string {
 }
 
 function Current({ options }: { options?: Options }) {
-  const { data: d, loading, error } = useData<Every>("/api/usersettings/users");
+  const { data: d, loading, error, again } = useData<Every>("/api/usersettings/users");
   const [own, setOwn] = useState(false);
   const [diff, setDiff] = useState(false);
   const envs = (d?.environments ?? []).filter((e) => !d?.errors[e.id]);
@@ -70,7 +70,8 @@ function Current({ options }: { options?: Options }) {
         return <div key={e.id} className="tile"><div className="tile-label">{e.name}</div><div className="tile-value">{r.users.length}</div><div className="tile-sub">{mine} with their own formats. New people start with {brief(r.defaults, options) || "Microsoft's defaults"}.</div></div>;
       })}
     </div>
-    <Section title={`${rows.length} people`} sub="Enabled people and their date, time, time zone, language and page size. Own formats means the person changed them from the organisation's defaults." flush>
+    <Section title={`${rows.length} people`} sub="Enabled people and their date, time, time zone, language and page size. Own formats means the person changed them from the organisation's defaults." flush
+      actions={<Button disabled={loading} onClick={again}>Refresh</Button>}>
       <EnvMatrix rows={shown} envs={envs} label="People" rowKey={(r) => r.login} differs={differs} empty="Nobody matches these filters."
         toolbar={<><Checkbox label="Only people with their own formats" checked={own} onChange={(_, x) => setOwn(!!x.checked)} /><Checkbox label="Only where environments differ" checked={diff} onChange={(_, x) => setDiff(!!x.checked)} /></>}
         columns={[{ key: "name", label: "Person", value: (r) => `${r.name} ${r.login}`, render: (r) => <>{r.name}<div className="tile-sub">{r.login}</div></> }]}

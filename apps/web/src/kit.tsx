@@ -20,6 +20,26 @@ export interface Env {
   production: boolean;
 }
 
+const ENV_TINTS = ["--env1", "--env2", "--env3", "--env4", "--env5", "--env6"];
+
+/** Deterministic theme colour token for an environment, consistent across buttons, pills and tables. */
+export function envTint(id: string): string {
+  let h = 0;
+  for (let i = 0; i < id.length; i++) h = (h * 31 + id.charCodeAt(i)) >>> 0;
+  return ENV_TINTS[h % ENV_TINTS.length]!;
+}
+
+/** A small environment badge showing its theme colour and optional production indicator. */
+export function EnvBadge({ env }: { env: Pick<Env, "id" | "name" | "production"> }) {
+  return (
+    <span className="env-badge">
+      <span className="env-dot" style={{ background: `var(${envTint(env.id)})` }} aria-hidden="true" />
+      {env.name}
+      {env.production && <span className="prod-dot" title="Production" aria-label="(production)" />}
+    </span>
+  );
+}
+
 /**
  * Picks one of the client's Dataverse environments, remembered per client in this browser. Shown as a
  * row of buttons (as in the current console); a drop-down when there are many.
@@ -47,6 +67,7 @@ export function useEnvironment(client: string): { env: Env | undefined; list: En
     <div className="env-buttons" role="group" aria-label="Environment">
       {matching.map((e) => (
         <Button key={e.id} appearance={e.id === env?.id ? "primary" : "secondary"} aria-pressed={e.id === env?.id} onClick={() => choose(e.id)}>
+          <span className="env-dot" style={{ background: `var(${envTint(e.id)})` }} aria-hidden="true" />
           {e.name}
           {e.production && <span className="prod-dot" title="Production" aria-label="(production)" />}
         </Button>
@@ -55,7 +76,7 @@ export function useEnvironment(client: string): { env: Env | undefined; list: En
   );
   const picker = list.length <= 1 ? (list.length ? options : null) : (
     <details open className="env-picker">
-      <summary>Environment · {env?.name}</summary>
+      <summary>Environment · {env && <EnvBadge env={env} />}</summary>
       <Input type="search" size="small" aria-label="Search environments" placeholder="Search environments"
         value={filter} onChange={(_, d) => setFilter(d.value)} />
       {options}
@@ -237,8 +258,6 @@ export interface MatrixColumn<R> {
   width?: string;
 }
 
-const ENV_TINTS = ["--env1", "--env2", "--env3", "--env4", "--env5", "--env6"];
-
 /**
  * Every environment side by side: one row per item, the fixed columns, then a column per
  * environment. The first column stays put while the rest scroll sideways (on a phone too). Rows
@@ -261,7 +280,7 @@ export function EnvMatrix<R>({ rows, envs, rowKey, label, columns, cell, differs
   const [filter, setFilter] = useState("");
   const shown = useMemo(() => {
     const f = filter.trim().toLowerCase();
-    const out = f ? rows.filter((r) => columns.some((c) => c.value(r).toLowerCase().includes(f))) : [...rows];
+    const out = f ? rows.filter((r) => columns.some((c) => String(c.value(r) ?? "").toLowerCase().includes(f))) : [...rows];
     return out.sort((a, b) => columns[0]!.value(a).localeCompare(columns[0]!.value(b), undefined, { numeric: true }));
   }, [rows, columns, filter]);
   const allPicked = !!picked && shown.length > 0 && shown.every((r) => picked.has(rowKey(r)));
@@ -292,8 +311,9 @@ export function EnvMatrix<R>({ rows, envs, rowKey, label, columns, cell, differs
                   {c.label}
                 </th>
               ))}
-              {envs.map((e, i) => (
-                <th key={e.id} scope="col" className="envcol" style={{ borderTopColor: `var(${ENV_TINTS[i % ENV_TINTS.length]})` }}>
+              {envs.map((e) => (
+                <th key={e.id} scope="col" className="envcol" style={{ borderTopColor: `var(${envTint(e.id)})` }}>
+                  <span className="env-dot" style={{ background: `var(${envTint(e.id)})` }} aria-hidden="true" />
                   {e.name}
                   {e.production && <span className="prod-dot" title="Production" aria-label="(production)" />}
                   {headSub && <div className="envcol-sub">{headSub(e)}</div>}
@@ -347,6 +367,7 @@ export function EnvPills({ envs, chosen, onChange, label = "Environments" }: { e
     <div className="env-buttons pills" role="group" aria-label={label}>
       {envs.map((e) => (
         <Button key={e.id} size="small" appearance={chosen.has(e.id) ? "primary" : "secondary"} aria-pressed={chosen.has(e.id)} onClick={() => { const n = new Set(chosen); if (n.has(e.id)) n.delete(e.id); else n.add(e.id); onChange(n); }}>
+          <span className="env-dot" style={{ background: `var(${envTint(e.id)})` }} aria-hidden="true" />
           {e.name}
           {e.production && <span className="prod-dot" title="Production" aria-label="(production)" />}
         </Button>

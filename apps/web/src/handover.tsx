@@ -150,7 +150,8 @@ export function ConnectionHandover({ me, client }: PageProps) {
           </>
         )}
         {apply.outcome}
-        <Section title={`Handovers made here (${history.data?.handovers.length ?? 0})`} flush>
+        <Section title={`Handovers made here (${history.data?.handovers.length ?? 0})`} flush
+          actions={<Button disabled={history.loading} onClick={history.again}>Refresh</Button>}>
           <State loading={history.loading && !history.data} error={history.error}>
             <DataTable rows={history.data?.handovers ?? []} columns={pastColumns} viewOwner={me} label="Handovers made here" rowKey={(h) => h.id} initialSort={{ key: "at", desc: true }} empty="No handovers in this environment yet." />
           </State>

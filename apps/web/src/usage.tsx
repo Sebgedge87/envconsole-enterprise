@@ -45,7 +45,7 @@ function UsageTab({ me, client }: Pick<PageProps, "me" | "client">) {
   const latest = d?.pages.filter((m) => m.views).at(-1);
   const lastSign = d?.signIns.at(-1);
   return <>
-    <Section title="Environment and period">
+    <Section title="Environment and period" actions={<Button disabled={loading} onClick={again}>Refresh</Button>}>
       {picker}
       <Choice label="Period" value={span} onChange={setSpan} options={SPANS} />
     </Section>

@@ -35,7 +35,7 @@ function Errors({ d }: { d?: Every<unknown> }) {
 }
 
 function People({ me }: { me: PageProps["me"] }) {
-  const { data: d, loading, error } = useData<Every<UserRoles[]>>("/api/security/users");
+  const { data: d, loading, error, again } = useData<Every<UserRoles[]>>("/api/security/users");
   const [diff, setDiff] = useState(false);
   const [none, setNone] = useState(false);
   const envs = readable(d);
@@ -52,7 +52,8 @@ function People({ me }: { me: PageProps["me"] }) {
   const shown = rows.filter((r) => (!diff || differs(r)) && (!none || envs.some((e) => r.cells[e.id] && !r.cells[e.id]!.roles.length && !r.cells[e.id]!.teamRoles.length)));
   return <State loading={loading} error={error}>
     <Errors d={d} />
-    <Section title={`${rows.length} people`} sub="Enabled people and their roles: given directly, and through teams (in grey). — means the person isn't in that environment." flush>
+    <Section title={`${rows.length} people`} sub="Enabled people and their roles: given directly, and through teams (in grey). — means the person isn't in that environment." flush
+      actions={<Button disabled={loading} onClick={again}>Refresh</Button>}>
       <EnvMatrix rows={shown} envs={envs} label="People" rowKey={(r) => r.login} differs={differs} empty="Nobody matches these filters."
         toolbar={<><Checkbox label="Only where roles differ" checked={diff} onChange={(_, x) => setDiff(!!x.checked)} /><Checkbox label="Only people with no role" checked={none} onChange={(_, x) => setNone(!!x.checked)} /></>}
         columns={[{ key: "name", label: "Person", value: (r) => `${r.name} ${r.login}`, render: (r) => <>{r.name}<div className="tile-sub">{r.login}</div></> }]}
