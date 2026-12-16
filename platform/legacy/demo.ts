@@ -21,6 +21,34 @@ export function demoTransport():FetchLike {
     if(u.hostname==="example.sharepoint.com" && u.pathname.endsWith("/_api/web/RoleAssignments"))return Response.json({value:[{Member:{Title:"Example Owners"},RoleDefinitionBindings:[{Name:"Full Control"}]}]});
     if(u.hostname==="graph.microsoft.com" && u.pathname==="/v1.0/admin/serviceAnnouncement/healthOverviews")return Response.json({value:[{id:"power",service:"Power Platform",status:"serviceDegradation"}]});
     if(u.hostname==="graph.microsoft.com" && u.pathname==="/v1.0/admin/serviceAnnouncement/issues")return Response.json({value:[{id:"DEMO-01",classification:"incident",title:"Delayed cloud flows",impactDescription:"Some flows may start late.",service:"Power Platform",status:"investigating",isResolved:false,startDateTime:new Date(Date.now()-3600000).toISOString(),lastModifiedDateTime:new Date().toISOString()}]});
+    if(u.hostname==="api.msrc.microsoft.com" && u.pathname==="/cvrf/v3.0/updates")return Response.json({value:[{ID:"2026-Dec",Alias:"2026-Dec",DocumentTitle:"December 2026 Security Updates (Demo)",Severity:"Critical",InitialReleaseDate:"2026-12-08T08:00:00Z",CurrentReleaseDate:"2026-12-08T08:00:00Z"}]});
+    if(u.hostname==="api.msrc.microsoft.com" && u.pathname.startsWith("/cvrf/v3.0/cvrf/"))return Response.json({
+      DocumentTitle:{Value:"December 2026 Security Updates (Demo)"},
+      ProductTree:{FullProductName:[
+        {ProductID:"P1",Value:"Microsoft Dynamics 365 Dataverse"},
+        {ProductID:"P2",Value:"Microsoft SharePoint Server Subscription Edition"},
+        {ProductID:"P3",Value:"Microsoft Azure App Service"}
+      ]},
+      Vulnerability:[
+        {CVE:"CVE-2026-0001",Title:{Value:"Demo Dataverse elevation of privilege advisory"},ProductStatuses:[{Type:3,ProductID:["P1"]}],Threats:[{Type:3,Description:{Value:"Critical"},ProductID:["P1"]},{Type:0,Description:{Value:"Elevation of Privilege"},ProductID:["P1"]},{Type:1,Description:{Value:"Publicly Disclosed:Yes;Exploited:Yes"},ProductID:["P1"]}],CVSSScoreSets:[{BaseScore:8.8,ProductID:["P1"]}]},
+        {CVE:"CVE-2026-0002",Title:{Value:"Demo SharePoint spoofing advisory"},ProductStatuses:[{Type:3,ProductID:["P2"]}],Threats:[{Type:3,Description:{Value:"Important"},ProductID:["P2"]},{Type:0,Description:{Value:"Spoofing"},ProductID:["P2"]}],CVSSScoreSets:[{BaseScore:7.1,ProductID:["P2"]}]},
+        {CVE:"CVE-2026-0003",Title:{Value:"Demo Azure App Service information disclosure"},ProductStatuses:[{Type:3,ProductID:["P3"]}],Threats:[{Type:3,Description:{Value:"Moderate"},ProductID:["P3"]},{Type:0,Description:{Value:"Information Disclosure"},ProductID:["P3"]}],CVSSScoreSets:[{BaseScore:5.3,ProductID:["P3"]}]}
+      ]
+    });
+    if(u.hostname==="api.bap.microsoft.com" && /\/environments\/[^/]+\/recommendations$/.test(u.pathname))return Response.json({value:[{id:"demo-rec-1",properties:{title:"Enable Solution Checker enforcement in Managed Environments",category:"Governance",severity:"Medium",status:"Active",description:"Set Solution Checker mode to Block for production deployments."}}]});
+    if(u.hostname==="api.bap.microsoft.com" && /\/environments\/[^/]+\/storage\/tables$/.test(u.pathname))return Response.json({value:[
+      {tableName:"AsyncOperationBase",databaseSizeInMb:412.5,fileSizeInMb:0,logSizeInMb:18.2,measuredOn:new Date().toISOString()},
+      {tableName:"AnnotationBase",databaseSizeInMb:35.0,fileSizeInMb:620.4,logSizeInMb:0,measuredOn:new Date().toISOString()},
+      {tableName:"AccountBase",databaseSizeInMb:148.0,fileSizeInMb:12.5,logSizeInMb:4.1,measuredOn:new Date().toISOString()}
+    ]});
+    if(u.pathname.includes("/synapselinkprofiles"))return Response.json({value:[
+      {synapselinkprofileid:"00000000-0000-4000-8000-000000001001",name:"Finance Lakehouse (Demo)",uniquename:"fin_lake_demo",profilestate:1,profiletype:0,destinationsyncstate:2,profileupdatedtime:new Date(Date.now()-1800000).toISOString(),statecode:0}
+    ]});
+    if(u.pathname.includes("/synapselinkprofileentitystates"))return Response.json({value:[
+      {synapselinkprofileentitystateid:"00000000-0000-4000-8000-000000002001",entityname:"account",_profile_value:"00000000-0000-4000-8000-000000001001",syncstate:4,metadatastate:8,lastsynceddatatime:new Date(Date.now()-900000).toISOString(),crmrecordcount:4200,lakerecordcount:4200,statecode:0},
+      {synapselinkprofileentitystateid:"00000000-0000-4000-8000-000000002002",entityname:"incident",_profile_value:"00000000-0000-4000-8000-000000001001",syncstate:4,metadatastate:8,lastsynceddatatime:new Date(Date.now()-36*3600000).toISOString(),crmrecordcount:980,lakerecordcount:980,statecode:0}
+    ]});
+    if(u.pathname.includes("/synapselinkexternaltablestates"))return Response.json({value:[]});
     const match=/^example-(dev|uat|prod)\.crm11\.dynamics\.com$/.exec(u.hostname);
     if(match) u.hostname="example-"+match[1]+".example.invalid";
     try {
@@ -50,6 +78,12 @@ export async function seedDemo(store:OrgStore,ctx:TenantContext) {
     await store.putRecord("client/example/usage-perf/prod",month,{month,avgMs:2650-i*175,p95Ms:4020-i*200,views:1800+i*125,users:95+i});
   }
   await kept.putState("improvements:settings",JSON.stringify({licenceCost:40,currency:"GBP",hourlyRate:65}));
+  await store.putRecord("client/example/vulnerabilities/disclosures","demo-disc-1",{
+    id:"demo-disc-1",cve:"CVE-2026-0001",reference:"DEMO-SEC-14",title:"Review Dataverse security update window",
+    platform:"dataverse",severity:"Critical",status:"investigating",authorisedBy:"Sam Example",owner:"Alex Example",
+    dueDate:new Date(now.getTime()+14*86400000).toISOString().slice(0,10),notes:"Fictional demo disclosure record.",
+    updatedAt:now.toISOString(),updatedBy:"demo-setup"
+  });
   const {fn}=demoFetch();
   await saveDigest(kept,await collectDigest(DEFAULT_DIGEST_SOURCES,{fetchImpl:fn}));
   const graph=graphReader({token:async()=>"fictional"},fn);

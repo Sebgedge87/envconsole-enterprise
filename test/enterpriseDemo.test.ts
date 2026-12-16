@@ -39,4 +39,7 @@ it("runs fictional workspaces without sign-in, external collection or client cha
   const report=await read("health/value?from=2000-01&to=2099-01");
   assert.equal(report.value.licences.freed,10);
   assert.equal(report.value.performance.length,1);
+  assert.equal((await read("health/synapse?environment=prod")).summary.profiles,1);
+  assert.equal((await read("vulnerabilities/advisories")).summary.matched,2);
+  assert.equal((await read("vulnerabilities/disclosures")).disclosures.length,1);
 });
