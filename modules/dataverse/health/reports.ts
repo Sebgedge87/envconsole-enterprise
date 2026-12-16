@@ -303,7 +303,7 @@ small,summary,label{font-weight:600}article{border-left:5px solid #71839b}articl
 details{margin-top:10px}details div{border-top:1px solid #dee6ef;padding:8px 0}#count{margin:16px 0}
 @media print{body{padding:0;background:white}header{color:#162d45;background:white}section,summary{display:none}article{break-inside:avoid;box-shadow:none}}
 </style>
-<header>${esc(o.branding?.productName ?? "Env Console")} · Dataverse health check
+<header>${esc(o.branding?.productName ?? "Admin Console")} · Dataverse health check
 <h1>${esc(o.client)}</h1><p>${esc(o.envName)} · ${esc(when(run.at))} UTC</p>${note("Prepared by", o.preparedBy)}</header>
 <aside><div>Score<strong>${run.coverage.score ?? "Unscored"}</strong></div><div>Checks run<strong>${run.coverage.ran} / ${run.coverage.total}</strong></div>
 ${Object.entries(RATING).map(([k,v]) => `<div>${v}<strong>${rows.filter(f => f.rating === k).length}</strong></div>`).join("")}</aside>

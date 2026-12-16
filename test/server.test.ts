@@ -90,7 +90,7 @@ describe("web server", () => {
     assert.deepEqual(me.clients.map((c) => c.id), ["acme", "other"]);
     assert.ok(me.menu.some((p) => p.route === "#/admin/clients"));
     assert.ok(!me.menu.some((p) => p.route === "#/demo"), "a Professional feature is hidden on Essentials");
-    assert.equal(me.branding.productName, "Env Console");
+    assert.equal(me.branding.productName, "Admin Console");
     const vic = (await (await call("/api/me", "vic")).json()) as { menu: { route: string }[] };
     assert.deepEqual(vic.menu.map((p) => p.route), ["#/overview", "#/reports", "#/help", "#/admin/approvals"], "a viewer sees Overview, Reports, Help and Approvals without administration controls");
     const cam = (await (await call("/api/me", "cam")).json()) as { clients: { id: string }[] };

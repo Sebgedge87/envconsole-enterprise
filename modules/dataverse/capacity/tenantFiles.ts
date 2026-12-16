@@ -154,7 +154,7 @@ function buildCapacityWord(d:Snapshot):Buffer {
     }
   }
 
-  return buildDocx(blocks,{title:`Tenant capacity — ${d.client}`,author:"Env Console Enterprise",footer:`${d.client} · Tenant capacity report`});
+  return buildDocx(blocks,{title:`Tenant capacity — ${d.client}`,author:"Admin Console",footer:`${d.client} · Tenant capacity report`});
 }
 
 /** Build a downloadable tenant capacity file in Word, Excel, Power BI, HTML BI or CSV template format. */

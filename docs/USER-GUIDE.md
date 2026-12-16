@@ -1,4 +1,4 @@
-# Env Console Enterprise: user guide
+# Admin Console: user guide
 
 Written page by page as each page is built. Examples use made-up names (Example Manufacturing Ltd, Sam Example).
 
@@ -428,7 +428,10 @@ Choose a month to review changes and refusals. **Check the chain** verifies the 
 Use **Settings** and **Licences & billing** to review the console plan and client places in use. Test clients and clients with only non-production environments use no places. To review Microsoft subscriptions for a client, open **Licences** in the work menu.
 
 ## Help
-Choose **Help** on a page to open its guide section. Use **Search the guide** to find matching sections or choose a topic from the contents. Use your browser’s Back button to return to the previous page.
+Choose **Help** on a page to open the help page for that part of the console. **Help** lists every topic as a card, grouped the way the menu is. Use **Search the guide** to narrow the list. Each topic page shows a picture of the page where there is one, explains how it works, and links to related topics and to the page itself (**Open this page →**).
+
+## All pages
+Choose **All pages** at the bottom of the menu to see every page you can open, grouped by workspace and section, with one line about each and a link to its help. The bottom of the menu also links to your other workspaces and, for administrators, to Settings. Ctrl+K searches pages in every workspace. Choosing a menu item always takes you to the top of the page.
 
 ## Environments and DLP
 

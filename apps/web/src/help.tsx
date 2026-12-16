@@ -1,7 +1,7 @@
 import { Input } from "@fluentui/react-components";
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import guide from "../../../docs/USER-GUIDE.md";
-import { Head } from "./pages.js";
+import { Head, type PageProps } from "./pages.js";
 import { Section } from "./kit.js";
 
 const topics: Record<string, string> = {
@@ -61,10 +61,18 @@ const topics: Record<string, string> = {
   "#/admin/billing": "licences-and-billing"
 };
 
+/** A page's help topic and the first sentence of its explanation, for page lists. */
+export function helpSummary(route: string): { topic: string; title: string; summary: string } | undefined {
+  const topic = topics[route];
+  const s = topic ? sections.find((x) => x.id === topic) : undefined;
+  if (!s || !topic) return undefined;
+  return { topic, title: s.title, summary: helpSummaryOf(s) };
+}
+
 /** Link the current page to the same heading anchors used by the original console. */
 export function helpLink(hash: string) {
   const topic = topics[hash.split("?")[0] ?? ""];
-  return topic ? "#/help?s=" + topic : "#/help";
+  return topic ? "#/help/" + topic : "#/help";
 }
 
 const sections = guide.replace(/\r/g, "").split(/^## /m).slice(1).map((part) => {
@@ -80,7 +88,7 @@ function inline(text: string) {
     if (part.startsWith("`")) return <code key={i}>{part.slice(1, -1)}</code>;
     const link = /^\[([^\]]+)\]\(([^)]+)\)$/.exec(part);
     if (link?.[2] && /^(#|https:\/\/)/.test(link[2]))
-      return <a key={i} href={link[2].replace(/^#/, "#/help?s=")}>{link[1]}</a>;
+      return <a key={i} href={link[2].replace(/^#/, "#/help/")}>{link[1]}</a>;
     return part;
   });
 }
@@ -104,32 +112,82 @@ function content(lines: string[]) {
   return out;
 }
 
-/** Search the bundled user guide or read the selected page's topic. */
-export function Help() {
-  const topic = new URLSearchParams(location.hash.split("?")[1]).get("s");
+/** The route a help topic belongs to (the first page that links to it). */
+const routeOf = (id: string) => Object.entries(topics).find(([r, t]) => t === id && r !== "#/")?.[0];
+const shotFor = (id: string) => `help/${id}.webp`;
+
+/** A screenshot of the page, made from the demo by scripts/help-shots.mjs; hidden if there isn't one. */
+function Shot({ id, title, thumb }: { id: string; title: string; thumb?: boolean }) {
+  const [gone, setGone] = useState(false);
+  if (gone) return thumb ? <div className="help-thumb none" aria-hidden="true" /> : null;
+  return <img className={thumb ? "help-thumb" : "help-shot"} src={shotFor(id)} alt={thumb ? "" : `The ${title} page`} loading="lazy" onError={() => setGone(true)} />;
+}
+
+/** Help: an index of topics by menu section, and a page for each topic with its screenshot and explanation. */
+export function Help({ me }: PageProps) {
+  const path = location.hash.split("?")[0] ?? "";
+  // Old links (#/help?s=topic) still open the topic.
+  const old = new URLSearchParams(location.hash.split("?")[1]).get("s");
+  useEffect(() => { if (old && path === "#/help") location.replace(`#/help/${old}`); }, [old, path]);
+  const id = path.startsWith("#/help/") ? path.slice(7) : "";
   const [search, setSearch] = useState("");
-  const top = useRef<HTMLElement>(null);
-  const showTopic = () => {
-    setSearch("");
-    top.current?.focus({ preventScroll: true });
-    top.current?.scrollIntoView({ block: "start" });
+  const groupOf = (sid: string) => {
+    const r = routeOf(sid);
+    const page = r ? me.menu.find((p) => p.route === r) : undefined;
+    return page?.group === "Admin" ? "Settings" : page?.group ?? (r ? "Pages" : "Getting started");
   };
-  useEffect(showTopic, [topic]);
-  const q = search.trim().toLowerCase();
-  const selected = sections.find((s) => s.id === topic);
-  const shown = q ? sections.filter((s) => s.text.includes(q)) : selected ? [selected] : sections;
-  return <section ref={top} tabIndex={-1} aria-label="User guide" className="guide">
-    <Head crumb="Shared" title="Help" lede="Search the user guide or choose a topic." />
-    <Input type="search" aria-label="Search the guide" placeholder="Search the guide" value={search} onChange={(_, d) => setSearch(d.value)} />
-    <div className="guide-layout">
-      <nav aria-label="Guide contents">
-        <a href="#/help" onClick={showTopic}>All topics</a>
-        {sections.map((s) => <a key={s.id} aria-current={!q && s === selected ? "page" : undefined}
-          href={"#/help?s=" + s.id} onClick={showTopic}>{s.title}</a>)}
-      </nav>
-      <div>{!shown.length && <p role="status">No matching topics.</p>}
-        {shown.map((s) => <Section key={s.id} title={s.title}>{content(s.lines)}</Section>)}
+  const selected = sections.find((s) => s.id === id);
+  if (selected) {
+    const i = sections.indexOf(selected);
+    const prev = sections[i - 1], next = sections[i + 1];
+    const route = routeOf(selected.id);
+    const related = sections.filter((s) => s !== selected && groupOf(s.id) === groupOf(selected.id)).slice(0, 8);
+    return <section className="guide">
+      <Head crumb={`Help · ${groupOf(selected.id)}`} title={selected.title} lede={helpSummaryOf(selected)} />
+      <div className="row-form">
+        <a className="open-link" href="#/help">← All help</a>
+        {route && me.menu.some((p) => p.route === route) && <a className="open-link" href={route}>Open this page →</a>}
       </div>
+      <div className="help-page">
+        <div className="help-main">
+          <Shot id={selected.id} title={selected.title} />
+          <Section title="How it works">{content(selected.lines)}</Section>
+          <nav className="help-prevnext" aria-label="Previous and next topics">
+            {prev ? <a href={`#/help/${prev.id}`}>← {prev.title}</a> : <span />}
+            {next && <a href={`#/help/${next.id}`}>{next.title} →</a>}
+          </nav>
+        </div>
+        {related.length > 0 && <aside className="help-related" aria-label="Related topics"><Section title={`Also in ${groupOf(selected.id)}`}>
+          {related.map((s) => <a key={s.id} href={`#/help/${s.id}`}>{s.title}</a>)}
+        </Section></aside>}
+      </div>
+    </section>;
+  }
+  const q = search.trim().toLowerCase();
+  const shown = q ? sections.filter((s) => s.text.includes(q)) : sections;
+  const groups = [...new Set(shown.map((s) => groupOf(s.id)))].sort((a, b) => Number(b === "Getting started") - Number(a === "Getting started") || Number(a === "Settings") - Number(b === "Settings"));
+  return <section className="guide">
+    <Head crumb="Shared" title="Help" lede="A page for each part of the console, with a picture of it and how it works. Search, or choose a topic. All pages lists everything you can open." />
+    <div className="row-form">
+      <Input type="search" aria-label="Search the guide" placeholder="Search the guide" value={search} onChange={(_, d) => setSearch(d.value)} />
+      <a className="open-link" href="#/pages">All pages →</a>
     </div>
+    {!shown.length && <p role="status">No matching topics.</p>}
+    {groups.map((g) => <Section key={g} title={g}>
+      <div className="help-grid">
+        {shown.filter((s) => groupOf(s.id) === g).map((s) => <a key={s.id} className="help-card" href={`#/help/${s.id}`}>
+          <Shot id={s.id} title={s.title} thumb />
+          <strong>{s.title}</strong>
+          <span className="tile-sub">{helpSummaryOf(s)}</span>
+        </a>)}
+      </div>
+    </Section>)}
   </section>;
+}
+
+/** The first sentence of a topic, as its one-line summary. */
+function helpSummaryOf(s: { lines: string[] }): string {
+  const first = s.lines.map((l) => l.trim()).find((l) => l && !l.startsWith("#") && !l.startsWith("|") && !l.startsWith("<!--")) ?? "";
+  const plain = first.replace(/^- /, "").replace(/\*\*|`/g, "").replace(/\[([^\]]+)\]\([^)]+\)/g, "$1");
+  return (/^.*?[.!?](\s|$)/.exec(plain)?.[0] ?? plain).trim();
 }

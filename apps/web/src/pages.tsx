@@ -194,7 +194,8 @@ function Clients({ me, client, reload }: PageProps) {
   return (
     <section>
       <Head title="Clients" lede="The organisations you look after, and their environments." />
-      {!me.hosted && <FindClients reload={reload} onAdded={() => (list.again(), envs.again())} />}
+      <div className="clients-layout">
+      <div className="clients-main">
       <Section title="Your clients" sub="Add a client yourself when you can't sign in to it from here. The one chosen in the switcher at the top is marked."
         actions={<Button icon={<Add20Regular />} onClick={() => { a.clear(); setForm("add"); }}>Add client</Button>}>
       {review.dialog}
@@ -283,8 +284,6 @@ function Clients({ me, client, reload }: PageProps) {
             </Button>
           </form>
       </ActionDialog>}
-          <details open>
-          <summary>Saved environments ({envs.data?.length ?? 0})</summary>
           <State loading={envs.loading} error={envs.error} empty={envs.data?.length === 0 && "No environments yet."}>
             <div className="dt-bar">
               <Input type="search" className="dt-filter" placeholder="Filter environments" aria-label="Filter saved environments" value={envFilter} onChange={(_, d) => setEnvFilter(d.value)} />
@@ -307,17 +306,17 @@ function Clients({ me, client, reload }: PageProps) {
               </div>
             )}
           </State>
-          </details>
         </>
       )}
       </Section>
-      {client && (
-        <div className="clients-pair">
-          <ConnectionSection client={client} />
-          {me.canProbe && <ConnectionReview key={client}/>}
-          {!me.hosted && <YourSignIn client={client} />}
-        </div>
-      )}
+      </div>
+      <aside className="clients-side" aria-label="Signing in and connection">
+        {!me.hosted && <FindClients reload={reload} onAdded={() => (list.again(), envs.again())} />}
+        {client && <ConnectionSection client={client} />}
+        {client && me.canProbe && <ConnectionReview key={client}/>}
+        {client && !me.hosted && <YourSignIn client={client} />}
+      </aside>
+      </div>
     </section>
   );
 }
@@ -1039,7 +1038,7 @@ function BrandingPage({ me, reload }: PageProps) {
         <div className={`preview lvl-${b.level}`} style={{ ["--brand" as string]: shown }} aria-label="Preview">
           <div className="pv-top">
             <span className="logo mark">{initials(b.productName)}</span>
-            {b.productName || "Env Console"}
+            {b.productName || "Admin Console"}
           </div>
           <div className="pv-body">
             <div className="pv-nav">

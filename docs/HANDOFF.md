@@ -12,6 +12,10 @@ Health now reads existing Solution Checker jobs and issues, Power Platform Advis
 
 Updated 14 December 2026. Branch `claude/phase1-skeleton` (main moved to de44aaf at the owner’s request).
 
+## Admin Console update
+
+The product is now called Admin Console. A saved branding name equal to the old default, "Env Console", shows as the new name; references to migrating from the original Env Console stay as they are. Clients is now two columns on wide screens: clients and environments on the left, with sign-in, connection and read checks beside them. Help has an index (`#/help`) and a page per topic (`#/help/<topic>`); old `#/help?s=` links redirect. The menu has a More footer (All pages `#/pages`, other workspaces, Settings), Ctrl+K searches every workspace, and changing page scrolls to the top. Still to do from the same feedback: reports that run their function first, report cards without a download opening their page, more Overview charts, and the help screenshots script.
+
 ## Reporting and monitoring update
 
 Health report downloads accept client and author details by POST. Word, supporting Excel and offline HTML are available together as a ZIP. Licence and audit reports are separate live reads with source permissions. Local mode generates a refreshable Power BI project. Desktop verification is outstanding. The organisation-wide health model now supports per-check deductions under Administration. Run history includes daily charts and an hourly failure heatmap. The profile menu is the administration entry point.

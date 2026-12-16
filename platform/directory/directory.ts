@@ -52,7 +52,7 @@ export interface Branding {
 export const PALETTES: Record<string, string> = { Navy: "#1b3a5c", Ocean: "#0f548c", Berry: "#8a1538", Forest: "#0b5a2e", Plum: "#5c2d91", Charcoal: "#242424" };
 
 /** The branding a new organisation starts with. */
-export const DEFAULT_BRANDING: Branding = { productName: "Env Console", colour: PALETTES.Navy as string, level: "tinted" };
+export const DEFAULT_BRANDING: Branding = { productName: "Admin Console", colour: PALETTES.Navy as string, level: "tinted" };
 
 /** A request the directory refuses (the API answers 400). */
 export class DirectoryError extends Error {}
@@ -232,7 +232,10 @@ export class Directory {
   /** The organisation's branding. */
   async branding(): Promise<Branding> {
     const raw = await this.store.getState("branding");
-    return raw ? (JSON.parse(raw) as Branding) : DEFAULT_BRANDING;
+    if (!raw) return DEFAULT_BRANDING;
+    const b = JSON.parse(raw) as Branding;
+    // The product was called Env Console; a saved name that was only the old default follows the rename.
+    return b.productName === "Env Console" ? { ...b, productName: DEFAULT_BRANDING.productName } : b;
   }
 
   /** Sets branding; a colour white text can't be read on (below 4.5:1) is refused. */

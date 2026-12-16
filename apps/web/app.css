@@ -685,3 +685,38 @@ pre.trace { max-height: 280px; overflow: auto; white-space: pre-wrap; overflow-w
   .top .workspace-controls .workspace-switch {flex:0 1 112px;line-height:15px}
 }
 @media(min-width:1101px) and (max-width:1499px){.top .searchbtn kbd{display:none}}
+/* All pages. */
+.allpages-group + .allpages-group { margin-top: 16px; }
+.allpages-group h3 { font-size: 14px; margin: 0 0 8px; color: var(--text2); }
+.allpages-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 260px), 1fr)); gap: 10px; }
+.allpages-tile { display: flex; align-items: flex-start; gap: 8px; padding: 12px 14px; border: 1px solid var(--line-head); border-radius: 8px; background: var(--panel); box-shadow: var(--lift); min-width: 0; transition: box-shadow .15s, transform .15s; }
+.allpages-tile:hover { box-shadow: var(--lift-hover); transform: translateY(-1px); }
+.allpages-link { display: flex; gap: 12px; flex: 1; min-width: 0; color: var(--text); text-decoration: none; }
+.allpages-link strong { display: block; }
+.allpages-link:focus-visible { outline: 2px solid var(--link); outline-offset: 4px; border-radius: 4px; }
+.allpages-icon { flex: none; width: 32px; height: 32px; border-radius: 8px; display: grid; place-items: center; background: color-mix(in srgb, var(--link) 12%, var(--panel)); color: var(--link); }
+.nav-more { border-top: 1px solid var(--line-head); padding-top: 10px; }
+@media (prefers-reduced-motion: reduce) { .allpages-tile:hover { transform: none; } }
+
+/* Clients: clients and environments on the left, sign-in and connection beside them on wide screens. */
+.clients-layout { display: grid; gap: 20px; align-items: start; }
+.clients-main, .clients-side { display: flex; flex-direction: column; gap: 20px; min-width: 0; }
+.clients-main > .card, .clients-side > .card { margin: 0; }
+@media (min-width: 1100px) { .clients-layout { grid-template-columns: minmax(0, 1.7fr) minmax(340px, 1fr); } .clients-side { position: sticky; top: 12px; } }
+@media (min-width: 1100px) and (max-height: 900px) { .clients-side { position: static; } }
+
+/* Help: index cards and a page per topic. */
+.help-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 260px), 1fr)); gap: 12px; }
+.help-card { display: flex; flex-direction: column; gap: 6px; padding: 12px; border: 1px solid var(--line-head); border-radius: 10px; background: var(--panel); box-shadow: var(--lift); color: var(--text); text-decoration: none; min-width: 0; transition: box-shadow .15s; }
+.help-card:hover { box-shadow: var(--lift-hover); }
+.help-card:focus-visible { outline: 2px solid var(--link); outline-offset: 2px; }
+.help-thumb { width: 100%; aspect-ratio: 16 / 10; object-fit: cover; object-position: top left; border-radius: 6px; border: 1px solid var(--line-head); background: color-mix(in srgb, var(--link) 6%, var(--panel)); }
+.help-thumb.none { display: none; }
+.help-page { display: grid; gap: 20px; align-items: start; }
+.help-main { min-width: 0; }
+.help-shot { width: 100%; border-radius: 10px; border: 1px solid var(--line-head); box-shadow: var(--lift); margin-bottom: 20px; }
+.help-prevnext { display: flex; justify-content: space-between; gap: 16px; flex-wrap: wrap; margin: 4px 0 20px; }
+.help-related .card { margin: 0; }
+.help-related a { display: block; padding: 6px 0; border-bottom: 1px solid var(--line); }
+.help-related a:last-child { border-bottom: 0; }
+@media (min-width: 1100px) { .help-page { grid-template-columns: minmax(0, 1fr) 280px; } .help-related { position: sticky; top: 12px; } }

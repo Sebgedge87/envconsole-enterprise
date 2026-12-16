@@ -1,18 +1,19 @@
 import { PendingWork, ReadyDownloads } from "./progress.js";
 import { Help, helpLink } from "./help.js";
 import { Reports } from "./reports.js";
+import { AllPages } from "./allpages.js";
 /**
  * The web shell: header with the client switcher, a menu built from the modules' manifests (only
  * pages the person may open, for features the client has), and one white panel for the page.
  * Fluent UI React v9 for controls; the soft shell look from design direction 01.
  */
 import { Menu as WorkspaceMenu, MenuTrigger, MenuPopover, MenuList, MenuItemRadio, Button, FluentProvider, MessageBar, MessageBarBody, OverlayDrawer, DrawerBody, DrawerHeader, DrawerHeaderTitle, Spinner } from "@fluentui/react-components";
-import { Alert20Regular, Warning20Regular, QuestionCircle20Regular, DocumentArrowDown20Regular, HeartPulse20Regular, Pin20Regular, Search20Regular, ArrowLeft20Regular, Apps20Regular, Checkmark20Regular, DataUsage20Regular, Key20Regular, Flow20Regular, Braces20Regular, PersonLock20Regular, Building20Regular, Dismiss20Regular, History20Regular, Home20Regular, Navigation20Regular, PaintBrush20Regular, People20Regular, Receipt20Regular, ShieldPerson20Regular, Document20Regular, Clock20Regular, Pulse20Regular, Box20Regular, AppGeneric20Regular, ArrowSwap20Regular, BranchCompare20Regular, Rocket20Regular, CalendarLtr20Regular, CalendarClock20Regular, DatabaseSearch20Regular, BranchFork20Regular, DatabaseLink20Regular, DeleteDismiss20Regular, PersonSwap20Regular, ShieldKeyhole20Regular, PersonSettings20Regular, DocumentSearch20Regular, Gauge20Regular, CalendarError20Regular } from "@fluentui/react-icons";
+import { Alert20Regular, Warning20Regular, QuestionCircle20Regular, DocumentArrowDown20Regular, HeartPulse20Regular, Pin20Regular, Search20Regular, ArrowLeft20Regular, Apps20Regular, Settings20Regular, Checkmark20Regular, DataUsage20Regular, Key20Regular, Flow20Regular, Braces20Regular, PersonLock20Regular, Building20Regular, Dismiss20Regular, History20Regular, Home20Regular, Navigation20Regular, PaintBrush20Regular, People20Regular, Receipt20Regular, ShieldPerson20Regular, Document20Regular, Clock20Regular, Pulse20Regular, Box20Regular, AppGeneric20Regular, ArrowSwap20Regular, BranchCompare20Regular, Rocket20Regular, CalendarLtr20Regular, CalendarClock20Regular, DatabaseSearch20Regular, BranchFork20Regular, DatabaseLink20Regular, DeleteDismiss20Regular, PersonSwap20Regular, ShieldKeyhole20Regular, PersonSettings20Regular, DocumentSearch20Regular, Gauge20Regular, CalendarError20Regular } from "@fluentui/react-icons";
 import { StrictMode, useCallback, useEffect, useMemo, useState, type ReactElement } from "react";
 import { createRoot } from "react-dom/client";
 import { api, ApiError, currentClientId, remember, remembered, setClient, type Me, type MenuPage } from "./api.js";
 import { Home } from "./overview.js";
-import { PAGES } from "./pages.js";
+import { PAGES, type PageProps } from "./pages.js";
 import { ClientSwitcher } from "./clientAccess.js";
 import { MODULE_PAGES } from "./modules.js";
 import { accentFor, brandThemes } from "./brandtheme.js";
@@ -132,12 +133,18 @@ function useWaiting(show: boolean, hash: string): number {
   return n;
 }
 
-function Menu({ pages, hash, settings, onPick }: { pages: MenuPage[]; hash: string; settings: boolean; onPick?: () => void }) {
+/** Moves the page back to the top (the panel scrolls on wide screens, the window on narrow ones). */
+function toTop(): void {
+  document.getElementById("main")?.scrollTo({ top: 0 });
+  scrollTo({ top: 0 });
+}
+
+function Menu({ pages, hash, settings, onPick, more = [] }: { pages: MenuPage[]; hash: string; settings: boolean; onPick?: () => void; more?: { route: string; title: string; icon: ReactElement }[] }) {
   const route = hash.split("?")[0];
   const prefs = usePrefs();
   const waiting = useWaiting(pages.some((p) => p.route === "#/admin/approvals"), hash);
   const item = (r: string, title: string, icon: ReactElement) => (
-    <a key={r} href={r} className={`nav-item${route === r ? " on" : ""}`} aria-current={route === r ? "page" : undefined} onClick={onPick}>
+    <a key={r} href={r} className={`nav-item${route === r ? " on" : ""}`} aria-current={route === r ? "page" : undefined} onClick={() => { if (route === r) toTop(); onPick?.(); }}>
       {icon}
       <span>{title}</span>
       {r === "#/admin/approvals" && waiting > 0 && (
@@ -184,6 +191,12 @@ function Menu({ pages, hash, settings, onPick }: { pages: MenuPage[]; hash: stri
           </details>
         </div>
       ))}
+      {more.length > 0 && (
+        <div className="nav-group nav-more">
+          <div className="nav-label">More</div>
+          {more.map((m) => item(m.route, m.title, m.icon))}
+        </div>
+      )}
     </nav>
   );
 }
@@ -194,6 +207,8 @@ function App() {
   const dark = useDark(prefs.theme);
   const [goTo, setGoTo] = useState(false);
   useEffect(() => noteRecent(hash.split("?")[0] ?? "#/"), [hash]);
+  // A new page always starts at the top; a change to its query (a help topic, a filter) doesn't move it.
+  useEffect(toTop, [hash.split("?")[0]]);
   const narrow = useNarrow();
   const [me, setMe] = useState<Me | null>(null);
   const [error, setError] = useState<string>("");
@@ -278,7 +293,12 @@ function App() {
     if (workspace !== "Power Platform") return p.group === workspace;
     return !workspaceGroups.includes(p.group ?? "");
   });
-  const scopedMe = { ...me, menu: workspacePages };
+  // Everything else the person can open, so nothing is only behind the workspace switch or the profile menu.
+  const more = [
+    { route: "#/pages", title: "All pages", icon: <Apps20Regular /> },
+    ...workspaces.filter((w) => w.label !== workspace).map((w) => ({ route: w.value, title: w.label, icon: <ArrowSwap20Regular /> })),
+    ...(settingsPages[0] ? [{ route: settingsPages[0].route, title: "Settings", icon: <Settings20Regular /> }] : [])
+  ];
   const changeClient = (id: string) => {
     pick(id);
     location.hash = id ? "#/overview" : "#/";
@@ -286,8 +306,8 @@ function App() {
   const settings = inSettingsArea(hash) && settingsPages.length > 0;
   // #/admin on its own opens the first settings page the person can see.
   if (hash === "#/admin" && settingsPages[0]) location.replace(settingsPages[0].route);
-  const page = hash.split("?")[0] === "#/help" ? { component: Help } : hash.split("?")[0] === "#/reports" ? { component: Reports } : PAGES[hash.split("?")[0] as string] ?? MODULE_PAGES[hash.split("?")[0] as string];
-  const allowed = hash === "#/" || workspacePages.some(p => p.route === route);
+  const page = route === "#/pages" ? { component: (p: PageProps) => <AllPages me={p.me} groups={workspaceGroups} icons={ICONS} /> } : route.startsWith("#/help") ? { component: Help } : hash.split("?")[0] === "#/reports" ? { component: Reports } : PAGES[hash.split("?")[0] as string] ?? MODULE_PAGES[hash.split("?")[0] as string];
+  const allowed = hash === "#/" || route === "#/pages" || route.startsWith("#/help/") || workspacePages.some(p => p.route === route);
   const Page = page && allowed ? page.component : null;
   const initials = b.productName.split(/\s+/).map((w) => w[0]).join("").slice(0, 2).toUpperCase();
 
@@ -320,7 +340,7 @@ function App() {
           </WorkspaceMenu>}
         </div>
         <PersonMenu me={me} on={hash === "#/me"} canSignOut={me.menu.some((p) => p.route === "#/admin/clients")} />
-        <GoTo me={scopedMe} client={client} onClient={changeClient} open={goTo} setOpen={setGoTo} />
+        <GoTo me={me} client={client} onClient={changeClient} open={goTo} setOpen={setGoTo} />
       </header>
       <div className="body">
         {narrow ? (
@@ -329,14 +349,14 @@ function App() {
               <DrawerHeaderTitle action={<Button appearance="subtle" aria-label="Close the menu" icon={<Dismiss20Regular />} onClick={() => setDrawer(false)} />}>{settings ? "Settings" : b.productName}</DrawerHeaderTitle>
             </DrawerHeader>
             <DrawerBody>
-              <Menu pages={workspacePages} hash={hash} settings={settings} onPick={() => setDrawer(false)} />
+              <Menu pages={workspacePages} hash={hash} settings={settings} more={more} onPick={() => setDrawer(false)} />
             </DrawerBody>
           </OverlayDrawer>
         ) : (
-          <Menu pages={workspacePages} hash={hash} settings={settings} />
+          <Menu pages={workspacePages} hash={hash} settings={settings} more={more} />
         )}
         <main id="main" className="panel" tabIndex={-1}>
-          {hash.split("?")[0] !== "#/help" && me.menu.some((p) => p.route === "#/help") && (
+          {!route.startsWith("#/help") && me.menu.some((p) => p.route === "#/help") && (
             <Button as="a" className="page-help" appearance="subtle" size="small" icon={<QuestionCircle20Regular />} href={helpLink(hash)}>Help</Button>
           )}
           <ReadyDownloads />

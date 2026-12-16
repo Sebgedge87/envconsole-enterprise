@@ -22,7 +22,7 @@ export async function startDemo(port=4851) {
   const store=new OrgStore(backend,ctx);
   const dir=new Directory(store,ctx);
   await dir.assign({principal:"demo-user",roleId:"consultant"});
-  await dir.setBranding({...await dir.branding(),productName:"Env Console · Demo"});
+  await dir.setBranding({...await dir.branding(),productName:"Admin Console · Demo"});
   await dir.setPlan({...await dir.plan(),plan:"professional"});
   await dir.createClient({id:clientId,name:"Example Manufacturing · Demo",tenantId,isTest:true});
   await dir.setEntitlement({clientId,addOns:["business-central","sharepoint","assistant-mcp"]});
@@ -70,5 +70,5 @@ if(process.argv[1] && resolve(process.argv[1])===fileURLToPath(import.meta.url))
   // This dedicated process must never fall back to a live service.
   globalThis.fetch=async()=>new Response("Offline demo",{status:403});
   const {url}=await startDemo(Number(process.argv[2]??4851));
-  console.log("Env Console Enterprise · fictional demo on "+url);
+  console.log("Admin Console · fictional demo on "+url);
 }

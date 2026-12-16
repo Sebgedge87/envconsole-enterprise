@@ -11,7 +11,7 @@ it("runs fictional workspaces without sign-in, external collection or client cha
     assert.equal(r.status,200,path);
     return await r.json() as any;
   };
-  assert.equal((await read("me")).branding.productName,"Env Console · Demo");
+  assert.equal((await read("me")).branding.productName,"Admin Console · Demo");
   assert.equal((await call("me","GET","other")).status,403);
   for(const path of ["supportview/updates/collect","supportview/updates/messages","admin/environments"])
     assert.equal((await call(path,"POST")).status,403);

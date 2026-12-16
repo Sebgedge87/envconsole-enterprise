@@ -1,4 +1,6 @@
-# Env Console Enterprise
+# Admin Console
+
+Formerly Env Console Enterprise.
 
 A new, modular build of Env Console: many organisations, clients and modules switched on per client, and enterprise controls. It reuses the current console's logic (github.com/Sebgedge87/EnvironmentConsole), which keeps running until this build reaches parity.
 

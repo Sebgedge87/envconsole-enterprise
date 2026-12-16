@@ -126,5 +126,5 @@ export async function startLocal(o: LocalOptions): Promise<{ server: Server; url
 // Run directly: node dist/apps/local/main.js [port]
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const port = Number(process.argv[2] ?? 4850);
-  startLocal({ port, dataDir: process.env.PCX_DATA ?? ".data" }).then(({ url }) => console.log(`Env Console Enterprise (local) on ${url}`));
+  startLocal({ port, dataDir: process.env.PCX_DATA ?? ".data" }).then(({ url }) => console.log(`Admin Console (local) on ${url}`));
 }

@@ -1,7 +1,7 @@
 {
   "name": "envconsole-enterprise",
   "version": "0.1.0",
-  "description": "Env Console Enterprise: modular, multi-organisation build",
+  "description": "Admin Console (formerly Env Console Enterprise): modular, multi-organisation build",
   "private": true,
   "type": "module",
   "engines": {
