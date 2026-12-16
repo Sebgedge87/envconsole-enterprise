@@ -2,7 +2,7 @@
 
 See [functions 49–54](NEW-FUNCTIONS.md) for the proposed scope awaiting owner agreement.
 
-Health now reads existing Solution Checker jobs and issues and shows live audit settings down to individual columns. The check picker includes the seven plug-in and integration checks from the function review. Audit changes and unmanaged layer detail remain open.
+Health now reads existing Solution Checker jobs and issues and shows live audit settings down to individual columns. The check picker includes the seven plug-in and integration checks from the function review. Open the unmanaged layers finding for live components and their layer stacks. The standard build checklist supports manual answers scoped by client and environment. Client templates, audit changes and approved fixes remain open.
 
 Updated 14 December 2026. Branch `claude/phase1-skeleton` (main moved to de44aaf at the owner’s request).
 

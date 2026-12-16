@@ -1,4 +1,4 @@
-import { Checker, Auditing } from "./health-details.js";
+import { Checker, Auditing, BuildChecklist, LayerReview } from "./health-details.js";
 import { HealthDownload } from "./health-download.js";
 import { ActionDialog, useReview } from "./dialog.js";
 import { Button, Checkbox, Input } from "@fluentui/react-components";
@@ -132,6 +132,7 @@ function Findings({ result, available, envId, me }: { me: PageProps["me"]; resul
   const [format, get] = useState("");
   const [rating, selectRating] = useState("");
   const allowed = (path: string) => me.menu.some(p => p.route === path);
+  const [layers,inspect]=useState(false);
   const env = encodeURIComponent(envId);
   const extra = (label: string, path: string) => <Button disabled={dl.busy} onClick={() => dl.run(() => download(path, label), "Downloaded.")}>{label}</Button>;
   const [area, choose] = useState("");
@@ -178,12 +179,15 @@ function Findings({ result, available, envId, me }: { me: PageProps["me"]; resul
         onClick={() => { choose(a); if (!a) selectRating(""); }}>{a ? labels[a] ?? a : "All areas"} · {rows.filter(f => (!rating || rating === f.rating) && (!a || group(f.id) === a)).length}</Button>)}
     </div>
     <DataTable label="Findings" rows={rows.filter(f => (!rating || rating === f.rating) && (!area || group(f.id) === area))} rowKey={(f) => f.id} columns={[
-      { key: "title", label: "Feature", head: true, value: (f) => f.title },
+      { key: "title", label: "Feature", head: true, value: (f) => f.title, render:f=>
+        f.id==="configuration.unmanaged-layers-in-a-managed-environment"?
+          <Button onClick={()=>inspect(true)}>{f.title}</Button>:f.title },
       { key: "rating", label: "Rating", value: (f) => ratings[f.rating], render: (f) =>
         <span className="health-rating"><span className={`dot ${f.rating === "green" ? "good" : f.rating === "not-run" ? "grey" : f.rating}`} />{ratings[f.rating]}</span> },
       { key: "change", label: "Change", value: (f) => result.incomplete ? "—" : f.change ?? "—" },
       { key: "detail", label: "What to do", value: (f) => f.detail }
     ]} />
+    {layers && <ActionDialog title="Live unmanaged layers" close={()=>inspect(false)}><LayerReview id={envId}/></ActionDialog>}
   </Section>;
 }
 
@@ -444,7 +448,7 @@ export function ScoreModel() {
 /** Read-only Dataverse health findings and previous runs for the selected client. */
 export function Health({ me, client }: PageProps) {
   const power = useAction();
-  const [tab, setTab] = useState<"checks" | "trend" | "checker" | "audit">("checks");
+  const [tab, setTab] = useState<"checks" | "trend" | "checker" | "audit" | "build">("checks");
   const { env, list, picker, loading, error } = useEnvironment(client);
   if (!client) return <NeedClient me={me} />;
   return (
@@ -454,7 +458,7 @@ export function Health({ me, client }: PageProps) {
       <State loading={loading} error={error} empty={!env && "No Dataverse environments yet."}>
         {picker}
         <div className="row-form">
-          {([["checks", "Checks"], ["trend", "Trend"], ["checker","Solution Checker"], ["audit","Auditing"]] as const).map(([k, l]) =>
+          {([["checks", "Checks"], ["trend", "Trend"], ["checker","Solution Checker"], ["audit","Auditing"], ["build","Build checklist"]] as const).map(([k, l]) =>
             <Button key={k} appearance={tab === k ? "primary" : "secondary"} aria-pressed={tab === k} onClick={() => setTab(k)}>{l}</Button>)}
           <Button appearance="subtle" disabled={power.busy} onClick={() => power.run(() => download("/api/health/powerbi", "health-powerbi.xlsx"), "Downloaded.")}>Power BI Excel</Button>
           {me.selfApprove && <Button disabled={power.busy}
@@ -462,7 +466,7 @@ export function Health({ me, client }: PageProps) {
               "Extract the ZIP, open Health.pbip in Power BI Desktop and select Refresh while the local console is running.")}>Power BI project</Button>}
         </div>
         {power.note}
-        {env && (tab === "checker" ? <Checker key={env.id} id={env.id}/> :
+        {env && (tab === "build" ? <BuildChecklist key={env.id} id={env.id}/> : tab === "checker" ? <Checker key={env.id} id={env.id}/> :
           tab === "audit" ? <Auditing key={env.id} id={env.id}/> : tab === "trend" ? <Trends key={env.id} id={env.id} /> : <Results me={me} key={JSON.stringify([client, env.id])} id={env.id} name={env.name} envs={list} client={client} />)}
       </State>
     </section>

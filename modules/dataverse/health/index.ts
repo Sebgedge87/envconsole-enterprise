@@ -1,4 +1,7 @@
-import { legacyClient } from "../../../platform/legacy/bridge.js";
+import { join } from "node:path";
+import { TEMPLATE_DIR, readChecklistFile, runChecklist, saveAnswer, type ManualStatus } from "../../../legacy/src/core/checklist.js";
+import { componentLayers, listUnmanagedLayers } from "../../../legacy/src/core/unmanagedlayers.js";
+import { legacyClient, legacyEnv, legacyStore } from "../../../platform/legacy/bridge.js";
 import { checkerRuns, checkerResults, CheckerNotInstalledError } from "../../../legacy/src/core/solutionchecker.js";
 import { getSystemAudit, listTableAudit, listColumnAudit } from "../../../legacy/src/core/audit.js";
 import { settings, valueReport } from "./value.js";
@@ -42,8 +45,11 @@ export const HEALTH_MANIFEST: ModuleManifest = {
     { id: "health.read", name: "Read health", description: "Read saved health checks." },
     { id: "health.run", name: "Run health", description: "Run or stop a health check." }
   ],
-  features: [{ id: feature, name: "Health check", plan: "essentials", useCases: ["health", "healthtrend", "value", "improvements", "checker", "plugins", "audit"] }],
+  features: [{ id: feature, name: "Health check", plan: "essentials", useCases: ["health", "healthtrend", "value", "improvements", "checker", "plugins", "audit", "layers", "checklist"] }],
   routes: [
+    { method: "GET", path: "/api/health/layers", permission: "health.read", feature },
+    { method: "GET", path: "/api/health/checklist", permission: "health.read", feature },
+    { method: "PUT", path: "/api/health/checklist/answer", permission: "health.run", feature, changesClientSystem: false },
     { method: "GET", path: "/api/health/checker", permission: "health.read", feature },
     { method: "GET", path: "/api/health/auditing", permission: "health.read", feature },
     { method: "GET", path: "/api/health/value", permission: "health.read", feature },
@@ -72,7 +78,7 @@ export const HEALTH_MANIFEST: ModuleManifest = {
       description: "Every kept health check run for every Dataverse environment, as flat tables for a Power BI report.",
       page: "#/health", route: "/api/health/powerbi" }
   ],
-  mcpTools: [], useCases: ["health", "healthtrend", "value", "improvements", "checker", "plugins", "audit"]
+  mcpTools: [], useCases: ["health", "healthtrend", "value", "improvements", "checker", "plugins", "audit", "layers", "checklist"]
 };
 
 export interface Run {
@@ -167,6 +173,40 @@ async function report(c: RouteCall, custom = false) {
 
 /** Read history and run one job per environment, stopping between reads. */
 export const HEALTH_HANDLERS: Record<string, RouteHandler> = {
+  "GET /api/health/layers": async c=>{
+    const {env}=await scope(c);
+    const id=c.query.get("component"),type=c.query.get("type");
+    if ((id!==null || type!==null) && (!id || !type || !/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(id) || !/^[a-z0-9_]{1,100}$/i.test(type)))
+      throw new HttpError(400,"Choose a valid component and type.");
+    const client=legacyClient(env,{hub:await c.systems(),connector:DATAVERSE});
+    if (id && type) return componentLayers(client,id,type);
+    const result=await listUnmanagedLayers(client);
+    if (result.method==="solutions" && result.note?.startsWith("Read from"))
+      result.note="The summary was unavailable. These components appear in both the Active and managed solutions.";
+    return result;
+  },
+  "GET /api/health/checklist": async c=>{
+    const {env}=await scope(c);
+    const list=readChecklistFile(join(TEMPLATE_DIR,"standard-build.json"));
+    const client=legacyClient(env,{hub:await c.systems(),connector:DATAVERSE});
+    const result=await runChecklist(client,legacyEnv(env),list,{store:legacyStore(c.store,c.ctx)});
+    for (const row of result.items) {
+      if (row.detail.startsWith("Couldn't check:")) row.detail="Could not read this check. Review access and try again.";
+      if (row.type==="envvar" && row.status==="pass") row.detail="A value is configured.";
+    }
+    return {...result,canAnswer:can(c.ctx,c.access,"health.run")};
+  },
+  "PUT /api/health/checklist/answer": async c=>{
+    const {env}=await scope(c);
+    const list=readChecklistFile(join(TEMPLATE_DIR,"standard-build.json"));
+    const {item,status,note}=(c.body??{}) as {item:string;status:ManualStatus;note?:string};
+    if (!list.sections.some(s=>s.items.some(i=>i.id===item && i.check.type==="manual")) ||
+      !["pending","done","na"].includes(status) || (note!==undefined && (typeof note!=="string" || note.length>1000)))
+      throw new HttpError(400,"Check the manual item, answer and note.");
+    const answer=await saveAnswer(legacyStore(c.store,c.ctx),list,legacyEnv(env),item,{status,note,by:c.ctx.principal.id});
+    await writeAudit(c.store,c.ctx,{what:"health.checklist.answer",clientId:c.ctx.clientId,environment:env.id,result:"ok",detail:{item,status}});
+    return answer;
+  },
   "GET /api/health/checker": async c=>{
     const {env}=await scope(c);
     const run=c.query.get("run");

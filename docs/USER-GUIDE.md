@@ -300,6 +300,10 @@ Under **Your settings**, choose a colour palette independently of System, Light 
 
 ## Dataverse health check
 
+**Build checklist** runs the standard template for the current environment. Select a manual status to record a note and mark the item **Done**, **Not applicable** or **To confirm**. This requires permission to run health checks. Answers stay with this environment and checklist version. Skipped items do not count as passes. Checks that need client-specific template values or cloud connections remain skipped.
+
+From a saved finding, select **Unmanaged layers in a managed environment** to read the current component list. Select a component to see its solution layers, publisher and last change when available. The live list can differ from the saved run.
+
 **Solution Checker** reads existing Microsoft jobs. Switch between the latest run per solution or rule set and all runs. Select a name for severity totals and individual findings. Where Microsoft provided a Learn or Docs link, the rule opens its guidance. No new job starts.
 
 **Auditing** reads the environment settings and retention period. Choose a table to see column settings. These views cannot change auditing.

@@ -31,3 +31,32 @@ it("opens existing checker jobs, severity counts and audit metadata using client
     assert.ok(ms.sent.every(r=>r.method==="GET"&&new URL(r.url).hostname==="acme-dev.crm11.dynamics.com"));
   } finally {s.close();}
 });
+
+it("reads live component layers and keeps manual build answers in the selected environment",async()=>{
+  const id="22222222-2222-2222-2222-222222222222";
+  const ms=fakeMicrosoft([
+    ["GET",/solutions\?/,200,{value:[{solutionid:id,uniquename:"Default"}]}],
+    ["GET",/msdyn_solutioncomponentsummaries/,200,{value:[{msdyn_objectid:id,msdyn_componenttype:1,msdyn_name:"contact"}]}],
+    ["GET",/msdyn_componentlayers/,200,{value:[{msdyn_solutionname:"Sales",msdyn_order:1},{msdyn_solutionname:"Active",msdyn_order:2}]}],
+    ["GET",/./,200,{value:[]}]
+  ]);
+  const s=await moduleServer([{manifest:HEALTH_MANIFEST,handlers:HEALTH_HANDLERS}],ms);
+  try {
+    const path="/api/health/layers?environment=dev";
+    assert.equal((await s.call(path+"&component=bad&type=Entity")).status,400);
+    assert.equal(ms.sent.length,0);
+    assert.equal((await s.call(path)).json.layers[0].name,"contact");
+    const layers=(await s.call(path+"&component="+id+"&type=Entity")).json;
+    assert.equal(layers[0].managed,false);
+    assert.equal(layers[1].solution,"Sales");
+    const answer=(user:string,item:string)=>s.call("/api/health/checklist/answer?environment=dev",user,
+      {method:"PUT",body:{item,status:"done",note:"Reviewed"}});
+    assert.equal((await answer("vic","dlp")).status,403);
+    assert.equal((await answer("alex","audit-on")).status,400);
+    assert.equal((await answer("alex","dlp")).status,200);
+    const manual=async(env:string)=>(await s.call("/api/health/checklist?environment="+env,"vic")).json.items.find((i:{id:string})=>i.id==="dlp");
+    assert.equal((await manual("dev")).answer.by,"alex");
+    assert.equal((await manual("prod")).status,"manual");
+    assert.ok(ms.sent.every(r=>r.method==="GET"));
+  } finally {s.close();}
+});
