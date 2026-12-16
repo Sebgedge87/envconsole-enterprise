@@ -19,17 +19,99 @@ function allowed(c:RouteCall,id:string) {
       id,c.entitled.org,c.entitled.client);
 }
 
+const ENTERPRISE_TOOLS: {
+  name: string;
+  title: string;
+  description: string;
+  module: string;
+  inputSchema: { type: "object"; properties: Record<string, { type: "string" | "number" | "boolean" | "array"; description: string; enum?: string[] }>; required?: string[]; additionalProperties: false };
+  run: (c: RouteCall, client: string, args: Record<string, unknown>) => Promise<unknown>;
+}[] = [
+  {
+    name: "client_alerts",
+    title: "Client alerts",
+    description: "Read open saved alerts for the selected client across Dataverse, Azure, Synapse Link and MSRC.",
+    module: "alerts",
+    inputSchema: {
+      type: "object",
+      properties: { severity: { type: "string", enum: ["critical", "warning"], description: "Optional severity filter." } },
+      additionalProperties: false
+    },
+    run: async (c, client, args) => {
+      const latest = (await c.store.getRecord<{ alerts?: Record<string, unknown>[] }>(`client/${client}/alerts/latest`, "latest"))?.alerts ?? [];
+      const ext = (await c.store.listRecords<Record<string, unknown>[]>(`client/${client}/alerts/external`, 200)).flatMap((r) => Array.isArray(r.data) ? r.data : []);
+      const all = [...latest, ...ext];
+      const sev = typeof args.severity === "string" ? args.severity : "";
+      const alerts = sev ? all.filter((a) => a.severity === sev) : all;
+      return { count: alerts.length, alerts: alerts.slice(0, 100) };
+    }
+  },
+  {
+    name: "security_advisories",
+    title: "Security advisories and disclosures",
+    description: "Read cached MSRC security advisories and authorised disclosures tracked for the selected client.",
+    module: "vulnerabilities",
+    inputSchema: { type: "object", properties: {}, additionalProperties: false },
+    run: async (c, client) => {
+      const releases = (await c.store.listRecords<{ releaseId: string; title: string; fetchedAt: string; advisories: { cve: string; severity: string; exploited: boolean; title: string; platforms: string[] }[] }>("msrc/releases", 10))
+        .map((r) => r.data)
+        .sort((a, b) => (b.fetchedAt || b.releaseId).localeCompare(a.fetchedAt || a.releaseId));
+      const latest = releases[0];
+      const disclosures = (await c.store.listRecords<Record<string, unknown>>(`client/${client}/vulnerabilities/disclosures`, 100)).map((r) => r.data);
+      return {
+        latestRelease: latest ? { releaseId: latest.releaseId, title: latest.title, fetchedAt: latest.fetchedAt, total: latest.advisories.length, critical: latest.advisories.filter((a) => a.severity === "Critical").length, exploited: latest.advisories.filter((a) => a.exploited).length } : null,
+        disclosuresCount: disclosures.length,
+        disclosures: disclosures.slice(0, 50)
+      };
+    }
+  },
+  {
+    name: "capacity_summary",
+    title: "Capacity summary",
+    description: "Read the latest saved Dataverse storage readings (database, file, log MB) for each environment of the selected client.",
+    module: "capacity",
+    inputSchema: { type: "object", properties: {}, additionalProperties: false },
+    run: async (c, client) => {
+      const envs = (await c.directory.environments(client)).filter((e) => e.kind === "dataverse");
+      const readings = await Promise.all(envs.map(async (e) => {
+        const rows = (await c.store.listRecords<{ date: string; databaseMb: number; fileMb: number; logMb: number }>(`client/${client}/capacity/${e.id}`, 365))
+          .map((r) => r.data)
+          .sort((a, b) => a.date.localeCompare(b.date));
+        return { environment: e.name, id: e.id, latest: rows.at(-1) ?? null, readings: rows.length };
+      }));
+      return { environments: readings };
+    }
+  },
+  {
+    name: "risk_register",
+    title: "Risk register",
+    description: "Read tracked risks for the selected client.",
+    module: "risks",
+    inputSchema: { type: "object", properties: {}, additionalProperties: false },
+    run: async (c, client) => {
+      const risks = (await c.store.listRecords<Record<string, unknown>>(`client/${client}/risks`, 200)).map((r) => r.data);
+      return { count: risks.length, risks: risks.slice(0, 100) };
+    }
+  }
+];
+
+/** List all read-only Assistant and MCP tools the caller is permitted and entitled to use. */
 export function catalogue(c:RouteCall) {
-  return MCP_TOOLS.filter(t=>sources[t.name]?.every(id=>allowed(c,id))).map(({name,title,description,inputSchema})=>{
+  const legacy = MCP_TOOLS.filter(t=>sources[t.name]?.every(id=>allowed(c,id))).map(({name,title,description,inputSchema})=>{
     if (name==="page_performance" && !allowed(c,"business-central")) {
       inputSchema=structuredClone(inputSchema);
       inputSchema.properties.source!.enum=["dataverse","site"];
     }
     return {name,title,description,inputSchema,annotations:{readOnlyHint:true}};
   });
+  const enterprise = ENTERPRISE_TOOLS
+    .filter((t) => allowed(c, t.module))
+    .map(({ name, title, description, inputSchema }) => ({ name, title, description, inputSchema, annotations: { readOnlyHint: true } }));
+  return [...legacy, ...enterprise];
 }
 
 interface Saved { incomplete:boolean; subset:boolean; coverage:{ran:number} }
+/** Execute one permitted read-only tool scoped strictly to the authenticated client. */
 export function runner<R extends Saved>(point:(run:R)=>HealthTrendPoint) {
   return async (c:RouteCall,name:unknown,input:unknown) => {
     const client=c.ctx.clientId;
@@ -38,6 +120,11 @@ export function runner<R extends Saved>(point:(run:R)=>HealthTrendPoint) {
     let args;
     try { args=checkArgs(tool.inputSchema,input); }
     catch { throw new HttpError(400,"Check the required fields and permitted values."); }
+    const ent = ENTERPRISE_TOOLS.find((t) => t.name === name);
+    if (ent) {
+      try { return await ent.run(c, client, args); }
+      catch { throw new HttpError(400, "Unable to read this tool."); }
+    }
     const all=await c.directory.environments(client);
     const envs=all.filter(e=>e.kind==="dataverse");
     const store=legacyStore(c.store,c.ctx);

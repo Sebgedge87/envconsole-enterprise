@@ -51,7 +51,7 @@ it("gates workspace reads, admin controls and MCP by client and permission", asy
     assert.equal((await query("health_summary",{env,client:"other"})).status,400);
     const names=async()=> (await rpc("tools/list")).json.result.tools.map((t:{name:string})=>t.name);
     assert.deepEqual(await names(),["client_overview",...await tools()]);
-    assert.equal((await names()).length,13);
+    assert.equal((await names()).length,17);
     assert.match((await rpc("tools/call",{name:"list_environments"})).json.result.content[0].text,/acme-dev/);
     await enable(["health","business-central"]);
     assert.ok(!(await tools()).includes("health_summary"));

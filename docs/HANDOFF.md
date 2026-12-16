@@ -256,6 +256,8 @@ It would become a new function on the list of 54, probably shared across platfor
 - **SLA targets:** to be set before phase 8.
 - **Synapse Link and data export status (gap H):** implemented (`modules/dataverse/health/synapse.ts`, `GET /api/health/synapse`, `integrations.synapse-link-and-data-export` health check, Health › Synapse Link tab, and shared Alerts centre entries for failed, paused or stale syncs).
 - **MSRC security advisories and authorised disclosures:** implemented (`connectors/msrc/index.ts`, `modules/shared/vulnerabilities/index.ts`, `apps/web/src/vulnerabilities.tsx` at `#/vulnerabilities`, `test/vulnerabilities.test.ts`; public GET-only CVRF v3.0 matched to client platforms with Alerts centre entries, plus console-only audited disclosure tracking).
+- **Capacity table-level measurements and MB/GB toggle:** implemented (`apps/web/src/tenantCapacity.tsx` MB/GB pills toggle; `modules/dataverse/capacity/tenant.ts` automatic BAP table storage capture where Microsoft exposes it plus direct PPAC table CSV import).
+- **Assistant & MCP tool coverage:** expanded (`modules/shared/assistant/tools.ts`, `test/assistantChat.test.ts`) with permission- and entitlement-gated `client_alerts`, `security_advisories`, `capacity_summary` and `risk_register` read-only tools alongside the 12 legacy tools and `client_overview`.
 
 ## Done 15 December 2026 (later)
 - Monthly service module (`modules/dataverse/monthly`): audit per Dataverse environment (live health, sign-ins, storage, page load) through legacy `monthlyAudit`; client service report (docx) and audit workbook (xlsx); monthly job. Page `#/monthly`.
