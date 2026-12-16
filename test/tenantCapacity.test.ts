@@ -183,4 +183,56 @@ it("keeps tenant capacity collection running in the background when the user nav
   assert.equal(ms.sent.length, readsBefore);
 });
 
+it("flags non-production environments unused for over 6 months and suggests storage reductions", async (t) => {
+  const oldSignIn = new Date(Date.now() - 220 * 86_400_000).toISOString();
+  const recentSignIn = new Date(Date.now() - 2 * 86_400_000).toISOString();
+  const ms = fakeMicrosoft([
+    ["GET", /admin\/environments\?/, 200, {
+      value: [
+        {
+          name: "env-uat-old",
+          properties: {
+            displayName: "UAT Legacy",
+            environmentSku: "Sandbox",
+            linkedEnvironmentMetadata: { instanceUrl: "https://acme-dev.crm11.dynamics.com/" },
+            capacity: [{ capacityType: "Database", actualConsumption: 2048, capacityUnit: "MB" }, { capacityType: "Log", actualConsumption: 1536, capacityUnit: "MB" }]
+          }
+        },
+        {
+          name: "env-prod",
+          properties: {
+            displayName: "PROD",
+            environmentSku: "Production",
+            linkedEnvironmentMetadata: { instanceUrl: "https://acme.crm11.dynamics.com/" },
+            capacity: [{ capacityType: "Database", actualConsumption: 1500, capacityUnit: "MB" }]
+          }
+        }
+      ]
+    }],
+    ["GET", /acme-dev\.crm11\.dynamics\.com.*\/audits\?.*operation eq 4/, 200, { value: [{ createdon: oldSignIn }] }],
+    ["GET", /acme\.crm11\.dynamics\.com.*\/audits\?.*operation eq 4/, 200, { value: [{ createdon: recentSignIn }] }],
+    ["GET", /EntityDefinitions/, 200, { value: [{ LogicalName: "asyncoperation" }, { LogicalName: "annotation" }] }],
+    ["GET", /RetrieveTotalRecordCount/, 200, { EntityRecordCountCollection: { Keys: ["asyncoperation", "annotation"], Values: [250000, 80000] } }]
+  ]);
+  const s = await moduleServer([{ manifest: CAPACITY_MANIFEST, handlers: CAPACITY_HANDLERS }], ms);
+  t.after(s.close);
+
+  const report = (await s.call("/api/capacity/tenant", "vic")).json;
+  const uat = report.environments.find((e: { id: string }) => e.id === "env-uat-old");
+  const prod = report.environments.find((e: { id: string }) => e.id === "env-prod");
+  assert.equal(uat.lastSignIn, oldSignIn);
+  assert.ok(uat.inactiveDays >= 219);
+  assert.equal(prod.lastSignIn, recentSignIn);
+
+  const recs: { id: string; category: string; priority: string; reclaimableMb: number | null }[] = report.recommendations;
+  assert.ok(recs.some((r) => r.id === "unused-env:env-uat-old" && r.priority === "high" && r.reclaimableMb === 3584));
+  assert.ok(!recs.some((r) => r.id === "unused-env:env-prod"));
+  assert.ok(recs.some((r) => r.id === "log-storage:env-uat-old"));
+  assert.ok(recs.some((r) => r.id === "nonprod-share"));
+  assert.ok(recs.some((r) => r.category === "System jobs & logs"));
+  assert.ok(recs.some((r) => r.category === "Attachments & files"));
+  assert.ok(ms.sent.every((r) => r.method === "GET"));
+});
+
+
 

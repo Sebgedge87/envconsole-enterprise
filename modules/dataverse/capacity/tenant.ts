@@ -4,14 +4,15 @@ import { POWER_AUTOMATE, adminReader } from "../../../connectors/power-automate/
 import { parseCsv } from "../../../legacy/src/core/checklist.js";
 import { HttpError, type RouteCall } from "../../../platform/http/server.js";
 import { powerPlatformId, tableCounts } from "./counts.js";
+import { buildCapacityRecommendations, readLastSignIn, type CapacityRecommendation, type SignInActivity } from "./recommendations.js";
 import { capacityFile } from "./tenantFiles.js";
 
 interface Meter {capacityType?:string;capacityUnit?:string;actualConsumption?:number;ratedConsumption?:number;updatedOn?:string}
 interface Resource {name:string;properties?:{displayName?:string;environmentSku?:string;linkedEnvironmentMetadata?:{instanceUrl?:string};capacity?:Meter[]}}
 interface Space {database:number|null;file:number|null;log:number|null}
-interface Summary extends Space {id:string;name:string;kind:string;updated:string;records:number|null;coverage:string;total:number|null}
+interface Summary extends Space, SignInActivity {id:string;name:string;kind:string;updated:string;records:number|null;coverage:string;total:number|null}
 interface Detail extends Space {id:string;environment:string;table:string;name:string;records:number|null;measured:string}
-export interface Snapshot {at:string;client:string;tenant:string;warnings:string[];environments:Summary[];tables:Detail[];totals:Space & {records:number|null;total:number|null}}
+export interface Snapshot {at:string;client:string;tenant:string;warnings:string[];environments:Summary[];tables:Detail[];totals:Space & {records:number|null;total:number|null};recommendations:CapacityRecommendation[]}
 const blank=():Space=>({database:null,file:null,log:null});
 const kinds=["database","file","log"] as const;
 function sum(values:(number|null)[]) {
@@ -112,8 +113,12 @@ async function collect(c:RouteCall,clientId:string,progress:Progress):Promise<Sn
         if(found?.toLowerCase()===key)address=u.origin;
       }
     }
-    const counts=address?await tableCounts(dataverseReader(address,hub.use(DATAVERSE))).catch(()=>[]):[];
-    const measuredTables=await autoTableStorage(admin,id);
+    const dvReader=address?dataverseReader(address,hub.use(DATAVERSE)):undefined;
+    const [counts,signIn,measuredTables]=await Promise.all([
+      dvReader?tableCounts(dvReader).catch(()=>[]):Promise.resolve([]),
+      dvReader?readLastSignIn(dvReader):Promise.resolve<SignInActivity>({lastSignIn:null,signInSource:"unavailable",inactiveDays:null}),
+      autoTableStorage(admin,id)
+    ]);
     if(!address)notes.push("Dataverse endpoint unavailable or unverified");
     else if(!counts.length)notes.push("Table counts unavailable");
     else if(counts.some(t=>t.records===null))notes.push("Record counts incomplete");
@@ -127,13 +132,14 @@ async function collect(c:RouteCall,clientId:string,progress:Progress):Promise<Sn
     for(const [table,m] of measuredTables){
       if(!seen.has(table))tables.push({id,environment:name,table,name:table,records:null,database:m.database,file:m.file,log:m.log,measured:m.measured});
     }
-    environments.push({...space,id,name,kind:r.properties?.environmentSku??"",records:sum(counts.map(t=>t.records)),coverage:notes.join(" · ")||"Read"});
+    environments.push({...space,...signIn,id,name,kind:r.properties?.environmentSku??"",records:sum(counts.map(t=>t.records)),coverage:notes.join(" · ")||"Read"});
   }
   if(environments.some(e=>e.coverage!=="Read"))warnings.push("Totals include only reported values. Missing readings are unknown.");
   if(!environments.length)throw new HttpError(422,"No environments could be read. Check tenant access and client setup.");
   const total=(k:keyof Space|"records"|"total")=>sum(environments.map(e=>e[k]));
+  const recommendations=buildCapacityRecommendations(environments,tables);
   return {at:new Date().toISOString(),client:(await c.directory.client(clientId))!.name,tenant:hub.tenantId()??"",warnings,environments,tables,
-    totals:{database:total("database"),file:total("file"),log:total("log"),records:total("records"),total:total("total")}};
+    totals:{database:total("database"),file:total("file"),log:total("log"),records:total("records"),total:total("total")},recommendations};
 }
 
 const parseMb = (raw: string, unitScale = 1): number | null => {
@@ -222,7 +228,7 @@ export function withSizes(data:Snapshot,csv:string,environmentId?:string):Snapsh
     }
   }
   if(!added)throw new HttpError(400,"Enter at least one table size in MB.");
-  return {...data,tables};
+  return {...data,tables,recommendations:buildCapacityRecommendations(data.environments,tables)};
 }
 
 // Short-lived export copies keep all three downloads consistent without collecting the tenant again.

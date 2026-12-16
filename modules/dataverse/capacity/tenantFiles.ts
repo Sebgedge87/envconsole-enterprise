@@ -45,7 +45,7 @@ export function capacityFile(d:Snapshot,format:string){
       widths:header.map(h=>/ID|Coverage|Note|Table|Updated/.test(h)?42:22),rows:[header.map(v=>({v,s:"head" as const})),...rows]});
     const file=buildXlsx([
       sheet("Tenant",headers,[[d.client,t.database,t.file,t.log,t.total,t.records]]),
-      sheet("Environments",[...headers,"Environment ID","Type","Updated","Coverage"],e.map(r=>[r.name,r.database,r.file,r.log,r.total,r.records,r.id,r.kind,r.updated,r.coverage])),
+      sheet("Environments",[...headers,"Environment ID","Type","Last sign-in","Updated","Coverage"],e.map(r=>[r.name,r.database,r.file,r.log,r.total,r.records,r.id,r.kind,r.lastSignIn?r.lastSignIn.slice(0,10):"",r.updated,r.coverage])),
       sheet("Tables",["Environment","Environment ID","Table","Logical name","Records","Database MB","File MB","Log MB","Measured on"],
         d.tables.map(r=>[r.environment,r.id,r.name,r.table,r.records,r.database,r.file,r.log,r.measured])),
       sheet("Coverage",["Notes"],[[d.tenant],[d.at],[note],...d.warnings.map(w=>[w])])
@@ -57,6 +57,9 @@ export function capacityFile(d:Snapshot,format:string){
       sections:[{heading:"Storage across "+e.length+" environments",text:[
         display(t.total)+" MB reported across database, files and logs. "+display(t.records)+" records counted.",
         note,...d.warnings],table:{header:headers,rows:e.map(r=>[r.name,...[r.database,r.file,r.log,r.total,r.records].map(display)])}},
+        ...(d.recommendations?.length?[{heading:"Suggested storage reductions",text:["Read-only suggestions based on measured storage, table counts and environment sign-in recency (non-production environments with no sign-in for over 6 months are flagged for review)."],
+          table:{header:["Priority","Category","Environment","Potential MB","Finding","Recommended action"],
+            rows:d.recommendations.map(r=>[r.priority,r.category,r.environment,display(r.reclaimableMb),r.title+" — "+r.detail,r.action])}}]:[]),
         ...e.map(r=>{
           const rows=d.tables.filter(x=>x.id===r.id);
           const size=(x:typeof rows[number])=>x.measured?(x.database??0)+(x.file??0)+(x.log??0):-1;

@@ -8,9 +8,10 @@ import { State, useAction } from "./pages.js";
 type Measure=number|null;
 type Unit="MB"|"GB";
 interface Volume {database:Measure;file:Measure;log:Measure;records:Measure}
-interface Environment extends Volume {id:string;name:string;kind:string;total:Measure;coverage:string;updated:string}
+interface Environment extends Volume {id:string;name:string;kind:string;total:Measure;coverage:string;updated:string;lastSignIn?:string|null;signInSource?:"signin"|"audit"|"unavailable";inactiveDays?:number|null}
 interface Table extends Volume {id:string;environment:string;table:string;name:string;measured:string}
-interface Report {snapshot:string;at:string;client:string;warnings:string[];totals:Volume & {total:Measure};environments:Environment[];tables:Table[]}
+interface Recommendation {id:string;priority:"high"|"medium"|"low";category:string;environment:string;reclaimableMb:Measure;title:string;detail:string;action:string}
+interface Report {snapshot:string;at:string;client:string;warnings:string[];totals:Volume & {total:Measure};environments:Environment[];tables:Table[];recommendations?:Recommendation[]}
 interface JobStatus {
   status:"idle"|"running"|"done"|"error";
   startedAt?:number;
@@ -128,10 +129,27 @@ export function TenantCapacity() {
             <Button key={fmt} disabled={action.busy} onClick={()=>save(fmt)}>Download {label}</Button>)}
         </div>
         {action.note}
+        {!!d.recommendations?.length && <>
+          <h3>Suggested storage reductions ({d.recommendations.length})</h3>
+          <p>Read-only suggestions based on measured storage, table record counts and environment sign-in recency. Non-production environments with no sign-in for more than 6 months are flagged to review for backup and removal.</p>
+          <DataTable<Recommendation> rows={d.recommendations} rowKey={r=>r.id} label="Suggested storage reductions" columns={[
+            {key:"priority",label:"Priority",value:r=>r.priority,render:r=><span className={`chip ${r.priority==="high"?"bad":r.priority==="medium"?"warn":"info"}`}>{r.priority}</span>},
+            {key:"category",label:"Area",value:r=>r.category},
+            {key:"environment",label:"Environment",value:r=>r.environment},
+            {key:"saving",label:"Potential "+unit,numeric:true,value:r=>r.reclaimableMb??undefined,render:r=>size(r.reclaimableMb,unit)},
+            {key:"title",label:"Finding",head:true,value:r=>r.title+" — "+r.detail,render:r=><div><strong>{r.title}</strong><div className="tile-sub">{r.detail}</div></div>},
+            {key:"action",label:"Recommended action",value:r=>r.action}
+          ]}/>
+        </>}
         <DataTable<Environment> rows={d.environments} rowKey={r=>r.id} label="Environment storage" initialSort={{key:"total",desc:true}} columns={[
           {key:"environment",label:"Environment",head:true,value:r=>r.name,render:r=><Button aria-pressed={filter===r.id} onClick={()=>select(filter===r.id?"":r.id)}>{r.name}</Button>},
           {key:"kind",label:"Type",value:r=>r.kind},
           {key:"total",label:"Reported "+unit,numeric:true,value:r=>r.total??undefined,render:r=>size(r.total,unit)},...metrics,
+          {key:"lastSignIn",label:"Last sign-in",value:r=>r.lastSignIn?.slice(0,10)??"",render:r=>{
+            if(!r.signInSource || r.signInSource==="unavailable")return "—";
+            const stale=r.kind.toLowerCase()!=="production" && (r.lastSignIn===null || (r.inactiveDays??0)>=180);
+            return <>{r.lastSignIn?r.lastSignIn.slice(0,10):"None recorded"}{stale && <> <span className="chip warn">Inactive &gt; 6m</span></>}</>;
+          }},
           {key:"status",label:"Coverage",value:r=>r.coverage},
           {key:"date",label:"Updated",value:r=>r.updated?.slice(0,10)},
           {key:"id",label:"Environment ID",value:r=>r.id}
