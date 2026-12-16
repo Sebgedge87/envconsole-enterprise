@@ -1084,7 +1084,7 @@ function Audit(_: PageProps) {
         <Field label="Month">
           <Input type="month" value={month} onChange={(_, d) => setMonth(d.value)} />
         </Field>
-        <Choice label="Audit events" value={scope} onChange={filter} options={[{value:"all",label:"All events"},{value:"signins",label:"Sign-ins and sign-outs"}]}/>
+        <Choice label="Audit events" value={scope} onChange={filter} options={[{value:"all",label:"All events"},{value:"signins",label:"Sign-ins and sign-outs"},{value:"access",label:"Console access history"}]}/>
         <Button onClick={list.again}>Refresh</Button>
         <Button icon={<CheckmarkCircle20Regular />} onClick={() => void verify()} disabled={a.busy}>
           Check the chain

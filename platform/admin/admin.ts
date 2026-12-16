@@ -134,6 +134,7 @@ async function entries(store: Parameters<RouteHandler>[0]["store"], ms: string[]
   const out: AuditEntry[] = [];
   for (const m of ms) out.push(...(await store.listRecords<AuditEntry>(`audit/${m}`, 1_000_000)).map((r) => r.data));
   if (scope==="signins") return out.filter(e=>e.what==="hosted.signed-in" || e.what==="connection.signed-in" || e.what==="connection.signed-out");
+  if (scope==="access") return out.filter(e=>e.what==="console.access" || e.what==="hosted.signed-in");
   if (scope && scope!=="all") throw new HttpError(400,"Unknown audit filter.");
   return out;
 }
@@ -353,7 +354,9 @@ export const ADMIN_HANDLERS: Record<string, RouteHandler> = {
   "GET /api/admin/audit/verify": async ({ store, query }) => verifyAudit(store, months(query)),
   "GET /api/admin/audit/export": async ({ store, query }) => {
     const ms = months(query);
-    return { file: auditCsv(await entries(store, ms,query.get("scope"))), type: "text/csv; charset=utf-8", name: `audit-${query.get("scope")==="signins"?"signins-":""}${ms[0]}-${ms[ms.length - 1]}.csv` };
+    const scope = query.get("scope");
+    const tag = scope === "signins" ? "signins-" : scope === "access" ? "access-" : "";
+    return { file: auditCsv(await entries(store, ms, scope)), type: "text/csv; charset=utf-8", name: `audit-${tag}${ms[0]}-${ms[ms.length - 1]}.csv` };
   }
 };
 

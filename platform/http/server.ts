@@ -175,6 +175,7 @@ export function createApiServer(o: ServerOptions): Server {
   const sched = { registry: o.registry, works: o.jobs ?? {}, ...(o.connect ? { connect: o.connect } : {}) };
   const headers = securityHeaders(!!o.hosted);
   const log = o.log ?? ((ref, e) => console.error(`[${ref}]`, e));
+  const accessSeen = new Map<string, number>();
 
   const send = (res: ServerResponse, status: number, body: unknown, type = "application/json; charset=utf-8", extraHeaders: Record<string, string> = {}) => {
     const data = Buffer.isBuffer(body) ? body : typeof body === "string" && !type.startsWith("application/json") ? body : JSON.stringify(body ?? null);
@@ -313,6 +314,16 @@ export function createApiServer(o: ServerOptions): Server {
         return recordApplied(store, a.id, parts);
       }
     });
+    if (!url.pathname.startsWith("/api/admin/audit") && (clientId || o.hosted)) {
+      const area = url.pathname.split("/").slice(0, 3).join("/");
+      const ak = `${ctx.orgId}|${ctx.principal.id}|${clientId ?? ""}|${area}`;
+      const nowMs = Date.now();
+      if (nowMs - (accessSeen.get(ak) ?? 0) > 15 * 60_000) {
+        if (accessSeen.size > 5000) accessSeen.clear();
+        accessSeen.set(ak, nowMs);
+        await writeAudit(store, ctx, { what: "console.access", ...(clientId ? { clientId } : {}), result: "ok", detail: { area, path: url.pathname, method: req.method ?? "GET", hosted: !!o.hosted } });
+      }
+    }
     if (answer && typeof answer === "object" && "file" in answer && "type" in answer) {
       const f = answer as { file: string | Buffer; type: string; name?: string; status?: number };
       return send(res, f.status ?? 200, f.file, f.type, f.name ? { "content-disposition": `attachment; filename="${f.name.replace(/[^A-Za-z0-9._ -]/g, "_")}"` } : {});

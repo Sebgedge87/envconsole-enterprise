@@ -32,3 +32,21 @@ it("includes workspace workbooks only for enabled modules",async t=>{
   assert.ok(second.includes("sharepoint.review") && second.includes("business-central.review"));
   assert.ok(!second.includes("governance.workbook"));
 });
+
+it("records deduplicated console access history and exports it under scope=access", async (t) => {
+  const s = await moduleServer(CORE_MODULES, fakeMicrosoft([]));
+  t.after(s.close);
+  assert.equal((await s.call("/api/alerts/list", "vic")).status, 200);
+  // Second call to the same area within the dedup window does not add a duplicate entry.
+  assert.equal((await s.call("/api/alerts/list", "vic")).status, 200);
+  const month = new Date().toISOString().slice(0, 7).replace("-", "");
+  const q = `?month=${month}&scope=access`;
+  const rows = (await s.call("/api/admin/audit" + q, "alex")).json as { what: string; who: string; clientId?: string; detail?: { area?: string } }[];
+  const vicAccess = rows.filter((r) => r.what === "console.access" && r.who === "vic" && r.detail?.area === "/api/alerts");
+  assert.equal(vicAccess.length, 1);
+  assert.equal(vicAccess[0]!.clientId, "acme");
+  const csv = (await s.call("/api/admin/audit/export" + q, "alex")).bytes.toString("utf8");
+  assert.match(csv, /console\.access/);
+  assert.equal((await s.call("/api/admin/audit/verify?month=" + month, "alex")).json.ok, true);
+});
+
