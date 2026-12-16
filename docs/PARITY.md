@@ -70,7 +70,7 @@ Do not retire the original console until all gaps are closed and the owner signs
 | Security & users | User activity | `useractivity` | Merged · #33 Licences & activity (Tenant) | licences |
 | Tenant | Tenant environments & DLP | `governance` | Keep · #32 Tenant environments & DLP (Tenant) | governance · Environment inventory, policy scope, blocked flow references and Excel. Validate optional owner and activity metadata with a test tenant. |
 | Tenant | Licences & activity (licences to reclaim) | `licences` | Keep · #33 Licences & activity (Tenant) | licences · Counts, planning, activity and reclaim review available. Validate real audit coverage. |
-| Tenant | Capacity | `capacity` | Keep · #20 Capacity (Dataverse & Power Platform) | capacity |
+| Tenant | Capacity | `capacity` | Keep · #20 Capacity (Dataverse & Power Platform) | capacity · Tenant discovery, environment storage, table counts and optional measured-size CSV. Word, Excel and static Power BI exports. Verify against a live tenant. |
 | Business Central | Business Central environments & apps | `bc` | Keep · #22 BC environments & apps (Business Central) | business-central · App inventory and update window available. Verify update blockers and support dates. |
 | Business Central | BC health check | `bchealth` | Keep · #23 Business Central health check (Business Central) | business-central · Live score, evidence, monthly progress and internal workbook. Client Word summary available. |
 | Business Central | BC users & permissions | `bcusers` | Keep · #24 BC users & permissions (Business Central) | business-central · Permissions by company, Entra status and tenant sign-in. Per-user BC usage remains. |

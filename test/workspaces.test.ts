@@ -14,6 +14,8 @@ it("gates workspace reads, admin controls and MCP by client and permission", asy
   try {
     const menu = async (who: string) => (await s.call("/api/me", who)).json;
     const before = await menu("vic");
+    assert.equal(before.clients[0].tenantId,undefined);
+    assert.equal((await menu("alex")).clients[0].tenantId,"11111111-1111-1111-1111-111111111111");
     assert.equal(before.isAdmin, false);
     assert.equal((await menu("alex")).isAdmin, true);
     assert.equal(before.menu.find((p: { route: string }) => p.route === "#/capacity").group, "Tenant");

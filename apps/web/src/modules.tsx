@@ -1,3 +1,4 @@
+import { TenantCapacity } from "./tenantCapacity.js";
 import { Digest, Wave } from "./updates.js";
 import { Value } from "./value.js";
 import { Azure } from "./azure.js";
@@ -73,9 +74,10 @@ const TABLE_COLUMNS: Column<{ table: string; name: string; records: number }>[] 
 ];
 
 function Capacity({ me, client }: PageProps) {
+  const [mode,setMode]=useState("environment");
   const { env, picker, loading, error } = useEnvironment(client);
   const workbook = useAction();
-  const report = useData<CapacityAnswer>(env ? `/api/capacity/report?environment=${env.id}` : null);
+  const report = useData<CapacityAnswer>(env && mode==="environment" ? `/api/capacity/report?environment=${env.id}` : null);
   if (!client) return <NeedClient me={me} />;
   const r = report.data;
   const g = r?.growth;
@@ -83,6 +85,8 @@ function Capacity({ me, client }: PageProps) {
   return (
     <section>
       <Head crumb="Tenant" title="Capacity" lede="How much database, file and log storage each environment uses, how fast it's growing, and where it would be at that rate. A reading is kept each day the page is opened (and on each daily run), so growth builds up over time. Read only: nothing is changed." />
+      <Choice label="Capacity scope" value={mode} onChange={setMode} options={[{value:"environment",label:"Environment history"},{value:"tenant",label:"Tenant capacity report"}]}/>
+      {mode==="tenant"?<TenantCapacity key={client}/>:(
       <State loading={loading} error={error} empty={!env && "This client has no Dataverse environments yet."}>
         <ScheduleNote client={client} jobKey="capacity/capacity.daily" what="A reading is taken" />
         {picker}
@@ -217,7 +221,7 @@ function Capacity({ me, client }: PageProps) {
             </Section>
           )}
         </State>
-      </State>
+      </State>)}
     </section>
   );
 }

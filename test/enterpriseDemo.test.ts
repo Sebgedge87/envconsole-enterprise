@@ -22,6 +22,9 @@ it("runs fictional workspaces without sign-in, external collection or client cha
   assert.ok((await read("licences/summary")).licences.length);
   assert.ok((await read("supportview/updates/digest")).messages.length);
   assert.ok((await read("supportview/updates/wave?env=prod")).impacts.length);
+  const answer=await fetch(url+"/api/health/checklist?environment=prod",{method:"PUT",headers:{"x-client":"example","content-type":"application/json"},body:JSON.stringify({item:"dlp",status:"done"})});
+  assert.equal(answer.status,200);
+  assert.equal((await read("health/checklist?environment=prod")).items.find((i:{id:string})=>i.id==="dlp").status,"done");
   const report=await read("health/value?from=2000-01&to=2099-01");
   assert.equal(report.value.licences.freed,10);
   assert.equal(report.value.performance.length,1);

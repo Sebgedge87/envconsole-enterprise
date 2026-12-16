@@ -9,10 +9,10 @@ import { Menu as WorkspaceMenu, MenuTrigger, MenuPopover, MenuList, MenuItemRadi
 import { Alert20Regular, Warning20Regular, QuestionCircle20Regular, DocumentArrowDown20Regular, HeartPulse20Regular, Pin20Regular, Search20Regular, ArrowLeft20Regular, Apps20Regular, Checkmark20Regular, DataUsage20Regular, Key20Regular, Flow20Regular, Braces20Regular, PersonLock20Regular, Building20Regular, Dismiss20Regular, History20Regular, Home20Regular, Navigation20Regular, PaintBrush20Regular, People20Regular, Receipt20Regular, ShieldPerson20Regular, Document20Regular, Clock20Regular, Pulse20Regular, Box20Regular, AppGeneric20Regular, ArrowSwap20Regular, BranchCompare20Regular, Rocket20Regular, CalendarLtr20Regular, CalendarClock20Regular, DatabaseSearch20Regular, BranchFork20Regular, DatabaseLink20Regular, DeleteDismiss20Regular, PersonSwap20Regular, ShieldKeyhole20Regular, PersonSettings20Regular, DocumentSearch20Regular, Gauge20Regular, CalendarError20Regular } from "@fluentui/react-icons";
 import { StrictMode, useCallback, useEffect, useMemo, useState, type ReactElement } from "react";
 import { createRoot } from "react-dom/client";
-import { api, currentClientId, remember, remembered, setClient, type Me, type MenuPage } from "./api.js";
+import { api, ApiError, currentClientId, remember, remembered, setClient, type Me, type MenuPage } from "./api.js";
 import { Home } from "./overview.js";
 import { PAGES } from "./pages.js";
-import { Choice } from "./choice.js";
+import { ClientSwitcher } from "./clientAccess.js";
 import { MODULE_PAGES } from "./modules.js";
 import { accentFor, brandThemes } from "./brandtheme.js";
 import { GoTo, YourSettings, noteRecent, usePrefs, type ThemeChoice } from "./prefs.js";
@@ -101,32 +101,6 @@ function useNarrow(): boolean {
     return () => q.removeEventListener("change", on);
   }, [q]);
   return n;
-}
-
-/** Recently used clients first (up to five), then every client A to Z. */
-function ClientSwitcher({ me, value, onChange }: { me: Me; value: string; onChange: (id: string) => void }) {
-  let recent: string[] = [];
-  try {
-    recent = JSON.parse(remembered("ece.recentClients") ?? "[]") as string[];
-  } catch {
-    recent = [];
-  }
-  const byId = new Map(me.clients.map((c) => [c.id, c]));
-  const recents = recent.filter((id) => byId.has(id)).slice(0, 5);
-  return (
-    <Choice
-      list
-      label="Client"
-      className="switcher"
-      value={value}
-      onChange={onChange}
-      options={[
-        { value: "", label: "All clients" },
-        ...recents.map((id) => ({ value: id, label: byId.get(id)?.name ?? id, group: "Recent" })),
-        ...me.clients.map((c) => ({ value: c.id, label: `${c.name}${c.isTest ? " (test)" : ""}`, group: "All clients, A to Z" }))
-      ]}
-    />
-  );
 }
 
 /** Admin pages live behind the Settings button, not in the work menu; Approvals is available to everyone with client access, so it stays. */
@@ -231,14 +205,20 @@ function App() {
   const load = useCallback(async (c: string) => {
     setClient(c || null);
     try {
-      const m = await api<Me>("/api/me");
+      const m = await api<Me>("/api/me",{client:c}).catch(async e=>{
+        if (!c || !(e instanceof ApiError) || e.status!==403) throw e;
+        return api<Me>("/api/me",{client:""});
+      });
+      if ((currentClientId()??"")!==c) return;
       if (c && !m.clients.some((x) => x.id === c)) {
         setClient(null);
         setClientState("");
-        setMe(await api<Me>("/api/me"));
+        remember("ece.client","");
+        setMe(m);
       } else setMe(m);
       setError("");
     } catch (e) {
+      if ((currentClientId()??"")!==c) return;
       setError((e as Error).message);
     }
   }, []);
@@ -299,7 +279,7 @@ function App() {
   const scopedMe = { ...me, menu: workspacePages };
   const changeClient = (id: string) => {
     pick(id);
-    if (workspace !== "Power Platform" || hash === "#/" || hash === "#/overview") location.hash = id ? "#/overview" : "#/";
+    location.hash = id ? "#/overview" : "#/";
   };
   const settings = inSettingsArea(hash) && settingsPages.length > 0;
   // #/admin on its own opens the first settings page the person can see.
@@ -325,7 +305,7 @@ function App() {
           <kbd>Ctrl K</kbd>
         </button>
         <div className="workspace-controls">
-          <ClientSwitcher me={me} value={client} onChange={changeClient} />
+          <ClientSwitcher me={me} value={client} onChange={changeClient} reload={()=>void load(client)} />
           {client && workspaces.length > 1 && <WorkspaceMenu checkedValues={{ workspace: [workspace] }}>
             <MenuTrigger disableButtonEnhancement>
               <Button className="workspace-switch" aria-label={`Workspace: ${workspace}`}>{workspace}<span aria-hidden="true">⌄</span></Button>

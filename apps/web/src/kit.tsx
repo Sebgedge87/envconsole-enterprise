@@ -120,7 +120,7 @@ export interface Column<T> {
  * A table people can filter (by any column's text) and sort (click a header). Numbers line up on
  * the right. The sort and filter are kept while the page is open.
  */
-export function DataTable<T>({ rows, columns: source, viewOwner, label, rowKey, initialSort, empty = "Nothing to show.", toolbar }: { rows: T[]; viewOwner?: import("./api.js").Me; columns: Column<T>[]; label: string; rowKey: (row: T) => string; initialSort?: { key: string; desc?: boolean }; empty?: string; toolbar?: ReactNode }) {
+export function DataTable<T>({ pageSize, rows, columns: source, viewOwner, label, rowKey, initialSort, empty = "Nothing to show.", toolbar }: { rows: T[]; viewOwner?: import("./api.js").Me; columns: Column<T>[]; label: string; rowKey: (row: T) => string; initialSort?: { key: string; desc?: boolean }; empty?: string; toolbar?: ReactNode; pageSize?:number }) {
   const { columns, controls, size } = useTableViews(viewOwner, label, source, rows);
   const [filter, setFilter] = useState("");
   const [sort, setSort] = useState<{ key: string; desc: boolean } | undefined>(initialSort ? { key: initialSort.key, desc: !!initialSort.desc } : undefined);
@@ -138,6 +138,10 @@ export function DataTable<T>({ rows, columns: source, viewOwner, label, rowKey, 
     }
     return out;
   }, [rows, columns, filter, sort]);
+  const [page,setPage]=useState(0);
+  const pages=pageSize?Math.ceil(shown.length/pageSize):1;
+  const current=Math.max(0,Math.min(page,pages-1));
+  useEffect(()=>setPage(0),[filter,sort]);
   const click = (key: string, numeric?: boolean) => setSort((s) => (s?.key === key ? { key, desc: !s.desc } : { key, desc: !!numeric }));
   return (
     <div className="dt">
@@ -162,7 +166,7 @@ export function DataTable<T>({ rows, columns: source, viewOwner, label, rowKey, 
             </tr>
           </thead>
           <tbody>
-            {shown.map((r) => (
+            {(pageSize?shown.slice(current*pageSize,(current+1)*pageSize):shown).map((r) => (
               <tr key={rowKey(r)}>
                 {columns.map((c) => {
                   const content = c.render ? c.render(r) : typeof c.value(r) === "number" ? (c.value(r) as number).toLocaleString() : String(c.value(r) ?? "");
@@ -182,6 +186,11 @@ export function DataTable<T>({ rows, columns: source, viewOwner, label, rowKey, 
           </tbody>
         </table>
       </div>
+      {pages>1 && <div className="pills">
+        <Button disabled={!current} onClick={()=>setPage(current-1)}>Previous</Button>
+        <span aria-live="polite">Page {current+1} of {pages}</span>
+        <Button disabled={current>=pages-1} onClick={()=>setPage(current+1)}>Next</Button>
+      </div>}
       {!shown.length && <p className="empty">{rows.length ? "No rows match the filter." : empty}</p>}
     </div>
   );

@@ -206,7 +206,7 @@ export function createApiServer(o: ServerOptions): Server {
     const entitled: Entitled = { org: await directory.plan(), client: clientId ? await directory.entitlement(clientId) : { clientId: "", addOns: [] } };
 
     if (req.method === "GET" && url.pathname === "/api/me") {
-      const clients = (await directory.clients()).filter((c) => visible.includes(c.id)).map((c) => ({ id: c.id, name: c.name, isTest: !!c.isTest }));
+      const clients = (await directory.clients()).filter((c) => visible.includes(c.id)).map((c) => ({ id: c.id, name: c.name, isTest: !!c.isTest, ...(can(base,access,"client.manage",c.id) && c.tenantId ? {tenantId:c.tenantId} : {}) }));
       if (url.searchParams.get("overview") === "1") return send(res, 200, await overview(base, clients, directory, store, access, o.registry));
       return send(res, 200, { hosted: !!o.hosted, principal: who.principal, orgId: who.orgId, isAdmin: can(ctx, access, "org.manage") || can(ctx, access, "client.manage"), clients, client: clientId ?? null, menu: o.registry.menu(ctx, access, entitled), branding: await directory.branding(), plan: entitled.org, modules: o.registry.list().map((m) => ({ id: m.id, name: m.name, group: moduleGroup(m), pages: m.pages.map((p) => p.title), jobs: m.jobs.length, reports: m.reports.length })), selfApprove: !!o.selfApprove });
     }

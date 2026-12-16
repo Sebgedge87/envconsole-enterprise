@@ -668,3 +668,19 @@ pre.trace { max-height: 280px; overflow: auto; white-space: pre-wrap; overflow-w
 .clients-pair > .card { margin: 0; }
 .finding-detail { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 
+.top .workspace-controls {align-items:center;gap:6px}
+.top .workspace-controls .client-trigger {min-width:0;flex:1 1 175px;justify-content:flex-start;text-align:left;padding:4px 9px}
+.top .client-trigger span {min-width:0}
+.top .client-trigger small,.top .client-trigger strong {display:block;white-space:nowrap;text-overflow:ellipsis;overflow:hidden;line-height:17px}
+.top .client-trigger small {font-size:11px}
+.top .workspace-controls .client-signin {flex:none;min-width:0;padding-inline:8px;white-space:nowrap}
+.top .workspace-controls .workspace-switch {flex:0 1 150px;min-width:0;width:auto;overflow-wrap:anywhere}
+.client-option.client-option {justify-content:flex-start;text-align:left;overflow-wrap:anywhere}
+.client-option small {display:block}
+@media(min-width:1101px){.top {grid-template-columns:minmax(100px,1fr) minmax(155px,20vw) minmax(420px,1.7fr) auto minmax(88px,185px)}}
+@media(max-width:520px){
+  .top .workspace-controls .client-trigger {padding:3px 5px;gap:3px}
+  .top .workspace-controls .client-trigger > span:first-child,.top .workspace-controls .client-signin > span:first-child {display:none}
+  .top .workspace-controls .workspace-switch {flex:0 1 112px;line-height:15px}
+}
+@media(min-width:1101px) and (max-width:1499px){.top .searchbtn kbd{display:none}}

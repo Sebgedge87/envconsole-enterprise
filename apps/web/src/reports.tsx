@@ -25,7 +25,7 @@ interface Report {
 interface Environment { id: string; name: string; kind: string; production: boolean }
 
 const AUDIENCE: Record<Report["audience"], string> = { internal: "For your team", client: "For the client", both: "For your team or the client" };
-const FORMAT: Record<string, string> = { xlsx: "Excel", docx: "Word", html: "HTML", zip: "Report pack", csv: "CSV", pdf: "PDF" };
+const FORMAT: Record<string, string> = { powerbi: "Power BI", xlsx: "Excel", docx: "Word", html: "HTML", zip: "Report pack", csv: "CSV", pdf: "PDF" };
 const PERIODS = [{ value: "day", label: "Day" }, { value: "week", label: "Week" }, { value: "month", label: "Month" }];
 const thisMonth = () => new Date().toISOString().slice(0, 7);
 

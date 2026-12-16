@@ -12,6 +12,8 @@ Admins choose **Administration** from their profile to see permitted settings. U
 
 For daily failure charts, open **Run history** and **Background jobs** for seven days in the environments to compare. Overview uses saved counts only. Each chart covers seven UTC dates including the read day. Readings with different end dates appear separately. Missing, capped or unavailable sources are left out. A trace and a job can relate to the same incident. **Cycle** moves between failure types every eight seconds. Choose a type or **Pause** to stop. Hovering over the charts or focusing them holds the display. Reduced motion turns off automatic cycling and animation.
 
+**Switch client / tenant** in the header opens a searchable list with recent clients first. Search by name or, for client managers, tenant ID. Press Enter for a single match. In the local console choose **Sign in** or **Account** beside the switcher to sign in to this tenant or switch your default Microsoft account. Hosted sign-in is managed by Microsoft Entra.
+
 **Home** opens all clients. **Overview** opens the selected client, or all clients if none is selected. Use **Your settings → Menu** to choose which work pages appear. Ctrl+K also finds authorised pages you have hidden. Administration and personal settings remain in the header.
 
 Home lists the clients you can see. Choose a tile to filter the list, a client name to see its environments or a count to open the relevant page. **All clients** takes you back. **Refresh** reloads saved information without contacting client systems.
@@ -177,6 +179,12 @@ For an emergency change to a managed role, preview the change, type the exact ro
 Approving a request runs it once as the requester. Check **Approvals** for the outcome. If privileges changed while waiting, review the role and plan again. Use **Changes made here** to download the record or undo a change. Undoing a managed role change also requires approval.
 
 ## Capacity
+
+Choose **Tenant capacity report** for all environments returned to the current connection plus registered Dataverse environments. The report deduplicates Power Platform IDs. Database, file and log totals use reported MB. Missing readings are excluded. Select an environment name to filter the table list. A zero is a measured zero. A dash means unknown. Daily counts exclude private and intersect tables.
+
+**Add measured table sizes** provides a CSV template keyed by Power Platform environment ID and table logical name. Enter database, file and log MB from the storage breakdown and an ISO measurement date. Leave unknown sizes blank. Measurements are temporary, do not replace environment totals and are never inferred from record counts.
+
+Download **Word** for the summary and top 25 tables per environment, **Excel** for all rows and coverage, or **Power BI** for an offline project. Extract the ZIP and open Capacity.pbip in Power BI Desktop. The report is a snapshot. For a new reading choose **Refresh tenant** and reapply the CSV. Download copies expire after 15 minutes or earlier on restart or eviction.
 Choose the environment and **Download Excel** to get the latest capacity, growth projections when available, saved readings and largest tables. Storage figures are in MB.
 
 ## Background jobs
