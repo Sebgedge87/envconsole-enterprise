@@ -33,3 +33,43 @@ it("restricts Azure health and vault metadata to one client subscription, includ
   assert.ok(ms.sent.every(r=>r.method==="GET" && (r.url.startsWith("https://management.azure.com"+prefix) ||
     /^https:\/\/team\.vault\.azure\.net\/(secrets|certificates)\?/.test(r.url))));
 });
+
+it("reads Azure resource inventory, matches Dataverse links, records score history and exports Excel", async (t) => {
+  const address = "12345678-1234-1234-1234-123456789012";
+  const prefix = "/subscriptions/" + address + "/";
+  const ms = fakeMicrosoft([
+    ["GET", new RegExp(`${prefix}resources\\?`), 200, { value: [
+      { id: `${prefix}resourceGroups/rg-int/providers/Microsoft.Web/sites/ex-func`, name: "ex-func", type: "Microsoft.Web/sites", location: "uksouth", kind: "functionapp", sku: { name: "Y1" } }
+    ] }],
+    ["GET", /serviceendpoints/, 200, { value: [{ url: "https://ex-func.azurewebsites.net/api/hook" }] }],
+    ["GET", /environmentvariablevalues/, 200, { value: [] }],
+    ["GET", /.*/, 200, { value: [] }]
+  ]);
+  const s = await moduleServer(CORE_MODULES, ms);
+  t.after(s.close);
+  await s.call("/api/admin/environments", "alex", { method: "POST", body: { kind: "azure", id: "cloud", name: "Cloud", address, production: false } });
+
+  const inv = await s.call("/api/azure/inventory?env=cloud", "vic");
+  assert.equal(inv.status, 200);
+  assert.equal(inv.json.count, 1);
+  assert.equal(inv.json.resources[0].resourceGroup, "rg-int");
+  assert.equal(inv.json.resources[0].name, "ex-func");
+  assert.equal(inv.json.resources[0].sku, "Y1");
+
+  // Non-Dataverse environment rejected for dataverse link matching.
+  assert.equal((await s.call("/api/azure/health?env=cloud&dataverse=cloud", "vic")).status, 400);
+
+  // Health with Dataverse link matching records a complete score and history point.
+  const health = await s.call("/api/azure/health?env=cloud&dataverse=dev", "vic");
+  assert.equal(health.status, 200);
+  assert.equal(health.json.score.value, 100);
+  assert.equal(health.json.history.length, 1);
+  assert.ok(health.json.dataverseHosts.includes("ex-func.azurewebsites.net"));
+
+  // Detailed Excel workbook export works read-only.
+  const book = await s.call("/api/azure/workbook?env=cloud", "vic");
+  assert.equal(book.status, 200);
+  assert.equal(book.bytes.subarray(0, 2).toString("utf8"), "PK");
+  assert.ok(ms.sent.every((r) => r.method === "GET"));
+});
+

@@ -1,7 +1,10 @@
 import { clientReport } from "../../platform/legacy/clientReport.js";
 import { AZURE } from "../../connectors/azure/index.js";
-import { ARM, azureReport, type AzureDeps } from "../../legacy/src/core/azure.js";
+import { DATAVERSE } from "../../connectors/dataverse/index.js";
+import { ARM, armGet, azureReport, type AzureDeps, type AzureFinding } from "../../legacy/src/core/azure.js";
 import { keyVaultItems } from "../../legacy/src/core/expiring.js";
+import { buildXlsx } from "../../platform/documents/xlsx.js";
+import { legacyClient } from "../../platform/legacy/bridge.js";
 import type { ModuleManifest } from "../../platform/kernel/manifest.js";
 import { HttpError, type RouteCall, type RouteHandler } from "../../platform/http/server.js";
 
@@ -9,16 +12,45 @@ const access = {permission:"azure.read",feature:"review"};
 const useCases = ["azure","expiring"];
 export const AZURE_MANIFEST:ModuleManifest = {
   id:"azure", name:"Azure", version:"1.0.0", dependsOn:[],
-  permissions:[{id:access.permission,name:"Read Azure health",description:"Read subscription health and Key Vault expiry metadata."}],
+  permissions:[{id:access.permission,name:"Read Azure health",description:"Read subscription health, resource inventory and Key Vault expiry metadata."}],
   features:[{id:access.feature,name:"Subscription review",plan:"essentials",useCases}],
   pages:[{route:"#/azure",title:"Health and expiry",group:"Azure",...access}],
-  routes:["health","expiry","client"].map(op=>({method:"GET",path:"/api/azure/"+op,...access})),
-  jobs:[],reports: [{id:"azure.client",name:"Azure client health summary",description:"Select the scope on the review page and download a Word summary.",page:"#/azure",formats:["docx"],audience:"client",feature:access.feature},],mcpTools:[],useCases
+  routes:["health","inventory","expiry","client","workbook"].map(op=>({method:"GET" as const,path:"/api/azure/"+op,...access})),
+  jobs:[],reports: [
+    {id:"azure.client",name:"Azure client health summary",description:"Select the scope on the review page and download a Word summary.",page:"#/azure",formats:["docx"],audience:"client",feature:access.feature},
+    {id:"azure.review",name:"Azure subscription review",description:"Export subscription health findings, resource inventory and Key Vault expiry metadata to Excel.",page:"#/azure",formats:["xlsx"],audience:"internal",feature:access.feature}
+  ],mcpTools:[],useCases
 };
+
+/** One Azure resource returned from ARM subscription resource listing. */
+export interface AzureResourceRow {
+  id: string;
+  name: string;
+  type: string;
+  location: string;
+  resourceGroup: string;
+  kind?: string;
+  sku?: string;
+}
+
+/** Computes a 0–100 health score from Azure findings (null when incomplete). */
+function azureScore(findings: AzureFinding[], incomplete: boolean): { value: number | null; label: string } {
+  if (incomplete) return { value: null, label: "Incomplete" };
+  const reds = findings.filter((f) => f.rag === "red").length;
+  const ambers = findings.filter((f) => f.rag === "amber").length;
+  const value = Math.max(0, 100 - reds * 15 - ambers * 5);
+  const label = value >= 85 ? "Good" : value >= 65 ? "Needs attention" : "Action required";
+  return { value, label };
+}
+
+function resourceGroupOf(id: string): string {
+  const m = /\/resourceGroups\/([^/]+)/i.exec(id);
+  return m?.[1] ?? "";
+}
 
 // Both original readers enumerate subscriptions. Supply only the client's directory
 // entry and constrain every subsequent request, including pagination.
-async function scoped(c:RouteCall):Promise<AzureDeps & {subscription:string}> {
+async function scoped(c:RouteCall):Promise<AzureDeps & {subscription:string; envId:string; envName:string}> {
   const env = await c.environment(c.query.get("env"));
   const subscription = env.address.toLowerCase();
   if (env.kind!=="azure" || !/^[a-f0-9]{8}(-[a-f0-9]{4}){3}-[a-f0-9]{12}$/.test(subscription))
@@ -28,6 +60,8 @@ async function scoped(c:RouteCall):Promise<AzureDeps & {subscription:string}> {
   const vaults = new Set<string>();
   return {
     subscription,
+    envId: env.id,
+    envName: env.name,
     token:r=>reader.tokens.token(r),
     async fetchImpl(url,init) {
       const u = new URL(url);
@@ -55,11 +89,91 @@ async function scoped(c:RouteCall):Promise<AzureDeps & {subscription:string}> {
   };
 }
 
+async function optionalDataverse(c: RouteCall) {
+  const dvId = c.query.get("dataverse")?.trim();
+  if (!dvId) return undefined;
+  const dvEnv = await c.environment(dvId);
+  if (dvEnv.kind !== "dataverse") throw new HttpError(400, "Choose a Dataverse environment to check Azure links.");
+  return legacyClient(dvEnv, { hub: await c.systems(), connector: DATAVERSE });
+}
+
+async function readInventory(deps: AzureDeps & { subscription: string }): Promise<AzureResourceRow[]> {
+  const raw = await armGet<{ id?: string; name?: string; type?: string; location?: string; kind?: string; sku?: { name?: string } }>(
+    `/subscriptions/${deps.subscription}/resources?api-version=2021-04-01`,
+    deps
+  );
+  return raw
+    .map((r) => ({
+      id: String(r.id ?? ""),
+      name: String(r.name ?? ""),
+      type: String(r.type ?? ""),
+      location: String(r.location ?? ""),
+      resourceGroup: resourceGroupOf(String(r.id ?? "")),
+      ...(r.kind ? { kind: String(r.kind) } : {}),
+      ...(r.sku?.name ? { sku: String(r.sku.name) } : {})
+    }))
+    .sort((a, b) => a.resourceGroup.localeCompare(b.resourceGroup) || a.type.localeCompare(b.type) || a.name.localeCompare(b.name));
+}
+
+async function readHealth(c: RouteCall) {
+  const deps = await scoped(c);
+  const client = await optionalDataverse(c);
+  const r = await azureReport({ ...deps, ...(client ? { client } : {}) });
+  const score = azureScore(r.findings, r.errors.length > 0);
+  const scores = `client/${c.ctx.clientId}/azure-scores/${deps.envId}`;
+  const today = new Date().toISOString().slice(0, 10);
+  if (score.value !== null) await c.store.putRecord(scores, today, { at: today, v: score.value });
+  const history = (await c.store.listRecords<{ at: string; v: number }>(scores, 1000)).map((x) => x.data).slice(-90);
+  return { ...r, score, history };
+}
+
 export const AZURE_HANDLERS:Record<string,RouteHandler> = {
   "GET /api/azure/client":async c=>{
-    const r=await azureReport(await scoped(c));
-    return clientReport(c,"Azure",r.subscriptions[0]?.name??"Subscription",r.findings,!!r.errors.length);
+    const r=await readHealth(c);
+    return clientReport(c,"Azure",r.subscriptions[0]?.name??"Subscription",r.findings,!!r.errors.length,r.score.value);
   },
-  "GET /api/azure/health":async c=>azureReport(await scoped(c)),
-  "GET /api/azure/expiry":async c=>keyVaultItems(await scoped(c),new Date())
+  "GET /api/azure/health": readHealth,
+  "GET /api/azure/inventory": async (c) => {
+    const deps = await scoped(c);
+    const resources = await readInventory(deps);
+    return { subscription: deps.subscription, count: resources.length, resources };
+  },
+  "GET /api/azure/expiry":async c=>keyVaultItems(await scoped(c),new Date()),
+  "GET /api/azure/workbook": async (c) => {
+    const deps = await scoped(c);
+    const [health, inventory, expiry] = await Promise.all([
+      readHealth(c),
+      readInventory(deps).catch(() => [] as AzureResourceRow[]),
+      keyVaultItems(deps, new Date()).catch(() => ({ items: [], errors: [] as string[] }))
+    ]);
+    const subName = health.subscriptions[0]?.name ?? deps.envName;
+    return {
+      file: buildXlsx([
+        { name: "Summary", rows: [
+          ["Subscription", subName],
+          ["Subscription ID", deps.subscription],
+          ["Health score", health.score.value ?? "Incomplete"],
+          ["Status", health.score.label],
+          ["Resources returned", inventory.length],
+          ["Findings", health.findings.length],
+          ["Dataverse hosts linked", health.dataverseHosts.join(", ") || "None"],
+          ...health.errors.map((e) => ["Unavailable", e])
+        ] },
+        { name: "Findings", rows: [
+          ["Rating", "Used by Dataverse", "Resource", "Type", "Location", "Finding", "Recommendation"],
+          ...health.findings.map((f) => [f.rag, f.usedByDataverse ? "Yes" : "No", f.resource, f.kind, f.where, f.title, f.recommendation])
+        ] },
+        { name: "Resources", rows: [
+          ["Resource group", "Name", "Type", "Location", "Kind", "SKU"],
+          ...inventory.map((r) => [r.resourceGroup, r.name, r.type, r.location, r.kind ?? "", r.sku ?? ""])
+        ] },
+        { name: "Key Vault", rows: [
+          ["Status", "Vault", "Item", "Type", "Expires", "Days left"],
+          ...expiry.items.map((i) => [i.status, i.owner ?? "", i.name, i.kind, i.date?.slice(0, 10) ?? "No expiry", i.days ?? ""])
+        ] }
+      ], { title: `Azure · ${subName}`, brand: (await c.directory.branding()).colour.slice(1) }),
+      type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+      name: `azure-${deps.envId}.xlsx`
+    };
+  }
 };
