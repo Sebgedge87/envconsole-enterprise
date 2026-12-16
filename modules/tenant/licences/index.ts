@@ -5,7 +5,10 @@
 import { buildXlsx, type XCell } from "../../../platform/documents/xlsx.js";
 import { ConnectorError } from "../../../platform/connect/contract.js";
 import type { ConnectorHub } from "../../../platform/connect/hub.js";
-import type { RouteHandler } from "../../../platform/http/server.js";
+import { userActivity, type UserActivity } from "../../../legacy/src/core/useractivity.js";
+import { licenceReclaim, type LicenceHolder } from "../../../legacy/src/core/licencereclaim.js";
+import { legacyClient, legacyEnv, legacyStore } from "../../../platform/legacy/bridge.js";
+import type { RouteCall, RouteHandler } from "../../../platform/http/server.js";
 import { HttpError } from "../../../platform/http/server.js";
 import type { ModuleManifest } from "../../../platform/kernel/manifest.js";
 import { DATAVERSE, dataverseReader } from "../../../connectors/dataverse/index.js";
@@ -20,20 +23,22 @@ export const LICENCES_MANIFEST: ModuleManifest = {
   name: "Licences",
   dependsOn: [],
   permissions: [{ id: "licences.read", name: "Read licences", description: "See licences bought, assigned and spare, and who holds each." }],
-  features: [{ id: F, name: "Licence summary", plan: "essentials", useCases: ["licences"] }],
+  features: [{ id: F, name: "Licence summary", plan: "essentials", useCases: ["licences","useractivity"] }],
   routes: [
+    { method:"GET", path:"/api/licences/activity", permission:"licences.read", feature:F },
+    { method:"GET", path:"/api/licences/activity-book", permission:"licences.read", feature:F },
     { method: "GET", path: "/api/licences/workbook", permission: "licences.read", feature: F },
     { method: "GET", path: "/api/licences/environments", permission: "licences.read", feature: F },
     { method: "GET", path: "/api/licences/summary", permission: "licences.read", feature: F },
     { method: "GET", path: "/api/licences/holders", permission: "licences.read", feature: F }
   ],
-  pages: [{ route: "#/licences", title: "Licences", group: "Tenant", permission: "licences.read", feature: F }],
+  pages: [{ route: "#/licences", title: "Licences & activity", group: "Tenant", permission: "licences.read", feature: F }],
   jobs: [],
   reports: [{ id: "licences.workbook", name: "Tenant licences", feature: F, audience: "internal", formats: ["xlsx"],
     description: "Live Microsoft Graph licence totals and Dynamics 365 and Power Platform holders. Contains personal data.",
     page: "#/licences", route: "/api/licences/workbook" }],
   mcpTools: [],
-  useCases: ["licences"]
+  useCases: ["licences","useractivity"]
 };
 
 /** One licence (SKU) in the tenant. */
@@ -174,8 +179,76 @@ async function envUsers(client: ReturnType<typeof dataverseReader>) {
   return { counts, typesAvailable: !!types };
 }
 
+async function activity(c:RouteCall) {
+  if (!c.ctx.clientId) throw new HttpError(400,"Choose a client.");
+  const months = Number(c.query.get("months") ?? 4);
+  if (![4,6,12,24].includes(months)) throw new HttpError(400,"Choose 4, 6, 12 or 24 months.");
+  const hub = await c.systems();
+  const store = legacyStore(c.store,c.ctx);
+  const holders = new Map<string,LicenceHolder>();
+  const warnings:string[] = [];
+  let complete = true;
+  try {
+    for (const sku of await tenantLicences(hub)) {
+      if (!sku.dynamics || !sku.assigned) continue;
+      const people = await licenceHolders(hub,sku.skuId);
+      if (people.length>=5000) warnings.push(sku.name+" is limited to 5,000 holders.");
+      for (const p of people) {
+        if (!p.login) continue;
+        const holder:LicenceHolder = holders.get(p.login) ?? {...p,licences:[]};
+        holder.licences.push(sku.name);
+        holders.set(p.login,holder);
+      }
+    }
+  } catch {
+    complete = false;
+    holders.clear();
+    warnings.push("Graph licence holders unavailable. Check User.Read.All and organisation permissions.");
+  }
+  const licencesOf = new Map([...holders].map(([login,h])=>[login,h.licences]));
+  const now = new Date();
+  const reports:UserActivity[] = [];
+  for (const env of await c.directory.environments(c.ctx.clientId)) {
+    if (env.kind!=="dataverse") continue;
+    try {
+      const r = await userActivity(legacyClient(env,{hub,connector:DATAVERSE}),legacyEnv(env),{months,now,store,licencesOf});
+      r.env = env.name;
+      reports.push(r);
+      if (r.capped.length) warnings.push(env.name+" · Incomplete counts for "+r.capped.join(", "));
+      if (r.error || !r.accessLogged) warnings.push(env.name+" · "+(r.error ?? "Access logging is off or unavailable."));
+    } catch {
+      warnings.push(env.name+" · Could not read users.");
+      reports.push({env:env.name,url:env.address,months:[],people:[],accessLogged:false,fromStore:[],capped:[],error:"Users unavailable"});
+    }
+  }
+  if (!reports.length) warnings.push("No Dataverse environments to check.");
+  const review = complete ? licenceReclaim([...holders.values()],reports,now) : undefined;
+  if (review && warnings.length) {
+    for (const r of review.rows) {
+      if (!r.accountEnabled || (r.verdict!=="reclaim" && r.verdict!=="light")) continue;
+      review.totals[r.verdict]--;
+      review.totals.check++;
+      r.verdict="check";
+      r.reason="Incomplete coverage. Check use before changing this licence.";
+    }
+  }
+  return {reports,review,warnings};
+}
+
 /** The licences module's route handlers. */
 export const LICENCES_HANDLERS: Record<string, RouteHandler> = {
+  "GET /api/licences/activity":activity,
+  "GET /api/licences/activity-book":async c=>{
+    const {reports,review,warnings} = await activity(c);
+    const file = buildXlsx([
+      {name:"Coverage",rows:[["Notes"],...[...warnings,...(review?.notes ?? [])].map(n=>[n])]},
+      {name:"Licence review",rows:[["Holder","Sign-in","Licences","Last used","Environment","Average days","Suggestion","Reason"],
+        ...(review?.rows ?? []).map(r=>[r.name,r.login,r.licences.join(", "),r.lastSignIn,r.lastEnv,r.avgDays,r.verdict,r.reason])]},
+      {name:"Activity",rows:[["Environment","Name","Sign-in","Month","Active days","Sign-ins","Last sign-in"],
+        ...reports.flatMap(r=>r.people.flatMap(p=>p.months.map((m,i)=>[r.env,p.name,p.login,r.months[i],m.days,m.signIns,p.lastSignIn])))]}
+    ],{title:"Licences and activity",brand:(await c.directory.branding()).colour.slice(1)});
+    return {file,name:"licence-activity.xlsx",type:"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"};
+  },
   "GET /api/licences/workbook": async c => {
     const hub = await c.systems();
     const licences = await tenantLicences(hub);

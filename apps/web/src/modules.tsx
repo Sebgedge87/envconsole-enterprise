@@ -1,3 +1,6 @@
+import { Registrations } from "./registrations.js";
+import { LicenceActivity } from "./licenceactivity.js";
+import { Governance } from "./governance.js";
 import { BusinessCentral, SharePoint, Assistant, Mcp } from "./workspaces.js";
 /**
  * The core functions' pages (pack 2b): Capacity, Licences, Flows & plug-ins, Connections & variables (in sidebyside.tsx),
@@ -223,6 +226,7 @@ function Licences(props: PageProps) {
 }
 
 function ClientLicences({ me, client }: PageProps) {
+  const [tab,choose] = useState("subscriptions");
   const [all, setAll] = useState(false);
   const usage = useData<{ environments: (MatrixEnv & { counts?: Record<string, number>; typesAvailable?: boolean; error?: string })[] }>(client ? "/api/licences/environments" : null);
   const envs = usage.data?.environments ?? [];
@@ -245,7 +249,9 @@ function ClientLicences({ me, client }: PageProps) {
   if (!client) return <NeedClient me={me} />;
   return (
     <section>
-      <Head crumb="Tenant" title="Licences" lede="What the tenant has bought, assigned and has spare, from Microsoft Graph. Dynamics 365 and Power Platform first." />
+      <Head crumb="Tenant" title="Licences & activity" lede="What the tenant has bought, assigned and has spare, from Microsoft Graph. Dynamics 365 and Power Platform first." />
+      <Choice label="View" value={tab} onChange={choose} options={[{value:"subscriptions",label:"Subscriptions"},{value:"activity",label:"Activity and reclaim"}]}/>
+      {tab==="activity" ? <LicenceActivity/> : <>
       <Button onClick={() => { again(); usage.again(); holders.again(); }}>Refresh</Button>
       <State loading={loading} error={error} empty={data && !data.licences.length && "The tenant has no user licences."}>
         <div className="tiles cards">
@@ -319,6 +325,7 @@ function ClientLicences({ me, client }: PageProps) {
             }} />
         </State>
       </Section>
+      </>}
     </section>
   );
 }
@@ -735,6 +742,8 @@ export const MODULE_PAGES: Record<string, { component: (p: PageProps) => ReactNo
   "#/usage": { component: UsagePage },
   "#/expiring": { component: ExpiringPage },
   "#/admin/schedules": { component: SchedulesPage },
+  "#/governance": { component: Governance },
+  "#/registrations": { component: Registrations },
   "#/licences": { component: Licences },
   "#/components": { component: Components },
   "#/variables": { component: Variables },

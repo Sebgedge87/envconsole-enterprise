@@ -22,7 +22,7 @@ export const INVESTIGATE_MANIFEST: ModuleManifest = {
   name: "Record investigation",
   dependsOn: [],
   permissions: [{ id: "investigate.read", name: "Investigate a record", description: "See the flow runs, plug-in logs and system jobs for one record. Reads only; nothing about the record is kept." }],
-  features: [{ id: F, name: "Record investigation", plan: "professional", useCases: ["support", "runs"] }],
+  features: [{ id: F, name: "Record investigation", plan: "professional", useCases: ["recordruns"] }],
   routes: [
     { method: "POST", path: "/api/investigate/record", permission: "investigate.read", feature: F, changesClientSystem: false },
     { method: "GET", path: "/api/investigate/steps", permission: "investigate.read", feature: F }
@@ -31,7 +31,7 @@ export const INVESTIGATE_MANIFEST: ModuleManifest = {
   jobs: [],
   reports: [],
   mcpTools: [],
-  useCases: ["support", "runs"]
+  useCases: ["recordruns"]
 };
 
 async function envOf(c: RouteCall, id: unknown) {

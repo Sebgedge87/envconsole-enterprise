@@ -121,6 +121,7 @@ A request is needed for:
 - **The person who asked** can click **Cancel my request** while it's still waiting.
 
 ## Licences
+In **Licences & activity**, choose **Activity and reclaim** to compare Graph licence holders with monthly Dataverse sign-ins. Select 4, 6, 12 or 24 months including the current month. Finished months are cached for this client. The review uses the last three complete months for average days and checks 90 days of inactivity. Missing reads can hide usage. Confirm actual work and use outside tracked environments before taking action. The Excel export contains personal data. No licences are reassigned.
 Use **Show all licences** to include products outside Dynamics 365 and Power Platform. Enter extra people under **People needing it** to compare demand with spare seats. Demand and unit costs stay in this browser for this user and client. **Show** lists holders and marks accounts that are turned off.
 
 **In each environment** uses Dataverse account data. Enabled people have read/write access and no application ID. Other accounts include application users and all remaining access modes. The licence breakdown uses Dataverse licence types. A dash means the count was unavailable. **Refresh** reads the figures again.
@@ -248,7 +249,7 @@ After a successful Microsoft sign-in the tab tries to close itself. If the brows
 In **Clients**, search discovered environments by tenant, name or address. Click the count to collapse or expand a tenant’s list. While searching, ticking a tenant changes only the matching environments. Clear the search to review all selections before adding them. Saved environments also have a collapsible list and a row filter. On Capacity and Role builder, search the environment picker or collapse it to leave just the current name.
 
 ## Appearance
-Your name is at the top right. Click it to switch between **System**, **Light** and **Dark** from any page, open **Your settings** or **Help**, sign out of Microsoft, or see which version is running. Before you sign in to Microsoft it shows "You".
+Use **Light** or **Dark** directly in the header. Your name is at the top right. Click it to switch between **System**, **Light** and **Dark** from any page, open **Your settings** or **Help**, sign out of Microsoft, or see which version is running. Before you sign in to Microsoft it shows "Local user".
 
 Under **Your settings**, choose a colour palette independently of System, Light or Dark. It changes buttons, links and highlights straight away. Choose **Organisation** to follow the shared branding again. Personal colours stay in this browser. Tables have alternating row backgrounds.
 
@@ -361,3 +362,15 @@ Use **Settings** and **Licences & billing** to review the console plan and clien
 
 ## Help
 Choose **Help** on a page to open its guide section. Use **Search the guide** to find matching sections or choose a topic from the contents. Use your browser’s Back button to return to the previous page.
+
+## Environments and DLP
+
+In **Tenant**, open **Environments & DLP**. A Power Platform or Dynamics 365 administrator can read the environment inventory and data loss prevention policies. Check the read warnings before interpreting gaps in coverage. **Outside console only** lists environments whose Dataverse address is absent from this client. Client managers can review the address and production classification and choose **Add environment**. This saves a console record and leaves Microsoft unchanged.
+
+Choose **Check flows** on a tracked environment to compare solution flow connection references with blocked connectors in applicable policies. Direct connections are checked when their connector API is identifiable. Unresolved references require manual review. Owner and last use show Unknown when Microsoft omits them. The results cover connector blocks, not all policy rules. **Export to Excel** rereads environments, policies and findings.
+
+## App registrations and guests
+
+Under **Tenant**, review application secrets and certificates with expiry dates. The page relates application IDs to application users in tracked Dataverse environments. A match shows where the app has an account. It does not prove a specific credential is in use. Choose an application to review its credentials in Microsoft’s portal.
+
+Guest activity uses the last successful sign-in returned by Microsoft Graph. An unknown date is insufficient evidence of inactivity. If audit access is denied, the console tries to read the guest list without sign-in history. Neither list changes directory objects.

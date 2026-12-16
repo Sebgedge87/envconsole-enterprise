@@ -520,35 +520,31 @@ body .action-dialog { border-radius: 18px; }
 }
 .ask-input { width: 100%; margin-bottom: 14px; }
 
-/* Equal side columns keep the search field centred independently of the workspace. */
-.top { display: grid; grid-template-columns: minmax(0,1fr) clamp(240px,26vw,500px) minmax(0,1fr); position: relative; }
-.top .brand { justify-self: start; grid-column: 1; grid-row: 1; }
-.top .searchbtn { grid-column: 2; grid-row: 1; margin: 0; width: 100%; padding: 0 14px; }
-.searchbtn kbd { margin-left: auto; }
-.searchbtn-text, .product { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
-.top .workspace-controls { grid-column: 3; grid-row: 1; display:flex; gap:10px; margin-right: 112px; justify-content: flex-end; }
-.top .personbtn { grid-column: 3; grid-row: 1; justify-self: end; max-width: 105px; }
-.top .workspace-controls .workspace-switch { justify-content: space-between; gap: 8px; padding: 6px 12px; font-weight: 500; text-align:left; }
-.top .workspace-switch span { font-size: 16px; }
-@media(max-width:1350px) {
-  .top { grid-template-columns: minmax(0,1fr) 25vw minmax(0,1fr); }
-  .top .person-name, .top .searchbtn kbd { display: none; }
-  .top .workspace-controls { margin-right: 54px; }
-  .top .personbtn { padding: 2px; }
-}
+/* Keep the workspace selectors, appearance and account in separate columns. */
+.top { display:grid; grid-template-columns:minmax(110px,1fr) minmax(180px,26vw) minmax(260px,1.5fr) auto minmax(90px,auto); position:relative; }
+.top .brand { min-width:0; }
+.top .searchbtn { margin:0; width:100%; min-width:0; padding:0 14px; }
+.searchbtn kbd { margin-left:auto; }
+.searchbtn-text, .product { overflow:hidden; white-space:nowrap; text-overflow:ellipsis; }
+.top .workspace-controls { display:flex; min-width:0; gap:10px; justify-content:flex-end; }
+.top .workspace-controls .workspace-switch { justify-content:space-between; gap:8px; padding:6px 12px; font-weight:500; text-align:left; }
+.top .personbtn { justify-self:end; min-width:0; max-width:100%; padding:6px; margin:0; }
+.top .appearance { display:flex; gap:4px; }
+.top .appearance button { min-width:0; padding:4px 8px; }
+@media(max-width:1350px) { .top .searchbtn kbd {display:none;} }
 @media(max-width:1100px) {
-  .top { grid-template-columns: 1fr minmax(120px,40vw) 1fr; }
-  .top .workspace-controls { grid-row:2; grid-column:1 / -1; margin:0; }
-  .top .workspace-controls > * { flex: 1; max-width: 260px; }
+  .top { grid-template-columns:minmax(0,1fr) minmax(100px,30vw) auto minmax(80px,auto); }
+  .top .workspace-controls { grid-row:2; grid-column:1 / -1; }
+  .top .workspace-controls > * { flex:1; max-width:260px; }
   .top .searchbtn-text { display:inline; }
 }
 @media(max-width:760px) {
-  .top > .fui-Button { grid-column:1;grid-row:1;justify-self:start; }
-  .top .brand { margin-left:40px; }
+  .top { grid-template-columns:auto 36px auto minmax(0,1fr); }
+  .top .brand, .top .searchbtn-text { display:none; }
+  .top .searchbtn { padding:0; justify-content:center; }
   .top .workspace-controls > * { max-width:none; }
   .top .workspace-controls .workspace-switch { font-size:13px; padding:5px 9px; }
 }
-@media(max-width:400px){.top .brand { display:none; }}
 .panel { background:linear-gradient(160deg,color-mix(in srgb,var(--link) 5%,var(--panel)),var(--panel) 360px); }
 .panel .crumb { color:var(--link);font-weight:600;letter-spacing:.02em; }
 .panel .title { letter-spacing:-.025em; }

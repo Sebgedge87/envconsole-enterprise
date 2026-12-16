@@ -1,0 +1,89 @@
+import { Button, Checkbox } from "@fluentui/react-components";
+import { useState } from "react";
+import { api, download } from "./api.js";
+import { useReview } from "./dialog.js";
+import { Head, NeedClient, State, useAction, useData, type PageProps } from "./pages.js";
+import { DataTable, Section } from "./kit.js";
+
+type Environment = {id:string;name:string;url?:string;type:string;region:string;state?:string;expiresAt?:string;createdBy?:string;owner?:string;lastUsed?:string;
+  policies:string[];inConsole:boolean;localId?:string;managed:boolean;securityGroup:boolean};
+type Policy = {id:string;name:string;scope:string;environments:string[];defaultGroup:string;connectors:Record<string,{name:string}[]>};
+type Report = {environments:Environment[];policies:Policy[];canAdd:boolean;environmentsError?:string;policiesError?:string;
+  findings:{title:string;rag:string;recommendation:string;environments:string[]}[]};
+type Matches = {flows:number;unresolved:number;policies:number;matches:{flow:string;active:boolean;connector:string;policy:string}[]};
+
+function FlowCheck({env}:{env:Environment}) {
+  const {data,error,loading} = useData<Matches>("/api/governance/flows?environment="+encodeURIComponent(env.localId!));
+  return <Section title={"Blocked connectors · "+env.name}>
+    <State loading={loading} error={error}>
+      {data && <><p>{data.flows} flows · {data.policies} policies · {data.unresolved} unresolved flows or references</p>
+        <DataTable label="Blocked connectors" rows={data.matches} rowKey={r=>String(data.matches.indexOf(r))}
+          empty="No matches among resolved references." columns={[
+            {key:"flow",label:"Flow",value:r=>r.flow},{key:"active",label:"State",value:r=>r.active?"On":"Off"},
+            {key:"connector",label:"Connector",value:r=>r.connector},{key:"policy",label:"Policy",value:r=>r.policy}
+          ]}/></>}
+    </State>
+  </Section>;
+}
+
+/** Tenant inventory, policy scopes and connector exceptions. */
+export function Governance({client,me}:PageProps) {
+  const {data,loading,error,again} = useData<Report>(client?"/api/governance/report":null);
+  const [missing,filter] = useState(false);
+  const [selected,select] = useState("");
+  const review = useReview();
+  const file = useAction();
+  if (!client) return <NeedClient me={me}/>;
+  const envs = data?.environments ?? [];
+  const current = envs.find(e=>e.localId===selected);
+  function add(e:Environment) {
+    const production = !/^(sandbox|developer|trial|teams)$/i.test(e.type);
+    review.open({title:"Add "+e.name,action:"Add environment",
+      detail:"Track "+e.url+" as "+(production?"production":"non-production")+" for this client. This saves a console record only.",
+      submit:async ()=>{
+        await api("/api/admin/environments",{method:"POST",body:{kind:"dataverse",name:e.name,address:e.url,production,
+          id:e.id.toLowerCase().replace(/[^a-z0-9-]/g,"-").slice(0,60)}});
+        again();
+      }});
+  }
+  return <section><Head title="Environments & DLP" crumb="Tenant" lede="Find environments outside the console and check which data loss prevention policies apply."/>
+    {review.dialog}
+    <div className="row-form"><Button onClick={()=>{select("");again();}}>Refresh</Button>
+      <Button disabled={!data || file.busy} onClick={()=>file.run(()=>download("/api/governance/workbook","governance.xlsx"),"Downloaded.")}>Export to Excel</Button>{file.note}</div>
+    <State loading={loading} error={error}>
+      {data && <>
+        {[data.environmentsError,data.policiesError].map((e,i)=>e && <p role="alert" key={i}>{e}</p>)}
+        <div className="tiles cards">{[["Environments",data.environmentsError?"—":envs.length],["Outside console",data.environmentsError?"—":envs.filter(e=>!e.inConsole).length],
+          ["Policies",data.policiesError?"—":data.policies.length],["Findings",data.environmentsError?"—":data.findings.length]].map(([name,n])=>
+          <div className="tile" key={name}><div className="tile-label">{name}</div><div className="tile-value">{n}</div></div>)}</div>
+        {!data.environmentsError && <Section title="Tenant environments">
+          <DataTable label="Tenant environments" rows={envs.filter(e=>!missing || !e.inConsole)} rowKey={e=>e.id} viewOwner={me}
+            toolbar={<Checkbox label="Outside console only" checked={missing} onChange={(_,d)=>filter(!!d.checked)}/>} columns={[
+              {key:"name",label:"Environment",value:e=>e.name,render:e=><>{e.name}<div className="small muted">{e.url}</div></>},
+              {key:"type",label:"Type",value:e=>e.type},{key:"region",label:"Region",value:e=>e.region},
+              {key:"console",label:"Console",value:e=>e.inConsole?"Tracked":"Outside",render:e=>e.inConsole?
+                (data.policiesError?"Tracked":<Button size="small" onClick={()=>select(e.localId!)}>Check flows</Button>):
+                !e.url?"No Dataverse":data.canAdd?<Button size="small" onClick={()=>add(e)}>Add environment</Button>:"Outside"},
+              {key:"policies",label:"Policies",value:e=>data.policiesError?"Unavailable":e.policies.join(", ") || "None"},
+              {key:"owner",label:"Owner",value:e=>e.owner ?? "Unknown"},{key:"used",label:"Last used",value:e=>e.lastUsed?.slice(0,10) ?? "Unknown"},
+              {key:"by",label:"Created by",value:e=>e.createdBy},{key:"state",label:"State",value:e=>e.state},
+              {key:"managed",label:"Managed",value:e=>e.managed?"Yes":"No"},{key:"group",label:"Security group",value:e=>e.securityGroup?"Yes":"No"},
+              {key:"expiry",label:"Trial ends",value:e=>e.expiresAt?.slice(0,10)}
+            ]}/>
+        </Section>}
+        {current && <FlowCheck key={client+selected} env={current}/>}
+        {!data.policiesError && <Section title="Data policies">
+          <DataTable label="Data policies" rows={data.policies} rowKey={p=>p.id} columns={[
+            {key:"name",label:"Policy",value:p=>p.name},{key:"scope",label:"Scope",value:p=>[p.scope,...p.environments.map(id=>envs.find(e=>e.id===id)?.name ?? id)].join(" ")},
+            {key:"default",label:"New connectors",value:p=>p.defaultGroup},
+            ...["blocked","business","nonBusiness"].map((key,i)=>({key,label:["Blocked","Business","Non-business"][i]!,value:(p:Policy)=>p.connectors[key]!.map(c=>c.name).join(", ")}))
+          ]}/>
+        </Section>}
+        {!data.environmentsError && <Section title="Findings"><DataTable label="Governance findings" rows={data.findings} rowKey={f=>String(data.findings.indexOf(f))} columns={[
+          {key:"rating",label:"Rating",value:f=>f.rag},{key:"finding",label:"Finding",value:f=>f.title},
+          {key:"envs",label:"Environments",value:f=>f.environments.join(", ")},{key:"action",label:"Recommendation",value:f=>f.recommendation}
+        ]}/></Section>}
+      </>}
+    </State>
+  </section>;
+}

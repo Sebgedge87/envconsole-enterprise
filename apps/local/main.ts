@@ -25,7 +25,7 @@ import { localKey, localSignIn } from "./signin.js";
 /** The organisation id used in local mode. */
 export const LOCAL_ORG = "local";
 /** The person at the PC. */
-export const LOCAL_PRINCIPAL: Principal = { id: "local-user", kind: "staff", name: "You" };
+export const LOCAL_PRINCIPAL: Principal = { id: "local-user", kind: "staff", name: "Local user" };
 
 /** What local mode needs. */
 export interface LocalOptions {

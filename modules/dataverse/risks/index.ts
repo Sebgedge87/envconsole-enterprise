@@ -26,7 +26,7 @@ export const RISKS_MANIFEST: ModuleManifest = {
     { id: "risks.read", name: "See the risk register", description: "See the register and download its workbooks." },
     { id: "risks.manage", name: "Keep the risk register", description: "Refresh it from the health check (reads only), add items and change their status. Kept in the console and audited." }
   ],
-  features: [{ id: F, name: "Risk & tech debt register", plan: "professional", useCases: ["risk", "techdebt"] }],
+  features: [{ id: F, name: "Risk & tech debt register", plan: "professional", useCases: ["risks"] }],
   routes: [
     { method: "GET", path: "/api/risks/list", permission: "risks.read", feature: F },
     { method: "POST", path: "/api/risks/refresh", permission: "risks.manage", feature: F, changesClientSystem: false },
@@ -41,7 +41,7 @@ export const RISKS_MANIFEST: ModuleManifest = {
     page: "#/risks", route: "/api/risks/workbook" }],
   tiles: [{ id: "open", name: "Risk register", route: "#/risks", permission: "risks.read", feature: F }],
   mcpTools: [],
-  useCases: ["risk", "techdebt"]
+  useCases: ["risks"]
 };
 
 /** A register item as kept: the original's columns, where it came from, and whether a refresh still finds it. */

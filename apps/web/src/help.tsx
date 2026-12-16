@@ -39,6 +39,8 @@ const topics: Record<string, string> = {
   "#/expiring": "expiring-broken",
   "#/reports": "reports",
   "#/roles": "role-builder",
+  "#/governance": "environments-and-dlp",
+  "#/registrations": "app-registrations-and-guests",
   "#/licences": "licences",
   "#/admin/health-score": "health-score",
   "#/health": "dataverse-health-check",

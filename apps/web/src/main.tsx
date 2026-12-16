@@ -55,6 +55,8 @@ const ICONS: Record<string, ReactElement> = {
   "#/auditexplorer": <DocumentSearch20Regular />,
   "#/usage": <Gauge20Regular />,
   "#/expiring": <CalendarError20Regular />,
+  "#/governance": <Key20Regular />,
+  "#/registrations": <Key20Regular />,
   "#/licences": <Key20Regular />,
   "#/components": <Flow20Regular />,
   "#/variables": <Braces20Regular />,
@@ -334,7 +336,7 @@ function App() {
             </MenuList></MenuPopover>
           </WorkspaceMenu>}
         </div>
-        <PersonMenu me={me} on={hash === "#/me"} narrow={narrow} canSignOut={me.menu.some((p) => p.route === "#/admin/clients")} />
+        <PersonMenu me={me} on={hash === "#/me"} canSignOut={me.menu.some((p) => p.route === "#/admin/clients")} />
         <GoTo me={scopedMe} client={client} onClient={changeClient} open={goTo} setOpen={setGoTo} />
       </header>
       <div className="body">

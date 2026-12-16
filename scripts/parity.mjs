@@ -5,7 +5,7 @@ import { resolve } from "node:path";
 import { CORE_MODULES } from "../dist/apps/modules.js";
 import { ADMIN_MANIFEST } from "../dist/platform/admin/admin.js";
 
-const path = resolve(process.argv[2] ?? "../EnvironmentConsole", "src/core/usecases.ts");
+const path = resolve(process.argv.slice(2).find(a => !a.startsWith("--")) ?? "legacy", "src/core/usecases.ts");
 const file = ts.createSourceFile(path, readFileSync(path, "utf8"), ts.ScriptTarget.Latest);
 const array = file.statements.filter(ts.isVariableStatement).flatMap(s => [...s.declarationList.declarations])
   .find(d => d.name.getText(file) === "USE_CASES")?.initializer;
@@ -60,13 +60,15 @@ if (reviewIds.some(id => !ids.has(id)) || outcomes.size !== reviewIds.length) th
 
 const gaps = cases.filter(c => !owners.has(c.id));
 const partial = new Map([
+  ["governance", "Environment inventory, policy scope, blocked flow references and Excel. Validate optional owner and activity metadata with a test tenant."],
   ["healthtrend", "Trend tab uses saved runs. Historical imports and real-tenant verification remain."],
-  ["overview", "Missing alerts, reachability, changes, release and usage tiles, and failure history charts."],
+  ["overview", "Module tiles available. Verify coverage for each workspace."],
   ["health", "All 67 checks run: 35 rewritten, 32 through the original code (read-only bridge). Multi-environment runs, comparisons, score model editor, Word, Excel and Power BI exports."],
-  ["licences", "Counts and planning available. Reclaim and downgrade analysis still outstanding."]
+  ["licences", "Counts, planning, activity and reclaim review available. Validate real audit coverage."]
 ]);
 console.log("# Original console comparison\n");
 console.log(`Compared ${cases.length} original use cases with enterprise module manifests. ${gaps.length} have no declared owner. A manifest match alone does not prove functional parity.\n`);
+console.log("Original logic and core tests are in `legacy/`. A missing owner means the Enterprise wiring remains to be reviewed. See [HANDOFF](HANDOFF.md).\n");
 console.log("See the [function review](design/06-function-review.md) for each decision. An unmapped use case may be merged, covered elsewhere, or deliberately dropped. Keep those decisions visible until reviewed. Additional functions 49–54 and gaps F–H are listed separately in the review.\n");
 console.log("Do not retire the original console until all gaps are closed and the owner signs off. The use-case inventory and the 54-function design review group features differently.\n");
 for (const [heading, rows] of [["Unmapped use cases", gaps], ["Declared in Enterprise", cases.filter(c => owners.has(c.id))]]) {

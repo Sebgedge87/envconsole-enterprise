@@ -1,5 +1,5 @@
 /**
- * The person button at the top right: your initials (and first name on wide screens), opening a menu
+ * The person button at the top right: your display name, opening a menu
  * with who you're signed in as, light or dark, Your settings, Help, sign out and the version running.
  */
 import { Button, Dialog, DialogActions, DialogBody, DialogContent, DialogSurface, DialogTitle, Menu, MenuDivider, MenuGroup, MenuGroupHeader, MenuItem, MenuItemLink, MenuItemRadio, MenuList, MenuPopover, MenuTrigger, Tooltip } from "@fluentui/react-components";
@@ -33,13 +33,12 @@ function SettingsMenu({ me }: { me: Me }) {
 }
 
 /** The button and its menu. */
-export function PersonMenu({ me, on, narrow, canSignOut }: { me: Me; on: boolean; narrow: boolean; canSignOut: boolean }) {
+export function PersonMenu({ me, on, canSignOut }: { me: Me; on: boolean; canSignOut: boolean }) {
   const prefs = usePrefs();
   const [confirm, setConfirm] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const name = me.principal.name ?? me.principal.id;
-  const first = name.includes("@") ? name.split("@")[0] : name.split(/\s+/)[0];
   const signedIn = !!me.principal.account;
   const signOut = async () => {
     setBusy(true);
@@ -54,6 +53,10 @@ export function PersonMenu({ me, on, narrow, canSignOut }: { me: Me; on: boolean
   };
   return (
     <>
+      <div className="appearance" role="group" aria-label="Appearance">
+        {(["light","dark"] as const).map(mode=><Button key={mode} size="small" appearance={prefs.theme===mode?"primary":"secondary"}
+          aria-pressed={prefs.theme===mode} onClick={()=>setPref("theme",mode)}>{mode==="light"?"Light":"Dark"}</Button>)}
+      </div>
       <Menu
         checkedValues={{ theme: [prefs.theme] }}
         onCheckedValueChange={(_, d) => d.name === "theme" && d.checkedItems[0] && setPref("theme", d.checkedItems[0] as ThemeChoice)}
@@ -61,8 +64,7 @@ export function PersonMenu({ me, on, narrow, canSignOut }: { me: Me; on: boolean
         <MenuTrigger disableButtonEnhancement>
           <Tooltip content={signedIn ? `Signed in as ${me.principal.account}` : `Signed in as ${name}`} relationship="description">
             <button type="button" className={`personbtn${on ? " on" : ""}`} aria-label={`${name}: your menu`}>
-              <span className="person" aria-hidden="true">{initials(name)}</span>
-              {!narrow && <span className="person-name">{first}</span>}
+              <span className="person-name">{name}</span><span aria-hidden="true">⌄</span>
             </button>
           </Tooltip>
         </MenuTrigger>

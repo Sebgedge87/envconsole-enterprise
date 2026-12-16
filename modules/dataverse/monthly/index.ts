@@ -35,7 +35,7 @@ export const MONTHLY_MANIFEST: ModuleManifest = {
     { id: "monthly.read", name: "See monthly audits", description: "See each month's technical audit and make the client service report." },
     { id: "monthly.run", name: "Run the monthly audit", description: "Audit a month now. Reads the client's environments; the summary is kept in the console." }
   ],
-  features: [{ id: F, name: "Monthly service", plan: "professional", useCases: ["monthly", "servicereport"] }],
+  features: [{ id: F, name: "Monthly service", plan: "professional", useCases: ["monthly", "service"] }],
   routes: [
     { method: "GET", path: "/api/monthly/audits", permission: "monthly.read", feature: F },
     { method: "POST", path: "/api/monthly/run", permission: "monthly.run", feature: F, changesClientSystem: false },
@@ -53,7 +53,7 @@ export const MONTHLY_MANIFEST: ModuleManifest = {
       page: "#/monthly", route: "/api/monthly/workbook", ask: { month: "month" } }
   ],
   mcpTools: [],
-  useCases: ["monthly", "servicereport"]
+  useCases: ["monthly", "service"]
 };
 
 const monthOf = (v: unknown, now = new Date()) => {

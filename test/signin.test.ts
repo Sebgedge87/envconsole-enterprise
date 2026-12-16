@@ -70,7 +70,7 @@ describe("local mode: Sign in with Microsoft finds your clients", () => {
   after(() => close());
 
   it("needs no app registration: starts with Microsoft's Power Platform CLI app, back to http://localhost on this PC", async () => {
-    assert.equal((await call("/api/me")).json.principal.name, "You", "before sign-in the person is just You");
+    assert.equal((await call("/api/me")).json.principal.name, "Local user", "before sign-in the person is local");
     const st = await call("/api/signin/status");
     assert.deepEqual([st.json.signedIn, st.json.app, st.json.appSource], [false, DEFAULT_SIGN_IN_APP, "default"]);
     assert.deepEqual((await call("/api/signin/discover")).json, { signedIn: false, tenants: [] });

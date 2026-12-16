@@ -1,3 +1,5 @@
+import { REGISTRATIONS_HANDLERS, REGISTRATIONS_MANIFEST } from "../modules/tenant/registrations/index.js";
+import { GOVERNANCE_HANDLERS, GOVERNANCE_MANIFEST } from "../modules/tenant/governance/index.js";
 import { BC_MANIFEST, BC_HANDLERS } from "../modules/business-central/index.js";
 import { SP_MANIFEST, SP_HANDLERS } from "../modules/sharepoint/index.js";
 import { ASSISTANT_MANIFEST, ASSISTANT_HANDLERS } from "../modules/shared/assistant/index.js";
@@ -100,5 +102,7 @@ export const CORE_MODULES: LoadedModule[] = [
   { manifest: EXPIRING_MANIFEST, handlers: EXPIRING_HANDLERS, tiles: EXPIRING_TILES, jobs: EXPIRING_JOBS },
   { manifest: HANDOVER_MANIFEST, handlers: HANDOVER_HANDLERS, runners: { "handover.": HANDOVER_RUNNER } },
   // Tenant (Microsoft 365 / Entra)
+  { manifest: GOVERNANCE_MANIFEST, handlers: GOVERNANCE_HANDLERS },
+  { manifest: REGISTRATIONS_MANIFEST, handlers: REGISTRATIONS_HANDLERS },
   { manifest: LICENCES_MANIFEST, handlers: LICENCES_HANDLERS }
 ];

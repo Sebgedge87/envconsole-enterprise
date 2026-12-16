@@ -7,10 +7,10 @@ const access = { permission: "sharepoint.read", feature: "sites" };
 export const SP_MANIFEST: ModuleManifest = {
   id: "sharepoint", version: "1.0.0", name: "SharePoint", dependsOn: [],
   permissions: [{ id: access.permission, name: "Read SharePoint sites", description: "List sites visible to the client connection." }],
-  features: [{ id: access.feature, name: "Sites", plan: "essentials", addOn: "sharepoint", useCases: ["sites"] }],
+  features: [{ id: access.feature, name: "Sites", plan: "essentials", addOn: "sharepoint", useCases: ["sp"] }],
   pages: [{ route: "#/sharepoint", title: "Sites", group: "SharePoint", ...access }],
   routes: [{ method: "GET", path: "/api/sharepoint/sites", ...access }],
-  jobs: [], reports: [], mcpTools: [], useCases: ["sites"]
+  jobs: [], reports: [], mcpTools: [], useCases: ["sp"]
 };
 
 export const SP_HANDLERS: Record<string, RouteHandler> = {
