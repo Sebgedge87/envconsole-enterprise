@@ -20,3 +20,18 @@ jobs:
       - run: npm ci --ignore-scripts
       - run: npm run typecheck
       - run: npm test
+
+  windows-sign-in:
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+      - run: npm ci --ignore-scripts
+      - run: npx tsc -p tsconfig.json
+      - run: node --test dist/test/localKey.test.js
+      - name: Verify native Windows account protection in separate processes
+        run: node scripts/verify-windows.mjs
