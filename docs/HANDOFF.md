@@ -10,7 +10,7 @@ Health report downloads accept client and author details by POST. Word, supporti
 
 ## Workspace update
 
-The client workspace picker uses authorised menu entries. Tenant includes governance, licensing, activity, application expiry and guests. Business Central and SharePoint have environment and site reviews. Assistant filters saved overview figures locally and offers permission-filtered queries using the original tool schemas. MCP offers client_overview over stateless HTTP. Other BC and SharePoint features and model-backed chat remain outstanding. The administration menu uses organisation or client management permission and filters each destination separately.
+The client workspace picker uses authorised menu entries. Tenant includes governance, licensing, activity, application expiry and guests. Business Central and SharePoint have environment and site reviews. Assistant filters saved overview figures locally and offers permission-filtered queries using the original tool schemas. MCP exposes client_overview and the twelve original read tools over stateless HTTP, filtered by client entitlements and user permissions. Other BC and SharePoint features and model-backed chat remain outstanding. The administration menu uses organisation or client management permission and filters each destination separately.
 
 Seven-day Run history and Background jobs reads now save daily counts per environment for Overview, each behind its source permission. No raw failures are copied. Health check selection uses expandable sections with independent group selection.
 

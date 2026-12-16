@@ -85,19 +85,23 @@ export function Assistant({me}:PageProps) {
 /** Connection details and an authenticated, read-only MCP discovery test. */
 export function Mcp({ client }: PageProps) {
   const test = useAction();
+  const [tools,list]=useState<string[]>([]);
   const path = "/api/assistant/mcp";
   const check = async () => {
+    list([]);
     const response = await api<{ result?: { tools: { name: string }[] } }>(path, { method: "POST", body: { jsonrpc: "2.0", id: 1, method: "tools/list" } });
     if (!response.result?.tools.some(t => t.name === "client_overview")) throw new Error("The overview tool isn't available.");
+    list(response.result.tools.map(t=>t.name));
   };
   return <>
-    <Head crumb="Assistant & MCP" title="MCP connector" lede="Connect a trusted MCP client to saved overview readings using the same permissions as the console." />
+    <Head crumb="Assistant & MCP" title="MCP connector" lede="Connect a trusted MCP client to client tools using the same permissions as the console." />
     <Section title="Read-only connection" sub="Use Streamable HTTP with the console’s authentication and the client header below.">
       <p>Endpoint</p><code>{location.origin + path}</code>
       <p>Client header</p><code>x-client: {client}</code>
       <p>The client_overview tool takes no arguments. It reads saved figures and cannot make changes.</p>
-      <Button appearance="primary" disabled={test.busy} onClick={() => test.run(check, "Connected. The client_overview tool is available.")}>Test connection</Button>
+      <Button appearance="primary" disabled={test.busy} onClick={() => test.run(check, "Connected. Available tools are listed below.")}>Test connection</Button>
       {test.note}
+      {!!tools.length && <ul>{tools.map(t=><li key={t}><code>{t}</code>{t==="compare_environments"?" · Live Dataverse reads":" · Saved data"}</li>)}</ul>}
     </Section>
   </>;
 }

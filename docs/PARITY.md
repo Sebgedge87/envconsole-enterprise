@@ -85,4 +85,4 @@ Do not retire the original console until all gaps are closed and the owner signs
 | Console | Console access | `access` | Elsewhere · Audit log, connection sign-ins and sign-outs | admin · Delegated events and first hosted token use. Verify live Entra sessions. |
 | Console | Help | `help` | Keep · #45 Help (Shared) | admin |
 | Add-on | Assistant panel | `assistant` | Keep · #46 Assistant panel (Add-on) | assistant · Local topics, structured queries and a link to record investigation. Model-backed conversation remains. |
-| Add-on | MCP connector (Claude, Copilot Studio) | `mcp` | Keep · #47 MCP connector (Add-on) | assistant · Authenticated client overview tool. Wider original tool coverage remains. |
+| Add-on | MCP connector (Claude, Copilot Studio) | `mcp` | Keep · #47 MCP connector (Add-on) | assistant · All twelve original tools plus client overview. External client interoperability still needs live verification. |

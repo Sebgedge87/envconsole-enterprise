@@ -5,6 +5,7 @@ import { fakeMicrosoft, moduleServer } from "./modulekit.js";
 
 it("gates workspace reads, admin controls and MCP by client and permission", async () => {
   const ms = fakeMicrosoft([
+    ["GET", /solutions\?/, 200, { value: [] }],
     ["GET", /applications\/BusinessCentral\/environments/, 200, { value: [{ name: "Demo", applicationVersion: "25.2" }] }],
     ["GET", /sites\?search/, 200, { value: [{ displayName: "Team", webUrl: "https://example.sharepoint.com/sites/team/" },
       { displayName: "Personal", webUrl: "https://example-my.sharepoint.com/personal/demo" }] }]
@@ -46,11 +47,22 @@ it("gates workspace reads, admin controls and MCP by client and permission", asy
       assert.match((await query("monthly_audit",{env,month:"2025-04"})).json.text,/2025-04/);
     assert.equal((await query("health_summary",{env:"other.invalid"})).status,400);
     assert.equal((await query("health_summary",{env,client:"other"})).status,400);
+    const names=async()=> (await rpc("tools/list")).json.result.tools.map((t:{name:string})=>t.name);
+    assert.deepEqual(await names(),["client_overview",...await tools()]);
+    assert.equal((await names()).length,13);
+    assert.match((await rpc("tools/call",{name:"list_environments"})).json.result.content[0].text,/acme-dev/);
     await enable(["health","business-central"]);
     assert.ok(!(await tools()).includes("health_summary"));
     assert.equal((await query("health_summary",{env})).status,400);
     assert.equal((await query("page_performance",{source:"bc",name:"example"})).status,400);
     assert.equal(ms.sent.length,sent);
+    assert.ok(!(await names()).includes("health_summary"));
+    assert.equal((await rpc("tools/call",{name:"health_summary",arguments:{env}})).json.error.code,-32602);
+    const compare=(b:string)=>rpc("tools/call",{name:"compare_environments",arguments:{a:"dev",b,sections:["solutions"]}});
+    assert.equal((await compare("foreign")).json.error.code,-32602);
+    assert.equal(ms.sent.length,sent);
+    assert.match((await compare("prod")).json.result.content[0].text,/solutions/);
+    assert.ok(ms.sent.length>=sent+2);
     await enable(["assistant"]);
     assert.equal((await rpc("tools/list")).status, 403);
     assert.ok(ms.sent.every(r => r.method === "GET"));

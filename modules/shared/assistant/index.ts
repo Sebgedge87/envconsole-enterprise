@@ -28,7 +28,7 @@ async function readings(c: RouteCall) {
 }
 
 // Stateless JSON-RPC. The authenticated request supplies the client, never the tool arguments.
-async function mcp(c: RouteCall) {
+async function mcp(c: RouteCall, run: ReturnType<typeof runner>) {
   const msg = c.body as { jsonrpc?: string; method?: string; id?: string | number; params?: { name?: string; arguments?: unknown } };
   const base = { jsonrpc: "2.0", id: msg?.id ?? null };
   const fail = (code: number, message: string) => ({ ...base, error: { code, message } });
@@ -39,10 +39,18 @@ async function mcp(c: RouteCall) {
     case "initialize": return { ...base, result: { protocolVersion: MCP_PROTOCOL, capabilities: { tools: {} },
       serverInfo: { name: "env-console-enterprise", version: "0.1.0" } } };
     case "ping": return { ...base, result: {} };
-    case "tools/list": return { ...base, result: { tools: [tool] } };
+    case "tools/list": return { ...base, result: { tools: [tool,...catalogue(c)] } };
     case "tools/call": {
       const args = msg.params?.arguments ?? {};
-      if (msg.params?.name !== tool.name || typeof args !== "object" || Array.isArray(args) || Object.keys(args).length)
+      if (msg.params?.name !== tool.name) {
+        try {
+          const value=await run(c,msg.params?.name,args);
+          return { ...base,result:{content:[{type:"text",text:resultText(value)}]} };
+        } catch {
+          return fail(-32602,"Check tool availability, environment and arguments.");
+        }
+      }
+      if (typeof args !== "object" || Array.isArray(args) || Object.keys(args).length)
         return fail(-32602, "Use client_overview without arguments.");
       return { ...base, result: { content: [{ type: "text", text: resultText(await readings(c)) }] } };
     }
@@ -60,6 +68,6 @@ export function ASSISTANT_HANDLERS<R extends { incomplete:boolean; subset:boolea
     return {text:resultText(await run(c,request?.name,request?.arguments))};
   },
   "GET /api/assistant/readings": readings,
-  "POST /api/assistant/mcp": mcp
+  "POST /api/assistant/mcp": c=>mcp(c,run)
 };
 }

@@ -81,6 +81,7 @@ Under **Read client data**, start with **List environments**, then enter a retur
 
 ## MCP connector
 Choose **Assistant & MCP → MCP connector**. Use **Test connection** to check tool discovery. A trusted MCP client needs the displayed Streamable HTTP endpoint, the console’s authentication and the **x-client** header shown. **client_overview** takes no arguments and returns permitted overview readings for that client. Keep local mode on the local machine.
+Test connection lists the permitted tools. Depending on your access these include environments, health summaries and findings, release waves, Message Center, weekly digests, expiry, configuration changes, live comparisons, improvements, monthly audits and page performance. Only compare_environments contacts Dataverse. Review what your MCP client sends to its model provider before connecting.
 
 ## Health check reports
 The **Word** and **HTML** health reports are the original console's full report. When you download one, the console runs a full read-only check of the environment just for that file. The Word report has the executive summary, current state, both rule sets, suggestions, Appendix A (every finding) and Appendix B (the evidence for each). The HTML report is an interactive dashboard: score, areas and findings you can filter. The evidence goes into the file only; the console doesn't keep it. If the environment can't be read, you get the summary report from the last saved check instead.
