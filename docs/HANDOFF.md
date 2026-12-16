@@ -204,6 +204,7 @@ Function numbers are from the list of 54 in `06-function-review.md`. Sources are
 14. **Moving a current install (phase 7):** finish `pcx migrate`. A file store or Azure tables install becomes one organisation, with its environments grouped into clients by project (pack 1, part 8).
     - The bundle importer targets local files or an existing Azure Table and previews duplicate records. Monthly, change, process and performance records now follow the client. Remaining work includes source export verification, archive reconciliation and a live Azure rehearsal.
 15. **Enterprise operations (phase 8):**
+    - See OPERATIONS.md. Bicep and encrypted backup and restore CLI added. Live deployment, alert routing, recurring backup automation and UK West rehearsal remain unverified. Native Windows DPAPI CI passed on 129a5f0.
     - Bicep for UK South, with UK West as the pair;
     - backups and a tested restore;
     - Application Insights and alerts for the console itself;

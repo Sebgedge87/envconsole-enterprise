@@ -62,3 +62,5 @@ node dist/apps/cli/migrate.js pcx-export.json --account examplestorage --table E
 Review client assignments, counts and skipped records. Back up the target, stop any local writer, then omit `--dry-run` to import. Existing records keep their values. The import is resumable but changes are written incrementally. Run the same preview again to check what remains. Treat the bundle as confidential. See the [migration notes](docs/USER-GUIDE.md#moving-an-existing-installation).
 
 [Hosted Entra setup](docs/HOSTED.md) describes the Azure App Service entry point, managed identity and client role assignments. It requires a configured App Service authentication boundary.
+
+[Deployment, monitoring and disaster recovery](docs/OPERATIONS.md) covers the UK infrastructure template and offline snapshot commands.

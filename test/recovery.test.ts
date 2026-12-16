@@ -1,0 +1,36 @@
+import { it } from "node:test";
+import assert from "node:assert/strict";
+import { randomBytes } from "node:crypto";
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { backup,restore } from "../platform/storage/recovery.js";
+import { MemoryBackend,OrgStore } from "../platform/storage/store.js";
+import { FileBackend } from "../platform/storage/filebackend.js";
+import { systemContext } from "../platform/tenancy/context.js";
+import { writeAudit } from "../platform/audit/audit.js";
+
+it("recovers a single organisation to disk and verifies all rows and the audit chain",async t=>{
+  const dir=mkdtempSync(join(tmpdir(),"ece-restore-"));
+  t.after(()=>rmSync(dir,{recursive:true,force:true}));
+  const key=randomBytes(32),source=new MemoryBackend(),target=new FileBackend(dir);
+  const ctx=systemContext("org",undefined,"test");
+  const store=new OrgStore(source,ctx);
+  await store.putRecord("clients","example",{name:"private fixture"});
+  await source.put("other","state/secret","private",null);
+  await writeAudit(store,ctx,{what:"test",result:"ok"});
+  const blob=await backup(source,"org",key);
+  assert.equal(blob.includes("private fixture"),false);
+  await assert.rejects(restore(target,"other",key,blob),/Wrong organisation/);
+  await assert.rejects(restore(target,"org",randomBytes(32),blob));
+  const changed=Buffer.from(blob);
+  changed[changed.length-1]=changed.at(-1)!^1;
+  await assert.rejects(restore(target,"org",key,changed));
+  assert.deepEqual(await target.list("org",""),[]);
+  assert.equal((await restore(target,"org",key,blob)).records,3);
+  assert.deepEqual(await new OrgStore(target,ctx).getRecord("clients","example"),{name:"private fixture"});
+  assert.deepEqual(await target.list("other",""),[]);
+  await assert.rejects(restore(target,"org",key,blob),/empty target/);
+  await source.delete("org",(await source.list("org","rec/audit/"))[0]!);
+  await assert.rejects(backup(source,"org",key),/Audit verification/);
+});
