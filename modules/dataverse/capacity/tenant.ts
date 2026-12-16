@@ -1,10 +1,10 @@
 import { randomUUID } from "node:crypto";
 import { DATAVERSE_HOSTS, DATAVERSE, dataverseReader } from "../../../connectors/dataverse/index.js";
-import { POWER_AUTOMATE, adminReader } from "../../../connectors/power-automate/index.js";
+import { POWER_AUTOMATE, adminReader, powerPlatformReader } from "../../../connectors/power-automate/index.js";
 import { parseCsv } from "../../../legacy/src/core/checklist.js";
 import { HttpError, type RouteCall } from "../../../platform/http/server.js";
 import { powerPlatformId, tableCounts } from "./counts.js";
-import { buildCapacityRecommendations, readLastSignIn, type CapacityRecommendation, type SignInActivity } from "./recommendations.js";
+import { buildCapacityRecommendations, readLastSignIn, type AllowanceMeter, type CapacityRecommendation, type SignInActivity, type TenantAllowance } from "./recommendations.js";
 import { capacityFile } from "./tenantFiles.js";
 
 interface Meter {capacityType?:string;capacityUnit?:string;actualConsumption?:number;ratedConsumption?:number;updatedOn?:string}
@@ -12,7 +12,7 @@ interface Resource {name:string;properties?:{displayName?:string;environmentSku?
 interface Space {database:number|null;file:number|null;log:number|null}
 interface Summary extends Space, SignInActivity {id:string;name:string;kind:string;updated:string;records:number|null;coverage:string;total:number|null}
 interface Detail extends Space {id:string;environment:string;table:string;name:string;records:number|null;measured:string}
-export interface Snapshot {at:string;client:string;tenant:string;warnings:string[];environments:Summary[];tables:Detail[];totals:Space & {records:number|null;total:number|null};recommendations:CapacityRecommendation[]}
+export interface Snapshot {at:string;client:string;tenant:string;warnings:string[];environments:Summary[];tables:Detail[];totals:Space & {records:number|null;total:number|null};allowance?:TenantAllowance|null;recommendations:CapacityRecommendation[]}
 const blank=():Space=>({database:null,file:null,log:null});
 const kinds=["database","file","log"] as const;
 function sum(values:(number|null)[]) {
@@ -67,6 +67,43 @@ async function autoTableStorage(admin: ReturnType<typeof adminReader>, envId: st
     out.set(table, { database, file, log, measured });
   }
   return out;
+}
+
+interface TenantCapacityEntry {
+  capacityType?: string;
+  capacityUnits?: string;
+  totalCapacity?: number;
+  consumption?: { actual?: number; rated?: number };
+}
+
+const unitScaleMb = (u?: string) => new Map([["mb", 1], ["gb", 1024], ["kb", 1 / 1024], ["tb", 1024 * 1024], ["bytes", 1 / 1048576]]).get((u ?? "MB").toLowerCase());
+
+async function readTenantAllowance(
+  pp: ReturnType<typeof powerPlatformReader>,
+  fallbackUsed: Space & { total: number | null }
+): Promise<TenantAllowance | null> {
+  const res = await pp.get<{ tenantCapacities?: TenantCapacityEntry[] }>("licensing/tenantCapacity?api-version=2024-10-01").catch(() => undefined);
+  const rows = res?.tenantCapacities ?? [];
+  if (!rows.length) return null;
+  const meterFor = (kind: "database" | "file" | "log"): AllowanceMeter => {
+    const entry = rows.find((r) => r.capacityType?.toLowerCase() === kind);
+    const scale = unitScaleMb(entry?.capacityUnits);
+    const total = entry && scale && typeof entry.totalCapacity === "number" && Number.isFinite(entry.totalCapacity) && entry.totalCapacity >= 0
+      ? entry.totalCapacity * scale : null;
+    const rawUsed = entry?.consumption?.actual ?? entry?.consumption?.rated;
+    const used = scale && typeof rawUsed === "number" && Number.isFinite(rawUsed) && rawUsed >= 0
+      ? rawUsed * scale : fallbackUsed[kind];
+    const remaining = total !== null && used !== null ? total - used : null;
+    return { used, total, remaining };
+  };
+  const database = meterFor("database");
+  const file = meterFor("file");
+  const log = meterFor("log");
+  if (database.total === null && file.total === null && log.total === null) return null;
+  const totalCap = sum([database.total, file.total, log.total]);
+  const totalUsed = sum([database.used, file.used, log.used]) ?? fallbackUsed.total;
+  const total: AllowanceMeter = { used: totalUsed, total: totalCap, remaining: totalCap !== null && totalUsed !== null ? totalCap - totalUsed : null };
+  return { database, file, log, total };
 }
 
 interface Progress {detail:string;done?:number;total?:number}
@@ -137,9 +174,11 @@ async function collect(c:RouteCall,clientId:string,progress:Progress):Promise<Sn
   if(environments.some(e=>e.coverage!=="Read"))warnings.push("Totals include only reported values. Missing readings are unknown.");
   if(!environments.length)throw new HttpError(422,"No environments could be read. Check tenant access and client setup.");
   const total=(k:keyof Space|"records"|"total")=>sum(environments.map(e=>e[k]));
-  const recommendations=buildCapacityRecommendations(environments,tables);
+  const totals={database:total("database"),file:total("file"),log:total("log"),records:total("records"),total:total("total")};
+  const allowance=await readTenantAllowance(powerPlatformReader(hub.use(POWER_AUTOMATE)),totals);
+  const recommendations=buildCapacityRecommendations(environments,tables,allowance);
   return {at:new Date().toISOString(),client:(await c.directory.client(clientId))!.name,tenant:hub.tenantId()??"",warnings,environments,tables,
-    totals:{database:total("database"),file:total("file"),log:total("log"),records:total("records"),total:total("total")},recommendations};
+    totals,allowance,recommendations};
 }
 
 const parseMb = (raw: string, unitScale = 1): number | null => {
@@ -228,7 +267,7 @@ export function withSizes(data:Snapshot,csv:string,environmentId?:string):Snapsh
     }
   }
   if(!added)throw new HttpError(400,"Enter at least one table size in MB.");
-  return {...data,tables,recommendations:buildCapacityRecommendations(data.environments,tables)};
+  return {...data,tables,recommendations:buildCapacityRecommendations(data.environments,tables,data.allowance)};
 }
 
 const RETENTION_DAYS = 30;

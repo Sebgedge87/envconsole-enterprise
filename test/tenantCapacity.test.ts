@@ -282,6 +282,48 @@ it("persists tenant capacity snapshots per client for 30 days and prunes older s
   assert.equal(loaded.json.totals.database, 500);
 });
 
+it("reads tenant capacity allowance (used, total, remaining / over by) and raises overage recommendations", async (t) => {
+  const ms = fakeMicrosoft([
+    ["GET", /admin\/environments\?/, 200, {
+      value: [{
+        name: "acme",
+        properties: {
+          displayName: "PROD",
+          environmentSku: "Production",
+          linkedEnvironmentMetadata: { instanceUrl: "https://acme.crm11.dynamics.com/" },
+          capacity: [
+            { capacityType: "Database", actualConsumption: 51200, capacityUnit: "MB" },
+            { capacityType: "File", actualConsumption: 102400, capacityUnit: "MB" },
+            { capacityType: "Log", actualConsumption: 2909, capacityUnit: "MB" }
+          ]
+        }
+      }]
+    }],
+    ["GET", /api\.powerplatform\.com\/licensing\/tenantCapacity\?/, 200, {
+      tenantCapacities: [
+        { capacityType: "Database", capacityUnits: "MB", totalCapacity: 102400, consumption: { actual: 51200 } },
+        { capacityType: "File", capacityUnits: "MB", totalCapacity: 204800, consumption: { actual: 102400 } },
+        { capacityType: "Log", capacityUnits: "MB", totalCapacity: 2048, consumption: { actual: 2909 } }
+      ]
+    }],
+    ["GET", /EntityDefinitions/, 200, { value: [] }]
+  ]);
+  const s = await moduleServer([{ manifest: CAPACITY_MANIFEST, handlers: CAPACITY_HANDLERS }], ms);
+  t.after(s.close);
+
+  const report = (await s.call("/api/capacity/tenant", "vic")).json;
+  assert.equal(report.allowance.database.total, 102400);
+  assert.equal(report.allowance.database.remaining, 51200);
+  assert.equal(report.allowance.log.total, 2048);
+  assert.equal(report.allowance.log.used, 2909);
+  assert.equal(report.allowance.log.remaining, -861);
+  assert.ok(report.recommendations.some((r: { id: string; priority: string; reclaimableMb: number }) =>
+    r.id === "overage:log" && r.priority === "high" && r.reclaimableMb === 861
+  ));
+  assert.ok(ms.sent.every((r) => r.method === "GET"));
+});
+
+
 
 
 

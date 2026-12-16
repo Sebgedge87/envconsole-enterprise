@@ -38,10 +38,23 @@ export interface TableStorageInput {
   measured: string;
 }
 
+export interface AllowanceMeter {
+  used: number | null;
+  total: number | null;
+  remaining: number | null;
+}
+
+export interface TenantAllowance {
+  database: AllowanceMeter;
+  file: AllowanceMeter;
+  log: AllowanceMeter;
+  total: AllowanceMeter;
+}
+
 export interface CapacityRecommendation {
   id: string;
   priority: "high" | "medium" | "low";
-  category: "Unused environment" | "System jobs & logs" | "Attachments & files" | "Audit & log storage" | "Large tables" | "Non-production storage";
+  category: "Capacity overage" | "Unused environment" | "System jobs & logs" | "Attachments & files" | "Audit & log storage" | "Large tables" | "Non-production storage";
   environment: string;
   reclaimableMb: number | null;
   title: string;
@@ -99,12 +112,38 @@ const PRIORITY_RANK: Record<CapacityRecommendation["priority"], number> = { high
 
 const fmtMb = (mb: number) => (mb >= 1024 ? `${(mb / 1024).toFixed(2)} GB` : `${Math.round(mb)} MB`);
 
-/** Build actionable storage-reduction recommendations from measured storage, table counts and environment sign-ins. */
+/** Build actionable storage-reduction recommendations from measured storage, allowances, table counts and environment sign-ins. */
 export function buildCapacityRecommendations(
   environments: EnvStorageInput[],
-  tables: TableStorageInput[]
+  tables: TableStorageInput[],
+  allowance?: TenantAllowance | null
 ): CapacityRecommendation[] {
   const out: CapacityRecommendation[] = [];
+
+  // 0. Tenant capacity overages (when Power Platform licensing allowance was read).
+  if (allowance) {
+    const checks: [keyof Pick<TenantAllowance, "database" | "file" | "log">, string, string][] = [
+      ["database", "Database", "Clean up system job history, remove unused non-production sandboxes or archive large tables before buying database add-ons."],
+      ["file", "File", "Offload old email and note attachments to SharePoint or Azure Blob Storage, or add file capacity add-ons."],
+      ["log", "Log", "Delete old audit partitions in Power Platform Admin Center (after exporting any required retention copy) and disable auditing on noisy tables."]
+    ];
+    for (const [key, label, action] of checks) {
+      const m = allowance[key];
+      if (m.remaining !== null && m.remaining < 0 && m.used !== null && m.total !== null) {
+        const over = Math.abs(m.remaining);
+        out.push({
+          id: `overage:${key}`,
+          priority: "high",
+          category: "Capacity overage",
+          environment: "Tenant",
+          reclaimableMb: over,
+          title: `${label} capacity is over allowance by ${fmtMb(over)}`,
+          detail: `Using ${fmtMb(m.used)} of ${fmtMb(m.total)} tenant ${label.toLowerCase()} allowance.`,
+          action
+        });
+      }
+    }
+  }
 
   // 1. Unused non-production environments (no sign-in / activity in > 6 months).
   for (const e of environments) {

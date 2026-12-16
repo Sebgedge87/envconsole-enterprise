@@ -13,7 +13,9 @@ interface Environment extends Volume {id:string;name:string;kind:string;total:Me
 interface Table extends Volume {id:string;environment:string;table:string;name:string;measured:string}
 interface Recommendation {id:string;priority:"high"|"medium"|"low";category:string;environment:string;reclaimableMb:Measure;title:string;detail:string;action:string}
 interface SavedSummary {date:string;at:string;environments:number;total:Measure}
-interface Report {snapshot:string;at:string;client:string;warnings:string[];totals:Volume & {total:Measure};environments:Environment[];tables:Table[];recommendations?:Recommendation[];history?:SavedSummary[]}
+interface AllowanceMeter {used:Measure;total:Measure;remaining:Measure}
+interface TenantAllowance {database:AllowanceMeter;file:AllowanceMeter;log:AllowanceMeter;total:AllowanceMeter}
+interface Report {snapshot:string;at:string;client:string;warnings:string[];totals:Volume & {total:Measure};allowance?:TenantAllowance|null;environments:Environment[];tables:Table[];recommendations?:Recommendation[];history?:SavedSummary[]}
 interface JobStatus {
   status:"idle"|"running"|"done"|"error";
   startedAt?:number;
@@ -139,8 +141,32 @@ export function TenantCapacity() {
         )}
         {d.warnings.map(w=><p key={w} role="status" className="banner warn">{w}</p>)}
         <div className="tiles cards">
-          {([["Reported "+unit,d.totals.total,false],...metrics.map(m=>[m.label,d.totals[m.key],m.key==="records"] as const)] as const).map(([label,n,records])=>
-            <div key={label} className="tile"><div className="tile-sub">{label}</div><strong className="tile-value">{records?count(n):size(n,unit)}</strong></div>)}
+          {([
+            ["Reported "+unit, d.totals.total, false, d.allowance?.total],
+            ["Database "+unit, d.totals.database, false, d.allowance?.database],
+            ["File "+unit, d.totals.file, false, d.allowance?.file],
+            ["Log "+unit, d.totals.log, false, d.allowance?.log],
+            ["Records", d.totals.records, true, undefined]
+          ] as const).map(([label, n, records, meter]) => {
+            const hasCap = !records && meter && meter.total !== null;
+            const usedVal = hasCap ? (meter.used ?? n) : n;
+            const rem = hasCap ? meter.remaining : null;
+            return (
+              <div key={label} className="tile">
+                <div className="tile-sub">{label}</div>
+                <strong className="tile-value">
+                  {records ? count(n) : hasCap ? `${size(usedVal, unit)} of ${size(meter.total, unit)}` : size(n, unit)}
+                </strong>
+                {rem !== null && (
+                  <div className="tile-sub">
+                    {rem < 0
+                      ? <span className="chip bad">Over by {size(Math.abs(rem), unit)} {unit}</span>
+                      : <span className="chip ok">{size(rem, unit)} {unit} remaining</span>}
+                  </div>
+                )}
+              </div>
+            );
+          })}
         </div>
         <div className="pills">
           {Object.entries({docx:"Word",xlsx:"Excel",powerbi:"Power BI"}).map(([fmt,label])=>

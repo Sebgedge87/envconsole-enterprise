@@ -35,6 +35,11 @@ export function demoTransport():FetchLike {
         {CVE:"CVE-2026-0003",Title:{Value:"Demo Azure App Service information disclosure"},ProductStatuses:[{Type:3,ProductID:["P3"]}],Threats:[{Type:3,Description:{Value:"Moderate"},ProductID:["P3"]},{Type:0,Description:{Value:"Information Disclosure"},ProductID:["P3"]}],CVSSScoreSets:[{BaseScore:5.3,ProductID:["P3"]}]}
       ]
     });
+    if(u.hostname==="api.powerplatform.com" && u.pathname==="/licensing/tenantCapacity")return Response.json({tenantCapacities:[
+      {capacityType:"Database",capacityUnits:"MB",totalCapacity:102400,consumption:{actual:68768}},
+      {capacityType:"File",capacityUnits:"MB",totalCapacity:266240,consumption:{actual:246864}},
+      {capacityType:"Log",capacityUnits:"MB",totalCapacity:2048,consumption:{actual:2909}}
+    ]});
     if(u.hostname==="api.bap.microsoft.com" && /\/environments\/[^/]+\/recommendations$/.test(u.pathname))return Response.json({value:[{id:"demo-rec-1",properties:{title:"Enable Solution Checker enforcement in Managed Environments",category:"Governance",severity:"Medium",status:"Active",description:"Set Solution Checker mode to Block for production deployments."}}]});
     if(u.hostname==="api.bap.microsoft.com" && /\/environments\/[^/]+\/storage\/tables$/.test(u.pathname))return Response.json({value:[
       {tableName:"AsyncOperationBase",databaseSizeInMb:412.5,fileSizeInMb:0,logSizeInMb:18.2,measuredOn:new Date().toISOString()},
