@@ -86,7 +86,8 @@ export function PersonMenu({ me, on, canSignOut }: { me: Me; on: boolean; canSig
             <MenuItemLink href="#/me" icon={<Person20Regular />}>Your settings</MenuItemLink>
             <SettingsMenu me={me} />
             <MenuItemLink href="#/help" icon={<QuestionCircle20Regular />}>Help</MenuItemLink>
-            {signedIn && canSignOut && <MenuItem icon={<SignOut20Regular />} onClick={() => setConfirm(true)}>Sign out of Microsoft…</MenuItem>}
+            {me.hosted && <MenuItemLink href="/.auth/logout" icon={<SignOut20Regular />}>Sign out</MenuItemLink>}
+            {!me.hosted && signedIn && canSignOut && <MenuItem icon={<SignOut20Regular />} onClick={() => setConfirm(true)}>Sign out of Microsoft…</MenuItem>}
             <MenuDivider />
             <MenuItem disabled>Version {VERSION}</MenuItem>
           </MenuList>

@@ -393,7 +393,7 @@ Settings › Schedules (for client admins) lists the jobs that run by themselves
 On your own PC, jobs run while the console is running: it checks every five minutes. A job missed while the console was closed runs when it next starts, once for that day. The page each job feeds shows a line with its last and next run, and a link here.
 
 ## Audit log
-Choose **Connection sign-ins and sign-outs** for recorded delegated connection events. Export CSV follows the filter. Chain verification always covers the whole month.
+Choose **Sign-ins and sign-outs** for recorded delegated connection events and first use of hosted sign-in tokens. Export CSV follows the filter. Chain verification always covers the whole month.
 Choose a month to review changes and refusals. **Check the chain** verifies the links between saved entries. Choose **Export CSV** for a copy of that month’s log. Keep the download somewhere appropriate for client information.
 
 ## Licences and billing

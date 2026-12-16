@@ -175,7 +175,7 @@ function Clients({ me, client, reload }: PageProps) {
   return (
     <section>
       <Head title="Clients" lede="The organisations you look after, and their environments." />
-      <FindClients reload={reload} onAdded={() => (list.again(), envs.again())} />
+      {!me.hosted && <FindClients reload={reload} onAdded={() => (list.again(), envs.again())} />}
       <Section title="Your clients" sub="Add a client yourself when you can't sign in to it from here. The one chosen in the switcher at the top is marked.">
       {review.dialog}
       {a.note}
@@ -270,7 +270,7 @@ function Clients({ me, client, reload }: PageProps) {
       )}
       </Section>
       {client && <ConnectionSection client={client} />}
-      {client && <YourSignIn client={client} />}
+      {!me.hosted && client && <YourSignIn client={client} />}
     </section>
   );
 }
@@ -1047,7 +1047,7 @@ function Audit(_: PageProps) {
         <Field label="Month">
           <Input type="month" value={month} onChange={(_, d) => setMonth(d.value)} />
         </Field>
-        <Choice label="Audit events" value={scope} onChange={filter} options={[{value:"all",label:"All events"},{value:"signins",label:"Connection sign-ins and sign-outs"}]}/>
+        <Choice label="Audit events" value={scope} onChange={filter} options={[{value:"all",label:"All events"},{value:"signins",label:"Sign-ins and sign-outs"}]}/>
         <Button onClick={list.again}>Refresh</Button>
         <Button icon={<CheckmarkCircle20Regular />} onClick={() => void verify()} disabled={a.busy}>
           Check the chain

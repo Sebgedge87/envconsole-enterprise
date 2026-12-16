@@ -12,6 +12,7 @@
     "typecheck": "tsc --noEmit -p tsconfig.json && tsc -p tsconfig.web.json",
     "parity": "npm run build --silent && node scripts/parity.mjs",
     "test": "npm run build && node --import ./dist/legacy/test/setup.js --test \"dist/test/**/*.test.js\" \"dist/legacy/test/**/*.test.js\"",
+    "hosted": "node dist/apps/hosted/main.js",
     "demo": "npm run build && node dist/apps/local/demo.js",
     "local": "npm run build && node dist/apps/local/main.js"
   },
@@ -30,6 +31,7 @@
     "typescript": "~5.9.3"
   },
   "dependencies": {
-    "@resvg/resvg-js": "2.6.2"
+    "@resvg/resvg-js": "2.6.2",
+    "jose": "^6.3.1"
   }
 }

@@ -8,6 +8,8 @@
 export interface Principal {
   id: string;
   kind: "staff" | "contact" | "system";
+  /** Trusted group assignment IDs from the verified hosted identity. */
+  groups?: string[];
   name?: string;
   /** The account they signed in with (an email), when known. */
   account?: string;

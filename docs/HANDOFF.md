@@ -192,7 +192,7 @@ Function numbers are from the list of 54 in `06-function-review.md`. Sources are
 10. **Add-ons:** Assistant panel (46), MCP connector (47), demo data across every platform (48).
     - `npm run demo` runs a separate in-memory client on loopback port 4851. The original demo transport supplies all platforms. Discovery and health are populated on startup. Sign-in, external collection and client changes are blocked.
     - **Sources:** `assistant.ts`, `assistanttools.ts`, `src/mcp`, `src/demo`.
-11. **Hosted sign-in with Entra** (pack 1). Windows sign-in keys now use the original DPAPI protector with verified migration. Validate on Windows. Hosted Entra sessions remain outstanding.
+11. **Hosted sign-in with Entra** (pack 1). Windows sign-in keys now use the original DPAPI protector with verified migration. Validate on Windows. Hosted Entra uses App Service Authentication and independent token verification. See HOSTED.md for configuration and pending staging checks.
 12. **Carry-over items, as their pages arrive** (`05-carry-over.md`):
     - 1.5: page groups with tabs;
     - 1.7: a help link on every page;

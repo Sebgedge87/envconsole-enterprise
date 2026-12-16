@@ -82,7 +82,7 @@ Do not retire the original console until all gaps are closed and the owner signs
 | Console | Reports | `reports` | Keep · #37 Reports (Shared) | admin · Module catalogue and downloads. Check remaining client-facing packs. |
 | Console | Console activity | `activity` | Elsewhere · Admin → Audit log | admin |
 | Console | Approvals | `approvals` | Keep · #44 Approvals (Shared) | admin |
-| Console | Console access | `access` | Elsewhere · Audit log, connection sign-ins and sign-outs | admin · Delegated connection events. Hosted sign-in history remains. |
+| Console | Console access | `access` | Elsewhere · Audit log, connection sign-ins and sign-outs | admin · Delegated events and first hosted token use. Verify live Entra sessions. |
 | Console | Help | `help` | Keep · #45 Help (Shared) | admin |
 | Add-on | Assistant panel | `assistant` | Keep · #46 Assistant panel (Add-on) | assistant |
 | Add-on | MCP connector (Claude, Copilot Studio) | `mcp` | Keep · #47 MCP connector (Add-on) | assistant · Authenticated client overview tool. Wider original tool coverage remains. |

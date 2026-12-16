@@ -62,7 +62,7 @@ const gaps = cases.filter(c => !owners.has(c.id));
 const partial = new Map([
   ["demo","Standalone npm run demo with synthetic services across platforms. No production module is registered."],
   ["mcp","Authenticated client overview tool. Wider original tool coverage remains."],
-  ["access","Delegated connection events. Hosted sign-in history remains."],
+  ["access","Delegated events and first hosted token use. Verify live Entra sessions."],
   ["reports","Module catalogue and downloads. Check remaining client-facing packs."],
   ["digest","Manual collection and audience exports. Custom feed settings remain."],
   ["releasewave","Snapshot matching and combined Excel export. Verify against the live planner."],

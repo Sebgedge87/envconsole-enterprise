@@ -75,10 +75,10 @@ export interface AccessModel {
 export function can(ctx: TenantContext, model: AccessModel, permission: string, clientId = ctx.clientId): boolean {
   const roles = new Map(model.roles.map((r) => [r.id, r]));
   for (const a of model.assignments) {
-    if (a.principal !== ctx.principal.id) continue;
+    if (a.principal !== ctx.principal.id && !ctx.principal.groups?.includes(a.principal)) continue;
     const role = roles.get(a.roleId);
     if (!role) continue;
-    if (ctx.principal.kind === "contact" && !a.clientId) continue;
+    if (ctx.principal.kind === "contact" && (!a.clientId || !role.clientOnly)) continue;
     if (role.clientOnly && !a.clientId) continue;
     if (a.clientId && a.clientId !== clientId) continue;
     if (role.permissions.some((p) => grants(p, permission))) return true;
@@ -90,6 +90,6 @@ export function can(ctx: TenantContext, model: AccessModel, permission: string, 
 export function visibleClients(ctx: TenantContext, model: AccessModel, allClients: string[]): string[] {
   // With no client, only organisation-wide assignments can grant client.read.
   if (can({ ...ctx, clientId: undefined }, model, "client.read", undefined)) return [...allClients];
-  const mine = new Set(model.assignments.filter((a) => a.principal === ctx.principal.id && a.clientId).map((a) => a.clientId as string));
+  const mine = new Set(model.assignments.filter((a) => (a.principal === ctx.principal.id || ctx.principal.groups?.includes(a.principal)) && a.clientId && (ctx.principal.kind !== "contact" || model.roles.some(r=>r.id===a.roleId && r.clientOnly))).map((a) => a.clientId as string));
   return allClients.filter((c) => mine.has(c));
 }

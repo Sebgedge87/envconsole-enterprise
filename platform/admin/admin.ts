@@ -133,7 +133,7 @@ function months(q: URLSearchParams): string[] {
 async function entries(store: Parameters<RouteHandler>[0]["store"], ms: string[], scope:string|null): Promise<AuditEntry[]> {
   const out: AuditEntry[] = [];
   for (const m of ms) out.push(...(await store.listRecords<AuditEntry>(`audit/${m}`, 1_000_000)).map((r) => r.data));
-  if (scope==="signins") return out.filter(e=>e.what==="connection.signed-in" || e.what==="connection.signed-out");
+  if (scope==="signins") return out.filter(e=>e.what==="hosted.signed-in" || e.what==="connection.signed-in" || e.what==="connection.signed-out");
   if (scope && scope!=="all") throw new HttpError(400,"Unknown audit filter.");
   return out;
 }
