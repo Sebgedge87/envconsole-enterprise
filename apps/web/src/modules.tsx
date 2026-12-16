@@ -87,15 +87,22 @@ function Capacity({ me, client }: PageProps) {
   return (
     <section>
       <Head crumb="Tenant" title="Capacity" lede="How much database, file and log storage each environment uses, how fast it's growing, and where it would be at that rate. A reading is kept each day the page is opened (and on each daily run), so growth builds up over time. Read only: nothing is changed." />
-      <Choice label="Capacity scope" value={mode} onChange={setMode} options={[{value:"environment",label:"Environment history"},{value:"tenant",label:"Tenant capacity report"}]}/>
+      <div className="pills" role="group" aria-label="Capacity scope">
+        {([["environment", "Environment history"], ["tenant", "Tenant capacity report"]] as const).map(([v, l]) => (
+          <Button key={v} appearance={mode === v ? "primary" : "secondary"} aria-pressed={mode === v} onClick={() => setMode(v)}>{l}</Button>
+        ))}
+      </div>
       {mode==="tenant"?<TenantCapacity key={client}/>:(
       <State loading={loading} error={error} empty={!env && "This client has no Dataverse environments yet."}>
         <ScheduleNote client={client} jobKey="capacity/capacity.daily" what="A reading is taken" />
         {picker}
-        <Button icon={<ArrowDownload20Regular />} disabled={!env || workbook.busy}
-          onClick={() => workbook.run(() => download(`/api/capacity/workbook?environment=${env!.id}`, "capacity.xlsx"), "Downloaded.")}>
-          Download Excel
-        </Button>
+        <div className="pills">
+          <Button disabled={!env || report.loading} onClick={report.again}>Refresh</Button>
+          <Button icon={<ArrowDownload20Regular />} disabled={!env || workbook.busy}
+            onClick={() => workbook.run(() => download(`/api/capacity/workbook?environment=${env!.id}`, "capacity.xlsx"), "Downloaded.")}>
+            Download Excel
+          </Button>
+        </div>
         {workbook.note}
         <State loading={report.loading && !r} error={report.error}>
           {r && !last && !r.error && <p className="muted">No capacity readings are available for this environment.</p>}

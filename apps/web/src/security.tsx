@@ -89,7 +89,7 @@ function Privileges({ role, close }: { role: string; close: () => void }) {
 }
 
 function Roles() {
-  const { data: d, loading, error } = useData<Every<RoleInfo[]>>("/api/security/roles");
+  const { data: d, loading, error, again } = useData<Every<RoleInfo[]>>("/api/security/roles");
   const [custom, setCustom] = useState(true);
   const [diff, setDiff] = useState(false);
   const [unused, setUnused] = useState(false);
@@ -105,7 +105,7 @@ function Roles() {
   return <State loading={loading} error={error}>
     <Errors d={d} />
     {open && <Privileges key={open} role={open} close={() => setOpen(undefined)} />}
-    <Section title={`${rows.length} roles`} sub="People who hold each role directly, and teams that give it. Choose a role to compare its privileges." flush>
+    <Section title={`${rows.length} roles`} sub="People who hold each role directly, and teams that give it. Choose a role to compare its privileges." actions={<Button disabled={loading} onClick={again}>Refresh</Button>} flush>
       <EnvMatrix rows={shown} envs={envs} label="Roles" rowKey={(r) => r.name} differs={differs} empty="No roles match these filters."
         toolbar={<><Checkbox label="Only custom roles" checked={custom} onChange={(_, x) => setCustom(!!x.checked)} /><Checkbox label="Only where environments differ" checked={diff} onChange={(_, x) => setDiff(!!x.checked)} /><Checkbox label="Only unused" checked={unused} onChange={(_, x) => setUnused(!!x.checked)} /></>}
         columns={[{ key: "name", label: "Role", value: (r) => r.name, render: (r) => <Button appearance="transparent" size="small" className="link-button" onClick={() => setOpen(r.name)}>{r.name}{r.managed && <span className="chip">Managed</span>}</Button> }]}
@@ -145,7 +145,7 @@ function Team({ name, close, me }: { name: string; close: () => void; me: PagePr
 }
 
 function Teams({ me }: { me: PageProps["me"] }) {
-  const { data: d, loading, error } = useData<Every<TeamInfo[]>>("/api/security/teams");
+  const { data: d, loading, error, again } = useData<Every<TeamInfo[]>>("/api/security/teams");
   const [groups, setGroups] = useState(false);
   const [diff, setDiff] = useState(false);
   const [open, setOpen] = useState<string>();
@@ -160,7 +160,7 @@ function Teams({ me }: { me: PageProps["me"] }) {
   return <State loading={loading} error={error}>
     <Errors d={d} />
     {open && <Team key={open} name={open} close={() => setOpen(undefined)} me={me} />}
-    <Section title={`${rows.length} teams`} sub="Owner teams and teams linked to Entra groups, with the roles they give. Choose a team to see its members." flush>
+    <Section title={`${rows.length} teams`} sub="Owner teams and teams linked to Entra groups, with the roles they give. Choose a team to see its members." actions={<Button disabled={loading} onClick={again}>Refresh</Button>} flush>
       <EnvMatrix rows={shown} envs={envs} label="Teams" rowKey={(r) => r.name} differs={differs} empty="No teams match these filters."
         toolbar={<><Checkbox label="Only Entra group teams" checked={groups} onChange={(_, x) => setGroups(!!x.checked)} /><Checkbox label="Only where roles differ" checked={diff} onChange={(_, x) => setDiff(!!x.checked)} /></>}
         columns={[{ key: "name", label: "Team", value: (r) => r.name, render: (r) => <Button appearance="transparent" size="small" className="link-button" onClick={() => setOpen(r.name)}>{r.name}{r.group && <span className="chip info">Entra group</span>}</Button> }]}
