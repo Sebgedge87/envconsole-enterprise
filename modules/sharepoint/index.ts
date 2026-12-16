@@ -18,7 +18,7 @@ export const SP_MANIFEST: ModuleManifest = {
   features: [{ id: access.feature, name: "Sites", plan: "essentials", addOn: "sharepoint", useCases }],
   pages: [{ route: "#/sharepoint", title: "Sites", group: "SharePoint", ...access }],
   routes: ["sites","report","access","workbook"].map(op=>({method:"GET",path:"/api/sharepoint/"+op,...access})),
-  jobs: [], reports: [], mcpTools: [], useCases
+  jobs: [], reports: [{id:"sharepoint.review",name:"SharePoint site review",description:"Choose a site to export library usage, sharing links, access and health.",page:"#/sharepoint",formats:["xlsx"],audience:"internal",feature:access.feature}], mcpTools: [], useCases
 };
 
 async function reader(c:RouteCall) {

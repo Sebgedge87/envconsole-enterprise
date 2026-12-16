@@ -8,14 +8,14 @@ const tool = { name: "client_overview", description: "Read saved overview figure
 export const ASSISTANT_MANIFEST: ModuleManifest = {
   id: "assistant", version: "1.0.0", name: "Assistant & MCP", dependsOn: [],
   permissions: [{ id: access.permission, name: "Use Assistant and MCP", description: "Ask about saved readings you can already see." }],
-  features: [{ id: access.feature, name: "Assistant & MCP", plan: "essentials", addOn: "assistant-mcp", useCases: ["assistant"] }],
+  features: [{ id: access.feature, name: "Assistant & MCP", plan: "essentials", addOn: "assistant-mcp", useCases: ["assistant","mcp"] }],
   pages: [
     { route: "#/assistant", title: "Assistant", group: "Assistant & MCP", ...access },
     { route: "#/mcp", title: "MCP connector", group: "Assistant & MCP", ...access }
   ],
   routes: [{ method: "GET", path: "/api/assistant/readings", ...access },
     { method: "POST", path: "/api/assistant/mcp", changesClientSystem: false, ...access }],
-  jobs: [], reports: [], mcpTools: [{ name: tool.name, ...access }], useCases: ["assistant"]
+  jobs: [], reports: [], mcpTools: [{ name: tool.name, ...access }], useCases: ["assistant","mcp"]
 };
 
 async function readings(c: RouteCall) {

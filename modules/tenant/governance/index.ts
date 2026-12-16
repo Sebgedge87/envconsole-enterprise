@@ -19,7 +19,7 @@ export const GOVERNANCE_MANIFEST:ModuleManifest = {
   features:[{id:feature,name:"Environments & DLP",plan:"essentials",useCases:[feature]}],
   pages:[{route:"#/governance",title:"Environments & DLP",group:"Tenant",feature,permission}],
   routes:["report","flows","workbook"].map(path=>({method:"GET",path:"/api/governance/"+path,feature,permission})),
-  jobs:[],reports:[],mcpTools:[]
+  jobs:[],reports:[{id:"governance.workbook",name:"Environments and DLP",description:"Tenant environment inventory and data policies.",audience:"internal",formats:["xlsx"],feature,page:"#/governance",route:"/api/governance/workbook"}],mcpTools:[]
 };
 
 const normal = (s:string)=>s.replace(/\/+$/,"").toLowerCase();

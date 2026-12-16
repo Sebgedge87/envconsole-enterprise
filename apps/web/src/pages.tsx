@@ -1031,7 +1031,8 @@ function Audit(_: PageProps) {
   const now = new Date();
   const [month, setMonth] = useState(`${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}`);
   const m = month.replace("-", "");
-  const list = useData<AuditEntry[]>(/^\d{6}$/.test(m) ? `/api/admin/audit?month=${m}` : null);
+  const [scope,filter] = useState("all");
+  const list = useData<AuditEntry[]>(/^\d{6}$/.test(m) ? `/api/admin/audit?month=${m}&scope=${scope}` : null);
   const a = useAction();
   const verify = () =>
     a.run(async () => {
@@ -1046,14 +1047,16 @@ function Audit(_: PageProps) {
         <Field label="Month">
           <Input type="month" value={month} onChange={(_, d) => setMonth(d.value)} />
         </Field>
+        <Choice label="Audit events" value={scope} onChange={filter} options={[{value:"all",label:"All events"},{value:"signins",label:"Connection sign-ins and sign-outs"}]}/>
+        <Button onClick={list.again}>Refresh</Button>
         <Button icon={<CheckmarkCircle20Regular />} onClick={() => void verify()} disabled={a.busy}>
           Check the chain
         </Button>
-        <Button icon={<ArrowDownload20Regular />} onClick={() => void a.run(() => download(`/api/admin/audit/export?month=${m}`, `audit-${m}.csv`), "Downloaded.")}>
+        <Button icon={<ArrowDownload20Regular />} onClick={() => void a.run(() => download(`/api/admin/audit/export?month=${m}&scope=${scope}`, `audit-${m}.csv`), "Downloaded.")}>
           Export CSV
         </Button>
       </div>
-      <State loading={list.loading} error={list.error} empty={list.data?.length === 0 && "Nothing was recorded this month."}>
+      <State loading={list.loading} error={list.error} empty={list.data?.length === 0 && "No matching events this month."}>
         <DataTable
           rows={list.data ?? []}
           label="Audit entries"

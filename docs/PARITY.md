@@ -1,6 +1,6 @@
 # Original console comparison
 
-Compared 69 original use cases with enterprise module manifests. 14 have no declared owner. A manifest match alone does not prove functional parity.
+Compared 69 original use cases with enterprise module manifests. 11 have no declared owner. A manifest match alone does not prove functional parity.
 
 Original logic and core tests are in `legacy/`. A missing owner means the Enterprise wiring remains to be reviewed. See [HANDOFF](HANDOFF.md).
 
@@ -18,12 +18,9 @@ Do not retire the original console until all gaps are closed and the owner signs
 | Solutions | Unmanaged layers | `layers` | Merged · #12 Dataverse health check (Dataverse & Power Platform) | Unmapped |
 | Data & automation | Plugin & integration checks | `plugins` | Folded · #12 Dataverse health check (Dataverse & Power Platform) | Unmapped |
 | Security & users | Audit | `audit` | Folded · #12 Dataverse health check (Dataverse & Power Platform) | Unmapped |
-| Console | Reports | `reports` | Keep · #37 Reports (Shared) | Unmapped |
-| Console | Console access | `access` | Elsewhere · Audit log, sign-ins filter still needed | Unmapped |
 | Console | CLI | `cli` | Drop page · Local CLI only | Unmapped |
 | Console | Settings | `settings` | Elsewhere · Your settings and Admin, schedules and scoring still needed | Unmapped |
 | Reviews | Tech debt register (old address) | `register` | Drop page · Retire old address | Unmapped |
-| Add-on | MCP connector (Claude, Copilot Studio) | `mcp` | Keep · #47 MCP connector (Add-on) | Unmapped |
 | Add-on | Demo mode | `demo` | Keep · #48 Demo mode (Add-on) | Unmapped |
 | Add-on | Page-open test | `pagetest` | Keep · #15 Usage & performance (with Power Pages and the page-open test) (Dataverse & Power Platform) | Unmapped |
 
@@ -82,7 +79,10 @@ Do not retire the original console until all gaps are closed and the owner signs
 | SharePoint | SharePoint sites & storage | `sp` | Keep · #27 Sites & storage (SharePoint) | sharepoint · Site and library storage, growth and top-level folders. Deeper folder navigation outstanding. |
 | SharePoint | SharePoint access & sharing | `spaccess` | Keep · #28 Access & sharing (SharePoint) | sharepoint · Sampled links, guests and permission reads. Creator attribution and guarded removals outstanding. |
 | SharePoint | SharePoint health check | `sphealth` | Keep · #29 SharePoint health check (SharePoint) | sharepoint · Live checks and internal workbook. Health history and client reports remain. |
+| Console | Reports | `reports` | Keep · #37 Reports (Shared) | admin · Module catalogue and downloads. Check remaining client-facing packs. |
 | Console | Console activity | `activity` | Elsewhere · Admin → Audit log | admin |
 | Console | Approvals | `approvals` | Keep · #44 Approvals (Shared) | admin |
+| Console | Console access | `access` | Elsewhere · Audit log, connection sign-ins and sign-outs | admin · Delegated connection events. Hosted sign-in history remains. |
 | Console | Help | `help` | Keep · #45 Help (Shared) | admin |
 | Add-on | Assistant panel | `assistant` | Keep · #46 Assistant panel (Add-on) | assistant |
+| Add-on | MCP connector (Claude, Copilot Studio) | `mcp` | Keep · #47 MCP connector (Add-on) | assistant · Authenticated client overview tool. Wider original tool coverage remains. |

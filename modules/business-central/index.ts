@@ -25,7 +25,7 @@ export const BC_MANIFEST: ModuleManifest = {
     {method:"POST",path:"/api/business-central/capture",permission:"bc.run",feature:access.feature,changesClientSystem:false},
     {method:"PUT",path:"/api/business-central/insights",permission:"client.manage",feature:access.feature,changesClientSystem:false}
   ],
-  jobs: [], reports: [], mcpTools: [], useCases
+  jobs: [], reports: [{id:"business-central.review",name:"Business Central review",description:"Select a Business Central environment to export health findings and application details.",page:"#/bc",formats:["xlsx"],audience:"internal",feature:access.feature}], mcpTools: [], useCases
 };
 
 async function context(c:RouteCall) {

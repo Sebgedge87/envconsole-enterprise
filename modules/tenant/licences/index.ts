@@ -35,7 +35,9 @@ export const LICENCES_MANIFEST: ModuleManifest = {
   ],
   pages: [{ route: "#/licences", title: "Licences & activity", group: "Tenant", permission: "licences.read", feature: F }],
   jobs: [],
-  reports: [{ id: "licences.workbook", name: "Tenant licences", feature: F, audience: "internal", formats: ["xlsx"],
+  reports: [
+    {id:"licences.activity",name:"Licence activity and reclaim",description:"Internal user activity and licence review for four months.",audience:"internal",formats:["xlsx"],feature:F,page:"#/licences",route:"/api/licences/activity-book"},
+    { id: "licences.workbook", name: "Tenant licences", feature: F, audience: "internal", formats: ["xlsx"],
     description: "Live Microsoft Graph licence totals and Dynamics 365 and Power Platform holders. Contains personal data.",
     page: "#/licences", route: "/api/licences/workbook" }],
   mcpTools: [],

@@ -47,7 +47,7 @@ for (const [, num, name, platform, from] of review[1].matchAll(/^\| (\d+) \| ([^
 }
 const exceptions = {
   monitoring: "Schedules under Settings", area: "Page descriptions", cli: "Local CLI only", register: "Retire old address",
-  environments: "Admin → Clients", activity: "Admin → Audit log", access: "Audit log, sign-ins filter still needed",
+  environments: "Admin → Clients", activity: "Admin → Audit log", access: "Audit log, connection sign-ins and sign-outs",
   settings: "Your settings and Admin, schedules and scoring still needed"
 };
 function fit(id) {
@@ -60,6 +60,9 @@ if (reviewIds.some(id => !ids.has(id)) || outcomes.size !== reviewIds.length) th
 
 const gaps = cases.filter(c => !owners.has(c.id));
 const partial = new Map([
+  ["mcp","Authenticated client overview tool. Wider original tool coverage remains."],
+  ["access","Delegated connection events. Hosted sign-in history remains."],
+  ["reports","Module catalogue and downloads. Check remaining client-facing packs."],
   ["digest","Manual collection and audience exports. Custom feed settings remain."],
   ["releasewave","Snapshot matching and combined Excel export. Verify against the live planner."],
   ["value","Health, licence, BC, flow and performance comparisons. Validate estimates with client billing."],

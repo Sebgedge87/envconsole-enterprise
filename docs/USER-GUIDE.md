@@ -82,6 +82,7 @@ The **Word** and **HTML** health reports are the original console's full report.
 **Power BI** (Health check › Power BI project) is a full health check report with the data inside: score, areas, every finding and its evidence, for each Dataverse environment. It doesn't connect or refresh; download a new one for newer results. Keep it with the client's other documents.
 
 ## Reports
+Search by name, module or format and choose an audience. Tenant workbooks download here. Business Central and SharePoint link to the workspace so you can select an environment or site. Review personal information before sharing.
 Menu: Shared › Reports.
 
 Every report you can make for the chosen client, gathered from the pages you may open. Filter with **For your team** or **For the client**.
@@ -389,6 +390,7 @@ Settings › Schedules (for client admins) lists the jobs that run by themselves
 On your own PC, jobs run while the console is running: it checks every five minutes. A job missed while the console was closed runs when it next starts, once for that day. The page each job feeds shows a line with its last and next run, and a link here.
 
 ## Audit log
+Choose **Connection sign-ins and sign-outs** for recorded delegated connection events. Export CSV follows the filter. Chain verification always covers the whole month.
 Choose a month to review changes and refusals. **Check the chain** verifies the links between saved entries. Choose **Export CSV** for a copy of that month’s log. Keep the download somewhere appropriate for client information.
 
 ## Licences and billing

@@ -70,18 +70,25 @@ function ReportCard({ r, environments, me }: { me: PageProps["me"]; r: Report; e
 
 /** The Reports page. */
 export function Reports({ client, me }: PageProps) {
-  const { data, error, loading } = useData<{ reports: Report[]; environments: Environment[] }>(client ? "/api/overview/reports" : null);
+  const { data, error, loading, again } = useData<{ reports: Report[]; environments: Environment[] }>(client ? "/api/overview/reports" : null);
+  const [search,setSearch]=useState("");
   const [who, setWho] = useState("all");
   // Reports made here first, then those made on their own page.
   const shown = (data?.reports ?? []).filter((r) => who === "all" || r.audience === who || r.audience === "both")
+    .filter(r=>[r.name,r.module,r.description,...r.formats.map(f=>FORMAT[f]??f)].join(" ").toLowerCase().includes(search.trim().toLowerCase()))
     .sort((a, b) => Number(!a.route) - Number(!b.route));
   return <section>
     <Head crumb="Shared" title="Reports" lede="Every report you can make for this client. Choose what goes in it and download it. Reports that need a check run first link to their page." />
     <State loading={loading} error={client ? error : "Choose a client first."} empty={!!data && !data.reports.length && "There are no reports you can make for this client."}>
       {!!data?.reports.length && <>
+        <div className="row-form">
+          <Field label="Find a report"><Input type="search" placeholder="Name, module or format" value={search} onChange={(_,d)=>setSearch(d.value)}/></Field>
+          <Button onClick={again}>Refresh</Button>
+        </div>
         <Choice label="Reports to show" value={who} onChange={setWho} options={[
           { value: "all", label: "All reports" }, { value: "internal", label: "For your team" }, { value: "client", label: "For the client" }
         ]} />
+        {!shown.length && <p role="status">No reports match the search and audience.</p>}
         <div className="report-grid">
           {shown.map((r) => <ReportCard me={me} key={r.id} r={r} environments={data.environments} />)}
         </div>

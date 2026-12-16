@@ -25,7 +25,7 @@ export const ADMIN_MANIFEST: ModuleManifest = {
   name: "Admin",
   dependsOn: [],
   permissions: [],
-  features: [{ id: F, name: "Organisation admin", plan: "essentials", useCases: ["overview", "environments", "approvals", "activity", "help"] }],
+  features: [{ id: F, name: "Organisation admin", plan: "essentials", useCases: ["overview", "environments", "approvals", "activity", "help", "access", "reports"] }],
   routes: [
     get("clients", "client.read"),
     change("POST", "clients", "client.create"),
@@ -78,7 +78,7 @@ export const ADMIN_MANIFEST: ModuleManifest = {
   jobs: [],
   reports: [],
   mcpTools: [],
-  useCases: ["overview", "environments", "approvals", "activity", "help"]
+  useCases: ["overview", "environments", "approvals", "activity", "help", "access", "reports"]
 };
 
 type Body = Record<string, unknown>;
@@ -130,9 +130,11 @@ function months(q: URLSearchParams): string[] {
   return out;
 }
 
-async function entries(store: Parameters<RouteHandler>[0]["store"], ms: string[]): Promise<AuditEntry[]> {
+async function entries(store: Parameters<RouteHandler>[0]["store"], ms: string[], scope:string|null): Promise<AuditEntry[]> {
   const out: AuditEntry[] = [];
   for (const m of ms) out.push(...(await store.listRecords<AuditEntry>(`audit/${m}`, 1_000_000)).map((r) => r.data));
+  if (scope==="signins") return out.filter(e=>e.what==="connection.signed-in" || e.what==="connection.signed-out");
+  if (scope && scope!=="all") throw new HttpError(400,"Unknown audit filter.");
   return out;
 }
 
@@ -347,11 +349,11 @@ export const ADMIN_HANDLERS: Record<string, RouteHandler> = {
     await directory.setBranding(branding);
     return directory.branding();
   },
-  "GET /api/admin/audit": async ({ store, query }) => (await entries(store, months(query))).reverse().slice(0, 2000),
+  "GET /api/admin/audit": async ({ store, query }) => (await entries(store, months(query),query.get("scope"))).reverse().slice(0, 2000),
   "GET /api/admin/audit/verify": async ({ store, query }) => verifyAudit(store, months(query)),
   "GET /api/admin/audit/export": async ({ store, query }) => {
     const ms = months(query);
-    return { file: auditCsv(await entries(store, ms)), type: "text/csv; charset=utf-8", name: `audit-${ms[0]}-${ms[ms.length - 1]}.csv` };
+    return { file: auditCsv(await entries(store, ms,query.get("scope"))), type: "text/csv; charset=utf-8", name: `audit-${query.get("scope")==="signins"?"signins-":""}${ms[0]}-${ms[ms.length - 1]}.csv` };
   }
 };
 
