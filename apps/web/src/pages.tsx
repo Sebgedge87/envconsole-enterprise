@@ -1,3 +1,4 @@
+import { ConnectionReview } from "./serviceHealth.js";
 import { ActionDialog, useReview } from "./dialog.js";
 /** Home and the admin pages. Each reads and writes through the admin module's API routes. */
 import { accentFor, brandThemes } from "./brandtheme.js";
@@ -305,6 +306,7 @@ function Clients({ me, client, reload }: PageProps) {
       {client && (
         <div className="clients-pair">
           <ConnectionSection client={client} />
+          {me.canProbe && <ConnectionReview key={client}/>}
           {!me.hosted && <YourSignIn client={client} />}
         </div>
       )}

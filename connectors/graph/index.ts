@@ -6,7 +6,7 @@ export const GRAPH: ConnectorManifest = {
   id: "graph",
   name: "Microsoft Graph",
   hosts: [/^graph\.microsoft\.com$/i],
-  tenantPermissions: ["Organization.Read.All", "User.Read.All", "Directory.Read.All", "Application.Read.All", "ServiceMessage.Read.All", "Reports.Read.All"],
+  tenantPermissions: ["Organization.Read.All", "User.Read.All", "Directory.Read.All", "Application.Read.All", "ServiceMessage.Read.All", "ServiceHealth.Read.All", "Reports.Read.All"],
   resource: () => "https://graph.microsoft.com"
 };
 

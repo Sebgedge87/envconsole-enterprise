@@ -2,6 +2,8 @@
 
 Functions 49–54 have owner direction. See [scope](NEW-FUNCTIONS.md).
 
+Function 51 reads Consumption workflow outcomes, Functions telemetry and Service Bus counts. Functions 49 and 50 use the Graph service health API and on-demand read checks for client managers. Tests use synthetic Microsoft responses.
+
 Tenant capacity includes environment discovery, complete available table counts, optional measured-size CSV and Word, Excel and offline Power BI outputs. Local sign-in and client switching are available in the header.
 
 Health now reads existing Solution Checker jobs and issues, Power Platform Advisor and Managed Environments governance recommendations (gap G), shows live audit settings down to individual columns with guarded environment/table/column auditing changes through the change route, inspects unmanaged layers with per-component solution history, Excel export and guarded layer removal through the change route, and runs the standard build checklist plus custom JSON/CSV templates with HTML/CSV exports, client-, environment- and version-scoped manual answers, and approval-gated automatic fixes through the change route. Multi-environment health runs now execute on a server-side queue (`POST /api/health/batch`, `GET /api/health/batch`, `POST /api/health/batch/stop`) so closing the browser tab does not interrupt remaining environments. The check picker includes the seven plug-in and integration checks from the function review. Clients lists (discovered tenants, saved clients, saved environments, and Connection / Your sign-in) now use responsive tiles.

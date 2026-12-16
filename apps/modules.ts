@@ -1,3 +1,4 @@
+import { SERVICE_HEALTH,SERVICE_HANDLERS,ACCESS_CHECK,ACCESS_HANDLERS } from "../modules/tenant/servicehealth/index.js";
 import { point } from "../modules/dataverse/health/value.js";
 import { AZURE_MANIFEST, AZURE_HANDLERS } from "../modules/azure/index.js";
 import { REGISTRATIONS_HANDLERS, REGISTRATIONS_MANIFEST } from "../modules/tenant/registrations/index.js";
@@ -105,6 +106,8 @@ export const CORE_MODULES: LoadedModule[] = [
   { manifest: EXPIRING_MANIFEST, handlers: EXPIRING_HANDLERS, tiles: EXPIRING_TILES, jobs: EXPIRING_JOBS },
   { manifest: HANDOVER_MANIFEST, handlers: HANDOVER_HANDLERS, runners: { "handover.": HANDOVER_RUNNER } },
   // Tenant (Microsoft 365 / Entra)
+  { manifest:SERVICE_HEALTH,handlers:SERVICE_HANDLERS },
+  { manifest:ACCESS_CHECK,handlers:ACCESS_HANDLERS },
   { manifest: GOVERNANCE_MANIFEST, handlers: GOVERNANCE_HANDLERS },
   { manifest: REGISTRATIONS_MANIFEST, handlers: REGISTRATIONS_HANDLERS },
   { manifest: LICENCES_MANIFEST, handlers: LICENCES_HANDLERS }

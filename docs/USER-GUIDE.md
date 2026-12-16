@@ -450,3 +450,15 @@ On Windows, start the console under the same Windows account each time. The firs
 Use a version 1 pcx-export JSON bundle and the commands in the README. The importer groups environments by project and places unassigned environments under **Not in a project**. If two project names would merge into a single client ID, rename one in a working copy of the bundle. Review notices for environments in more than one project. The first assignment wins.
 
 The preview checks existing records and does not write client data. Supported monthly, daily change, flow and page-load histories go to the matching client’s storage. Other records remain archived or are listed as skipped. Old archive copies are retained when a new import populates the active collections. Check historical reports, permissions and connections before switching. Keep the previous installation available.
+
+## Microsoft service health
+
+In **Tenant → Microsoft service health**, check the status Microsoft reports for each service. Select a service to filter open incidents, or include resolved incidents. **Support view** shows current incidents alongside environment findings. Microsoft Graph needs **ServiceHealth.Read.All**. A permission error leaves status unknown.
+
+## Connection read access
+
+In **Administration → Clients**, select a client and choose **Check read access**. Client managers can check the connection with small, read-only requests. Granted applies only to the listed read. Denied means the connection needs sign-in or permissions. Throttled means try again later. Untested covers missing configuration, disabled add-ons and unavailable resources. The console does not request consent or save the returned client data.
+
+## Azure integrations
+
+Choose a subscription and open **Integrations**. Review Consumption Logic App run outcomes and Azure Functions telemetry from the last day, plus current dead-letter counts for Service Bus queues and topic subscriptions. **Needs attention** includes failed function calls, unexpected workflow outcomes and nonzero or unknown dead-letter counts. Missing telemetry is inconclusive. The console never reads queue messages or workflow inputs and cannot retry a job.

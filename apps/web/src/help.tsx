@@ -42,6 +42,7 @@ const topics: Record<string, string> = {
   "#/expiring": "expiring-broken",
   "#/reports": "reports",
   "#/roles": "role-builder",
+  "#/servicehealth": "microsoft-service-health",
   "#/governance": "environments-and-dlp",
   "#/registrations": "app-registrations-and-guests",
   "#/licences": "licences",

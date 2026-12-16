@@ -55,6 +55,7 @@ const ICONS: Record<string, ReactElement> = {
   "#/auditexplorer": <DocumentSearch20Regular />,
   "#/usage": <Gauge20Regular />,
   "#/expiring": <CalendarError20Regular />,
+  "#/servicehealth": <HeartPulse20Regular />,
   "#/governance": <Key20Regular />,
   "#/registrations": <Key20Regular />,
   "#/licences": <Key20Regular />,

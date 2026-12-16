@@ -1,3 +1,4 @@
+import { integrations } from "./integrations.js";
 import { clientReport } from "../../platform/legacy/clientReport.js";
 import { AZURE } from "../../connectors/azure/index.js";
 import { DATAVERSE } from "../../connectors/dataverse/index.js";
@@ -15,7 +16,7 @@ export const AZURE_MANIFEST:ModuleManifest = {
   permissions:[{id:access.permission,name:"Read Azure health",description:"Read subscription health, resource inventory, Application Insights telemetry and Key Vault expiry metadata."}],
   features:[{id:access.feature,name:"Subscription review",plan:"essentials",useCases}],
   pages:[{route:"#/azure",title:"Health and expiry",group:"Azure",...access}],
-  routes:["health","inventory","insights","expiry","client","workbook"].map(op=>({method:"GET" as const,path:"/api/azure/"+op,...access})),
+  routes:["health","inventory","insights","integrations","expiry","client","workbook"].map(op=>({method:"GET" as const,path:"/api/azure/"+op,...access})),
   jobs:[],reports: [
     {id:"azure.client",name:"Azure client health summary",description:"Select the scope on the review page and download a Word summary.",page:"#/azure",formats:["docx"],audience:"client",feature:access.feature},
     {id:"azure.review",name:"Azure subscription review",description:"Export subscription health findings, resource inventory and Key Vault expiry metadata to Excel.",page:"#/azure",formats:["xlsx"],audience:"internal",feature:access.feature}
@@ -212,6 +213,7 @@ export const AZURE_HANDLERS:Record<string,RouteHandler> = {
     const r=await readHealth(c);
     return clientReport(c,"Azure",r.subscriptions[0]?.name??"Subscription",r.findings,!!r.errors.length,r.score.value);
   },
+  "GET /api/azure/integrations":async c=>integrations(await scoped(c)),
   "GET /api/azure/health": readHealth,
   "GET /api/azure/inventory": async (c) => {
     const deps = await scoped(c);
