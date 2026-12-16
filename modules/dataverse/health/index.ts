@@ -4,7 +4,9 @@ import { checkerRuns, checkerResults, CheckerNotInstalledError } from "../../../
 import { getSystemAudit, listTableAudit, listColumnAudit } from "../../../legacy/src/core/audit.js";
 import { listUnmanagedLayers, componentLayers } from "../../../legacy/src/core/unmanagedlayers.js";
 import { layersWorkbook } from "../../../legacy/src/core/layersreport.js";
-import { TEMPLATE_DIR, readChecklistFile, runChecklist, saveAnswer, type Checklist, type ManualStatus } from "../../../legacy/src/core/checklist.js";
+import { TEMPLATE_DIR, ChecklistError, checklistFromCsv, readChecklistFile, runChecklist, saveAnswer, validateChecklist, type Checklist, type ManualStatus } from "../../../legacy/src/core/checklist.js";
+import { HEALTH_RUNNER, LAYER_REMOVE_CHANGE, SYSTEM_AUDIT_CHANGE, TABLE_AUDIT_CHANGE, layerRemoveWriter, parseAuditTargets, parseLayerRemovals, parseSystemAudit, systemAuditWriter, tableAuditWriter } from "./changes.js";
+export { HEALTH_RUNNER };
 import { settings, valueReport } from "./value.js";
 import { healthProject } from "./bi-project.js";
 import { schemaSources } from "./schema.js";
@@ -46,13 +48,20 @@ export const HEALTH_MANIFEST: ModuleManifest = {
   id: "health", name: "Dataverse health check", version: "1.0.0", dependsOn: [],
   permissions: [
     { id: "health.read", name: "Read health", description: "Read saved health checks." },
-    { id: "health.run", name: "Run health", description: "Run or stop a health check." }
+    { id: "health.run", name: "Run health", description: "Run or stop a health check." },
+    { id: "health.change", name: "Change settings from health", description: "Change auditing settings or remove unmanaged layers, through the change route." }
   ],
   features: [{ id: feature, name: "Health check", plan: "essentials", useCases: ["health", "healthtrend", "value", "improvements", "checker", "plugins", "audit", "layers", "checklist"] }],
   routes: [
     { method: "GET", path: "/api/health/checker", permission: "health.read", feature },
     { method: "GET", path: "/api/health/auditing", permission: "health.read", feature },
+    { method: "POST", path: "/api/health/auditing/system", permission: "health.change", changesClientSystem: true, feature },
+    { method: "POST", path: "/api/health/auditing/targets", permission: "health.change", changesClientSystem: true, feature },
     { method: "GET", path: "/api/health/layers", permission: "health.read", feature },
+    { method: "POST", path: "/api/health/layers/remove", permission: "health.change", changesClientSystem: true, feature },
+    { method: "GET", path: "/api/health/checklists", permission: "health.read", feature },
+    { method: "POST", path: "/api/health/checklists", permission: "health.run", changesClientSystem: false, feature },
+    { method: "DELETE", path: "/api/health/checklists", permission: "health.run", changesClientSystem: false, feature },
     { method: "GET", path: "/api/health/checklist", permission: "health.read", feature },
     { method: "PUT", path: "/api/health/checklist", permission: "health.run", changesClientSystem: false, feature },
     { method: "GET", path: "/api/health/value", permission: "health.read", feature },
@@ -195,7 +204,23 @@ export const HEALTH_HANDLERS: Record<string, RouteHandler> = {
     const client=legacyClient(env,{hub:await c.systems(),connector:DATAVERSE});
     if (table) return listColumnAudit(client,table);
     const [system,tables]=await Promise.all([getSystemAudit(client),listTableAudit(client)]);
-    return {system,tables};
+    return {system,tables,canChange:can(c.ctx,c.access,"health.change")};
+  },
+  "POST /api/health/auditing/system": async (c) => {
+    const { env } = await scope(c);
+    const body = (c.body ?? {}) as { auditEnabled?: unknown; userAccessAudit?: unknown; reason?: unknown };
+    const item = parseSystemAudit(body);
+    const reason = typeof body.reason === "string" && body.reason.trim() ? { reason: body.reason.trim() } : {};
+    const hub = await c.systems();
+    return c.change(SYSTEM_AUDIT_CHANGE, { environmentId: env.id, items: [item], ...reason }, systemAuditWriter(hub, env));
+  },
+  "POST /api/health/auditing/targets": async (c) => {
+    const { env } = await scope(c);
+    const body = (c.body ?? {}) as { items?: unknown; changes?: unknown; reason?: unknown };
+    const items = parseAuditTargets(body.items ?? body.changes);
+    const reason = typeof body.reason === "string" && body.reason.trim() ? { reason: body.reason.trim() } : {};
+    const hub = await c.systems();
+    return c.change(TABLE_AUDIT_CHANGE, { environmentId: env.id, items, ...reason }, tableAuditWriter(hub, env));
   },
   "GET /api/health/layers": async (c) => {
     const { env } = await scope(c);
@@ -215,11 +240,88 @@ export const HEALTH_HANDLERS: Record<string, RouteHandler> = {
       const base = `unmanaged-layers-${env.name.replace(/[^A-Za-z0-9_-]/g, "-")}`;
       return { file: layersWorkbook({ [env.name]: result }), type: XLSX, name: `${base}.xlsx` };
     }
-    return result;
+    return { ...result, canChange: can(c.ctx, c.access, "health.change") };
+  },
+  "POST /api/health/layers/remove": async (c) => {
+    const { env } = await scope(c);
+    const body = (c.body ?? {}) as { items?: unknown; reason?: unknown };
+    const items = parseLayerRemovals(body.items);
+    const reason = typeof body.reason === "string" && body.reason.trim() ? { reason: body.reason.trim() } : {};
+    const hub = await c.systems();
+    return c.change(LAYER_REMOVE_CHANGE, { environmentId: env.id, items, ...reason }, layerRemoveWriter(hub, env));
+  },
+  "GET /api/health/checklists": async (c) => {
+    const builtIn = standardBuild();
+    const saved = (await c.store.listRecords<Checklist>("health/checklists", 100)).map((r) => r.data);
+    const toRow = (list: Checklist, isBuiltIn: boolean) => ({
+      id: list.id,
+      name: list.name,
+      description: list.description,
+      version: list.version ?? "1",
+      builtIn: isBuiltIn,
+      itemCount: list.sections.reduce((n, s) => n + s.items.length, 0)
+    });
+    const rows = [toRow(builtIn, true), ...saved.filter((l) => l.id !== builtIn.id).map((l) => toRow(l, false)).sort((a, b) => a.name.localeCompare(b.name))];
+    return { checklists: rows, canManage: can(c.ctx, c.access, "health.run") };
+  },
+  "POST /api/health/checklists": async (c) => {
+    const body = (c.body ?? {}) as { fileName?: unknown; content?: unknown };
+    const fileName = typeof body.fileName === "string" && body.fileName.trim() ? body.fileName.trim().slice(0, 120) : "checklist.json";
+    if (typeof body.content !== "string" || !body.content.trim()) throw new HttpError(400, "Paste or upload a JSON or CSV checklist.");
+    if (body.content.length > 512_000) throw new HttpError(400, "Checklist templates must be 512 KB or smaller.");
+    let parsed: Checklist;
+    try {
+      parsed = fileName.toLowerCase().endsWith(".csv")
+        ? checklistFromCsv(body.content, fileName)
+        : validateChecklist(JSON.parse(body.content), fileName);
+    } catch (e) {
+      if (e instanceof ChecklistError) throw new HttpError(400, e.message);
+      throw new HttpError(400, `That is not a valid checklist: ${(e as Error).message}`);
+    }
+    const builtIn = standardBuild();
+    if (parsed.id === builtIn.id) throw new HttpError(400, `Cannot overwrite the built-in "${builtIn.id}" checklist. Choose a different id or file name.`);
+    const clean: Checklist = {
+      id: parsed.id,
+      name: parsed.name,
+      ...(parsed.description ? { description: parsed.description } : {}),
+      version: parsed.version ?? "1.0",
+      ...(parsed.values ? { values: parsed.values } : {}),
+      sections: parsed.sections
+    };
+    await c.store.putRecord("health/checklists", clean.id, clean);
+    await writeAudit(c.store, c.ctx, {
+      what: "health.checklist.template",
+      ...(c.ctx.clientId ? { clientId: c.ctx.clientId } : {}),
+      result: "ok",
+      detail: { id: clean.id, name: clean.name, version: clean.version, items: clean.sections.reduce((n, s) => n + s.items.length, 0) }
+    });
+    return { checklist: { id: clean.id, name: clean.name, description: clean.description, version: clean.version, builtIn: false, itemCount: clean.sections.reduce((n, s) => n + s.items.length, 0) } };
+  },
+  "DELETE /api/health/checklists": async (c) => {
+    const id = c.query.get("id")?.trim() ?? "";
+    if (!id || !/^[A-Za-z0-9_.-]{1,80}$/.test(id)) throw new HttpError(400, "Choose a custom checklist to delete.");
+    if (id === standardBuild().id) throw new HttpError(400, "The built-in standard build checklist cannot be deleted.");
+    const existing = await c.store.getRecord<Checklist>("health/checklists", id);
+    if (!existing) throw new HttpError(404, "That custom checklist was not found.");
+    await c.store.deleteRecord("health/checklists", id);
+    await writeAudit(c.store, c.ctx, {
+      what: "health.checklist.template.delete",
+      ...(c.ctx.clientId ? { clientId: c.ctx.clientId } : {}),
+      result: "ok",
+      detail: { id }
+    });
+    return { deleted: id };
   },
   "GET /api/health/checklist": async (c) => {
     const { env } = await scope(c);
-    const list = standardBuild();
+    const wanted = c.query.get("checklist")?.trim();
+    const builtIn = standardBuild();
+    let list: Checklist = builtIn;
+    if (wanted && wanted !== builtIn.id) {
+      const saved = await c.store.getRecord<Checklist>("health/checklists", wanted);
+      if (!saved) throw new HttpError(404, `Checklist "${wanted}" was not found.`);
+      list = saved;
+    }
     const client = legacyClient(env, { hub: await c.systems(), connector: DATAVERSE });
     const run = await runChecklist(client, legacyEnv(env), list, { store: legacyStore(c.store, c.ctx) });
     return {
@@ -232,7 +334,14 @@ export const HEALTH_HANDLERS: Record<string, RouteHandler> = {
   },
   "PUT /api/health/checklist": async (c) => {
     const { env } = await scope(c);
-    const list = standardBuild();
+    const wanted = c.query.get("checklist")?.trim();
+    const builtIn = standardBuild();
+    let list: Checklist = builtIn;
+    if (wanted && wanted !== builtIn.id) {
+      const saved = await c.store.getRecord<Checklist>("health/checklists", wanted);
+      if (!saved) throw new HttpError(404, `Checklist "${wanted}" was not found.`);
+      list = saved;
+    }
     const envCfg = legacyEnv(env);
     const body = (c.body ?? {}) as { item?: unknown; status?: unknown; note?: unknown };
     const item = typeof body.item === "string" ? body.item.trim() : "";

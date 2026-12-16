@@ -37,7 +37,7 @@ Do not retire the original console until all gaps are closed and the owner signs
 | Monitoring | Azure | `azure` | Merged · #30 Azure health check (with resource inventory) (Azure) | azure · Live subscription checks and resource counts. Client Word summary available. Full inventory, history and score remain. |
 | Reviews | Health check | `health` | Keep · #12 Dataverse health check (Dataverse & Power Platform) | health · All 67 checks run: 35 rewritten, 32 through the original code (read-only bridge). Multi-environment runs, comparisons, score model editor, Word, Excel and Power BI exports. |
 | Reviews | Risk & tech debt register | `risks` | Keep · #41 Risk & tech debt register (Shared) | risks |
-| Reviews | Build checklist | `checklist` | Folded · #12 Dataverse health check (Dataverse & Power Platform) | health · Standard build checklist with automatic Dataverse reads and scoped manual answers. Custom templates and approved fixes still to wire. |
+| Reviews | Build checklist | `checklist` | Folded · #12 Dataverse health check (Dataverse & Power Platform) | health · Standard build checklist and custom JSON/CSV templates with automatic Dataverse reads and scoped manual answers. Approved automatic fixes still to wire. |
 | Reviews | Monthly audits | `monthly` | Keep · #40 Monthly record (behind the reports, not a page) (Shared) | monthly |
 | Reviews | Service report (client) | `service` | Keep · #38 Client report and technical report (Shared) | monthly |
 | Reviews | Weekly digest | `digest` | Keep · #42 Weekly digest (with Message Center) (Shared) | supportview · Manual collection and audience exports. Custom feed settings remain. |
@@ -51,7 +51,7 @@ Do not retire the original console until all gaps are closed and the owner signs
 | Solutions | Dependency impact | `dependencies` | Keep · #9 Dependency impact (Dataverse & Power Platform) | dependencies |
 | Solutions | Deployment readiness | `readiness` | Merged · #8 Environment compare (Dataverse & Power Platform) | readiness |
 | Solutions | Environment snapshots | `baselines` | Merged · #10 What changed (Dataverse & Power Platform) | whatchanged |
-| Solutions | Unmanaged layers | `layers` | Merged · #12 Dataverse health check (Dataverse & Power Platform) | health · Live unmanaged layers, component solution stack and Excel export. Approved layer removal still to wire. |
+| Solutions | Unmanaged layers | `layers` | Merged · #12 Dataverse health check (Dataverse & Power Platform) | health · Live unmanaged layers, component solution stack, Excel export and guarded layer removal through the change route and approval runner. |
 | Solutions | Configuration discovery | `discovery` | Merged · #11 Support view (Dataverse & Power Platform) | supportview |
 | Solutions | What changed | `changes` | Keep · #10 What changed (Dataverse & Power Platform) | whatchanged |
 | Solutions | Connections & variables | `config` | Keep · #2 Connections & variables (Dataverse & Power Platform) | variables |
@@ -65,7 +65,7 @@ Do not retire the original console until all gaps are closed and the owner signs
 | Security & users | Security roles | `security` | Keep · #16 Security roles (Dataverse & Power Platform) | security |
 | Security & users | Role builder | `rolebuilder` | Keep · #17 Role builder (Dataverse & Power Platform) | roles |
 | Security & users | User settings | `usersettings` | Keep · #18 User settings (Dataverse & Power Platform) | usersettings |
-| Security & users | Audit | `audit` | Folded · #12 Dataverse health check (Dataverse & Power Platform) | health · Live environment, table and column settings. Approved changes still to wire. |
+| Security & users | Audit | `audit` | Folded · #12 Dataverse health check (Dataverse & Power Platform) | health · Live environment, table and column settings, plus guarded environment, table and column auditing changes through the change route and approval runner. |
 | Security & users | Audit explorer | `auditexplorer` | Keep · #19 Audit explorer (Dataverse & Power Platform) | auditexplorer |
 | Security & users | User activity | `useractivity` | Merged · #33 Licences & activity (Tenant) | licences |
 | Tenant | Tenant environments & DLP | `governance` | Keep · #32 Tenant environments & DLP (Tenant) | governance · Environment inventory, policy scope, blocked flow references and Excel. Validate optional owner and activity metadata with a test tenant. |

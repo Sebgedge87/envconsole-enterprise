@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { it } from "node:test";
-import { HEALTH_HANDLERS, HEALTH_MANIFEST } from "../modules/dataverse/health/index.js";
+import { HEALTH_HANDLERS, HEALTH_MANIFEST, HEALTH_RUNNER } from "../modules/dataverse/health/index.js";
 import { fakeMicrosoft, moduleServer } from "./modulekit.js";
 
 it("opens existing checker jobs, severity counts and audit metadata using client reads only",async()=>{
@@ -164,4 +164,141 @@ it("runs standard build checklist read-only, enforces permissions and isolates a
     s.close();
   }
 });
+
+it("applies auditing changes through the change route and approval runner", async () => {
+  const orgId = "11111111-1111-1111-1111-111111111111";
+  const ms = fakeMicrosoft([
+    ["GET", /organizations/, 200, { value: [{ organizationid: orgId, isauditenabled: false, isuseraccessauditenabled: false }] }],
+    ["PATCH", new RegExp(`organizations\\(${orgId}\\)`), 204, undefined],
+    ["GET", /EntityDefinitions\(LogicalName='account'\)$/, 200, { "@odata.type": "#Microsoft.Dynamics.CRM.EntityMetadata", LogicalName: "account", IsAuditEnabled: { Value: false, CanBeChanged: true } }],
+    ["PUT", /EntityDefinitions\(LogicalName='account'\)$/, 204, undefined],
+    ["POST", /PublishXml/, 204, undefined]
+  ]);
+  const s = await moduleServer([{ manifest: HEALTH_MANIFEST, handlers: HEALTH_HANDLERS, runners: { "health.": HEALTH_RUNNER } }], ms);
+  try {
+    // Viewer cannot change auditing.
+    assert.equal((await s.call("/api/health/auditing/system?environment=dev", "vic", { method: "POST", body: { auditEnabled: true, reason: "Enable" } })).status, 403);
+    assert.equal((await s.call("/api/health/auditing/targets?environment=dev", "vic", { method: "POST", body: { items: [{ table: "account", on: true }], reason: "Enable" } })).status, 403);
+
+    // Reason is required.
+    assert.equal((await s.call("/api/health/auditing/system?environment=dev", "con", { method: "POST", body: { auditEnabled: true } })).status, 400);
+    assert.equal((await s.call("/api/health/auditing/targets?environment=dev", "con", { method: "POST", body: { items: [{ table: "account", on: true }] } })).status, 400);
+    assert.equal(ms.sent.length, 0);
+
+    // Environment-wide auditing always waits for approval, even in DEV.
+    const sysReq = await s.call("/api/health/auditing/system?environment=dev", "con", { method: "POST", body: { auditEnabled: true, userAccessAudit: true, reason: "Compliance baseline" } });
+    assert.equal(sysReq.status, 200);
+    assert.equal(sysReq.json.status, "approval-needed");
+    assert.equal(ms.sent.filter((r) => r.method !== "GET").length, 0);
+
+    // Approving carries out the PATCH once via HEALTH_RUNNER.
+    const sysApproved = await s.call("/api/admin/approvals/decide", "alex", { method: "POST", body: { id: sysReq.json.approval.id, approve: true } });
+    assert.equal(sysApproved.status, 200);
+    assert.equal(sysApproved.json.status, "applied");
+    assert.equal(sysApproved.json.parts[0].results[0].ok, true);
+    assert.equal(ms.sent.filter((r) => r.method === "PATCH").length, 1);
+
+    // Table auditing in DEV applies immediately (GET + PUT + PublishXml).
+    const devTarget = await s.call("/api/health/auditing/targets?environment=dev", "con", { method: "POST", body: { items: [{ table: "account", on: true }], reason: "Audit account changes" } });
+    assert.equal(devTarget.status, 200);
+    assert.equal(devTarget.json.status, "applied");
+    assert.equal(devTarget.json.results[0].ok, true);
+    assert.equal(ms.sent.filter((r) => r.method === "PUT").length, 1);
+    assert.equal(ms.sent.filter((r) => r.method === "POST" && r.url.includes("PublishXml")).length, 1);
+
+    // Table auditing in PROD waits for approval, then applies once when approved.
+    const prodTarget = await s.call("/api/health/auditing/targets?environment=prod", "con", { method: "POST", body: { items: [{ table: "account", on: true }], reason: "Enable in PROD" } });
+    assert.equal(prodTarget.status, 200);
+    assert.equal(prodTarget.json.status, "approval-needed");
+    assert.equal(ms.sent.filter((r) => r.method === "PUT").length, 1);
+    const prodApproved = await s.call("/api/admin/approvals/decide", "alex", { method: "POST", body: { id: prodTarget.json.approval.id, approve: true } });
+    assert.equal(prodApproved.status, 200);
+    assert.equal(prodApproved.json.status, "applied");
+    assert.equal(prodApproved.json.parts[0].results[0].ok, true);
+    assert.equal(ms.sent.filter((r) => r.method === "PUT").length, 2);
+  } finally {
+    s.close();
+  }
+});
+
+it("removes unmanaged layers through the change route and approval runner", async () => {
+  const compId = "22222222-2222-2222-2222-222222222222";
+  const ms = fakeMicrosoft([
+    ["POST", /RemoveActiveCustomizations/, 204, undefined]
+  ]);
+  const s = await moduleServer([{ manifest: HEALTH_MANIFEST, handlers: HEALTH_HANDLERS, runners: { "health.": HEALTH_RUNNER } }], ms);
+  try {
+    // Viewer cannot remove layers; bad GUID and missing reason are refused.
+    assert.equal((await s.call("/api/health/layers/remove?environment=dev", "vic", { method: "POST", body: { items: [{ id: compId, typeName: "SystemForm", name: "Account form" }], reason: "Clean up" } })).status, 403);
+    assert.equal((await s.call("/api/health/layers/remove?environment=dev", "con", { method: "POST", body: { items: [{ id: "not-a-guid", typeName: "SystemForm", name: "Bad" }], reason: "Clean up" } })).status, 400);
+    assert.equal((await s.call("/api/health/layers/remove?environment=dev", "con", { method: "POST", body: { items: [{ id: compId, typeName: "SystemForm", name: "Account form" }] } })).status, 400);
+    assert.equal(ms.sent.length, 0);
+
+    // Non-production applies immediately through the ticketed writer.
+    const devRes = await s.call("/api/health/layers/remove?environment=dev", "con", { method: "POST", body: { items: [{ id: compId, typeName: "SystemForm", name: "Account form" }], reason: "Remove direct edit" } });
+    assert.equal(devRes.status, 200);
+    assert.equal(devRes.json.status, "applied");
+    assert.equal(devRes.json.results[0].ok, true);
+    assert.equal(ms.sent.length, 1);
+
+    // Production waits for approval before sending anything.
+    const prodReq = await s.call("/api/health/layers/remove?environment=prod", "con", { method: "POST", body: { items: [{ id: compId, typeName: "SystemForm", name: "Account form" }], reason: "Restore managed form" } });
+    assert.equal(prodReq.status, 200);
+    assert.equal(prodReq.json.status, "approval-needed");
+    assert.equal(ms.sent.length, 1);
+
+    const approved = await s.call("/api/admin/approvals/decide", "alex", { method: "POST", body: { id: prodReq.json.approval.id, approve: true } });
+    assert.equal(approved.status, 200);
+    assert.equal(approved.json.status, "applied");
+    assert.equal(approved.json.parts[0].results[0].ok, true);
+    assert.equal(ms.sent.length, 2);
+  } finally {
+    s.close();
+  }
+});
+
+it("manages custom checklist templates without touching Dataverse", async () => {
+  const ms = fakeMicrosoft([]);
+  const s = await moduleServer([{ manifest: HEALTH_MANIFEST, handlers: HEALTH_HANDLERS }], ms);
+  try {
+    const csv = "Section,ID,Title,Guidance\nGo-live,dns-cutover,DNS updated,Confirm CNAME record\n";
+    // Viewer can list templates but cannot upload or delete.
+    const vList = await s.call("/api/health/checklists", "vic");
+    assert.equal(vList.status, 200);
+    assert.equal(vList.json.canManage, false);
+    assert.equal(vList.json.checklists[0].id, "standard-build");
+    assert.equal((await s.call("/api/health/checklists", "vic", { method: "POST", body: { fileName: "go-live.csv", content: csv } })).status, 403);
+
+    // Cannot overwrite or delete the built-in template.
+    assert.equal((await s.call("/api/health/checklists", "con", { method: "POST", body: { fileName: "standard-build.csv", content: csv } })).status, 400);
+    assert.equal((await s.call("/api/health/checklists?id=standard-build", "con", { method: "DELETE" })).status, 400);
+
+    // Upload a custom CSV checklist, run it and save a manual answer.
+    const created = await s.call("/api/health/checklists", "con", { method: "POST", body: { fileName: "go-live.csv", content: csv } });
+    assert.equal(created.status, 200);
+    assert.equal(created.json.checklist.id, "go-live");
+    assert.equal(created.json.checklist.itemCount, 1);
+
+    const run = await s.call("/api/health/checklist?environment=dev&checklist=go-live", "vic");
+    assert.equal(run.status, 200);
+    assert.equal(run.json.checklist, "go-live");
+    assert.equal(run.json.items[0].status, "manual");
+
+    const answered = await s.call("/api/health/checklist?environment=dev&checklist=go-live", "con", { method: "PUT", body: { item: "dns-cutover", status: "done", note: "CNAME live" } });
+    assert.equal(answered.status, 200);
+
+    const after = await s.call("/api/health/checklist?environment=dev&checklist=go-live", "vic");
+    assert.equal(after.json.items[0].status, "done");
+    assert.equal(after.json.items[0].detail, "CNAME live");
+
+    // Delete the custom checklist.
+    const del = await s.call("/api/health/checklists?id=go-live", "con", { method: "DELETE" });
+    assert.equal(del.status, 200);
+    assert.equal((await s.call("/api/health/checklist?environment=dev&checklist=go-live", "vic")).status, 404);
+    assert.equal(ms.sent.length, 0);
+  } finally {
+    s.close();
+  }
+});
+
 

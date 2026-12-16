@@ -10,7 +10,7 @@ import { ASSISTANT_MANIFEST, ASSISTANT_HANDLERS } from "../modules/shared/assist
  * platform folder (modules/dataverse, modules/tenant, later business-central, sharepoint, azure and
  * shared), and the menu groups by platform (docs/design/06-function-review.md).
  */
-import { HEALTH_TILES, HEALTH_HANDLERS, HEALTH_MANIFEST } from "../modules/dataverse/health/index.js";
+import { HEALTH_TILES, HEALTH_HANDLERS, HEALTH_MANIFEST, HEALTH_RUNNER } from "../modules/dataverse/health/index.js";
 import { CAPACITY_TILES, CAPACITY_HANDLERS, CAPACITY_JOBS, CAPACITY_MANIFEST } from "../modules/dataverse/capacity/index.js";
 import { JOBS_HANDLERS, JOBS_MANIFEST, JOBS_TILES } from "../modules/dataverse/jobs/index.js";
 import { APPS_HANDLERS, APPS_MANIFEST, SOLUTIONS_HANDLERS, SOLUTIONS_MANIFEST } from "../modules/dataverse/solutions/index.js";
@@ -77,7 +77,7 @@ export const CORE_MODULES: LoadedModule[] = [
   { manifest: SP_MANIFEST, handlers: SP_HANDLERS },
   { manifest: ASSISTANT_MANIFEST, handlers: ASSISTANT_HANDLERS(point) },
   // Dataverse & Power Platform
-  { manifest: HEALTH_MANIFEST, handlers: HEALTH_HANDLERS, tiles: HEALTH_TILES },
+  { manifest: HEALTH_MANIFEST, handlers: HEALTH_HANDLERS, tiles: HEALTH_TILES, runners: { "health.": HEALTH_RUNNER } },
   { manifest: COMPONENTS_MANIFEST, handlers: COMPONENTS_HANDLERS, tiles: COMPONENTS_TILES, runners: { "components.": COMPONENTS_RUNNER } },
   { manifest: VARIABLES_MANIFEST, handlers: VARIABLES_HANDLERS, runners: { "variables.": VARIABLES_RUNNER } },
   { manifest: ROLES_MANIFEST, handlers: ROLES_HANDLERS, runners: { "roles.": ROLES_RUNNER } },
