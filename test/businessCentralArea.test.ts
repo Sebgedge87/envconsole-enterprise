@@ -41,3 +41,40 @@ it("scopes Business Central health, comparison, user and usage reads to an enabl
   assert.equal((await s.call(path("usage"),"vic")).json.connected,true);
   assert.ok(ms.sent.every(x=>x.method==="GET" && !x.url.includes("/Other/")));
 });
+
+it("reports per-user Business Central sign-ins and deployment blocker evidence", async (t) => {
+  const ms = fakeMicrosoft([
+    ["GET", /BusinessCentral\/environments$/, 200, { value: [
+      { name: "Test", type: "Sandbox", status: "Active", applicationVersion: "26.2" },
+      { name: "Prod", type: "Production", status: "Active", applicationVersion: "26.1" }
+    ] }],
+    ["GET", /\/Test\/apps$/, 200, { value: [{ id: "a", name: "Core App", publisher: "Example Ltd", version: "2.0" }] }],
+    ["GET", /\/Prod\/apps$/, 200, { value: [{ id: "a", name: "Core App", publisher: "Example Ltd", version: "1.0" }] }],
+    ["GET", /\/Test\/.*\/companies$/, 200, { value: [{ id: "c1", name: "Example Ltd" }] }],
+    ["GET", /\/Prod\/.*\/companies$/, 200, { value: [{ id: "c1", name: "Example Ltd" }] }],
+    ["GET", /\/Test\/.*\/extensions/, 200, { value: [{ id: "e1", displayName: "Dev Customisation", publisher: "Example Ltd", versionMajor: 1, versionMinor: 0, publishedAs: "Dev", isInstalled: true }] }],
+    ["GET", /\/Prod\/.*\/extensions/, 200, { value: [{ id: "e2", displayName: "Stale Extension", publisher: "Example Ltd", versionMajor: 1, versionMinor: 0, publishedAs: "PTE", isInstalled: false }] }],
+    ["GET", /auditLogs\/signIns/, 200, { value: [{ userPrincipalName: "sam@example.com", createdDateTime: "2026-12-15T10:15:00Z" }] }],
+    ["GET", /graph\.microsoft\.com\/v1\.0\/users/, 200, { value: [{ userPrincipalName: "sam@example.com", accountEnabled: true, signInActivity: { lastSuccessfulSignInDateTime: "2026-12-16T08:00:00Z" } }] }],
+    ["GET", /users\?/, 200, { value: [{ userName: "Sam@example.com", fullName: "Sam Example", state: "Enabled", userPermissions: [{ roleId: "SUPER", company: "Example Ltd" }] }] }],
+    ["GET", /.*/, 200, { value: [] }]
+  ]);
+  const s = await moduleServer(CORE_MODULES, ms);
+  t.after(s.close);
+  await s.call("/api/admin/entitlement", "alex", { method: "PUT", body: { addOns: ["business-central"], modulesOff: [] } });
+
+  const users = await s.call("/api/business-central/users?environment=Prod", "vic");
+  assert.equal(users.status, 200);
+  assert.equal(users.json.users[0].lastBcSignIn, "2026-12-15T10:15:00Z");
+  assert.equal(users.json.users[0].last, "2026-12-16T08:00:00Z");
+
+  // Promoting from Test (26.2) -> Prod (26.1) flags version blocker, Dev extension warning, uninstalled target extension blocker and app version skew.
+  const cmp = await s.call("/api/business-central/compare?environment=Test&target=Prod", "vic");
+  assert.equal(cmp.status, 200);
+  const areas = cmp.json.blockers.map((b: { area: string }) => b.area);
+  assert.ok(areas.includes("Application version"), JSON.stringify(cmp.json.blockers));
+  assert.ok(areas.includes("App version skew"), JSON.stringify(cmp.json.blockers));
+  assert.ok(cmp.json.rows.some((r: { name: string; blocker?: boolean }) => r.name === "Version" && r.blocker === true));
+  assert.ok(ms.sent.every((r) => r.method === "GET"));
+});
+

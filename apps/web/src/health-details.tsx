@@ -1,13 +1,13 @@
-import { api } from "./api.js";
-import { ActionDialog } from "./dialog.js";
-import { Choice } from "./choice.js";
-import { Button, Field, Textarea } from "@fluentui/react-components";
+import { Button, Field, Input, Textarea } from "@fluentui/react-components";
 import { useState } from "react";
-import { DataTable, Section } from "./kit.js";
+import { api, download } from "./api.js";
+import { ActionDialog, useReview } from "./dialog.js";
+import { DataTable, Section, useChange } from "./kit.js";
 import { State, useAction, useData } from "./pages.js";
 
 interface Run {id:string;kind:string;solution:string;name:string;ranAt:string;status:string;by?:string}
 interface Issue {severity:string;rule:string;message:string;component?:string;location?:string;howToFix?:string}
+/** Read-only Solution Checker runs and issue details. */
 export function Checker({id}:{id:string}) {
   const path="/api/health/checker?environment="+encodeURIComponent(id);
   const {data,loading,error,again}=useData<{runs:Run[];latest:Run[]}>(path);
@@ -52,114 +52,440 @@ function Issues({path,run}:{path:string;run:Run}) {
 interface Entry {logicalName:string;displayName:string;auditEnabled:boolean;canChange:boolean;type?:string}
 interface System {auditEnabled:boolean;userAccessAudit:boolean;readAudit?:boolean;retentionDays?:number}
 const status=(value?:boolean)=>value===undefined?"Unknown":value?"On":"Off";
+/** Environment, table and column auditing settings, with guarded changes through the change route. */
 export function Auditing({id}:{id:string}) {
-  const path="/api/health/auditing?environment="+encodeURIComponent(id);
-  const {data,loading,error,again}=useData<{system:System;tables:Entry[]}>(path);
+  const envQ="environment="+encodeURIComponent(id);
+  const path="/api/health/auditing?"+envQ;
+  const {data,loading,error,again}=useData<{system:System;tables:Entry[];canChange?:boolean}>(path);
   const [table,pick]=useState("");
+  const [sysOpen,setSysOpen]=useState(false);
+  const [auditOn,setAuditOn]=useState(false);
+  const [userAuditOn,setUserAuditOn]=useState(false);
+  const [sysReason,setSysReason]=useState("");
+  const sysChange=useChange("/api/health/auditing/system?"+envQ,again);
+  const targetChange=useChange("/api/health/auditing/targets?"+envQ,again);
+  const review=useReview();
   const s=data?.system;
+  const canChange=!!data?.canChange;
+  const openSystem=()=>{
+    if (!s) return;
+    setAuditOn(s.auditEnabled);
+    setUserAuditOn(s.userAccessAudit);
+    setSysReason("");
+    setSysOpen(true);
+  };
+  const submitSystem=async()=>{
+    const ok=await sysChange.send({auditEnabled:auditOn,userAccessAudit:userAuditOn,reason:sysReason.trim()});
+    if (ok) setSysOpen(false);
+  };
   return <>
-    <Section title="Auditing" sub="Table and column settings take effect only when environment auditing is on."
-      actions={<Button onClick={()=>{pick("");again();}}>Refresh</Button>}>
+    <Section title="Auditing" sub="Table and column settings take effect only when environment auditing is on. Changes go through the change route and are audited."
+      actions={<>
+        {canChange && s && <Button onClick={openSystem}>Change environment auditing</Button>}
+        <Button onClick={()=>{pick("");again();}}>Refresh</Button>
+      </>}>
+      {sysChange.outcome}
+      {targetChange.outcome}
       <State loading={loading} error={error}>
         {s && <p>Environment {status(s.auditEnabled)} · Sign-ins {status(s.userAccessAudit)} · Reads {status(s.readAudit)} · Retention {s.retentionDays===undefined?"unknown":s.retentionDays<0?"forever":s.retentionDays+" days"}</p>}
         <DataTable label="Table auditing" rows={data?.tables??[]} rowKey={r=>r.logicalName} columns={[
           {key:"name",label:"Table",head:true,value:r=>r.displayName,render:r=><Button onClick={()=>pick(r.logicalName)} aria-pressed={table===r.logicalName}>{r.displayName}</Button>},
-          {key:"logical",label:"Logical name",value:r=>r.logicalName},
+          {key:"logical",label:"Logical name",mono:true,value:r=>r.logicalName},
           {key:"enabled",label:"Auditing",value:r=>status(r.auditEnabled)},
-          {key:"editable",label:"Customisable",value:r=>r.canChange?"Yes":"No"}
+          {key:"editable",label:"Customisable",value:r=>r.canChange?"Yes":"No"},
+          ...(canChange?[{
+            key:"change",label:"Change",value:()=>"",render:(r:Entry)=>r.canChange?
+              <Button size="small" style={{whiteSpace:"nowrap",minWidth:"max-content"}} disabled={targetChange.busy}
+                onClick={()=>review.open({
+                  title:`Turn auditing ${r.auditEnabled?"off":"on"} for ${r.displayName}`,
+                  detail:`Updates auditing on table ${r.logicalName} and publishes the table metadata. In production, this waits for approval.`,
+                  action:r.auditEnabled?"Turn off":"Turn on",
+                  field:"Reason",
+                  required:true,
+                  submit:(reason)=>targetChange.send({items:[{table:r.logicalName,on:!r.auditEnabled}],reason})
+                })}>{r.auditEnabled?"Turn off":"Turn on"}</Button>:null
+          }]:[])
         ]}/>
       </State>
     </Section>
-    {table && <Columns key={table} table={table} path={path+"&table="+encodeURIComponent(table)}/>}
+    {table && <Columns key={table} id={id} table={table} path={path+"&table="+encodeURIComponent(table)} canChange={canChange}/>}
+    {review.dialog}
+    {sysOpen && <ActionDialog title="Change environment auditing" busy={sysChange.busy} close={()=>setSysOpen(false)}
+      actions={<Button appearance="primary" disabled={sysChange.busy||!sysReason.trim()} onClick={()=>void submitSystem()}>Request change</Button>}>
+      <p className="muted small">Whole-environment auditing changes always require approval before Dataverse is updated.</p>
+      <Field label="Environment auditing">
+        <div className="pills" role="group" aria-label="Environment auditing">
+          {([true,false] as const).map(v=><Button key={String(v)} size="small" aria-pressed={auditOn===v} appearance={auditOn===v?"primary":"secondary"} onClick={()=>setAuditOn(v)}>{v?"On":"Off"}</Button>)}
+        </div>
+      </Field>
+      <Field label="Sign-in (user access) auditing">
+        <div className="pills" role="group" aria-label="Sign-in auditing">
+          {([true,false] as const).map(v=><Button key={String(v)} size="small" aria-pressed={userAuditOn===v} appearance={userAuditOn===v?"primary":"secondary"} onClick={()=>setUserAuditOn(v)}>{v?"On":"Off"}</Button>)}
+        </div>
+      </Field>
+      <Field label="Reason" required hint="Required for environment-wide auditing changes.">
+        <Input value={sysReason} maxLength={500} disabled={sysChange.busy} onChange={(_,d)=>setSysReason(d.value)}/>
+      </Field>
+    </ActionDialog>}
   </>;
 }
-function Columns({table,path}:{table:string;path:string}) {
-  const {data,loading,error}=useData<Entry[]>(path);
-  return <Section title={"Columns in "+table}>
+function Columns({id,table,path,canChange}:{id:string;table:string;path:string;canChange:boolean}) {
+  const {data,loading,error,again}=useData<Entry[]>(path);
+  const colChange=useChange("/api/health/auditing/targets?environment="+encodeURIComponent(id),again);
+  const review=useReview();
+  return <>
+    <Section title={"Columns in "+table} actions={<Button onClick={again}>Refresh</Button>}>
+      {colChange.outcome}
+      <State loading={loading} error={error}>
+        <DataTable label="Column auditing" rows={data??[]} rowKey={r=>r.logicalName} columns={[
+          {key:"name",label:"Column",head:true,value:r=>r.displayName},
+          {key:"logical",label:"Logical name",mono:true,value:r=>r.logicalName},
+          {key:"type",label:"Type",value:r=>r.type},
+          {key:"enabled",label:"Auditing",value:r=>status(r.auditEnabled)},
+          ...(canChange?[{
+            key:"change",label:"Change",value:()=>"",render:(r:Entry)=>r.canChange?
+              <Button size="small" style={{whiteSpace:"nowrap",minWidth:"max-content"}} disabled={colChange.busy}
+                onClick={()=>review.open({
+                  title:`Turn auditing ${r.auditEnabled?"off":"on"} for ${table}.${r.logicalName}`,
+                  detail:`Updates auditing on column ${r.logicalName} of ${table} and publishes the table metadata. In production, this waits for approval.`,
+                  action:r.auditEnabled?"Turn off":"Turn on",
+                  field:"Reason",
+                  required:true,
+                  submit:(reason)=>colChange.send({items:[{table,column:r.logicalName,on:!r.auditEnabled}],reason})
+                })}>{r.auditEnabled?"Turn off":"Turn on"}</Button>:null
+          }]:[])
+        ]}/>
+      </State>
+    </Section>
+    {review.dialog}
+  </>;
+}
+
+interface UnmanagedLayerRow {
+  id: string;
+  type: number;
+  typeName: string;
+  typeLabel: string;
+  name: string;
+  displayName?: string;
+  table?: string;
+  solutions?: string[];
+}
+interface LayerHistoryRow {
+  solution: string;
+  publisher?: string;
+  order: number;
+  managed: boolean;
+  changed?: string;
+}
+
+/** Unmanaged layers and per-component solution layer stack, with guarded layer removal through the change route. */
+export function UnmanagedLayers({ id }: { id: string }) {
+  const envQ = "environment=" + encodeURIComponent(id);
+  const path = "/api/health/layers?" + envQ;
+  const { data, loading, error, again } = useData<{ layers: UnmanagedLayerRow[]; method: string; note?: string; canChange?: boolean }>(path);
+  const [selected, pick] = useState<UnmanagedLayerRow>();
+  const dl = useAction();
+  const remove = useChange("/api/health/layers/remove?" + envQ, () => { pick(undefined); again(); });
+  const review = useReview();
+  const layers = data?.layers ?? [];
+  const canChange = !!data?.canChange;
+  return <>
+    <Section title="Unmanaged layers" sub="Direct customisations sitting on top of managed solutions. Choose a component to inspect the managed solution beneath it."
+      actions={<>
+        <Button disabled={dl.busy} onClick={() => dl.run(() => download(path + "&format=xlsx", "unmanaged-layers.xlsx"), "Downloaded.")}>Export Excel</Button>
+        <Button onClick={() => { pick(undefined); again(); }}>Refresh</Button>
+      </>}>
+      {dl.note}
+      {remove.outcome}
+      <State loading={loading} error={error}>
+        {data?.note && <p className="muted small">{data.note}</p>}
+        <DataTable label="Unmanaged layers" rows={layers} rowKey={(r) => r.id} empty="No unmanaged layers found in this environment." columns={[
+          { key: "component", label: "Component", head: true, value: (r) => r.displayName || r.name, render: (r) =>
+            <Button aria-pressed={selected?.id === r.id} onClick={() => pick(r)}>{r.displayName || r.name}</Button> },
+          { key: "type", label: "Type", value: (r) => r.typeLabel },
+          { key: "table", label: "Table", mono: true, value: (r) => r.table ?? "" },
+          { key: "solutions", label: "Managed solution", value: (r) => (r.solutions ?? []).join(", ") },
+          { key: "name", label: "Logical name", mono: true, value: (r) => r.name },
+          ...(canChange ? [{
+            key: "remove", label: "Action", value: () => "", render: (r: UnmanagedLayerRow) =>
+              <Button size="small" style={{ whiteSpace: "nowrap", minWidth: "max-content" }} disabled={remove.busy}
+                onClick={() => review.open({
+                  title: `Remove unmanaged layer: ${r.displayName || r.name}`,
+                  detail: `Removes the active unmanaged layer (${r.typeName}) so the managed solution underneath takes effect again. Requires a reason; in production, waits for approval.`,
+                  action: "Remove layer",
+                  field: "Reason",
+                  required: true,
+                  submit: (reason) => remove.send({ items: [{ id: r.id, typeName: r.typeName, name: r.displayName || r.name }], reason })
+                })}>Remove layer</Button>
+          }] : [])
+        ]} />
+      </State>
+    </Section>
+    {selected && <ComponentStack key={selected.id} item={selected} path={`${path}&component=${encodeURIComponent(selected.id)}&type=${encodeURIComponent(selected.typeName)}`} />}
+    {review.dialog}
+  </>;
+}
+
+function ComponentStack({ item, path }: { item: UnmanagedLayerRow; path: string }) {
+  const { data, loading, error } = useData<{ layers: LayerHistoryRow[] }>(path);
+  const rows = data?.layers ?? [];
+  return <Section title={`Layer stack: ${item.displayName || item.name}`} sub="Top layer first. The active unmanaged layer sits above the managed solution shown below it.">
     <State loading={loading} error={error}>
-      <DataTable label="Column auditing" rows={data??[]} rowKey={r=>r.logicalName} columns={[
-        {key:"name",label:"Column",head:true,value:r=>r.displayName},
-        {key:"logical",label:"Logical name",value:r=>r.logicalName},
-        {key:"type",label:"Type",value:r=>r.type},
-        {key:"enabled",label:"Auditing",value:r=>status(r.auditEnabled)}
-      ]}/>
+      <DataTable label="Component layers" rows={rows.map((r, i) => ({ ...r, key: `${r.order}-${r.solution}-${i}` }))} rowKey={(r) => r.key} empty="No layer history returned for this component." columns={[
+        { key: "order", label: "Order", numeric: true, value: (r) => r.order },
+        { key: "solution", label: "Solution", head: true, value: (r) => r.solution },
+        { key: "publisher", label: "Publisher", value: (r) => r.publisher ?? "" },
+        { key: "kind", label: "Layer", value: (r) => r.managed ? "Managed" : "Unmanaged", render: (r) =>
+          <span className={`chip ${r.managed ? "ok" : "warn"}`}>{r.managed ? "Managed" : "Unmanaged"}</span> },
+        { key: "changed", label: "Changed", value: (r) => r.changed ?? "", render: (r) => r.changed ? new Date(r.changed).toLocaleString("en-GB") : "—" }
+      ]} />
     </State>
   </Section>;
 }
 
-interface Component {id:string;typeName:string;typeLabel:string;name:string;displayName?:string;table?:string;solutions?:string[]}
-interface Layer {solution:string;publisher?:string;order:number;managed:boolean;changed?:string}
-export function LayerReview({id}:{id:string}) {
-  const path="/api/health/layers?environment="+encodeURIComponent(id);
-  const {data,loading,error}=useData<{layers:Component[];note?:string}>(path);
-  const [component,pick]=useState<Component>();
-  if (component) return <>
-    <Button onClick={()=>pick(undefined)}>All components</Button>
-    <strong>{component.displayName||component.name}</strong>
-    <LayerStack path={path+"&component="+encodeURIComponent(component.id)+"&type="+encodeURIComponent(component.typeName)}/>
-  </>;
-  return <State loading={loading} error={error}>
-    <p>These live results may differ from the saved health check. Choose a component to see the layers underneath its active customisation.</p>
-    {data?.note && <p>{data.note}</p>}
-    <DataTable label="Active customisations" rows={data?.layers??[]} rowKey={r=>r.typeName+r.id} columns={[
-      {key:"component",label:"Component",head:true,value:r=>r.displayName||r.name,render:r=><Button onClick={()=>pick(r)}>{r.displayName||r.name}</Button>},
-      {key:"type",label:"Type",value:r=>r.typeLabel},
-      {key:"table",label:"Table",value:r=>r.table},
-      {key:"solutions",label:"Solutions",value:r=>r.solutions?.join(", ")}
-    ]}/>
-  </State>;
+type ChecklistStatus = "pass" | "fail" | "manual" | "done" | "na" | "skipped";
+interface ChecklistAnswer { status: "done" | "na" | "pending"; note?: string; by?: string; at: string }
+interface ChecklistSummary { id: string; name: string; description?: string; version: string; builtIn: boolean; itemCount: number }
+interface ChecklistItemRow {
+  id: string;
+  section: string;
+  title: string;
+  type: string;
+  status: ChecklistStatus;
+  detail: string;
+  guidance?: string;
+  fix?: string;
+  answer?: ChecklistAnswer;
 }
-function LayerStack({path}:{path:string}) {
-  const {data,loading,error}=useData<Layer[]>(path);
-  return <State loading={loading} error={error}>
-    <DataTable label="Component layers" rows={data??[]} rowKey={r=>r.solution+r.order} columns={[
-      {key:"order",label:"Order",value:r=>r.order},
-      {key:"solution",label:"Solution",head:true,value:r=>r.solution},
-      {key:"publisher",label:"Publisher",value:r=>r.publisher},
-      {key:"managed",label:"Layer",value:r=>r.managed?"Managed":"Unmanaged"},
-      {key:"changed",label:"Changed",value:r=>r.changed}
-    ]}/>
-  </State>;
+interface ChecklistData {
+  checklist: string;
+  checklistName: string;
+  version: string;
+  ranAt: string;
+  canEdit: boolean;
+  canChange?: boolean;
+  items: ChecklistItemRow[];
+  totals: Record<ChecklistStatus, number>;
+}
+const CHECKLIST_STATUS: Record<ChecklistStatus, { label: string; dot: string }> = {
+  pass: { label: "Passed", dot: "good" },
+  done: { label: "Done", dot: "good" },
+  fail: { label: "Failed", dot: "red" },
+  manual: { label: "To confirm", dot: "amber" },
+  skipped: { label: "Skipped", dot: "grey" },
+  na: { label: "Not applicable", dot: "grey" }
+};
+const MANUAL_CHOICES = [
+  ["done", "Done"],
+  ["na", "Not applicable"],
+  ["pending", "To confirm"]
+] as const;
+
+/** Standard and custom environment build checklists: automatic Dataverse reads, client-scoped manual answers and guarded fixes. */
+export function BuildChecklist({ id }: { id: string }) {
+  const [templateId, setTemplateId] = useState("standard-build");
+  const templates = useData<{ checklists: ChecklistSummary[]; canManage: boolean }>("/api/health/checklists");
+  const query = `environment=${encodeURIComponent(id)}&checklist=${encodeURIComponent(templateId)}`;
+  const path = `/api/health/checklist?${query}`;
+  const { data, loading, error, again } = useData<ChecklistData>(path);
+  const [filter, setFilter] = useState<"all" | "attention" | "manual" | "pass" | "skipped">("all");
+  const [editing, setEditing] = useState<ChecklistItemRow | null>(null);
+  const [choice, setChoice] = useState<"done" | "na" | "pending">("done");
+  const [note, setNote] = useState("");
+  const [uploadOpen, setUploadOpen] = useState(false);
+  const [fileName, setFileName] = useState("custom-build.json");
+  const [content, setContent] = useState("");
+  const save = useAction();
+  const tplAction = useAction();
+  const dl = useAction();
+  const fixChange = useChange(`/api/health/checklist/fix?${query}`, again);
+  const review = useReview();
+
+  const list = templates.data?.checklists ?? [];
+  const activeTemplate = list.find((c) => c.id === templateId);
+  const items = data?.items ?? [];
+  const filtered = items.filter((i) => {
+    if (filter === "attention") return i.status === "fail" || i.status === "manual";
+    if (filter === "manual") return i.type === "manual";
+    if (filter === "pass") return i.status === "pass" || i.status === "done";
+    if (filter === "skipped") return i.status === "skipped" || i.status === "na";
+    return true;
+  });
+
+  const openEdit = (row: ChecklistItemRow) => {
+    save.clear();
+    setChoice(row.answer?.status ?? "done");
+    setNote(row.answer?.note ?? "");
+    setEditing(row);
+  };
+
+  const submitAnswer = async () => {
+    if (!editing) return;
+    const ok = await save.run(async () => {
+      await api(path, { method: "PUT", body: { item: editing.id, status: choice, note } });
+    }, "Checklist answer saved.");
+    if (ok) {
+      setEditing(null);
+      again();
+    }
+  };
+
+  const submitTemplate = async () => {
+    const ok = await tplAction.run(async () => {
+      const r = await api<{ checklist: ChecklistSummary }>("/api/health/checklists", { method: "POST", body: { fileName, content } });
+      setTemplateId(r.checklist.id);
+    }, "Custom checklist template saved.");
+    if (ok) {
+      setUploadOpen(false);
+      setContent("");
+      templates.again();
+    }
+  };
+
+  const deleteTemplate = async () => {
+    if (!activeTemplate || activeTemplate.builtIn) return;
+    const ok = await tplAction.run(async () => {
+      await api(`/api/health/checklists?id=${encodeURIComponent(activeTemplate.id)}`, { method: "DELETE" });
+      setTemplateId("standard-build");
+    }, "Custom checklist template deleted.");
+    if (ok) templates.again();
+  };
+
+  const t = data?.totals;
+  return <>
+    <Section title={data?.checklistName ?? "Standard environment build"} sub={`Automatic checks read Dataverse only; fixes go through the change route and wait for approval. Manual confirmations are saved for this client, environment and checklist version${data?.version ? ` (v${data.version})` : ""}.`}
+      actions={<>
+        <Button disabled={dl.busy} onClick={() => dl.run(() => download(path + "&format=html", `checklist-${templateId}.html`), "Downloaded.")}>Export HTML</Button>
+        <Button disabled={dl.busy} onClick={() => dl.run(() => download(path + "&format=csv", `checklist-${templateId}.csv`), "Downloaded.")}>Export CSV</Button>
+        {templates.data?.canManage && <Button onClick={() => { tplAction.clear(); setUploadOpen(true); }}>Add template</Button>}
+        {templates.data?.canManage && activeTemplate && !activeTemplate.builtIn && <Button disabled={tplAction.busy} onClick={() => void deleteTemplate()}>Delete template</Button>}
+        <Button onClick={again}>Refresh</Button>
+      </>}>
+      {dl.note}
+      {save.note}
+      {tplAction.note}
+      {fixChange.outcome}
+      {list.length > 1 && <div className="pills" role="group" aria-label="Choose checklist template">
+        {list.map((c) => <Button key={c.id} size="small" aria-pressed={templateId === c.id} appearance={templateId === c.id ? "primary" : "secondary"} onClick={() => setTemplateId(c.id)}>{c.name} (v{c.version})</Button>)}
+      </div>}
+      <State loading={loading} error={error}>
+        {t && <div className="tiles cards">
+          <div className="tile"><div className="tile-label">Passed</div><div className="tile-value tone-good">{t.pass + t.done}</div><div className="tile-sub">{t.pass} automatic · {t.done} by hand</div></div>
+          <div className="tile"><div className="tile-label">Failed</div><div className={`tile-value ${t.fail ? "tone-bad" : ""}`}>{t.fail}</div><div className="tile-sub">Automatic checks</div></div>
+          <div className="tile"><div className="tile-label">To confirm</div><div className={`tile-value ${t.manual ? "tone-warn" : ""}`}>{t.manual}</div><div className="tile-sub">Manual checks outstanding</div></div>
+          <div className="tile"><div className="tile-label">Skipped or N/A</div><div className="tile-value">{t.skipped + t.na}</div><div className="tile-sub">{t.skipped} skipped · {t.na} N/A</div></div>
+        </div>}
+        <div className="pills" role="group" aria-label="Filter checklist items">
+          {([
+            ["all", `All (${items.length})`],
+            ["attention", `Needs attention (${(t?.fail ?? 0) + (t?.manual ?? 0)})`],
+            ["manual", `Manual (${items.filter((i) => i.type === "manual").length})`],
+            ["pass", `Passed & done (${(t?.pass ?? 0) + (t?.done ?? 0)})`],
+            ["skipped", `Skipped & N/A (${(t?.skipped ?? 0) + (t?.na ?? 0)})`]
+          ] as const).map(([key, label]) =>
+            <Button key={key} size="small" aria-pressed={filter === key} appearance={filter === key ? "primary" : "secondary"} onClick={() => setFilter(key)}>{label}</Button>)}
+        </div>
+        <DataTable label="Build checklist" rows={filtered} rowKey={(r) => r.id} empty="No checklist items match this filter." columns={[
+          { key: "section", label: "Section", value: (r) => r.section },
+          { key: "title", label: "Item", head: true, value: (r) => r.title, render: (r) =>
+            <div><strong>{r.title}</strong>{r.guidance && <div className="tile-sub">{r.guidance}</div>}</div> },
+          { key: "status", label: "Status", value: (r) => CHECKLIST_STATUS[r.status].label, render: (r) =>
+            <span className="health-rating"><span className={`dot ${CHECKLIST_STATUS[r.status].dot}`} aria-hidden="true" />{CHECKLIST_STATUS[r.status].label}</span> },
+          { key: "detail", label: "Found or note", value: (r) => r.detail, render: (r) =>
+            <div>{r.detail}{r.answer?.by && <div className="tile-sub">{r.answer.by} · {new Date(r.answer.at).toLocaleDateString("en-GB")}</div>}</div> },
+          ...((data?.canEdit || data?.canChange) ? [{
+            key: "action", label: "Action", value: () => "", render: (r: ChecklistItemRow) =>
+              r.type === "manual" && data?.canEdit
+                ? <Button size="small" style={{ whiteSpace: "nowrap", minWidth: "max-content" }} onClick={() => openEdit(r)}>{r.answer ? "Edit" : "Confirm"}</Button>
+                : r.status === "fail" && r.fix && data?.canChange
+                  ? <Button size="small" style={{ whiteSpace: "nowrap", minWidth: "max-content" }} disabled={fixChange.busy}
+                      onClick={() => review.open({
+                        title: `Request fix: ${r.title}`,
+                        detail: `${r.fix}. Checklist fixes always require approval before Dataverse is updated.`,
+                        action: "Request fix",
+                        field: "Reason",
+                        required: true,
+                        submit: (reason) => fixChange.send({ items: [r.id], reason })
+                      })}>Fix</Button>
+                  : null
+          }] : [])
+        ]} />
+      </State>
+    </Section>
+    {review.dialog}
+    {editing && <ActionDialog title={editing.title} busy={save.busy} close={() => setEditing(null)}
+      actions={<Button appearance="primary" disabled={save.busy} onClick={() => void submitAnswer()}>Save answer</Button>}>
+      {editing.guidance && <p className="muted small">{editing.guidance}</p>}
+      <div className="pills" role="group" aria-label="Checklist item status">
+        {MANUAL_CHOICES.map(([val, label]) =>
+          <Button key={val} size="small" aria-pressed={choice === val} appearance={choice === val ? "primary" : "secondary"} onClick={() => setChoice(val)}>{label}</Button>)}
+      </div>
+      <Field label="Note (optional)" hint="Saved in the console for this client, environment and checklist version. Never sent to Dataverse.">
+        <Textarea value={note} onChange={(_, d) => setNote(d.value)} placeholder="How this was verified, or why it is not applicable" />
+      </Field>
+      {save.note}
+    </ActionDialog>}
+    {uploadOpen && <ActionDialog title="Add custom checklist template" busy={tplAction.busy} close={() => setUploadOpen(false)}
+      actions={<Button appearance="primary" disabled={tplAction.busy || !content.trim()} onClick={() => void submitTemplate()}>Save template</Button>}>
+      <p className="muted small">Upload or paste a JSON or CSV checklist template. Saved in your organisation's store and available to all clients.</p>
+      <Field label="File name" hint="End with .json or .csv">
+        <Input value={fileName} disabled={tplAction.busy} onChange={(_, d) => setFileName(d.value)} />
+      </Field>
+      <Field label="Template JSON or CSV" required>
+        <Textarea rows={8} value={content} disabled={tplAction.busy} onChange={(_, d) => setContent(d.value)} placeholder='{"name":"Go-live checks","version":"1.0","sections":[{"title":"Checks","items":[{"id":"dns","title":"DNS updated","check":{"type":"manual"}}]}]}' />
+      </Field>
+      {tplAction.note}
+    </ActionDialog>}
+  </>;
 }
 
-interface BuildItem {
-  id:string;section:string;title:string;status:string;detail:string;guidance?:string;type:string;
-  answer?:{status:string;note?:string;by?:string;at:string};
+interface AdvisorSnap {
+  environment: string;
+  governance?: { managed: boolean; protectionLevel: string; weeklyDigest?: boolean; solutionCheckerMode?: string; sharingLimits?: string };
+  recommendations: { id: string; title: string; category: string; severity: "high" | "medium" | "low"; status: string; detail: string }[];
+  sources: { bap: boolean; dataverse: boolean };
+  notes: string[];
 }
-const labels:Record<string,string>={pass:"Passed",fail:"Failed",manual:"To confirm",done:"Done",na:"Not applicable",skipped:"Skipped"};
-export function BuildChecklist({id}:{id:string}) {
-  const query="?environment="+encodeURIComponent(id);
-  const {data,loading,error,again}=useData<{checklistName:string;items:BuildItem[];totals:Record<string,number>;canAnswer:boolean}>("/api/health/checklist"+query);
-  const [item,edit]=useState<BuildItem>();
-  return <Section title={data?.checklistName??"Build checklist"} sub="Skipped checks need access or configuration. Manual answers are saved for this environment and checklist version."
+
+/** Read-only Power Platform Advisor recommendations and Managed Environments governance settings. */
+export function Advisor({ id }: { id: string }) {
+  const { data, loading, error, again } = useData<AdvisorSnap>(`/api/health/advisor?environment=${encodeURIComponent(id)}`);
+  return <Section title="Advisor and Managed Environments" sub="Read-only view of Managed Environments governance settings and Power Platform Advisor recommendations."
     actions={<Button disabled={loading} onClick={again}>Refresh</Button>}>
-    <State loading={loading} error={error}>
-      <p>{Object.entries(data?.totals??{}).map(([k,n])=>labels[k]+" "+n).join(" · ")}</p>
-      <DataTable label="Build checks" rows={data?.items??[]} rowKey={r=>r.id} columns={[
-        {key:"area",label:"Section",value:r=>r.section},
-        {key:"title",label:"Check",head:true,value:r=>r.title},
-        {key:"status",label:"Status",value:r=>labels[r.status],render:r=>r.type==="manual" && data?.canAnswer?
-          <Button onClick={()=>edit(r)}>{labels[r.status]}</Button>:labels[r.status]},
-        {key:"detail",label:"Result",value:r=>r.detail,render:r=><>{r.detail}{r.answer && <p>{r.answer.by} · {new Date(r.answer.at).toLocaleString()}</p>}</>},
-        {key:"guide",label:"Guidance",value:r=>r.guidance}
-      ]}/>
+    <State loading={loading && !data} error={error}>
+      {data && <>
+        {data.governance && <div className="tiles">
+          <div className="tile">
+            <div className="tile-name">Managed Environment</div>
+            <div className="tile-value">{data.governance.managed ? "Enabled" : "Not enabled"}</div>
+            <div className="tile-sub">Protection level: {data.governance.protectionLevel}</div>
+          </div>
+          {data.governance.solutionCheckerMode && <div className="tile">
+            <div className="tile-name">Solution Checker</div>
+            <div className="tile-value">{data.governance.solutionCheckerMode}</div>
+            <div className="tile-sub">Managed governance mode</div>
+          </div>}
+          {data.governance.sharingLimits && <div className="tile">
+            <div className="tile-name">Sharing limits</div>
+            <div className="tile-value">{data.governance.sharingLimits}</div>
+            <div className="tile-sub">App sharing governance</div>
+          </div>}
+        </div>}
+        {data.notes.map((n, i) => <p key={i} className="muted small">{n}</p>)}
+        <DataTable label="Advisor recommendations" rows={data.recommendations} rowKey={(r) => r.id}
+          empty="No active Power Platform Advisor recommendations returned for this environment."
+          columns={[
+            { key: "title", label: "Recommendation", head: true, value: (r) => r.title },
+            { key: "category", label: "Category", value: (r) => r.category },
+            { key: "severity", label: "Severity", value: (r) => r.severity, render: (r) =>
+              <span className={`chip ${r.severity === "high" ? "bad" : r.severity === "medium" ? "warn" : "ok"}`}>{r.severity}</span> },
+            { key: "status", label: "Status", value: (r) => r.status },
+            { key: "detail", label: "Detail", value: (r) => r.detail }
+          ]} />
+      </>}
     </State>
-    {item && <Answer item={item} query={query} close={()=>edit(undefined)} again={again}/>}
   </Section>;
 }
-function Answer({item,query,close,again}:{item:BuildItem;query:string;close:()=>void;again:()=>void}) {
-  const [status,set]=useState(item.answer?.status??"pending");
-  const [note,write]=useState(item.answer?.note??"");
-  const action=useAction();
-  return <ActionDialog title={item.title} close={close} busy={action.busy} actions={
-    <Button appearance="primary" disabled={action.busy} onClick={async()=>{
-      if (await action.run(()=>api("/api/health/checklist/answer"+query,{method:"PUT",body:{item:item.id,status,note}}))) {
-        close(); again();
-      }
-    }}>Save answer</Button>}>
-    <p>{item.guidance}</p>
-    <Choice label="Answer" value={status} onChange={set} options={[{label:"To confirm",value:"pending"},{label:"Done",value:"done"},{label:"Not applicable",value:"na"}]}/>
-    <Field label="Note"><Textarea maxLength={1000} value={note} onChange={(_,d)=>write(d.value)}/></Field>
-    {action.note}
-  </ActionDialog>;
-}
+
+

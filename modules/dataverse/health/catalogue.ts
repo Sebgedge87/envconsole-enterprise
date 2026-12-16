@@ -75,6 +75,7 @@ export const catalogue = [
   entry(["c66"], "portals.administrator-web-roles", "portals", "Power Pages: administrator web roles"),
   entry(["c67"], "portals.secrets-in-site-code", "portals", "Power Pages: secrets in site code"),
   entry(["c68"], "portals.out-of-date-or-unsafe-site-code", "portals", "Power Pages: out-of-date or unsafe site code"),
+  entry([], "microsoft.advisor-and-managed-environments", "microsoft", "Power Platform Advisor and Managed Environments")
 ];
 
 /** Resolve previous check selections, including the three retired feature aliases. */

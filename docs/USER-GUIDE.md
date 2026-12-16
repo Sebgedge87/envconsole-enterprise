@@ -65,13 +65,13 @@ Open **Health and monitoring → Value delivered** and choose the first and last
 Only red or amber checks that turned green count as fixed. Skipped checks do not earn savings. Administrators can edit the estimated weekly minutes per fix and hourly cost per client. A zero hourly rate omits the cash estimate. Review the assumptions before sharing Word or Excel files. The CSV contains the underlying improvement figures.
 
 ## Azure
-Choose **Azure → Health and expiry**. Add the subscription as an Azure environment on the client first, using its subscription ID as the address. The connection needs Reader access. **Health** lists counts and findings, with at most 50 detailed checks per resource type. **Key Vault** lists enabled secret and certificate metadata for up to 50 vaults. Grant Key Vault Reader or list permission for this check. No secret values are requested. Missing access or an unavailable check can leave gaps even when the table is empty.
+Choose **Azure → Health and expiry**. Add the subscription as an Azure environment on the client first, using its subscription ID as the address. The connection needs Reader access. **Health** lists counts, subscription score, daily score history and findings, with at most 50 detailed checks per resource type; optionally pick a Dataverse environment to highlight resources linked from Dataverse service endpoints. **Resources** lists the subscription's resource-level inventory. **Key Vault** lists enabled secret and certificate metadata for up to 50 vaults (never secret values). Export the subscription review to Excel (**Export to Excel**) or download a **Client Word summary**. Missing access or an unavailable check can leave gaps even when the table is empty.
 
 ## SharePoint
 In Storage, select a folder to see its subfolders and direct file totals. Use the folder path to return. Health charts show up to 90 complete daily scores after two readings. **Client Word summary** refreshes the site and omits raw evidence. Review before sharing.
 Select **Review site** to read storage, access and health. The inventory shows the owner and activity date when the Graph usage report identifies the site. Unknown activity is distinct from inactivity. Storage readings are kept once per UTC day for each reviewed site. A projection needs at least seven days of history, a known limit and positive growth.
 
-**Access and sharing** shows site groups, guests, sharing links and items with unique permissions. Expand **View access** for the assigned roles. Check sample limits and errors before interpreting gaps. **Health** includes the tenant sharing context separately from the site score. **Export to Excel** rereads the site and includes personal data. Keep the workbook internal.
+**Access and sharing** shows site groups, guests, sharing links and items with unique permissions. Expand **View access** for the assigned roles and item creator/last-editor details. People with the SharePoint change permission can request removal of sharing links or guest access once the site is added as a SharePoint environment under **Admin → Clients**; removals always require a reason and wait for approval before Microsoft Graph or SharePoint is updated. Check sample limits and errors before interpreting gaps. **Health** includes the tenant sharing context separately from the site score. **Export to Excel** rereads the site and includes personal data. Keep the workbook internal.
 Choose **SharePoint → Sites** to search visible sites by name or address, check dates and open a site. This uses Microsoft Graph site search and requires site read access. Personal OneDrive sites are excluded.
 
 ## Assistant
@@ -87,6 +87,8 @@ Test connection lists the permitted tools. Depending on your access these includ
 The **Word** and **HTML** health reports are the original console's full report. When you download one, the console runs a full read-only check of the environment just for that file. The Word report has the executive summary, current state, both rule sets, suggestions, Appendix A (every finding) and Appendix B (the evidence for each). The HTML report is an interactive dashboard: score, areas and findings you can filter. The evidence goes into the file only; the console doesn't keep it. If the environment can't be read, you get the summary report from the last saved check instead.
 
 **Power BI** (Health check › Power BI project) is a full health check report with the data inside: score, areas, every finding and its evidence, for each Dataverse environment. It doesn't connect or refresh; download a new one for newer results. Keep it with the client's other documents.
+
+**Advisor** shows Managed Environments governance settings and Power Platform Advisor recommendations (read-only). When you select more than one environment in **Run health check**, the console queues them sequentially on the server so closing the browser tab does not stop remaining environments; use **Stop queue** to cancel pending environments.
 
 ## Reports
 Use the client Word summaries for Business Central, Azure or SharePoint to share priorities and recommended actions. Check coverage first. Partial results omit the overall score.
@@ -266,7 +268,7 @@ Answers "who changed this?" from Dataverse's audit log. It only reads.
 
 **A person**: find someone by name or sign-in (application users and built-in accounts too), choose a period (or **Dates**), optionally a table, and the environments, then **Show what … did**. The tiles count what they created, updated, deleted, assigned and shared, their sign-ins and security changes; choose one to show only that kind. **Bulk delete and import jobs** lists jobs in the period, marking the person's own. **Everyone** does the same for the whole environment, up to 5,000 entries each.
 
-If nothing shows, auditing may be off for the environment or the table. Microsoft Purview audit exports from the original console aren't here yet: starting a Purview search changes the client's tenant, so it waits for agreement as a change.
+If nothing shows, auditing may be off for the environment or the table. **Purview exports** lists existing Microsoft Purview audit log queries and downloads completed results as CSV (read-only). Starting a new Purview audit search goes through the change route and always requires a reason and approval.
 
 ## Usage & performance
 On a local installation, **Tested from this PC** opens pages in Microsoft Edge. Enter a table logical name to time its view, add a record ID to include the form, or enter an app ID to open its home page. You can also enter an address on the environment, Power Pages or Business Central. Use only trusted pages without secrets. Choose how many times to open each page and select **Run page-open test**. Sign in to Edge when prompted. Each client has a separate browser profile. The history shows the first open, average, median, time waiting for data and individual results. Failed opens are excluded from averages. The console shows up to 50 tests per month for the last three months with results.
@@ -291,7 +293,7 @@ Trials need the Power Platform administrator or Dynamics 365 administrator role;
 ## Sign-in and environments
 After a successful Microsoft sign-in the tab tries to close itself. If the browser keeps it open, close it manually. Errors stay visible.
 
-In **Clients**, search discovered environments by tenant, name or address. Click the count to collapse or expand a tenant’s list. While searching, ticking a tenant changes only the matching environments. Clear the search to review all selections before adding them. Saved environments also have a collapsible list and a row filter. On Capacity and Role builder, search the environment picker or collapse it to leave just the current name.
+In **Clients**, discovered tenants, saved clients and saved environments appear as responsive tiles with search filters. Click the count to collapse or expand a tenant’s or environment’s list. While searching discovered tenants, ticking a tenant changes only the matching environments. Clear the search to review all selections before adding them. On Capacity and Role builder, search the environment picker or collapse it to leave just the current name.
 
 ## Appearance
 Use **Light** or **Dark** directly in the header. Your name is at the top right. Click it to switch between **System**, **Light** and **Dark** from any page, open **Your settings** or **Help**, sign out of Microsoft, or see which version is running. Before you sign in to Microsoft it shows "Local user".
@@ -300,13 +302,13 @@ Under **Your settings**, choose a colour palette independently of System, Light 
 
 ## Dataverse health check
 
-**Build checklist** runs the standard template for the current environment. Select a manual status to record a note and mark the item **Done**, **Not applicable** or **To confirm**. This requires permission to run health checks. Answers stay with this environment and checklist version. Skipped items do not count as passes. Checks that need client-specific template values or cloud connections remain skipped.
-
-From a saved finding, select **Unmanaged layers in a managed environment** to read the current component list. Select a component to see its solution layers, publisher and last change when available. The live list can differ from the saved run.
-
 **Solution Checker** reads existing Microsoft jobs. Switch between the latest run per solution or rule set and all runs. Select a name for severity totals and individual findings. Where Microsoft provided a Learn or Docs link, the rule opens its guidance. No new job starts.
 
-**Auditing** reads the environment settings and retention period. Choose a table to see column settings. These views cannot change auditing.
+**Auditing** reads the environment settings and retention period. Choose a table to see column settings. People with the health change permission can request environment-wide auditing changes (which always wait for approval) and turn table or column auditing on or off with a reason (waiting for approval in production). Every change goes through the change route and is audited.
+
+**Unmanaged layers** lists direct customisations sitting on top of managed solutions and exports the list to Excel. Select a component to view its layer stack (top layer first) and see which managed solution sits beneath the active unmanaged layer. You can also open this view directly from the unmanaged-layers finding. People with the health change permission can remove an active unmanaged layer through the change route (requiring a reason, and approval in production) so the managed solution underneath takes effect again.
+
+**Build checklist** runs the standard environment build checklist or a custom JSON/CSV template against the selected environment, and exports the results as HTML or CSV. Automatic checks read Dataverse without changing it. Anyone with health read access can review the results; people with health run access can add or delete custom templates and record manual confirmations (**Done**, **Not applicable** or **To confirm**) with an optional note, stored per client, environment and checklist version. People with the health change permission can request automatic fixes for supported failed items (organisation settings, table auditing and flows/workflows/plug-in steps); fixes always wait for approval before Dataverse is updated.
 
 For a focused health run, open **Run health check** and select only plug-ins and integrations, auditing or unmanaged layers. Each shortcut replaces the current selection. Review the checks before choosing **Run**.
 

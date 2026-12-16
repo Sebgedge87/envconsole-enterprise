@@ -142,6 +142,8 @@ function Clients({ me, client, reload }: PageProps) {
   const [isTest, setTest] = useState(false);
   const [env, setEnv] = useState({ name: "", kind: "dataverse", address: "", production: false });
   const [edit, setEdit] = useState<Client | null>(null);
+  const [clientFilter, setClientFilter] = useState("");
+  const [envFilter, setEnvFilter] = useState("");
   const saveClient = async (e: FormEvent) => {
     e.preventDefault();
     if (!edit) return;
@@ -172,14 +174,22 @@ function Clients({ me, client, reload }: PageProps) {
     }
   };
   const current = me.clients.find((c) => c.id === client);
+  const cq = clientFilter.trim().toLowerCase();
+  const visibleClients = [...(list.data ?? [])]
+    .sort((x, y) => x.name.localeCompare(y.name))
+    .filter((c) => !cq || [c.name, c.contact ?? "", c.id].some((v) => v.toLowerCase().includes(cq)));
+  const eq = envFilter.trim().toLowerCase();
+  const visibleEnvs = [...(envs.data ?? [])]
+    .sort((x, y) => x.name.localeCompare(y.name))
+    .filter((e) => !eq || [e.name, KINDS[e.kind] ?? e.kind, e.address].some((v) => v.toLowerCase().includes(eq)));
   return (
     <section>
       <Head title="Clients" lede="The organisations you look after, and their environments." />
       {!me.hosted && <FindClients reload={reload} onAdded={() => (list.again(), envs.again())} />}
-      <Section title="Your clients" sub="Add a client yourself when you can't sign in to it from here. The one chosen in the switcher at the top is marked.">
+      <Section title="Your clients" sub="Add a client yourself when you can't sign in to it from here. The one chosen in the switcher at the top is marked."
+        actions={<Button icon={<Add20Regular />} onClick={() => { a.clear(); setForm("add"); }}>Add client</Button>}>
       {review.dialog}
       {a.note}
-      <Button onClick={() => { a.clear(); setForm("add"); }}>Add client</Button>
       {form === "add" && <ActionDialog title="Add client" busy={a.busy} close={() => setForm("")}>
         {a.note}
         <form className="stack-form" onSubmit={add}>
@@ -210,27 +220,42 @@ function Clients({ me, client, reload }: PageProps) {
         </form>
       </ActionDialog>}
       <State loading={list.loading} error={list.error} empty={list.data?.length === 0 && "No clients yet."}>
-        <DataTable
-          rows={list.data ?? []}
-          label="Clients"
-          rowKey={(c) => c.id}
-          initialSort={{ key: "name" }}
-          columns={[
-            { key: "name", label: "Name", head: true, value: (c) => c.name, render: (c) => (<span className="client-name"><ClientMark c={c} />{c.name}{c.isTest && <span className="chip">Test</span>}{c.id === client && <span className="chip">Chosen</span>}</span>) },
-            { key: "contact", label: "Contact", value: (c) => c.contact ?? "" },
-            { key: "id", label: "Id", mono: true, value: (c) => c.id },
-            { key: "added", label: "Added", value: (c) => c.createdAt, render: (c) => day(c.createdAt), width: "130px" },
-            { key: "edit", label: "Edit", width: "80px", value: () => "", render: (c) => <Button size="small" icon={<Edit20Regular />} aria-label={`Edit ${c.name}`} onClick={() => { a.clear(); setEdit({ ...c }); }} /> }
-          ]}
-        />
+        <div className="dt-bar">
+          <Input type="search" className="dt-filter" placeholder="Filter clients" aria-label="Filter clients" value={clientFilter} onChange={(_, d) => setClientFilter(d.value)} />
+          <span className="dt-count">{visibleClients.length} of {list.data?.length ?? 0} {(list.data?.length ?? 0) === 1 ? "client" : "clients"}</span>
+        </div>
+        {visibleClients.length === 0 ? <p className="empty">No clients match your filter.</p> : (
+          <div className="client-tiles">
+            {visibleClients.map((c) => (
+              <div key={c.id} className={`client-tile${c.id === client ? " on" : ""}`}>
+                <div className="client-tile-head">
+                  <span className="client-name">
+                    <ClientMark c={c} />
+                    <strong>{c.name}</strong>
+                    {c.isTest && <span className="chip">Test</span>}
+                    {c.id === client && <span className="chip ok">Chosen</span>}
+                  </span>
+                  <Button size="small" icon={<Edit20Regular />} aria-label={`Edit ${c.name}`} onClick={() => { a.clear(); setEdit({ ...c }); }} />
+                </div>
+                <div className="client-tile-meta">
+                  {c.contact && <div className="tile-sub wrap">{c.contact}</div>}
+                  <div className="client-tile-foot">
+                    <span className="mono wrap">{c.id}</span>
+                    <span className="tile-sub">{day(c.createdAt)}</span>
+                  </div>
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
       </State>
       </Section>
-      <Section title={`Environments${current ? ` of ${current.name}` : ""}`} sub="Rename an environment or mark it as production here. This changes the console's record only; nothing at Microsoft changes.">
+      <Section title={`Environments${current ? ` of ${current.name}` : ""}`} sub="Rename an environment or mark it as production here. This changes the console's record only; nothing at Microsoft changes."
+        actions={client ? <Button icon={<Add20Regular />} onClick={() => { a.clear(); setForm("addEnv"); }}>Add environment</Button> : undefined}>
       {!client ? (
         <NeedClient me={me} />
       ) : (
         <>
-          <Button onClick={() => { a.clear(); setForm("addEnv"); }}>Add environment</Button>
       {form === "addEnv" && <ActionDialog title="Add environment" busy={a.busy} close={() => setForm("")}>
         {a.note}
         <form className="stack-form" onSubmit={addEnv}>
@@ -252,25 +277,37 @@ function Clients({ me, client, reload }: PageProps) {
           <details open>
           <summary>Saved environments ({envs.data?.length ?? 0})</summary>
           <State loading={envs.loading} error={envs.error} empty={envs.data?.length === 0 && "No environments yet."}>
-            <DataTable
-              rows={envs.data ?? []}
-              label="Environments"
-              rowKey={(e) => e.id}
-              initialSort={{ key: "name" }}
-              columns={[
-                { key: "name", label: "Name", head: true, value: (e) => e.name, render: (e) => <EnvName env={e} onSaved={envs.again} /> },
-                { key: "kind", label: "Kind", value: (e) => KINDS[e.kind] ?? e.kind, width: "170px" },
-                { key: "address", label: "Address", mono: true, value: (e) => e.address },
-                { key: "production", label: "Production", value: (e) => (e.production ? 1 : 0), width: "130px", render: (e) => <Switch aria-label={`${e.name} is production`} checked={e.production} onChange={(_, d) => review.open({ title: "Change production status", detail: `Mark ${e.name} as ${d.checked ? "production" : "non-production"}? This affects approval rules.`, action: "Save", submit: async () => { await api("/api/admin/environments", { method: "PATCH", body: { id: e.id, production: d.checked } }); envs.again(); } })} /> }
-              ]}
-            />
+            <div className="dt-bar">
+              <Input type="search" className="dt-filter" placeholder="Filter environments" aria-label="Filter saved environments" value={envFilter} onChange={(_, d) => setEnvFilter(d.value)} />
+              <span className="dt-count">{visibleEnvs.length} of {envs.data?.length ?? 0} {(envs.data?.length ?? 0) === 1 ? "environment" : "environments"}</span>
+            </div>
+            {visibleEnvs.length === 0 ? <p className="empty">No environments match your filter.</p> : (
+              <div className="env-tiles">
+                {visibleEnvs.map((e) => (
+                  <div key={e.id} className={`env-tile${e.production ? " prod" : ""}`}>
+                    <div className="client-tile-head">
+                      <EnvName env={e} onSaved={envs.again} />
+                      <span className="chip">{KINDS[e.kind] ?? e.kind}</span>
+                    </div>
+                    <div className="mono wrap tile-sub">{e.address}</div>
+                    <div className="client-tile-foot">
+                      <Switch label="Production" aria-label={`${e.name} is production`} checked={e.production} onChange={(_, d) => review.open({ title: "Change production status", detail: `Mark ${e.name} as ${d.checked ? "production" : "non-production"}? This affects approval rules.`, action: "Save", submit: async () => { await api("/api/admin/environments", { method: "PATCH", body: { id: e.id, production: d.checked } }); envs.again(); } })} />
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
           </State>
           </details>
         </>
       )}
       </Section>
-      {client && <ConnectionSection client={client} />}
-      {!me.hosted && client && <YourSignIn client={client} />}
+      {client && (
+        <div className="clients-pair">
+          <ConnectionSection client={client} />
+          {!me.hosted && <YourSignIn client={client} />}
+        </div>
+      )}
     </section>
   );
 }
@@ -282,7 +319,7 @@ function EnvName({ env, onSaved }: { env: Env; onSaved: () => void }) {
   if (editing === null)
     return (
       <span className="env-name-cell">
-        {env.name}
+        <strong className="wrap">{env.name}</strong>
         <Button size="small" appearance="transparent" onClick={() => setEditing(env.name)} aria-label={`Rename ${env.name}`}>
           Rename
         </Button>
@@ -335,10 +372,10 @@ function ConnectionSection({ client }: { client: string }) {
     if (await a.run(() => api("/api/admin/connection", { method: "PUT", body }), "Connection saved.")) { setForm(""); info.again(); }
   };
   return (
-    <Section title="Connection" sub="How the console signs in to this client's tenant. Secrets and certificates stay in your Key Vault; only their names are kept here.">
+    <Section title="Connection" sub="How the console signs in to this client's tenant. Secrets and certificates stay in your Key Vault; only their names are kept here."
+      actions={<Button onClick={() => { a.clear(); setForm("save"); }}>Edit connection</Button>}>
       {a.note}
       <State loading={info.loading} error={info.error}>
-        <Button onClick={() => { a.clear(); setForm("save"); }}>Edit connection</Button>
       {form === "save" && <ActionDialog title="Edit connection" busy={a.busy} close={() => setForm("")}>
         {a.note}
         <form className="stack-form" onSubmit={save}>
@@ -1047,7 +1084,7 @@ function Audit(_: PageProps) {
         <Field label="Month">
           <Input type="month" value={month} onChange={(_, d) => setMonth(d.value)} />
         </Field>
-        <Choice label="Audit events" value={scope} onChange={filter} options={[{value:"all",label:"All events"},{value:"signins",label:"Sign-ins and sign-outs"}]}/>
+        <Choice label="Audit events" value={scope} onChange={filter} options={[{value:"all",label:"All events"},{value:"signins",label:"Sign-ins and sign-outs"},{value:"access",label:"Console access history"}]}/>
         <Button onClick={list.again}>Refresh</Button>
         <Button icon={<CheckmarkCircle20Regular />} onClick={() => void verify()} disabled={a.busy}>
           Check the chain

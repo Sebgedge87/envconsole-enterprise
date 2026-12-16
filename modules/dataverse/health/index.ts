@@ -1,9 +1,12 @@
 import { join } from "node:path";
-import { TEMPLATE_DIR, readChecklistFile, runChecklist, saveAnswer, type ManualStatus } from "../../../legacy/src/core/checklist.js";
-import { componentLayers, listUnmanagedLayers } from "../../../legacy/src/core/unmanagedlayers.js";
 import { legacyClient, legacyEnv, legacyStore } from "../../../platform/legacy/bridge.js";
 import { checkerRuns, checkerResults, CheckerNotInstalledError } from "../../../legacy/src/core/solutionchecker.js";
 import { getSystemAudit, listTableAudit, listColumnAudit } from "../../../legacy/src/core/audit.js";
+import { listUnmanagedLayers, componentLayers } from "../../../legacy/src/core/unmanagedlayers.js";
+import { layersWorkbook } from "../../../legacy/src/core/layersreport.js";
+import { TEMPLATE_DIR, ChecklistError, checklistFromCsv, readChecklistFile, renderChecklistCsv, renderChecklistHtml, runChecklist, saveAnswer, validateChecklist, type Checklist, type ManualStatus } from "../../../legacy/src/core/checklist.js";
+import { CHECKLIST_FIX_CHANGE, HEALTH_RUNNER, LAYER_REMOVE_CHANGE, SYSTEM_AUDIT_CHANGE, TABLE_AUDIT_CHANGE, checklistFixWriter, layerRemoveWriter, parseAuditTargets, parseChecklistFixes, parseLayerRemovals, parseSystemAudit, systemAuditWriter, tableAuditWriter } from "./changes.js";
+export { HEALTH_RUNNER };
 import { settings, valueReport } from "./value.js";
 import { healthProject } from "./bi-project.js";
 import { schemaSources } from "./schema.js";
@@ -27,6 +30,7 @@ import { configurationSources } from "./configuration.js";
 import { storageSources } from "./storage.js";
 import { operationSources } from "./operations.js";
 import { flowSources } from "./flows.js";
+import { advisorSources, readAdvisorSnapshot } from "./advisor.js";
 import { legacyChecks, legacyFindings, liveFullCheck } from "./legacy.js";
 import { renderHealthDocx } from "../../../legacy/src/core/healthdoc.js";
 import { renderHealthHtml } from "../../../legacy/src/core/healthreport.js";
@@ -36,22 +40,36 @@ import { zipStore } from "../../../platform/documents/zip.js";
 import { healthHtml, healthDocx, healthWorkbook, loadModel, parseModel, powerBiTables, powerBiWorkbook, saveModel, type SavedRun } from "./reports.js";
 import { writeAudit } from "../../../platform/audit/audit.js";
 
-const sources = [...accessSources, ...operationSources, ...flowSources, ...configurationSources, ...storageSources, ...performanceSources, ...schemaSources];
+const sources = [...accessSources, ...operationSources, ...flowSources, ...configurationSources, ...storageSources, ...performanceSources, ...schemaSources, ...advisorSources];
 const feature = "health-check";
+let cachedStandardBuild: Checklist | undefined;
+const standardBuild = () => (cachedStandardBuild ??= readChecklistFile(join(TEMPLATE_DIR, "standard-build.json")));
 /** Dataverse health is available on both plans. Run and Stop only affect console jobs. */
 export const HEALTH_MANIFEST: ModuleManifest = {
   id: "health", name: "Dataverse health check", version: "1.0.0", dependsOn: [],
   permissions: [
     { id: "health.read", name: "Read health", description: "Read saved health checks." },
-    { id: "health.run", name: "Run health", description: "Run or stop a health check." }
+    { id: "health.run", name: "Run health", description: "Run or stop a health check." },
+    { id: "health.change", name: "Change settings from health", description: "Change auditing settings or remove unmanaged layers, through the change route." }
   ],
   features: [{ id: feature, name: "Health check", plan: "essentials", useCases: ["health", "healthtrend", "value", "improvements", "checker", "plugins", "audit", "layers", "checklist"] }],
   routes: [
-    { method: "GET", path: "/api/health/layers", permission: "health.read", feature },
-    { method: "GET", path: "/api/health/checklist", permission: "health.read", feature },
-    { method: "PUT", path: "/api/health/checklist/answer", permission: "health.run", feature, changesClientSystem: false },
+    { method: "GET", path: "/api/health/advisor", permission: "health.read", feature },
+    { method: "GET", path: "/api/health/batch", permission: "health.read", feature },
+    { method: "POST", path: "/api/health/batch", permission: "health.run", changesClientSystem: false, feature },
+    { method: "POST", path: "/api/health/batch/stop", permission: "health.run", changesClientSystem: false, feature },
     { method: "GET", path: "/api/health/checker", permission: "health.read", feature },
     { method: "GET", path: "/api/health/auditing", permission: "health.read", feature },
+    { method: "POST", path: "/api/health/auditing/system", permission: "health.change", changesClientSystem: true, feature },
+    { method: "POST", path: "/api/health/auditing/targets", permission: "health.change", changesClientSystem: true, feature },
+    { method: "GET", path: "/api/health/layers", permission: "health.read", feature },
+    { method: "POST", path: "/api/health/layers/remove", permission: "health.change", changesClientSystem: true, feature },
+    { method: "GET", path: "/api/health/checklists", permission: "health.read", feature },
+    { method: "POST", path: "/api/health/checklists", permission: "health.run", changesClientSystem: false, feature },
+    { method: "DELETE", path: "/api/health/checklists", permission: "health.run", changesClientSystem: false, feature },
+    { method: "GET", path: "/api/health/checklist", permission: "health.read", feature },
+    { method: "PUT", path: "/api/health/checklist", permission: "health.run", changesClientSystem: false, feature },
+    { method: "POST", path: "/api/health/checklist/fix", permission: "health.change", changesClientSystem: true, feature },
     { method: "GET", path: "/api/health/value", permission: "health.read", feature },
     { method: "PUT", path: "/api/health/value-settings", permission: "org.manage", changesClientSystem: false, feature },
     { method: "GET", path: "/api/health/trend", permission: "health.read", feature },
@@ -94,8 +112,33 @@ export interface Run {
   coverage: ReturnType<typeof scoreChecks>;
 }
 
+export interface HealthBatchItem {
+  envId: string;
+  envName: string;
+  status: "queued" | "running" | "done" | "error" | "stopped";
+  runId?: string;
+  score?: number | null;
+  red?: number;
+  amber?: number;
+  error?: string;
+}
+
+export interface HealthBatch {
+  id: string;
+  startedAt: string;
+  finishedAt?: string;
+  status: "running" | "completed" | "stopped";
+  stop: boolean;
+  checks: string[];
+  items: HealthBatchItem[];
+}
+
 const limiter = new RunLimiter();
-const active = new Map<string, { id: string; stop: boolean; done: number; steps: number }>();
+const active = new Map<string, { id: string; token?: string; stop: boolean; done: number; steps: number }>();
+const activeBatches = new Map<string, HealthBatch>();
+
+const batchKey = (c: RouteCall) => JSON.stringify([c.ctx.orgId, c.ctx.clientId]);
+const batchCollection = (clientId: string) => `client/${clientId}/health/batch`;
 
 async function scope(c: RouteCall) {
   const env = await c.environment(c.query.get("environment"));
@@ -173,40 +216,6 @@ async function report(c: RouteCall, custom = false) {
 
 /** Read history and run one job per environment, stopping between reads. */
 export const HEALTH_HANDLERS: Record<string, RouteHandler> = {
-  "GET /api/health/layers": async c=>{
-    const {env}=await scope(c);
-    const id=c.query.get("component"),type=c.query.get("type");
-    if ((id!==null || type!==null) && (!id || !type || !/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(id) || !/^[a-z0-9_]{1,100}$/i.test(type)))
-      throw new HttpError(400,"Choose a valid component and type.");
-    const client=legacyClient(env,{hub:await c.systems(),connector:DATAVERSE});
-    if (id && type) return componentLayers(client,id,type);
-    const result=await listUnmanagedLayers(client);
-    if (result.method==="solutions" && result.note?.startsWith("Read from"))
-      result.note="The summary was unavailable. These components appear in both the Active and managed solutions.";
-    return result;
-  },
-  "GET /api/health/checklist": async c=>{
-    const {env}=await scope(c);
-    const list=readChecklistFile(join(TEMPLATE_DIR,"standard-build.json"));
-    const client=legacyClient(env,{hub:await c.systems(),connector:DATAVERSE});
-    const result=await runChecklist(client,legacyEnv(env),list,{store:legacyStore(c.store,c.ctx)});
-    for (const row of result.items) {
-      if (row.detail.startsWith("Couldn't check:")) row.detail="Could not read this check. Review access and try again.";
-      if (row.type==="envvar" && row.status==="pass") row.detail="A value is configured.";
-    }
-    return {...result,canAnswer:can(c.ctx,c.access,"health.run")};
-  },
-  "PUT /api/health/checklist/answer": async c=>{
-    const {env}=await scope(c);
-    const list=readChecklistFile(join(TEMPLATE_DIR,"standard-build.json"));
-    const {item,status,note}=(c.body??{}) as {item:string;status:ManualStatus;note?:string};
-    if (!list.sections.some(s=>s.items.some(i=>i.id===item && i.check.type==="manual")) ||
-      !["pending","done","na"].includes(status) || (note!==undefined && (typeof note!=="string" || note.length>1000)))
-      throw new HttpError(400,"Check the manual item, answer and note.");
-    const answer=await saveAnswer(legacyStore(c.store,c.ctx),list,legacyEnv(env),item,{status,note,by:c.ctx.principal.id});
-    await writeAudit(c.store,c.ctx,{what:"health.checklist.answer",clientId:c.ctx.clientId,environment:env.id,result:"ok",detail:{item,status}});
-    return answer;
-  },
   "GET /api/health/checker": async c=>{
     const {env}=await scope(c);
     const run=c.query.get("run");
@@ -226,7 +235,228 @@ export const HEALTH_HANDLERS: Record<string, RouteHandler> = {
     const client=legacyClient(env,{hub:await c.systems(),connector:DATAVERSE});
     if (table) return listColumnAudit(client,table);
     const [system,tables]=await Promise.all([getSystemAudit(client),listTableAudit(client)]);
-    return {system,tables};
+    return {system,tables,canChange:can(c.ctx,c.access,"health.change")};
+  },
+  "POST /api/health/auditing/system": async (c) => {
+    const { env } = await scope(c);
+    const body = (c.body ?? {}) as { auditEnabled?: unknown; userAccessAudit?: unknown; reason?: unknown };
+    const item = parseSystemAudit(body);
+    const reason = typeof body.reason === "string" && body.reason.trim() ? { reason: body.reason.trim() } : {};
+    const hub = await c.systems();
+    return c.change(SYSTEM_AUDIT_CHANGE, { environmentId: env.id, items: [item], ...reason }, systemAuditWriter(hub, env));
+  },
+  "POST /api/health/auditing/targets": async (c) => {
+    const { env } = await scope(c);
+    const body = (c.body ?? {}) as { items?: unknown; changes?: unknown; reason?: unknown };
+    const items = parseAuditTargets(body.items ?? body.changes);
+    const reason = typeof body.reason === "string" && body.reason.trim() ? { reason: body.reason.trim() } : {};
+    const hub = await c.systems();
+    return c.change(TABLE_AUDIT_CHANGE, { environmentId: env.id, items, ...reason }, tableAuditWriter(hub, env));
+  },
+  "GET /api/health/layers": async (c) => {
+    const { env } = await scope(c);
+    const component = c.query.get("component");
+    const type = c.query.get("type");
+    if (component !== null || type !== null) {
+      if (!component || !/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(component))
+        throw new HttpError(400, "Choose a valid component.");
+      if (!type || !/^[A-Za-z0-9_]{1,100}$/.test(type))
+        throw new HttpError(400, "Choose a valid component type.");
+      const client = legacyClient(env, { hub: await c.systems(), connector: DATAVERSE });
+      return { layers: await componentLayers(client, component, type) };
+    }
+    const client = legacyClient(env, { hub: await c.systems(), connector: DATAVERSE });
+    const result = await listUnmanagedLayers(client);
+    if (c.query.get("format") === "xlsx") {
+      const base = `unmanaged-layers-${env.name.replace(/[^A-Za-z0-9_-]/g, "-")}`;
+      return { file: layersWorkbook({ [env.name]: result }), type: XLSX, name: `${base}.xlsx` };
+    }
+    return { ...result, canChange: can(c.ctx, c.access, "health.change") };
+  },
+  "POST /api/health/layers/remove": async (c) => {
+    const { env } = await scope(c);
+    const body = (c.body ?? {}) as { items?: unknown; reason?: unknown };
+    const items = parseLayerRemovals(body.items);
+    const reason = typeof body.reason === "string" && body.reason.trim() ? { reason: body.reason.trim() } : {};
+    const hub = await c.systems();
+    return c.change(LAYER_REMOVE_CHANGE, { environmentId: env.id, items, ...reason }, layerRemoveWriter(hub, env));
+  },
+  "GET /api/health/checklists": async (c) => {
+    const builtIn = standardBuild();
+    const saved = (await c.store.listRecords<Checklist>("health/checklists", 100)).map((r) => r.data);
+    const toRow = (list: Checklist, isBuiltIn: boolean) => ({
+      id: list.id,
+      name: list.name,
+      description: list.description,
+      version: list.version ?? "1",
+      builtIn: isBuiltIn,
+      itemCount: list.sections.reduce((n, s) => n + s.items.length, 0)
+    });
+    const rows = [toRow(builtIn, true), ...saved.filter((l) => l.id !== builtIn.id).map((l) => toRow(l, false)).sort((a, b) => a.name.localeCompare(b.name))];
+    return { checklists: rows, canManage: can(c.ctx, c.access, "health.run") };
+  },
+  "POST /api/health/checklists": async (c) => {
+    const body = (c.body ?? {}) as { fileName?: unknown; content?: unknown };
+    const fileName = typeof body.fileName === "string" && body.fileName.trim() ? body.fileName.trim().slice(0, 120) : "checklist.json";
+    if (typeof body.content !== "string" || !body.content.trim()) throw new HttpError(400, "Paste or upload a JSON or CSV checklist.");
+    if (body.content.length > 512_000) throw new HttpError(400, "Checklist templates must be 512 KB or smaller.");
+    let parsed: Checklist;
+    try {
+      parsed = fileName.toLowerCase().endsWith(".csv")
+        ? checklistFromCsv(body.content, fileName)
+        : validateChecklist(JSON.parse(body.content), fileName);
+    } catch (e) {
+      if (e instanceof ChecklistError) throw new HttpError(400, e.message);
+      throw new HttpError(400, `That is not a valid checklist: ${(e as Error).message}`);
+    }
+    const builtIn = standardBuild();
+    if (parsed.id === builtIn.id) throw new HttpError(400, `Cannot overwrite the built-in "${builtIn.id}" checklist. Choose a different id or file name.`);
+    const clean: Checklist = {
+      id: parsed.id,
+      name: parsed.name,
+      ...(parsed.description ? { description: parsed.description } : {}),
+      version: parsed.version ?? "1.0",
+      ...(parsed.values ? { values: parsed.values } : {}),
+      sections: parsed.sections
+    };
+    await c.store.putRecord("health/checklists", clean.id, clean);
+    await writeAudit(c.store, c.ctx, {
+      what: "health.checklist.template",
+      ...(c.ctx.clientId ? { clientId: c.ctx.clientId } : {}),
+      result: "ok",
+      detail: { id: clean.id, name: clean.name, version: clean.version, items: clean.sections.reduce((n, s) => n + s.items.length, 0) }
+    });
+    return { checklist: { id: clean.id, name: clean.name, description: clean.description, version: clean.version, builtIn: false, itemCount: clean.sections.reduce((n, s) => n + s.items.length, 0) } };
+  },
+  "DELETE /api/health/checklists": async (c) => {
+    const id = c.query.get("id")?.trim() ?? "";
+    if (!id || !/^[A-Za-z0-9_.-]{1,80}$/.test(id)) throw new HttpError(400, "Choose a custom checklist to delete.");
+    if (id === standardBuild().id) throw new HttpError(400, "The built-in standard build checklist cannot be deleted.");
+    const existing = await c.store.getRecord<Checklist>("health/checklists", id);
+    if (!existing) throw new HttpError(404, "That custom checklist was not found.");
+    await c.store.deleteRecord("health/checklists", id);
+    await writeAudit(c.store, c.ctx, {
+      what: "health.checklist.template.delete",
+      ...(c.ctx.clientId ? { clientId: c.ctx.clientId } : {}),
+      result: "ok",
+      detail: { id }
+    });
+    return { deleted: id };
+  },
+  "GET /api/health/checklist": async (c) => {
+    const { env } = await scope(c);
+    const wanted = c.query.get("checklist")?.trim();
+    const builtIn = standardBuild();
+    let list: Checklist = builtIn;
+    if (wanted && wanted !== builtIn.id) {
+      const saved = await c.store.getRecord<Checklist>("health/checklists", wanted);
+      if (!saved) throw new HttpError(404, `Checklist "${wanted}" was not found.`);
+      list = saved;
+    }
+    const client = legacyClient(env, { hub: await c.systems(), connector: DATAVERSE });
+    const run = await runChecklist(client, legacyEnv(env), list, { store: legacyStore(c.store, c.ctx) });
+    const format = c.query.get("format");
+    const base = `checklist-${list.id}-${env.name.replace(/[^A-Za-z0-9_-]/g, "-")}`;
+    if (format === "html") {
+      const clientName = (await c.directory.clients()).find((x) => x.id === c.ctx.clientId)?.name ?? "Client";
+      return { file: Buffer.from(renderChecklistHtml([run], { client: clientName, preparedBy: c.ctx.principal.name })), type: "text/html; charset=utf-8", name: `${base}.html` };
+    }
+    if (format === "csv") {
+      return { file: Buffer.from(renderChecklistCsv([run])), type: "text/csv; charset=utf-8", name: `${base}.csv` };
+    }
+    const canChange = can(c.ctx, c.access, "health.change");
+    const supported = new Set(["setting", "tableaudit", "flow", "workflow", "step"]);
+    const specById = new Map(list.sections.flatMap((s) => s.items).map((i) => [i.id, i.check]));
+    return {
+      ...run,
+      version: list.version ?? "1",
+      description: list.description,
+      canEdit: can(c.ctx, c.access, "health.run"),
+      canChange,
+      items: run.items.map(({ fix, ...item }) => {
+        const spec = specById.get(item.id);
+        const fixable = canChange && !!fix && !!spec && supported.has(spec.type) && (spec.type !== "setting" || spec.equals !== undefined);
+        return fixable ? { ...item, fix } : item;
+      })
+    };
+  },
+  "PUT /api/health/checklist": async (c) => {
+    const { env } = await scope(c);
+    const wanted = c.query.get("checklist")?.trim();
+    const builtIn = standardBuild();
+    let list: Checklist = builtIn;
+    if (wanted && wanted !== builtIn.id) {
+      const saved = await c.store.getRecord<Checklist>("health/checklists", wanted);
+      if (!saved) throw new HttpError(404, `Checklist "${wanted}" was not found.`);
+      list = saved;
+    }
+    const envCfg = legacyEnv(env);
+    const body = (c.body ?? {}) as { item?: unknown; status?: unknown; note?: unknown };
+    const item = typeof body.item === "string" ? body.item.trim() : "";
+    const target = list.sections.flatMap((s) => s.items).find((i) => i.id === item);
+    if (!target || target.check.type !== "manual")
+      throw new HttpError(400, "Choose a manual checklist item.");
+    if (target.only && !target.only.some((o) => o.toUpperCase() === envCfg.name.toUpperCase()))
+      throw new HttpError(400, "That checklist item does not apply to this environment.");
+    const status = body.status as ManualStatus;
+    if (status !== "done" && status !== "na" && status !== "pending")
+      throw new HttpError(400, "Choose Done, Not applicable or To confirm.");
+    if (body.note !== undefined && typeof body.note !== "string")
+      throw new HttpError(400, "Enter a plain text note.");
+    const note = typeof body.note === "string" ? body.note.trim().slice(0, 1000) || undefined : undefined;
+    const answer = await saveAnswer(legacyStore(c.store, c.ctx), list, envCfg, item, {
+      status,
+      ...(note ? { note } : {}),
+      by: c.ctx.principal.name || c.ctx.principal.id
+    });
+    await writeAudit(c.store, c.ctx, {
+      what: "health.checklist",
+      clientId: c.ctx.clientId,
+      environment: env.id,
+      result: "ok",
+      detail: { checklist: list.id, version: list.version ?? "1", item, status }
+    });
+    return { item, answer };
+  },
+  "POST /api/health/checklist/fix": async (c) => {
+    const { env } = await scope(c);
+    const wanted = c.query.get("checklist")?.trim();
+    const builtIn = standardBuild();
+    let list: Checklist = builtIn;
+    if (wanted && wanted !== builtIn.id) {
+      const saved = await c.store.getRecord<Checklist>("health/checklists", wanted);
+      if (!saved) throw new HttpError(404, `Checklist "${wanted}" was not found.`);
+      list = saved;
+    }
+    const envCfg = legacyEnv(env);
+    const body = (c.body ?? {}) as { items?: unknown; item?: unknown; reason?: unknown };
+    const ids = Array.isArray(body.items) ? body.items : typeof body.item === "string" ? [body.item] : [];
+    if (!ids.length || ids.some((x) => typeof x !== "string" || !x.trim()))
+      throw new HttpError(400, "Choose at least one checklist item to fix.");
+    const byId = new Map(list.sections.flatMap((s) => s.items).map((i) => [i.id, i]));
+    const fixItems = parseChecklistFixes(ids.map((rawId) => {
+      const id = String(rawId).trim();
+      const target = byId.get(id);
+      if (!target) throw new HttpError(404, `Checklist item "${id}" was not found.`);
+      if (target.only && !target.only.some((o) => o.toUpperCase() === envCfg.name.toUpperCase()))
+        throw new HttpError(400, `Checklist item "${id}" does not apply to this environment.`);
+      const spec = target.check;
+      if (spec.type === "setting" && spec.equals !== undefined) {
+        return { checklistId: list.id, itemId: target.id, title: target.title, fix: `Set ${spec.field} = ${JSON.stringify(spec.equals)}`, spec: { type: "setting", field: spec.field, equals: spec.equals } };
+      }
+      if (spec.type === "tableaudit") {
+        const on = spec.on ?? true;
+        return { checklistId: list.id, itemId: target.id, title: target.title, fix: `Turn ${spec.table} auditing ${on ? "on" : "off"}`, spec: { type: "tableaudit", table: spec.table, on } };
+      }
+      if (spec.type === "flow" || spec.type === "workflow" || spec.type === "step") {
+        const on = spec.on ?? true;
+        return { checklistId: list.id, itemId: target.id, title: target.title, fix: `Turn ${spec.name} ${on ? "on" : "off"}`, spec: { type: spec.type, name: spec.name, on } };
+      }
+      throw new HttpError(400, `Checklist item "${target.title}" cannot be fixed automatically.`);
+    }));
+    const reason = typeof body.reason === "string" && body.reason.trim() ? { reason: body.reason.trim() } : {};
+    const hub = await c.systems();
+    return c.change(CHECKLIST_FIX_CHANGE, { environmentId: env.id, items: fixItems, ...reason }, checklistFixWriter(hub, env));
   },
   "GET /api/health/value": c=>valueReport(c,can(c.ctx,c.access,"org.manage")),
   "PUT /api/health/value-settings": settings,
@@ -291,69 +521,183 @@ export const HEALTH_HANDLERS: Record<string, RouteHandler> = {
     job.stop = true;
     return { stopping: true };
   },
+  "GET /api/health/advisor": async (c) => {
+    const { env } = await scope(c);
+    const hub = await c.systems();
+    const reader = dataverseReader(env.address, hub.use(DATAVERSE));
+    return readAdvisorSnapshot(hub, env, reader);
+  },
+  "GET /api/health/batch": async (c) => {
+    if (!c.ctx.clientId) throw new HttpError(400, "Choose a client first.");
+    const live = activeBatches.get(batchKey(c));
+    if (live) return { batch: live };
+    const saved = await c.store.getRecord<HealthBatch>(batchCollection(c.ctx.clientId), "latest");
+    return { batch: saved ?? null };
+  },
+  "POST /api/health/batch/stop": async (c) => {
+    if (!c.ctx.clientId) throw new HttpError(400, "Choose a client first.");
+    const live = activeBatches.get(batchKey(c));
+    if (!live || live.status !== "running") throw new HttpError(409, "No multi-environment health run is active.");
+    live.stop = true;
+    for (const item of live.items) {
+      if (item.status === "running") {
+        const envKey = JSON.stringify([c.ctx.orgId, `client/${c.ctx.clientId}/health/dataverse/${item.envId}`]);
+        const job = active.get(envKey);
+        if (job) job.stop = true;
+      }
+    }
+    return { stopping: true, batch: live };
+  },
+  "POST /api/health/batch": async (c) => {
+    if (!c.ctx.clientId) throw new HttpError(400, "Choose a client first.");
+    const bKey = batchKey(c);
+    if (activeBatches.get(bKey)?.status === "running") throw new HttpError(409, "A multi-environment health run is already in progress for this client.");
+    const body = (c.body ?? {}) as { environments?: unknown; checks?: unknown };
+    const allEnvs = (await c.directory.environments(c.ctx.clientId)).filter((e) => e.kind === "dataverse");
+    const reqEnvs = body.environments === undefined ? allEnvs.map((e) => e.id) : body.environments;
+    if (!Array.isArray(reqEnvs) || !reqEnvs.length) throw new HttpError(400, "Choose at least one Dataverse environment.");
+    const targets = reqEnvs.map((id) => {
+      const found = typeof id === "string" ? allEnvs.find((e) => e.id === id) : undefined;
+      if (!found) throw new HttpError(400, "Choose valid Dataverse environments for this client.");
+      return found;
+    });
+    const { eligible, available } = options(c);
+    const ids = body.checks === undefined ? available.map((check) => check.id) : body.checks;
+    if (!Array.isArray(ids) || !ids.length || ids.some((id) => !available.some((check) => check.id === id)))
+      throw new HttpError(400, "Choose at least one available check.");
+    limiter.take(c.ctx.orgId, c.ctx.principal.id, false);
+    const batch: HealthBatch = {
+      id: randomUUID(),
+      startedAt: new Date().toISOString(),
+      status: "running",
+      stop: false,
+      checks: ids as string[],
+      items: targets.map((e) => ({ envId: e.id, envName: e.name, status: "queued" }))
+    };
+    activeBatches.set(bKey, batch);
+    const hub = await c.systems();
+    const clientId = c.ctx.clientId;
+    const orgId = c.ctx.orgId;
+    const store = c.store;
+    // Execute sequentially on the server so closing the browser tab does not interrupt remaining environments.
+    void (async () => {
+      try {
+        for (let i = 0; i < targets.length; i++) {
+          const item = batch.items[i]!;
+          if (batch.stop) {
+            item.status = "stopped";
+            continue;
+          }
+          const env = targets[i]!;
+          const collection = `client/${clientId}/health/dataverse/${env.id}`;
+          const envKey = JSON.stringify([orgId, collection]);
+          if (active.has(envKey)) {
+            item.status = "error";
+            item.error = "This environment is already being checked.";
+            continue;
+          }
+          item.status = "running";
+          try {
+            const run = await executeHealthRun({ env, key: envKey, collection, store, hub, eligible, available, ids: batch.checks });
+            item.runId = run.id;
+            item.score = run.coverage.score;
+            item.red = run.findings.filter((f) => f.rating === "red").length;
+            item.amber = run.findings.filter((f) => f.rating === "amber").length;
+            item.status = run.incomplete ? "stopped" : "done";
+            if (run.incomplete) batch.stop = true;
+          } catch (e) {
+            item.status = "error";
+            item.error = (e as Error).message || "Check failed.";
+          }
+        }
+        batch.status = batch.stop ? "stopped" : "completed";
+        batch.finishedAt = new Date().toISOString();
+        await store.putRecord(batchCollection(clientId), "latest", batch);
+      } finally {
+        if (activeBatches.get(bKey)?.id === batch.id) activeBatches.delete(bKey);
+      }
+    })();
+    return { batch };
+  },
   "POST /api/health/run": async (c) => {
-    const { env, key, history, collection } = await scope(c);
+    const { env, key, collection } = await scope(c);
     if (active.has(key)) throw new HttpError(409, "This environment is already being checked.");
     const { eligible, available } = options(c);
     const requested = (c.body as { checks?: unknown } | undefined)?.checks;
     const ids = requested === undefined ? available.map((check) => check.id) : requested;
     if (!Array.isArray(ids) || !ids.length || ids.some((id) => !available.some((check) => check.id === id)))
       throw new HttpError(400, "Choose at least one available check.");
-    const selected = new Set<string>(ids);
-    const retired = selected.has(deprecated.id) ? deprecated.probes : [];
-    const workflows = workflowChecks.some((check) => selected.has(check.id));
-    const reads = sources.filter((s) => s.ids.some((id) => selected.has(id)));
-    const original = fromOriginal.filter((id) => selected.has(id));
     limiter.take(c.ctx.orgId, c.ctx.principal.id, false);
-    // Match browser progress to this request without letting callers choose the saved ID.
     const token = (c.body as { token?: unknown } | undefined)?.token;
-    const job = { id: randomUUID(), token: typeof token === "string" && /^[a-f0-9-]{36}$/i.test(token) ? token : undefined, stop: false, done: 0, steps: retired.length + Number(workflows) + reads.length + Number(original.length > 0) };
-    active.set(key, job);
-    try {
-      const previous = (await history()).filter((r) => !r.incomplete);
-      const hub = await c.systems();
-      const reader = dataverseReader(env.address, hub.use(DATAVERSE));
-      const findings: Finding[] = [];
-      const context = { stopped: () => job.stop };
-      const steps = [
-        ...retired.map((probe) => async () => [await inspect(reader, probe)]),
-        ...(workflows ? [() => workflowFindings(reader)] : []),
-        ...reads.map((source) => () => source.read(reader, selected, context)),
-        ...(original.length ? [() => legacyFindings(hub, env, original)] : [])
-      ];
-      for (const read of steps) {
-        if (job.stop) break;
-        findings.push(...(await read()).filter((f) => selected.has(f.id) || retired.some((p) => p.id === f.id)));
-        job.done++;
-      }
-      const historyRows = previous.flatMap((r) => r.findings);
-      for (const f of findings) {
-        const old = historyRows.find((x) => x.id === f.id && x.rating !== "not-run");
-        const open = old?.rating === "amber" || old?.rating === "red";
-        if (f.rating === "amber" || f.rating === "red") f.change = open ? "Still open" : "New";
-        if (f.rating === "green" && open) f.change = "Fixed";
-      }
-      const model = await loadModel(c.store);
-      const results = groups.filter((g) => selected.has(g.id)).map(({ id, sources }) => {
-        const check = eligible.find((item) => item.id === id)!;
-        const ratings = sources.map((key) => findings.find((f) => f.id === key)?.rating);
-        const rating = job.stop || ratings.some((r) => !r || r === "not-run") ? "not-run"
-          : ratings.includes("red") ? "red" : ratings.includes("amber") ? "amber" : "green";
-        return { id, area: check.area, version: check.version, rating } as const;
-      });
-      const run: Run = {
-        id: job.id, at: new Date().toISOString(), product: "dataverse", checks: results,
-        version: 7, subset: selected.size < available.length, incomplete: job.stop, model, findings,
-        coverage: scoreChecks(results, eligible.length, model)
-      };
-      // Reverse time keys keep the most recent records first on every storage backend.
-      await c.store.putRecord(collection, `${9999999999999 - Date.parse(run.at)}-${run.id}`, run);
-      return run;
-    } finally {
-      active.delete(key);
-    }
+    const hub = await c.systems();
+    return executeHealthRun({
+      env, key, collection, store: c.store, hub, eligible, available, ids: ids as string[],
+      ...(typeof token === "string" && /^[a-f0-9-]{36}$/i.test(token) ? { token } : {})
+    });
   }
 };
+
+async function executeHealthRun(p: {
+  env: Awaited<ReturnType<RouteCall["environment"]>>;
+  key: string;
+  collection: string;
+  store: RouteCall["store"];
+  hub: Awaited<ReturnType<RouteCall["systems"]>>;
+  eligible: typeof catalogue[number][];
+  available: typeof catalogue[number][];
+  ids: string[];
+  token?: string;
+}): Promise<Run> {
+  const { env, key, collection, store, hub, eligible, available, ids, token } = p;
+  const selected = new Set<string>(ids);
+  const retired = selected.has(deprecated.id) ? deprecated.probes : [];
+  const workflows = workflowChecks.some((check) => selected.has(check.id));
+  const reads = sources.filter((s) => s.ids.some((id) => selected.has(id)));
+  const original = fromOriginal.filter((id) => selected.has(id));
+  const job = { id: randomUUID(), ...(token ? { token } : {}), stop: false, done: 0, steps: retired.length + Number(workflows) + reads.length + Number(original.length > 0) };
+  active.set(key, job);
+  try {
+    const previous = (await store.listRecords<Run>(collection, 30)).map((r) => r.data).filter((r) => !r.incomplete);
+    const reader = dataverseReader(env.address, hub.use(DATAVERSE));
+    const findings: Finding[] = [];
+    const context = { stopped: () => job.stop, hub, env };
+    const steps = [
+      ...retired.map((probe) => async () => [await inspect(reader, probe)]),
+      ...(workflows ? [() => workflowFindings(reader)] : []),
+      ...reads.map((source) => () => source.read(reader, selected, context)),
+      ...(original.length ? [() => legacyFindings(hub, env, original)] : [])
+    ];
+    for (const read of steps) {
+      if (job.stop) break;
+      findings.push(...(await read()).filter((f) => selected.has(f.id) || retired.some((p) => p.id === f.id)));
+      job.done++;
+    }
+    const historyRows = previous.flatMap((r) => r.findings);
+    for (const f of findings) {
+      const old = historyRows.find((x) => x.id === f.id && x.rating !== "not-run");
+      const open = old?.rating === "amber" || old?.rating === "red";
+      if (f.rating === "amber" || f.rating === "red") f.change = open ? "Still open" : "New";
+      if (f.rating === "green" && open) f.change = "Fixed";
+    }
+    const model = await loadModel(store);
+    const results = groups.filter((g) => selected.has(g.id)).map(({ id, sources }) => {
+      const check = eligible.find((item) => item.id === id)!;
+      const ratings = sources.map((k) => findings.find((f) => f.id === k)?.rating);
+      const rating = job.stop || ratings.some((r) => !r || r === "not-run") ? "not-run"
+        : ratings.includes("red") ? "red" : ratings.includes("amber") ? "amber" : "green";
+      return { id, area: check.area, version: check.version, rating } as const;
+    });
+    const run: Run = {
+      id: job.id, at: new Date().toISOString(), product: "dataverse", checks: results,
+      version: 7, subset: selected.size < available.length, incomplete: job.stop, model, findings,
+      coverage: scoreChecks(results, eligible.length, model)
+    };
+    await store.putRecord(collection, `${9999999999999 - Date.parse(run.at)}-${run.id}`, run);
+    return run;
+  } finally {
+    active.delete(key);
+  }
+}
 
 /** The overview tile: the lowest latest health score across the client's Dataverse environments, from kept runs. */
 export const HEALTH_TILES: Record<string, TileWork> = {

@@ -3,16 +3,16 @@ import { AZURE_MANIFEST, AZURE_HANDLERS } from "../modules/azure/index.js";
 import { REGISTRATIONS_HANDLERS, REGISTRATIONS_MANIFEST } from "../modules/tenant/registrations/index.js";
 import { GOVERNANCE_HANDLERS, GOVERNANCE_MANIFEST } from "../modules/tenant/governance/index.js";
 import { BC_MANIFEST, BC_HANDLERS } from "../modules/business-central/index.js";
-import { SP_MANIFEST, SP_HANDLERS } from "../modules/sharepoint/index.js";
+import { SP_MANIFEST, SP_HANDLERS, SP_RUNNER } from "../modules/sharepoint/index.js";
 import { ASSISTANT_MANIFEST, ASSISTANT_HANDLERS } from "../modules/shared/assistant/index.js";
 /**
  * The modules every server loads (beyond the admin module), in menu order. Modules sit under their
  * platform folder (modules/dataverse, modules/tenant, later business-central, sharepoint, azure and
  * shared), and the menu groups by platform (docs/design/06-function-review.md).
  */
-import { HEALTH_TILES, HEALTH_HANDLERS, HEALTH_MANIFEST } from "../modules/dataverse/health/index.js";
+import { HEALTH_TILES, HEALTH_HANDLERS, HEALTH_MANIFEST, HEALTH_RUNNER } from "../modules/dataverse/health/index.js";
 import { CAPACITY_TILES, CAPACITY_HANDLERS, CAPACITY_JOBS, CAPACITY_MANIFEST } from "../modules/dataverse/capacity/index.js";
-import { JOBS_HANDLERS, JOBS_MANIFEST, JOBS_TILES } from "../modules/dataverse/jobs/index.js";
+import { JOBS_HANDLERS, JOBS_MANIFEST, JOBS_RUNNER, JOBS_TILES } from "../modules/dataverse/jobs/index.js";
 import { APPS_HANDLERS, APPS_MANIFEST, SOLUTIONS_HANDLERS, SOLUTIONS_MANIFEST } from "../modules/dataverse/solutions/index.js";
 import { RUNS_HANDLERS, RUNS_MANIFEST, RUNS_TILES } from "../modules/dataverse/runs/index.js";
 import { ENVCOMPARE_HANDLERS, ENVCOMPARE_MANIFEST } from "../modules/dataverse/envcompare/index.js";
@@ -21,7 +21,7 @@ import { DATAMODEL_HANDLERS, DATAMODEL_MANIFEST } from "../modules/dataverse/dat
 import { CASCADE_HANDLERS, CASCADE_MANIFEST } from "../modules/dataverse/cascade/index.js";
 import { USAGE_TILES, USAGE_HANDLERS, USAGE_MANIFEST } from "../modules/dataverse/usage/index.js";
 import { EXPIRING_TILES, EXPIRING_HANDLERS, EXPIRING_JOBS, EXPIRING_MANIFEST } from "../modules/dataverse/expiring/index.js";
-import { AUDITEXPLORER_HANDLERS, AUDITEXPLORER_MANIFEST } from "../modules/dataverse/auditexplorer/index.js";
+import { AUDITEXPLORER_HANDLERS, AUDITEXPLORER_MANIFEST, AUDITEXPLORER_RUNNER } from "../modules/dataverse/auditexplorer/index.js";
 import { USERSETTINGS_HANDLERS, USERSETTINGS_MANIFEST, USERSETTINGS_RUNNER } from "../modules/dataverse/usersettings/index.js";
 import { SECURITY_HANDLERS, SECURITY_MANIFEST, SECURITY_RUNNER } from "../modules/dataverse/security/index.js";
 import { HANDOVER_HANDLERS, HANDOVER_MANIFEST, HANDOVER_RUNNER } from "../modules/dataverse/handover/index.js";
@@ -74,15 +74,15 @@ export function runnersOf(modules: LoadedModule[]): Record<string, ChangeRunner>
 export const CORE_MODULES: LoadedModule[] = [
   { manifest: BC_MANIFEST, handlers: BC_HANDLERS },
   { manifest: AZURE_MANIFEST, handlers: AZURE_HANDLERS },
-  { manifest: SP_MANIFEST, handlers: SP_HANDLERS },
+  { manifest: SP_MANIFEST, handlers: SP_HANDLERS, runners: { "sharepoint.": SP_RUNNER } },
   { manifest: ASSISTANT_MANIFEST, handlers: ASSISTANT_HANDLERS(point) },
   // Dataverse & Power Platform
-  { manifest: HEALTH_MANIFEST, handlers: HEALTH_HANDLERS, tiles: HEALTH_TILES },
+  { manifest: HEALTH_MANIFEST, handlers: HEALTH_HANDLERS, tiles: HEALTH_TILES, runners: { "health.": HEALTH_RUNNER } },
   { manifest: COMPONENTS_MANIFEST, handlers: COMPONENTS_HANDLERS, tiles: COMPONENTS_TILES, runners: { "components.": COMPONENTS_RUNNER } },
   { manifest: VARIABLES_MANIFEST, handlers: VARIABLES_HANDLERS, runners: { "variables.": VARIABLES_RUNNER } },
   { manifest: ROLES_MANIFEST, handlers: ROLES_HANDLERS, runners: { "roles.": ROLES_RUNNER } },
   { manifest: CAPACITY_MANIFEST, handlers: CAPACITY_HANDLERS, tiles: CAPACITY_TILES, jobs: CAPACITY_JOBS },
-  { manifest: JOBS_MANIFEST, handlers: JOBS_HANDLERS, tiles: JOBS_TILES },
+  { manifest: JOBS_MANIFEST, handlers: JOBS_HANDLERS, tiles: JOBS_TILES, runners: { "jobs.": JOBS_RUNNER } },
   { manifest: RUNS_MANIFEST, handlers: RUNS_HANDLERS, tiles: RUNS_TILES },
   { manifest: SOLUTIONS_MANIFEST, handlers: SOLUTIONS_HANDLERS },
   { manifest: APPS_MANIFEST, handlers: APPS_HANDLERS },
@@ -100,7 +100,7 @@ export const CORE_MODULES: LoadedModule[] = [
   { manifest: CASCADE_MANIFEST, handlers: CASCADE_HANDLERS },
   { manifest: SECURITY_MANIFEST, handlers: SECURITY_HANDLERS, runners: { "security.": SECURITY_RUNNER } },
   { manifest: USERSETTINGS_MANIFEST, handlers: USERSETTINGS_HANDLERS, runners: { "usersettings.": USERSETTINGS_RUNNER } },
-  { manifest: AUDITEXPLORER_MANIFEST, handlers: AUDITEXPLORER_HANDLERS },
+  { manifest: AUDITEXPLORER_MANIFEST, handlers: AUDITEXPLORER_HANDLERS, runners: { "auditexplorer.": AUDITEXPLORER_RUNNER } },
   { manifest: USAGE_MANIFEST, handlers: USAGE_HANDLERS, tiles: USAGE_TILES },
   { manifest: EXPIRING_MANIFEST, handlers: EXPIRING_HANDLERS, tiles: EXPIRING_TILES, jobs: EXPIRING_JOBS },
   { manifest: HANDOVER_MANIFEST, handlers: HANDOVER_HANDLERS, runners: { "handover.": HANDOVER_RUNNER } },

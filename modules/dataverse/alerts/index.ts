@@ -56,14 +56,21 @@ interface Settings { webhook?: string; posted?: Record<string, string> }
 const key = (clientId: string, what: string) => `client/${clientId}/alerts/${what}`;
 const read = async <T>(store: OrgStore, k: string): Promise<T | undefined> => { const v = await store.getState(k); return v ? (JSON.parse(v) as T) : undefined; };
 
-/** Checks every Dataverse environment now (GET requests only) and keeps the alert list. */
+async function externalAlerts(store: OrgStore, clientId: string): Promise<Alert[]> {
+  const rows = await store.listRecords<Alert[]>(key(clientId, "external"), 200);
+  return rows.flatMap((r) => (Array.isArray(r.data) ? r.data : []));
+}
+
+/** Checks every Dataverse environment now (GET requests only) and keeps the alert list, merged with saved external platform alerts. */
 export async function checkAlerts(hub: ConnectorHub, store: OrgStore, clientId: string, envs: Environment[], hours = 24, now = new Date()): Promise<AlertCheck> {
   const dv = envs.filter((e) => e.kind === "dataverse");
   const byName = new Map<string, Environment>(dv.map((e) => [legacyEnv(e).name, e]));
   const ws = { client: (c: EnvConfig) => legacyClient(byName.get(c.name)!, { hub, connector: DATAVERSE }) } as unknown as Workspace;
   const since = new Date(now.getTime() - hours * 3_600_000);
-  const alerts = await evaluateAlerts(ws, dv.map(legacyEnv), since, now);
-  const check: AlertCheck = { checkedAt: now.toISOString(), since: since.toISOString(), alerts, environments: dv.map((e) => e.name) };
+  const dvAlerts = await evaluateAlerts(ws, dv.map(legacyEnv), since, now);
+  const ext = await externalAlerts(store, clientId);
+  const alerts = [...dvAlerts, ...ext];
+  const check: AlertCheck = { checkedAt: now.toISOString(), since: since.toISOString(), alerts, environments: [...new Set([...dv.map((e) => e.name), ...ext.map((a) => a.env)])] };
   await store.putState(key(clientId, "latest"), JSON.stringify(check));
   return check;
 }
@@ -102,10 +109,23 @@ export const ALERTS_JOBS: Record<string, JobWork> = {
   }
 };
 
+async function mergedCheck(store: OrgStore, clientId: string): Promise<AlertCheck | null> {
+  const latest = await read<AlertCheck>(store, key(clientId, "latest"));
+  const ext = await externalAlerts(store, clientId);
+  if (!latest && !ext.length) return null;
+  if (!latest) {
+    const now = new Date().toISOString();
+    return { checkedAt: now, since: now, alerts: ext, environments: [...new Set(ext.map((a) => a.env))] };
+  }
+  const seen = new Set(latest.alerts.map((a) => a.id));
+  const extra = ext.filter((a) => !seen.has(a.id));
+  return extra.length ? { ...latest, alerts: [...latest.alerts, ...extra], environments: [...new Set([...latest.environments, ...extra.map((a) => a.env)])] } : latest;
+}
+
 /** The overview tile: open alerts, worst first. */
 export const ALERTS_TILES: Record<string, TileWork> = {
   open: async ({ ctx, store }) => {
-    const c = await read<AlertCheck>(store, key(ctx.clientId, "latest"));
+    const c = await mergedCheck(store, ctx.clientId!);
     if (!c) return undefined;
     const ack = new Set((await acked(store, ctx.clientId)).map((a) => a.id));
     const open = c.alerts.filter((a) => !ack.has(a.id));
@@ -128,7 +148,7 @@ export const ALERTS_HANDLERS: Record<string, RouteHandler> = {
   "GET /api/alerts/list": async ({ ctx, store }) => {
     const clientId = need(ctx.clientId);
     const s = (await read<Settings>(store, key(clientId, "settings"))) ?? {};
-    return { check: (await read<AlertCheck>(store, key(clientId, "latest"))) ?? null, acks: await acked(store, clientId), teams: !!s.webhook };
+    return { check: await mergedCheck(store, clientId), acks: await acked(store, clientId), teams: !!s.webhook };
   },
   "POST /api/alerts/check": async (c) => {
     const clientId = need(c.ctx.clientId);

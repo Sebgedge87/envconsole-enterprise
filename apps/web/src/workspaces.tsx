@@ -1,3 +1,4 @@
+import { AssistantChat } from "./assistantChat.js";
 import { AssistantTools } from "./assistantTools.js";
 import { SiteReview } from "./sitereview.js";
 import { Button, Input } from "@fluentui/react-components";
@@ -76,6 +77,7 @@ export function Assistant({me}:PageProps) {
         {!matches.length && <p>No matching readings. Try another topic or open Overview to check coverage.</p>}
         {matches.map(r => <p key={r.route + r.name}><a href={r.route}>{r.name}</a> · <strong>{r.value ?? "No reading"}</strong><br />{r.sub}</p>)}
       </State>
+    <AssistantChat/>
     <AssistantTools/>
     {me.menu.some(p=>p.route==="#/investigate") && <Section title="Live record investigation"><a href="#/investigate">Find flow runs, failed steps and plug-in logs for a record</a></Section>}
     </Section>

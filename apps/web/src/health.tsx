@@ -1,4 +1,4 @@
-import { Checker, Auditing, BuildChecklist, LayerReview } from "./health-details.js";
+import { Advisor, Checker, Auditing, UnmanagedLayers, BuildChecklist } from "./health-details.js";
 import { HealthDownload } from "./health-download.js";
 import { ActionDialog, useReview } from "./dialog.js";
 import { Button, Checkbox, Input } from "@fluentui/react-components";
@@ -127,12 +127,19 @@ function CheckPicker({ available, envs, current, close, run }: {
   </ActionDialog>;
 }
 
-function Findings({ result, available, envId, me }: { me: PageProps["me"]; result: Result; available: Check[]; envId: string }) {
+type HealthTab = "checks" | "trend" | "advisor" | "checker" | "audit" | "layers" | "checklist";
+const DRILLDOWN: Record<string, { tab: HealthTab; label: string }> = {
+  "configuration.unmanaged-layers-in-a-managed-environment": { tab: "layers", label: "Inspect layers" },
+  "security.auditing": { tab: "audit", label: "Inspect auditing" },
+  "microsoft.microsoft-health-rule-sets": { tab: "checker", label: "Inspect Solution Checker" },
+  "microsoft.advisor-and-managed-environments": { tab: "advisor", label: "Inspect Advisor" }
+};
+
+function Findings({ result, available, envId, me, onInspect }: { me: PageProps["me"]; result: Result; available: Check[]; envId: string; onInspect: (tab: HealthTab) => void }) {
   const dl = useAction();
   const [format, get] = useState("");
   const [rating, selectRating] = useState("");
   const allowed = (path: string) => me.menu.some(p => p.route === path);
-  const [layers,inspect]=useState(false);
   const env = encodeURIComponent(envId);
   const extra = (label: string, path: string) => <Button disabled={dl.busy} onClick={() => dl.run(() => download(path, label), "Downloaded.")}>{label}</Button>;
   const [area, choose] = useState("");
@@ -179,15 +186,15 @@ function Findings({ result, available, envId, me }: { me: PageProps["me"]; resul
         onClick={() => { choose(a); if (!a) selectRating(""); }}>{a ? labels[a] ?? a : "All areas"} · {rows.filter(f => (!rating || rating === f.rating) && (!a || group(f.id) === a)).length}</Button>)}
     </div>
     <DataTable label="Findings" rows={rows.filter(f => (!rating || rating === f.rating) && (!area || group(f.id) === area))} rowKey={(f) => f.id} columns={[
-      { key: "title", label: "Feature", head: true, value: (f) => f.title, render:f=>
-        f.id==="configuration.unmanaged-layers-in-a-managed-environment"?
-          <Button onClick={()=>inspect(true)}>{f.title}</Button>:f.title },
+      { key: "title", label: "Feature", head: true, value: (f) => f.title },
       { key: "rating", label: "Rating", value: (f) => ratings[f.rating], render: (f) =>
         <span className="health-rating"><span className={`dot ${f.rating === "green" ? "good" : f.rating === "not-run" ? "grey" : f.rating}`} />{ratings[f.rating]}</span> },
       { key: "change", label: "Change", value: (f) => result.incomplete ? "—" : f.change ?? "—" },
-      { key: "detail", label: "What to do", value: (f) => f.detail }
+      { key: "detail", label: "What to do", value: (f) => f.detail, render: (f) => {
+        const drill = DRILLDOWN[f.id];
+        return drill ? <div className="finding-detail"><span>{f.detail}</span> <Button size="small" onClick={() => onInspect(drill.tab)}>{drill.label}</Button></div> : f.detail;
+      } }
     ]} />
-    {layers && <ActionDialog title="Live unmanaged layers" close={()=>inspect(false)}><LayerReview id={envId}/></ActionDialog>}
   </Section>;
 }
 
@@ -247,58 +254,53 @@ function Comparison({ reviews }: { reviews: ReviewRow[] }) {
   </Section>;
 }
 
-function Results({ id, name, envs, client, me }: { me: PageProps["me"]; id: string; name: string; envs: Env[]; client: string }) {
-  const [progress, update] = useState<Progress>();
-  const [reviews, show] = useState<ReviewRow[]>([]);
-  const cancelled = useRef(false);
-  useEffect(() => () => { cancelled.current = true; }, []);
+interface HealthBatch {
+  id: string;
+  startedAt: string;
+  finishedAt?: string;
+  status: "running" | "completed" | "stopped";
+  stop: boolean;
+  items: { envId: string; envName: string; status: "queued" | "running" | "done" | "error" | "stopped"; runId?: string; score?: number | null; red?: number; amber?: number; error?: string }[];
+}
+
+function Results({ id, name, envs, me, onInspect }: { me: PageProps["me"]; id: string; name: string; envs: Env[]; client: string; onInspect: (tab: HealthTab) => void }) {
   const query = "?environment=" + encodeURIComponent(id);
   const { data, error, loading, again } = useData<History>("/api/health/history" + query);
+  const batchData = useData<{ batch: HealthBatch | null }>("/api/health/batch");
   const [selected, select] = useState("");
   const [picking, showPicker] = useState(false);
   const start = useAction();
   const review = useReview();
   const stop = useAction();
+  const batch = batchData.data?.batch ?? null;
+  const batchRunning = batch?.status === "running";
   const job = data?.active;
-  const running = start.busy || !!job;
+  const running = start.busy || !!job || batchRunning;
+  const prevBatchRunning = useRef(false);
   useEffect(() => {
-    if (!running || progress) return;
-    const timer = setInterval(again, 1000);
+    if (!running) return;
+    const timer = setInterval(() => { again(); batchData.again(); }, 1200);
     return () => clearInterval(timer);
-  }, [running, again, progress]);
+  }, [running, again, batchData.again]);
+  useEffect(() => {
+    if (prevBatchRunning.current && !batchRunning) again();
+    prevBatchRunning.current = batchRunning;
+  }, [batchRunning, again]);
   const result = data?.runs.find((r) => r.id === selected) ?? data?.runs[0];
   return (
     <>
       {review.dialog}
-      {progress && <ProgressDialog key={progress.token} progress={progress} cancel={() => { cancelled.current = true; }} />}
       {data && <p className="muted">{data.available.length} of {data.total} checks available in this build.</p>}
       <div className="row-form">
         {data?.canRun && <Button appearance="primary" disabled={running} onClick={() => showPicker(true)}>Run health check</Button>}
         {data?.canRun && picking && <CheckPicker available={data.available} current={id} envs={envs} close={() => showPicker(false)} run={(checks, targets) => {
           showPicker(false);
-          show([]);
           if (targets.length > 1 || targets[0]?.id !== id) {
-            cancelled.current = false;
-            stop.clear();
-            start.clear();
-            void (async () => {
-              const rows: ReviewRow[] = targets.map((env) => ({ env }));
-              for (const [index, row] of rows.entries()) {
-                if (cancelled.current || currentClientId() !== client) break;
-                const token = Array.from(crypto.getRandomValues(new Uint8Array(18)), (b) => b.toString(16).padStart(2, "0")).join("");
-                update({ env: row.env, token, index: index + 1, total: rows.length });
-                try {
-                  row.result = await api<Result>("/api/health/run?environment=" + encodeURIComponent(row.env.id), { method: "POST", body: { checks, token } });
-                  if (row.result.incomplete) break;
-                } catch (e) {
-                  row.error = (e as Error).message;
-                }
-              }
-              show(rows);
-              update(undefined);
-              if (rows.some((r) => r.env.id === id && r.result)) select("");
-              again();
-            })();
+            void start.run(async () => {
+              stop.clear();
+              await api("/api/health/batch", { method: "POST", body: { environments: targets.map((t) => t.id), checks } });
+              batchData.again();
+            }, "Multi-environment run queued on the server. You can close this tab and remaining environments will still finish.");
             return;
           }
           void start.run(async () => {
@@ -316,13 +318,30 @@ function Results({ id, name, envs, client, me }: { me: PageProps["me"]; id: stri
           await api("/api/health/stop" + query + "&id=" + job.id, { method: "POST", body: {} });
           again();
         }, "Stop requested.") })}>Stop</Button>}
-        <Button onClick={again}>Refresh</Button>
+        <Button onClick={() => { again(); batchData.again(); }}>Refresh</Button>
       </div>
-      {!!reviews.length && <Comparison reviews={reviews} />}
+      {batch && (
+        <Section title={`Multi-environment run queue (${batch.status})`}
+          sub={`Started ${date(batch.startedAt)}. Runs sequentially on the server so closing this tab does not interrupt remaining environments.`}
+          actions={batchRunning && data?.canRun ? <Button disabled={stop.busy || batch.stop} onClick={() => void stop.run(async () => {
+            await api("/api/health/batch/stop", { method: "POST", body: {} });
+            batchData.again();
+          }, "Stop requested for queue.")}>Stop queue</Button> : undefined}>
+          <DataTable label="Multi-environment health queue" rows={batch.items} rowKey={(i) => i.envId} columns={[
+            { key: "env", label: "Environment", head: true, value: (i) => i.envName },
+            { key: "status", label: "Status", value: (i) => i.status, render: (i) =>
+              <span className={`chip ${i.status === "done" ? "ok" : i.status === "error" ? "bad" : i.status === "running" ? "info" : "warn"}`}>{i.status}</span> },
+            { key: "score", label: "Score", numeric: true, value: (i) => i.score ?? "" },
+            { key: "red", label: "Red", numeric: true, value: (i) => i.red ?? "" },
+            { key: "amber", label: "Amber", numeric: true, value: (i) => i.amber ?? "" },
+            { key: "error", label: "Note", value: (i) => i.error ?? "" }
+          ]} />
+        </Section>
+      )}
       {start.note}
       {stop.note}
       <State loading={loading && !data} error={error} empty={!result && "No saved checks for this environment."}>
-        {result && <Findings me={me} key={result.id} result={result} available={data?.available ?? []} envId={id} />}
+        {result && <Findings me={me} key={result.id} result={result} available={data?.available ?? []} envId={id} onInspect={onInspect} />}
         <Section title="Recent runs" sub="The last 30 runs for this environment.">
           <DataTable label="Recent runs" rows={data?.runs ?? []} rowKey={(r) => r.id} columns={[
             { key: "date", label: "Date", head: true, value: (r) => r.at, render: (r) => date(r.at) },
@@ -448,7 +467,7 @@ export function ScoreModel() {
 /** Read-only Dataverse health findings and previous runs for the selected client. */
 export function Health({ me, client }: PageProps) {
   const power = useAction();
-  const [tab, setTab] = useState<"checks" | "trend" | "checker" | "audit" | "build">("checks");
+  const [tab, setTab] = useState<HealthTab>("checks");
   const { env, list, picker, loading, error } = useEnvironment(client);
   if (!client) return <NeedClient me={me} />;
   return (
@@ -458,7 +477,15 @@ export function Health({ me, client }: PageProps) {
       <State loading={loading} error={error} empty={!env && "No Dataverse environments yet."}>
         {picker}
         <div className="row-form">
-          {([["checks", "Checks"], ["trend", "Trend"], ["checker","Solution Checker"], ["audit","Auditing"], ["build","Build checklist"]] as const).map(([k, l]) =>
+          {([
+            ["checks", "Checks"],
+            ["trend", "Trend"],
+            ["advisor", "Advisor"],
+            ["checker", "Solution Checker"],
+            ["audit", "Auditing"],
+            ["layers", "Unmanaged layers"],
+            ["checklist", "Build checklist"]
+          ] as const).map(([k, l]) =>
             <Button key={k} appearance={tab === k ? "primary" : "secondary"} aria-pressed={tab === k} onClick={() => setTab(k)}>{l}</Button>)}
           <Button appearance="subtle" disabled={power.busy} onClick={() => power.run(() => download("/api/health/powerbi", "health-powerbi.xlsx"), "Downloaded.")}>Power BI Excel</Button>
           {me.selfApprove && <Button disabled={power.busy}
@@ -466,8 +493,15 @@ export function Health({ me, client }: PageProps) {
               "Extract the ZIP, open Health.pbip in Power BI Desktop and select Refresh while the local console is running.")}>Power BI project</Button>}
         </div>
         {power.note}
-        {env && (tab === "build" ? <BuildChecklist key={env.id} id={env.id}/> : tab === "checker" ? <Checker key={env.id} id={env.id}/> :
-          tab === "audit" ? <Auditing key={env.id} id={env.id}/> : tab === "trend" ? <Trends key={env.id} id={env.id} /> : <Results me={me} key={JSON.stringify([client, env.id])} id={env.id} name={env.name} envs={list} client={client} />)}
+        {env && (
+          tab === "advisor" ? <Advisor key={env.id} id={env.id} /> :
+          tab === "checker" ? <Checker key={env.id} id={env.id} /> :
+          tab === "audit" ? <Auditing key={env.id} id={env.id} /> :
+          tab === "layers" ? <UnmanagedLayers key={env.id} id={env.id} /> :
+          tab === "checklist" ? <BuildChecklist key={env.id} id={env.id} /> :
+          tab === "trend" ? <Trends key={env.id} id={env.id} /> :
+          <Results me={me} key={JSON.stringify([client, env.id])} id={env.id} name={env.name} envs={list} client={client} onInspect={setTab} />
+        )}
       </State>
     </section>
   );

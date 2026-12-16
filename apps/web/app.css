@@ -104,8 +104,8 @@ body { font: 14px/1.45 "Segoe UI Variable", "Segoe UI", Inter, system-ui, sans-s
 .inline { margin: 0; }
 .small { font-size: 13px; }
 .indent { margin-left: 36px; }
-.tenants { display: flex; flex-direction: column; gap: 12px; margin-bottom: 18px; }
-.tenant { background: var(--tile); border-radius: 10px; padding: 12px 14px; }
+.tenants { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 360px), 1fr)); gap: 12px; align-items: start; margin-bottom: 18px; }
+.tenant { background: var(--tile); border: 1px solid color-mix(in srgb, var(--line-head) 60%, transparent); border-radius: 12px; padding: 14px 16px; box-shadow: var(--lift); min-width: 0; }
 .tenant-head { display: flex; align-items: center; gap: 4px; }
 .tenant-name { display: flex; flex-direction: column; gap: 2px; min-width: 0; flex: 1; }
 .tenant-name .fui-Input { max-width: 360px; }
@@ -121,6 +121,8 @@ body { font: 14px/1.45 "Segoe UI Variable", "Segoe UI", Inter, system-ui, sans-s
 .env-buttons { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 20px; }
 .env-buttons .fui-Button[aria-pressed=false], .pills .fui-Button[aria-checked=false] { font-weight: 400; }
 .prod-dot { display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: var(--amber); margin-left: 8px; }
+.env-dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 7px; flex: 0 0 auto; vertical-align: middle; box-shadow: 0 0 0 1px rgba(255, 255, 255, .45); }
+.env-badge { display: inline-flex; align-items: center; }
 .env-select { max-width: 360px; margin-bottom: 20px; }
 .seg { display: flex; flex-wrap: wrap; gap: 10px; margin: -4px 0 18px; }
 .tiles.cards .tile { background: var(--panel); border: 1px solid var(--line-head); padding: 16px 18px; }
@@ -652,3 +654,17 @@ section > .fui-Dropdown, section > .pills, section > .row-form { margin-bottom: 
 .risk-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 pre.trace { max-height: 280px; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; font-size: 12px; background: var(--tile); padding: 8px; border-radius: 6px; }
 .row-form.tight { gap: 8px; margin: 0; align-items: center; flex-wrap: nowrap; }
+/* Clients and environments: responsive tiles instead of full-width tables. */
+.client-tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 280px), 1fr)); gap: 12px; }
+.env-tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 320px), 1fr)); gap: 12px; }
+.client-tile, .env-tile { display: flex; flex-direction: column; justify-content: space-between; gap: 10px; padding: 14px 16px; border: 1px solid color-mix(in srgb, var(--line-head) 65%, transparent); border-radius: 12px; background: var(--panel); box-shadow: var(--lift); min-width: 0; transition: box-shadow .15s ease, border-color .15s ease; }
+.client-tile:hover, .env-tile:hover { box-shadow: var(--lift-hover); border-color: color-mix(in srgb, var(--link) 35%, var(--line-head)); }
+.client-tile.on { border-color: color-mix(in srgb, var(--link) 55%, var(--line-head)); background: linear-gradient(145deg, color-mix(in srgb, var(--link) 7%, var(--panel)), var(--panel)); }
+.env-tile.prod { border-color: color-mix(in srgb, var(--amber) 55%, var(--line-head)); }
+.client-tile-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; min-width: 0; }
+.client-tile-meta { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.client-tile-foot { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; min-width: 0; }
+.clients-pair { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 380px), 1fr)); gap: 20px; align-items: start; margin-bottom: 20px; }
+.clients-pair > .card { margin: 0; }
+.finding-detail { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+

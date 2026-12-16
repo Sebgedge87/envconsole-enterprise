@@ -273,7 +273,8 @@ function ClientLicences({ me, client }: PageProps) {
             <div className="tile-sub">in warning state at Microsoft</div>
           </div>
         </div>
-        <Section title="Licences in the tenant" sub="Enter extra people needing a licence and the cost per licence. These figures stay in this browser.">
+        <Section title="Licences in the tenant" sub="Enter extra people needing a licence and the cost per licence. These figures stay in this browser."
+          actions={<Button onClick={() => choose("activity")}>Licences to reclaim</Button>}>
           {more > 0 && <Button onClick={() => { setAll(!all); setSku(""); }}>{all ? "Show Dynamics 365 and Power Platform only" : `Show all licences (${more} more)`}</Button>}
           <DataTable
             rows={(data?.licences ?? []).filter((l) => all || l.dynamics)}

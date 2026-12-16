@@ -11,7 +11,12 @@ import { findOrigin } from "../../../legacy/src/core/auditorigin.js";
 import type { DataverseClient } from "../../../legacy/src/core/dataverse.js";
 import { sinceDate, untilDate } from "../../../legacy/src/core/util.js";
 import { DATAVERSE } from "../../../connectors/dataverse/index.js";
+import { GRAPH, graphReader } from "../../../connectors/graph/index.js";
+import type { ChangeKind, Writer } from "../../../platform/changes/changes.js";
+import type { ChangeRunner } from "../../../platform/changes/runners.js";
+import type { ConnectorHub } from "../../../platform/connect/hub.js";
 import type { Environment } from "../../../platform/directory/directory.js";
+import { can } from "../../../platform/identity/permissions.js";
 import { buildXlsx, type XCell } from "../../../platform/documents/xlsx.js";
 import { auditSummary, renderAuditHtml, renderAuditCsv } from "../../../legacy/src/core/auditsummary.js";
 import { csvWorkbook } from "../../../legacy/src/core/sheetexport.js";
@@ -25,6 +30,7 @@ const F = "audit-explorer";
 const XLSX = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
 const GUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const LOGIN = /^(name:[^'"<>]{1,200}|[^\s'"<>]{3,256})$/;
+const GRAPH_BASE = "https://graph.microsoft.com/v1.0/";
 
 /** The audit explorer module's manifest. */
 export const AUDITEXPLORER_MANIFEST: ModuleManifest = {
@@ -32,7 +38,10 @@ export const AUDITEXPLORER_MANIFEST: ModuleManifest = {
   version: "1.0.0",
   name: "Audit explorer",
   dependsOn: [],
-  permissions: [{ id: "auditexplorer.read", name: "Explore the audit log", description: "See what people did, a record's history, bulk jobs and where a change came from, from Dataverse's audit log." }],
+  permissions: [
+    { id: "auditexplorer.read", name: "Explore the audit log", description: "See what people did, a record's history, bulk jobs, Purview queries and where a change came from." },
+    { id: "auditexplorer.change", name: "Start Purview audit searches", description: "Start a Microsoft Purview audit log search in the client's tenant through the change route." }
+  ],
   features: [{ id: F, name: "Audit explorer", plan: "professional", useCases: ["auditexplorer"] }],
   routes: [
     { method: "GET", path: "/api/auditexplorer/summary", permission: "auditexplorer.read", feature: F },
@@ -40,7 +49,9 @@ export const AUDITEXPLORER_MANIFEST: ModuleManifest = {
     { method: "GET", path: "/api/auditexplorer/activity", permission: "auditexplorer.read", feature: F },
     { method: "GET", path: "/api/auditexplorer/record", permission: "auditexplorer.read", feature: F },
     { method: "GET", path: "/api/auditexplorer/jobs", permission: "auditexplorer.read", feature: F },
-    { method: "GET", path: "/api/auditexplorer/origin", permission: "auditexplorer.read", feature: F }
+    { method: "GET", path: "/api/auditexplorer/origin", permission: "auditexplorer.read", feature: F },
+    { method: "GET", path: "/api/auditexplorer/purview", permission: "auditexplorer.read", feature: F },
+    { method: "POST", path: "/api/auditexplorer/purview/start", permission: "auditexplorer.change", feature: F, changesClientSystem: true }
   ],
   pages: [{ route: "#/auditexplorer", title: "Audit explorer", group: "Access & security", permission: "auditexplorer.read", feature: F }],
   jobs: [],
@@ -279,5 +290,103 @@ export const AUDITEXPLORER_HANDLERS: Record<string, RouteHandler> = {
       if (/^Not a /.test((e as Error).message)) throw new HttpError(400, (e as Error).message);
       throw e;
     }
+  },
+  // Existing Microsoft Purview audit log queries, or one query's records (format=csv for CSV export).
+  "GET /api/auditexplorer/purview": async (c) => {
+    if (!c.ctx.clientId) throw new HttpError(400, "Choose a client first.");
+    const g = graphReader((await c.systems()).use(GRAPH));
+    const qid = c.query.get("query")?.trim();
+    if (qid) {
+      if (!GUID.test(qid)) throw new HttpError(400, "Choose a valid Purview query.");
+      const records = await g.all<{ id?: string; createdDateTime?: string; auditLogRecordType?: string; operation?: string; userPrincipalName?: string; objectId?: string; service?: string }>(
+        `security/auditLog/queries/${qid}/records`,
+        5000
+      );
+      if (c.query.get("format") === "csv") {
+        const cell = (v: unknown) => {
+          const s = String(v ?? "");
+          const safe = /^[=+\-@\t\r]/.test(s) ? `'${s}` : s;
+          return /[",\n\r]/.test(safe) ? `"${safe.replace(/"/g, '""')}"` : safe;
+        };
+        const rows = [["Date", "User", "Service", "Record type", "Operation", "Object"], ...records.map((r) => [r.createdDateTime, r.userPrincipalName, r.service, r.auditLogRecordType, r.operation, r.objectId])];
+        return { file: rows.map((r) => r.map(cell).join(",")).join("\r\n") + "\r\n", type: "text/csv; charset=utf-8", name: `purview-audit-${qid.slice(0, 8)}.csv` };
+      }
+      return { queryId: qid, records };
+    }
+    const queries = await g.all<{ id: string; displayName?: string; status?: string; filterStartDateTime?: string; filterEndDateTime?: string; createdDateTime?: string }>("security/auditLog/queries");
+    return { queries, canStart: can(c.ctx, c.access, "auditexplorer.change") };
+  },
+  // Starts a Microsoft Purview audit log query in the client's tenant (always approval-gated through the change route).
+  "POST /api/auditexplorer/purview/start": async (c) => {
+    if (!c.ctx.clientId) throw new HttpError(400, "Choose a client first.");
+    const env = await c.environment(c.query.get("environment"));
+    const body = (c.body ?? {}) as { displayName?: unknown; from?: unknown; to?: unknown; users?: unknown; recordTypes?: unknown; reason?: unknown };
+    const item = parsePurviewSearch(body);
+    const reason = typeof body.reason === "string" && body.reason.trim() ? { reason: body.reason.trim() } : {};
+    const hub = await c.systems();
+    return c.change(PURVIEW_SEARCH_CHANGE, { environmentId: env.id, items: [item], ...reason }, purviewStartWriter(hub));
   }
+};
+
+/** One Microsoft Purview audit log search request. */
+export interface PurviewSearchItem {
+  displayName: string;
+  filterStartDateTime: string;
+  filterEndDateTime: string;
+  userPrincipalNameFilters?: string[];
+  recordTypeFilters?: string[];
+}
+
+/** Change kind for starting a Purview audit log query in the client's tenant (always requires reason and approval). */
+export const PURVIEW_SEARCH_CHANGE: ChangeKind<PurviewSearchItem> = {
+  id: "auditexplorer.purview.start",
+  name: "Start Purview audit search",
+  risk: "medium",
+  permission: "auditexplorer.change",
+  alwaysReason: true,
+  alwaysApproval: true,
+  describe: (item) => `${item.displayName} (${item.filterStartDateTime.slice(0, 10)} to ${item.filterEndDateTime.slice(0, 10)})`
+};
+
+/** Validates a Purview audit search payload. */
+export function parsePurviewSearch(input: unknown): PurviewSearchItem {
+  const o = (input ?? {}) as Record<string, unknown>;
+  const displayName = typeof o.displayName === "string" && o.displayName.trim() ? o.displayName.trim().slice(0, 120) : "";
+  if (!displayName) throw new HttpError(400, "Enter a display name for the Purview search.");
+  const start = String(o.filterStartDateTime ?? o.from ?? "").trim();
+  const end = String(o.filterEndDateTime ?? o.to ?? "").trim();
+  const sMs = Date.parse(start), eMs = Date.parse(end);
+  if (!Number.isFinite(sMs) || !Number.isFinite(eMs) || eMs <= sMs)
+    throw new HttpError(400, "Enter a valid start and end date (end must be after start).");
+  const rawUsers = o.userPrincipalNameFilters ?? o.users;
+  const users = Array.isArray(rawUsers) ? rawUsers.map((u) => String(u).trim()).filter(Boolean).slice(0, 20) : undefined;
+  const rawTypes = o.recordTypeFilters ?? o.recordTypes;
+  const recordTypes = Array.isArray(rawTypes) ? rawTypes.map((t) => String(t).trim()).filter(Boolean).slice(0, 20) : undefined;
+  return {
+    displayName,
+    filterStartDateTime: new Date(sMs).toISOString(),
+    filterEndDateTime: new Date(eMs).toISOString(),
+    ...(users?.length ? { userPrincipalNameFilters: users } : {}),
+    ...(recordTypes?.length ? { recordTypeFilters: recordTypes } : {})
+  };
+}
+
+/** Creates the ticketed writer that starts a Purview audit log query via Microsoft Graph. */
+export function purviewStartWriter(hub: ConnectorHub): Writer<PurviewSearchItem> {
+  return async (item, _signal, ticket) => {
+    const created = await hub.writer(ticket, GRAPH, GRAPH_BASE).send<{ id?: string; status?: string }>("POST", "security/auditLog/queries", item);
+    return { before: { query: "none" }, after: { queryId: created?.id ?? "started", status: created?.status ?? "notStarted" } };
+  };
+}
+
+/** Replays approved Purview audit search requests once. */
+export const AUDITEXPLORER_RUNNER: ChangeRunner = async (call, kindId, rawItems) => {
+  if (kindId !== PURVIEW_SEARCH_CHANGE.id) throw new HttpError(400, `Unknown audit explorer change kind "${kindId}".`);
+  const items = rawItems.map(parsePurviewSearch);
+  const hub = await call.systems();
+  return {
+    kind: PURVIEW_SEARCH_CHANGE as ChangeKind<unknown>,
+    items: items as unknown[],
+    writer: purviewStartWriter(hub) as Writer<unknown>
+  };
 };
