@@ -7,18 +7,29 @@ import { spFolderChildren, spSites, spSiteReport, spTenant, spFindings, spTenant
   sharingName, humanBytes } from "../../legacy/src/core/sharepoint.js";
 import { capacityGrowth, type CapacityReading } from "../../legacy/src/core/capacity.js";
 import { buildXlsx } from "../../platform/documents/xlsx.js";
+import { can } from "../../platform/identity/permissions.js";
 import type { ModuleManifest } from "../../platform/kernel/manifest.js";
 import { HttpError, type RouteCall, type RouteHandler } from "../../platform/http/server.js";
+import { SP_REMOVE_GUEST_CHANGE, SP_REMOVE_LINK_CHANGE, SP_RUNNER, parseSpGuestRemovals, parseSpLinkRemovals, spRemoveGuestWriter, spRemoveLinkWriter } from "./changes.js";
+export { SP_RUNNER };
 
 const access = { permission: "sharepoint.read", feature: "sites" };
+const changeAccess = { permission: "sharepoint.change", feature: "sites", changesClientSystem: true };
 const useCases = ["sp","spaccess","sphealth"];
 /** SharePoint reports are scoped to sites visible to this client's Graph connection. */
 export const SP_MANIFEST: ModuleManifest = {
   id: "sharepoint", version: "1.0.0", name: "SharePoint", dependsOn: [],
-  permissions: [{ id: access.permission, name: "Read SharePoint sites", description: "Read sites, storage, sharing and health." }],
+  permissions: [
+    { id: access.permission, name: "Read SharePoint sites", description: "Read sites, storage, sharing and health." },
+    { id: changeAccess.permission, name: "Remove SharePoint links and guests", description: "Remove sharing links and guest access through the change route." }
+  ],
   features: [{ id: access.feature, name: "Sites", plan: "essentials", addOn: "sharepoint", useCases }],
   pages: [{ route: "#/sharepoint", title: "Sites", group: "SharePoint", ...access }],
-  routes: ["sites","report","folders","client","access","workbook"].map(op=>({method:"GET",path:"/api/sharepoint/"+op,...access})),
+  routes: [
+    ...["sites","report","folders","client","access","workbook"].map(op=>({method:"GET" as const,path:"/api/sharepoint/"+op,...access})),
+    { method: "POST", path: "/api/sharepoint/links/remove", ...changeAccess },
+    { method: "POST", path: "/api/sharepoint/guests/remove", ...changeAccess }
+  ],
   jobs: [], reports: [{id:"sharepoint.client",name:"SharePoint client health summary",description:"Select the scope on the review page and download a Word summary.",page:"#/sharepoint",formats:["docx"],audience:"client",feature:access.feature},{id:"sharepoint.review",name:"SharePoint site review",description:"Choose a site to export library usage, sharing links, access and health.",page:"#/sharepoint",formats:["xlsx"],audience:"internal",feature:access.feature}], mcpTools: [], useCases
 };
 
@@ -35,6 +46,14 @@ async function selected(c:RouteCall) {
   const site = (await spSites(read)).find(s=>id && s.id===id);
   if (!site) throw new HttpError(404,"Choose a site listed for this client.");
   return {read,site};
+}
+
+async function registeredSiteEnv(c: RouteCall, siteUrl: string) {
+  if (!c.ctx.clientId) return undefined;
+  const want = siteUrl.replace(/\/+$/, "").toLowerCase();
+  return (await c.directory.environments(c.ctx.clientId)).find(
+    (e) => e.kind === "sharepoint" && e.address.replace(/\/+$/, "").toLowerCase() === want
+  );
 }
 
 async function review(c:RouteCall) {
@@ -61,11 +80,19 @@ async function review(c:RouteCall) {
   const scores="client/"+c.ctx.clientId+"/sp-scores/"+key;
   if(score?.value!=null) await c.store.putRecord(scores,date,{at:date,v:score.value});
   const history=(await c.store.listRecords<{at:string;v:number}>(scores,10000)).map(x=>x.data).slice(-90);
+  const driveByName = new Map(r.libraries.map(l=>[l.name.toLowerCase(),l.id]));
+  const guestDetail = new Map<string,{email?:string;login?:string;driveId?:string;path?:string}>();
+  for (const g of r.groups) for (const p of g.people) if (p.guest) guestDetail.set(p.name.toLowerCase(), { email: p.email, login: p.login });
+  for (const o of r.outside) if (!guestDetail.has(o.name.toLowerCase())) guestDetail.set(o.name.toLowerCase(), { email: o.email, driveId: driveByName.get(o.library.toLowerCase()), path: o.path });
+  const env = await registeredSiteEnv(c, site.url);
   return {site,errors,checks,score,history,tenantChecks:spTenantFindings(tenant),
-    sharing:sharingName(tenant.settings?.sharing ?? ""),settings:r.settings,owners:spOwners(r),guests:spGuests(r),
-    groups:r.groups,links:r.links,checked:r.sharingChecked,more:r.sharingMore,libraries:r.libraries,perMonthMb,daysLeft,
+    sharing:sharingName(tenant.settings?.sharing ?? ""),settings:r.settings,owners:spOwners(r),
+    guests:spGuests(r).map(g=>({...g,...(guestDetail.get(g.name.toLowerCase()) ?? {})})),
+    groups:r.groups,links:r.links.map(l=>({...l,driveId:driveByName.get(l.library.toLowerCase())})),
+    checked:r.sharingChecked,more:r.sharingMore,libraries:r.libraries,perMonthMb,daysLeft,
     storage:r.storage?humanBytes(r.storage.used):undefined,limit:r.storage?.limit?humanBytes(r.storage.limit):undefined,
-    lastActivity:usage?.lastActivity,reportOwner:usage?.owner};
+    lastActivity:usage?.lastActivity,reportOwner:usage?.owner,
+    environmentId:env?.id,canChange:can(c.ctx,c.access,changeAccess.permission)};
 }
 
 /** Site and item reads resolve the address from Graph, never a supplied URL. */
@@ -102,7 +129,39 @@ export const SP_HANDLERS:Record<string,RouteHandler> = {
     const id = Number(c.query.get("item"));
     if (!/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(list) || !Number.isSafeInteger(id) || id<1)
       throw new HttpError(400,"Choose a library item.");
-    return spItemAccess(read,site.url,list,id);
+    const [roles, meta] = await Promise.all([
+      spItemAccess(read,site.url,list,id),
+      read.rest<{ Created?: string; Modified?: string; Author?: { Title?: string; EMail?: string }; Editor?: { Title?: string; EMail?: string } }>(
+        site.url, `/_api/web/lists(guid'${list}')/items(${id})?$select=Id,Created,Modified,Author/Title,Author/EMail,Editor/Title,Editor/EMail&$expand=Author,Editor`
+      ).catch(() => undefined)
+    ]);
+    return {
+      access: roles,
+      ...(meta?.Author?.Title ? { createdBy: { name: meta.Author.Title, ...(meta.Author.EMail ? { email: meta.Author.EMail } : {}) } } : {}),
+      ...(meta?.Created ? { createdAt: meta.Created } : {}),
+      ...(meta?.Editor?.Title ? { modifiedBy: { name: meta.Editor.Title, ...(meta.Editor.EMail ? { email: meta.Editor.EMail } : {}) } } : {}),
+      ...(meta?.Modified ? { modifiedAt: meta.Modified } : {})
+    };
+  },
+  "POST /api/sharepoint/links/remove": async (c) => {
+    const { site } = await selected(c);
+    const env = await registeredSiteEnv(c, site.url);
+    if (!env) throw new HttpError(400, "Add this site as a SharePoint environment under Admin → Clients before requesting changes on it.");
+    const body = (c.body ?? {}) as { items?: unknown; reason?: unknown };
+    const items = parseSpLinkRemovals(body.items, site.id);
+    const reason = typeof body.reason === "string" && body.reason.trim() ? { reason: body.reason.trim() } : {};
+    const hub = await c.systems();
+    return c.change(SP_REMOVE_LINK_CHANGE, { environmentId: env.id, items, ...reason }, spRemoveLinkWriter(hub));
+  },
+  "POST /api/sharepoint/guests/remove": async (c) => {
+    const { site } = await selected(c);
+    const env = await registeredSiteEnv(c, site.url);
+    if (!env) throw new HttpError(400, "Add this site as a SharePoint environment under Admin → Clients before requesting changes on it.");
+    const body = (c.body ?? {}) as { items?: unknown; reason?: unknown };
+    const items = parseSpGuestRemovals(body.items, site.id);
+    const reason = typeof body.reason === "string" && body.reason.trim() ? { reason: body.reason.trim() } : {};
+    const hub = await c.systems();
+    return c.change(SP_REMOVE_GUEST_CHANGE, { environmentId: env.id, items, ...reason }, spRemoveGuestWriter(hub, env));
   },
   "GET /api/sharepoint/workbook":async c=>{
     const r = await review(c);

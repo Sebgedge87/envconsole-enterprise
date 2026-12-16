@@ -3,44 +3,82 @@ import { useState } from "react";
 import { download } from "./api.js";
 import { ReadingChart } from "./charts.js";
 import { Choice } from "./choice.js";
-import { DataTable, Section } from "./kit.js";
+import { useReview } from "./dialog.js";
+import { DataTable, Section, useChange } from "./kit.js";
 import { State, useAction, useData } from "./pages.js";
 
 type Person = {name:string;guest:boolean;email?:string};
 type Library = {name:string;id:string;listId?:string;size?:number;files:number;uniqueMore?:boolean;
   folders:Folder[];unique:{id:number;path:string}[]};
 type Check = {id:string;rag:string;title:string;summary:string;criteria:string;recommendation?:string;effort?:string};
+type LinkRow = {library:string;path:string;scope:string;roles:string;expires?:string;driveId?:string};
+type GuestRow = {name:string;where:string;email?:string;login?:string;driveId?:string;path?:string};
 type Report = {history:{at:string;v:number}[];site:{name:string};storage?:string;limit?:string;daysLeft?:number;perMonthMb?:number;sharing:string;
   settings:{shareByLink?:boolean;shareByEmail?:boolean;readOnly?:boolean;label?:string};
-  checked:number;more?:boolean;errors:string[];owners:Person[];guests:{name:string;where:string}[];
-  groups:{role:string;people:Person[]}[];links:{library:string;path:string;scope:string;roles:string;expires?:string}[];
-  score?:{value:number|null;label:string};checks:Check[];tenantChecks:Check[];libraries:Library[]};
+  checked:number;more?:boolean;errors:string[];owners:Person[];guests:GuestRow[];
+  groups:{role:string;people:Person[]}[];links:LinkRow[];
+  score?:{value:number|null;label:string};checks:Check[];tenantChecks:Check[];libraries:Library[];
+  environmentId?:string;canChange?:boolean};
+type ItemAccessData = {access:{person:Person;roles:string[]}[];createdBy?:{name:string;email?:string};createdAt?:string;modifiedBy?:{name:string;email?:string};modifiedAt?:string};
 const yes = (v?:boolean)=>v===undefined?"Unknown":v?"Yes":"No";
 
 function ItemRoles({path}:{path:string}) {
   const [open,set] = useState(false);
-  const {data,loading,error} = useData<{person:Person;roles:string[]}[]>(open?path:null);
+  const {data,loading,error} = useData<ItemAccessData>(open?path:null);
   return <details onToggle={e=>set(e.currentTarget.open)}><summary>View access</summary>
-    <State loading={loading} error={error} empty={!data?.length && "No assignments returned."}>
-      {data?.map((x,i)=><p key={i}>{x.person.name} · {x.roles.join(", ")}</p>)}
+    <State loading={loading} error={error} empty={!data?.access.length && !data?.createdBy && "No assignments returned."}>
+      {data?.createdBy && <p className="muted small">Created by {data.createdBy.name}{data.createdBy.email ? ` (${data.createdBy.email})` : ""}{data.createdAt ? ` · ${data.createdAt.slice(0,10)}` : ""}</p>}
+      {data?.modifiedBy && <p className="muted small">Last edited by {data.modifiedBy.name}{data.modifiedAt ? ` · ${data.modifiedAt.slice(0,10)}` : ""}</p>}
+      {data?.access.map((x,i)=><p key={i}>{x.person.name} · {x.roles.join(", ")}</p>)}
     </State>
   </details>;
 }
 
-function Access({r,query}:{r:Report;query:string}) {
+function Access({r,query,again}:{r:Report;query:string;again:()=>void}) {
   const people = r.groups.flatMap(g=>g.people.map(p=>({...p,role:g.role})));
   const unique = r.libraries.flatMap(l=>l.unique.map(u=>({...u,list:l.listId,library:l.name})));
+  const linkRemove = useChange("/api/sharepoint/links/remove?"+query, again);
+  const guestRemove = useChange("/api/sharepoint/guests/remove?"+query, again);
+  const review = useReview();
+  const canAct = !!r.canChange && !!r.environmentId;
   return <>
     <p>Tenant sharing · {r.sharing}. Site sharing by link · {yes(r.settings.shareByLink)}. By email · {yes(r.settings.shareByEmail)}.</p>
     <p>Checked {r.checked} items for sharing links. {r.more && "More items remain outside the sample."}</p>
+    {r.canChange && !r.environmentId && <p className="muted small">To remove sharing links or guests through the change route, add this site as a SharePoint environment under Admin → Clients.</p>}
+    {linkRemove.outcome}
+    {guestRemove.outcome}
     <Section title="Sharing links">
       <DataTable label="Sharing links" rows={r.links} rowKey={x=>String(r.links.indexOf(x))} columns={[
         {key:"scope",label:"Scope",value:x=>x.scope},{key:"library",label:"Library",value:x=>x.library},
-        {key:"path",label:"Path",value:x=>x.path},{key:"roles",label:"Roles",value:x=>x.roles},{key:"expires",label:"Expires",value:x=>x.expires}
+        {key:"path",label:"Path",value:x=>x.path},{key:"roles",label:"Roles",value:x=>x.roles},{key:"expires",label:"Expires",value:x=>x.expires},
+        ...(canAct?[{
+          key:"remove",label:"Action",value:()=>"",render:(x:LinkRow)=>x.driveId?
+            <Button size="small" style={{whiteSpace:"nowrap",minWidth:"max-content"}} disabled={linkRemove.busy}
+              onClick={()=>review.open({
+                title:`Remove ${x.scope} link`,
+                detail:`Removes the ${x.scope} (${x.roles}) sharing link on ${x.path}. Always requires approval before Microsoft Graph is updated.`,
+                action:"Request removal",
+                field:"Reason",
+                required:true,
+                submit:(reason)=>linkRemove.send({items:[{driveId:x.driveId,path:x.path,scope:x.scope,roles:x.roles}],reason})
+              })}>Remove link</Button>:null
+        }]:[])
       ]}/>
     </Section>
     <Section title="Guests"><DataTable label="Guests" rows={r.guests} rowKey={x=>String(r.guests.indexOf(x))} columns={[
-      {key:"name",label:"Guest",value:x=>x.name},{key:"where",label:"Access through",value:x=>x.where}
+      {key:"name",label:"Guest",value:x=>x.name},{key:"where",label:"Access through",value:x=>x.where},
+      ...(canAct?[{
+        key:"remove",label:"Action",value:()=>"",render:(x:GuestRow)=>
+          <Button size="small" style={{whiteSpace:"nowrap",minWidth:"max-content"}} disabled={guestRemove.busy}
+            onClick={()=>review.open({
+              title:`Remove guest ${x.name}`,
+              detail:`Removes guest access for ${x.name} (${x.where}). Always requires approval before SharePoint or Microsoft Graph is updated.`,
+              action:"Request removal",
+              field:"Reason",
+              required:true,
+              submit:(reason)=>guestRemove.send({items:[{name:x.name,email:x.email,login:x.login,where:x.where,driveId:x.driveId,path:x.path}],reason})
+            })}>Remove guest</Button>
+      }]:[])
     ]}/></Section>
     <Section title="Site groups"><DataTable label="Site groups" rows={people} rowKey={x=>String(people.indexOf(x))} columns={[
       {key:"role",label:"Role",value:x=>x.role},{key:"name",label:"Member",value:x=>x.name},
@@ -53,6 +91,7 @@ function Access({r,query}:{r:Report;query:string}) {
         {key:"access",label:"Access",value:x=>x.id,render:x=>x.list && <ItemRoles path={"/api/sharepoint/access?"+query+"&list="+encodeURIComponent(x.list)+"&item="+x.id}/>}
       ]}/>
     </Section>
+    {review.dialog}
   </>;
 }
 
@@ -111,7 +150,7 @@ export function SiteReview({id}:{id:string}) {
           {key:"files",label:"Root files",value:l=>l.files,numeric:true}
         ]}/>
         <FolderBrowser libraries={r.libraries} query={query}/>
-      </>:view==="Access and sharing"?<Access r={r} query={query}/>:<>
+      </>:view==="Access and sharing"?<Access r={r} query={query} again={again}/>:<>
         <h3>Site score · {r.score?.value==null?"Unavailable":r.score.value+" / 100 · "+r.score.label}</h3>
         {r.history.length>1 && <ReadingChart label="Site health score" points={r.history} format={n=>n+" / 100"}/>}
         <p>Tenant findings provide context and are excluded from the site score.</p>

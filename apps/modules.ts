@@ -3,7 +3,7 @@ import { AZURE_MANIFEST, AZURE_HANDLERS } from "../modules/azure/index.js";
 import { REGISTRATIONS_HANDLERS, REGISTRATIONS_MANIFEST } from "../modules/tenant/registrations/index.js";
 import { GOVERNANCE_HANDLERS, GOVERNANCE_MANIFEST } from "../modules/tenant/governance/index.js";
 import { BC_MANIFEST, BC_HANDLERS } from "../modules/business-central/index.js";
-import { SP_MANIFEST, SP_HANDLERS } from "../modules/sharepoint/index.js";
+import { SP_MANIFEST, SP_HANDLERS, SP_RUNNER } from "../modules/sharepoint/index.js";
 import { ASSISTANT_MANIFEST, ASSISTANT_HANDLERS } from "../modules/shared/assistant/index.js";
 /**
  * The modules every server loads (beyond the admin module), in menu order. Modules sit under their
@@ -74,7 +74,7 @@ export function runnersOf(modules: LoadedModule[]): Record<string, ChangeRunner>
 export const CORE_MODULES: LoadedModule[] = [
   { manifest: BC_MANIFEST, handlers: BC_HANDLERS },
   { manifest: AZURE_MANIFEST, handlers: AZURE_HANDLERS },
-  { manifest: SP_MANIFEST, handlers: SP_HANDLERS },
+  { manifest: SP_MANIFEST, handlers: SP_HANDLERS, runners: { "sharepoint.": SP_RUNNER } },
   { manifest: ASSISTANT_MANIFEST, handlers: ASSISTANT_HANDLERS(point) },
   // Dataverse & Power Platform
   { manifest: HEALTH_MANIFEST, handlers: HEALTH_HANDLERS, tiles: HEALTH_TILES, runners: { "health.": HEALTH_RUNNER } },
