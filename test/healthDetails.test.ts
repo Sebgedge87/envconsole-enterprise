@@ -301,4 +301,59 @@ it("manages custom checklist templates without touching Dataverse", async () => 
   }
 });
 
+it("exports checklist HTML/CSV and applies automatic checklist fixes only after approval", async () => {
+  const orgId = "11111111-1111-1111-1111-111111111111";
+  const ms = fakeMicrosoft([
+    ["GET", /organizations\?\$select=organizationid,plugintracelogsetting/, 200, { value: [{ organizationid: orgId, plugintracelogsetting: 0 }] }],
+    ["PATCH", new RegExp(`organizations\\(${orgId}\\)`), 204, undefined],
+    ["GET", /organizations\?\$select=isauditenabled/, 200, { value: [{ isauditenabled: true }] }],
+    ["GET", /organizations\?\$select=isuseraccessauditenabled/, 200, { value: [{ isuseraccessauditenabled: true }] }],
+    ["GET", /organizations\?\$select=auditretentionperiodv2/, 200, { value: [{ auditretentionperiodv2: 90 }] }],
+    ["GET", /organizations\?\$select=plugintracelogsetting/, 200, { value: [{ plugintracelogsetting: 0 }] }],
+    ["GET", /organizations\?\$select=sessiontimeoutenabled/, 200, { value: [{ sessiontimeoutenabled: true }] }],
+    ["GET", /organizations\?\$select=inactivitytimeoutenabled/, 200, { value: [{ inactivitytimeoutenabled: true }] }],
+    ["GET", /EntityDefinitions\(LogicalName='account'\)/, 200, { IsAuditEnabled: { Value: true } }],
+    ["GET", /EntityDefinitions\(LogicalName='contact'\)/, 200, { IsAuditEnabled: { Value: true } }],
+    ["GET", /connectionreferences/, 200, { value: [] }],
+    ["GET", /duplicaterules/, 200, { value: [{ name: "Accounts with same name" }] }],
+    ["GET", /asyncoperations/, 200, { value: [] }]
+  ]);
+  const s = await moduleServer([{ manifest: HEALTH_MANIFEST, handlers: HEALTH_HANDLERS, runners: { "health.": HEALTH_RUNNER } }], ms);
+  try {
+    // HTML and CSV exports work read-only.
+    const html = await s.call("/api/health/checklist?environment=dev&format=html", "vic");
+    assert.equal(html.status, 200);
+    assert.ok(html.bytes.toString("utf8").includes("Standard environment build"));
+    const csv = await s.call("/api/health/checklist?environment=dev&format=csv", "vic");
+    assert.equal(csv.status, 200);
+    assert.ok(csv.bytes.toString("utf8").includes("environment,section,item"));
+
+    // Consultant sees fix hint on failed fixable item; viewer cannot request a fix.
+    const cRead = await s.call("/api/health/checklist?environment=dev", "con");
+    assert.equal(cRead.json.canChange, true);
+    assert.ok(cRead.json.items.find((i: { id: string }) => i.id === "trace-exceptions")?.fix);
+    assert.equal((await s.call("/api/health/checklist/fix?environment=dev", "vic", { method: "POST", body: { items: ["trace-exceptions"], reason: "Enable" } })).status, 403);
+
+    // Manual item and missing reason are rejected.
+    assert.equal((await s.call("/api/health/checklist/fix?environment=dev", "con", { method: "POST", body: { items: ["ssis"], reason: "Try" } })).status, 400);
+    assert.equal((await s.call("/api/health/checklist/fix?environment=dev", "con", { method: "POST", body: { items: ["trace-exceptions"] } })).status, 400);
+
+    // Checklist fixes always wait for approval before any write is sent.
+    const req = await s.call("/api/health/checklist/fix?environment=dev", "con", { method: "POST", body: { items: ["trace-exceptions"], reason: "Log plug-in exceptions" } });
+    assert.equal(req.status, 200);
+    assert.equal(req.json.status, "approval-needed");
+    assert.equal(ms.sent.filter((r) => r.method !== "GET").length, 0);
+
+    // Approving applies the organisation setting PATCH once through HEALTH_RUNNER.
+    const approved = await s.call("/api/admin/approvals/decide", "alex", { method: "POST", body: { id: req.json.approval.id, approve: true } });
+    assert.equal(approved.status, 200);
+    assert.equal(approved.json.status, "applied");
+    assert.equal(approved.json.parts[0].results[0].ok, true);
+    assert.equal(ms.sent.filter((r) => r.method === "PATCH").length, 1);
+  } finally {
+    s.close();
+  }
+});
+
+
 

@@ -255,6 +255,7 @@ interface ChecklistItemRow {
   status: ChecklistStatus;
   detail: string;
   guidance?: string;
+  fix?: string;
   answer?: ChecklistAnswer;
 }
 interface ChecklistData {
@@ -263,6 +264,7 @@ interface ChecklistData {
   version: string;
   ranAt: string;
   canEdit: boolean;
+  canChange?: boolean;
   items: ChecklistItemRow[];
   totals: Record<ChecklistStatus, number>;
 }
@@ -280,11 +282,12 @@ const MANUAL_CHOICES = [
   ["pending", "To confirm"]
 ] as const;
 
-/** Standard and custom environment build checklists: automatic Dataverse reads and client-scoped manual answers. */
+/** Standard and custom environment build checklists: automatic Dataverse reads, client-scoped manual answers and guarded fixes. */
 export function BuildChecklist({ id }: { id: string }) {
   const [templateId, setTemplateId] = useState("standard-build");
   const templates = useData<{ checklists: ChecklistSummary[]; canManage: boolean }>("/api/health/checklists");
-  const path = `/api/health/checklist?environment=${encodeURIComponent(id)}&checklist=${encodeURIComponent(templateId)}`;
+  const query = `environment=${encodeURIComponent(id)}&checklist=${encodeURIComponent(templateId)}`;
+  const path = `/api/health/checklist?${query}`;
   const { data, loading, error, again } = useData<ChecklistData>(path);
   const [filter, setFilter] = useState<"all" | "attention" | "manual" | "pass" | "skipped">("all");
   const [editing, setEditing] = useState<ChecklistItemRow | null>(null);
@@ -295,6 +298,9 @@ export function BuildChecklist({ id }: { id: string }) {
   const [content, setContent] = useState("");
   const save = useAction();
   const tplAction = useAction();
+  const dl = useAction();
+  const fixChange = useChange(`/api/health/checklist/fix?${query}`, again);
+  const review = useReview();
 
   const list = templates.data?.checklists ?? [];
   const activeTemplate = list.find((c) => c.id === templateId);
@@ -348,14 +354,18 @@ export function BuildChecklist({ id }: { id: string }) {
 
   const t = data?.totals;
   return <>
-    <Section title={data?.checklistName ?? "Standard environment build"} sub={`Automatic checks read Dataverse only; nothing in Dataverse is changed. Manual confirmations are saved for this client, environment and checklist version${data?.version ? ` (v${data.version})` : ""}.`}
+    <Section title={data?.checklistName ?? "Standard environment build"} sub={`Automatic checks read Dataverse only; fixes go through the change route and wait for approval. Manual confirmations are saved for this client, environment and checklist version${data?.version ? ` (v${data.version})` : ""}.`}
       actions={<>
+        <Button disabled={dl.busy} onClick={() => dl.run(() => download(path + "&format=html", `checklist-${templateId}.html`), "Downloaded.")}>Export HTML</Button>
+        <Button disabled={dl.busy} onClick={() => dl.run(() => download(path + "&format=csv", `checklist-${templateId}.csv`), "Downloaded.")}>Export CSV</Button>
         {templates.data?.canManage && <Button onClick={() => { tplAction.clear(); setUploadOpen(true); }}>Add template</Button>}
         {templates.data?.canManage && activeTemplate && !activeTemplate.builtIn && <Button disabled={tplAction.busy} onClick={() => void deleteTemplate()}>Delete template</Button>}
         <Button onClick={again}>Refresh</Button>
       </>}>
+      {dl.note}
       {save.note}
       {tplAction.note}
+      {fixChange.outcome}
       {list.length > 1 && <div className="pills" role="group" aria-label="Choose checklist template">
         {list.map((c) => <Button key={c.id} size="small" aria-pressed={templateId === c.id} appearance={templateId === c.id ? "primary" : "secondary"} onClick={() => setTemplateId(c.id)}>{c.name} (v{c.version})</Button>)}
       </div>}
@@ -384,13 +394,26 @@ export function BuildChecklist({ id }: { id: string }) {
             <span className="health-rating"><span className={`dot ${CHECKLIST_STATUS[r.status].dot}`} aria-hidden="true" />{CHECKLIST_STATUS[r.status].label}</span> },
           { key: "detail", label: "Found or note", value: (r) => r.detail, render: (r) =>
             <div>{r.detail}{r.answer?.by && <div className="tile-sub">{r.answer.by} · {new Date(r.answer.at).toLocaleDateString("en-GB")}</div>}</div> },
-          ...(data?.canEdit ? [{
-            key: "action", label: "Confirm", value: () => "", render: (r: ChecklistItemRow) =>
-              r.type === "manual" ? <Button size="small" style={{ whiteSpace: "nowrap", minWidth: "max-content" }} onClick={() => openEdit(r)}>{r.answer ? "Edit" : "Confirm"}</Button> : null
+          ...((data?.canEdit || data?.canChange) ? [{
+            key: "action", label: "Action", value: () => "", render: (r: ChecklistItemRow) =>
+              r.type === "manual" && data?.canEdit
+                ? <Button size="small" style={{ whiteSpace: "nowrap", minWidth: "max-content" }} onClick={() => openEdit(r)}>{r.answer ? "Edit" : "Confirm"}</Button>
+                : r.status === "fail" && r.fix && data?.canChange
+                  ? <Button size="small" style={{ whiteSpace: "nowrap", minWidth: "max-content" }} disabled={fixChange.busy}
+                      onClick={() => review.open({
+                        title: `Request fix: ${r.title}`,
+                        detail: `${r.fix}. Checklist fixes always require approval before Dataverse is updated.`,
+                        action: "Request fix",
+                        field: "Reason",
+                        required: true,
+                        submit: (reason) => fixChange.send({ items: [r.id], reason })
+                      })}>Fix</Button>
+                  : null
           }] : [])
         ]} />
       </State>
     </Section>
+    {review.dialog}
     {editing && <ActionDialog title={editing.title} busy={save.busy} close={() => setEditing(null)}
       actions={<Button appearance="primary" disabled={save.busy} onClick={() => void submitAnswer()}>Save answer</Button>}>
       {editing.guidance && <p className="muted small">{editing.guidance}</p>}

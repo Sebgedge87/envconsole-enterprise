@@ -4,8 +4,8 @@ import { checkerRuns, checkerResults, CheckerNotInstalledError } from "../../../
 import { getSystemAudit, listTableAudit, listColumnAudit } from "../../../legacy/src/core/audit.js";
 import { listUnmanagedLayers, componentLayers } from "../../../legacy/src/core/unmanagedlayers.js";
 import { layersWorkbook } from "../../../legacy/src/core/layersreport.js";
-import { TEMPLATE_DIR, ChecklistError, checklistFromCsv, readChecklistFile, runChecklist, saveAnswer, validateChecklist, type Checklist, type ManualStatus } from "../../../legacy/src/core/checklist.js";
-import { HEALTH_RUNNER, LAYER_REMOVE_CHANGE, SYSTEM_AUDIT_CHANGE, TABLE_AUDIT_CHANGE, layerRemoveWriter, parseAuditTargets, parseLayerRemovals, parseSystemAudit, systemAuditWriter, tableAuditWriter } from "./changes.js";
+import { TEMPLATE_DIR, ChecklistError, checklistFromCsv, readChecklistFile, renderChecklistCsv, renderChecklistHtml, runChecklist, saveAnswer, validateChecklist, type Checklist, type ManualStatus } from "../../../legacy/src/core/checklist.js";
+import { CHECKLIST_FIX_CHANGE, HEALTH_RUNNER, LAYER_REMOVE_CHANGE, SYSTEM_AUDIT_CHANGE, TABLE_AUDIT_CHANGE, checklistFixWriter, layerRemoveWriter, parseAuditTargets, parseChecklistFixes, parseLayerRemovals, parseSystemAudit, systemAuditWriter, tableAuditWriter } from "./changes.js";
 export { HEALTH_RUNNER };
 import { settings, valueReport } from "./value.js";
 import { healthProject } from "./bi-project.js";
@@ -64,6 +64,7 @@ export const HEALTH_MANIFEST: ModuleManifest = {
     { method: "DELETE", path: "/api/health/checklists", permission: "health.run", changesClientSystem: false, feature },
     { method: "GET", path: "/api/health/checklist", permission: "health.read", feature },
     { method: "PUT", path: "/api/health/checklist", permission: "health.run", changesClientSystem: false, feature },
+    { method: "POST", path: "/api/health/checklist/fix", permission: "health.change", changesClientSystem: true, feature },
     { method: "GET", path: "/api/health/value", permission: "health.read", feature },
     { method: "PUT", path: "/api/health/value-settings", permission: "org.manage", changesClientSystem: false, feature },
     { method: "GET", path: "/api/health/trend", permission: "health.read", feature },
@@ -324,12 +325,29 @@ export const HEALTH_HANDLERS: Record<string, RouteHandler> = {
     }
     const client = legacyClient(env, { hub: await c.systems(), connector: DATAVERSE });
     const run = await runChecklist(client, legacyEnv(env), list, { store: legacyStore(c.store, c.ctx) });
+    const format = c.query.get("format");
+    const base = `checklist-${list.id}-${env.name.replace(/[^A-Za-z0-9_-]/g, "-")}`;
+    if (format === "html") {
+      const clientName = (await c.directory.clients()).find((x) => x.id === c.ctx.clientId)?.name ?? "Client";
+      return { file: Buffer.from(renderChecklistHtml([run], { client: clientName, preparedBy: c.ctx.principal.name })), type: "text/html; charset=utf-8", name: `${base}.html` };
+    }
+    if (format === "csv") {
+      return { file: Buffer.from(renderChecklistCsv([run])), type: "text/csv; charset=utf-8", name: `${base}.csv` };
+    }
+    const canChange = can(c.ctx, c.access, "health.change");
+    const supported = new Set(["setting", "tableaudit", "flow", "workflow", "step"]);
+    const specById = new Map(list.sections.flatMap((s) => s.items).map((i) => [i.id, i.check]));
     return {
       ...run,
       version: list.version ?? "1",
       description: list.description,
       canEdit: can(c.ctx, c.access, "health.run"),
-      items: run.items.map(({ fix: _fix, ...item }) => item)
+      canChange,
+      items: run.items.map(({ fix, ...item }) => {
+        const spec = specById.get(item.id);
+        const fixable = canChange && !!fix && !!spec && supported.has(spec.type) && (spec.type !== "setting" || spec.equals !== undefined);
+        return fixable ? { ...item, fix } : item;
+      })
     };
   },
   "PUT /api/health/checklist": async (c) => {
@@ -369,6 +387,46 @@ export const HEALTH_HANDLERS: Record<string, RouteHandler> = {
       detail: { checklist: list.id, version: list.version ?? "1", item, status }
     });
     return { item, answer };
+  },
+  "POST /api/health/checklist/fix": async (c) => {
+    const { env } = await scope(c);
+    const wanted = c.query.get("checklist")?.trim();
+    const builtIn = standardBuild();
+    let list: Checklist = builtIn;
+    if (wanted && wanted !== builtIn.id) {
+      const saved = await c.store.getRecord<Checklist>("health/checklists", wanted);
+      if (!saved) throw new HttpError(404, `Checklist "${wanted}" was not found.`);
+      list = saved;
+    }
+    const envCfg = legacyEnv(env);
+    const body = (c.body ?? {}) as { items?: unknown; item?: unknown; reason?: unknown };
+    const ids = Array.isArray(body.items) ? body.items : typeof body.item === "string" ? [body.item] : [];
+    if (!ids.length || ids.some((x) => typeof x !== "string" || !x.trim()))
+      throw new HttpError(400, "Choose at least one checklist item to fix.");
+    const byId = new Map(list.sections.flatMap((s) => s.items).map((i) => [i.id, i]));
+    const fixItems = parseChecklistFixes(ids.map((rawId) => {
+      const id = String(rawId).trim();
+      const target = byId.get(id);
+      if (!target) throw new HttpError(404, `Checklist item "${id}" was not found.`);
+      if (target.only && !target.only.some((o) => o.toUpperCase() === envCfg.name.toUpperCase()))
+        throw new HttpError(400, `Checklist item "${id}" does not apply to this environment.`);
+      const spec = target.check;
+      if (spec.type === "setting" && spec.equals !== undefined) {
+        return { checklistId: list.id, itemId: target.id, title: target.title, fix: `Set ${spec.field} = ${JSON.stringify(spec.equals)}`, spec: { type: "setting", field: spec.field, equals: spec.equals } };
+      }
+      if (spec.type === "tableaudit") {
+        const on = spec.on ?? true;
+        return { checklistId: list.id, itemId: target.id, title: target.title, fix: `Turn ${spec.table} auditing ${on ? "on" : "off"}`, spec: { type: "tableaudit", table: spec.table, on } };
+      }
+      if (spec.type === "flow" || spec.type === "workflow" || spec.type === "step") {
+        const on = spec.on ?? true;
+        return { checklistId: list.id, itemId: target.id, title: target.title, fix: `Turn ${spec.name} ${on ? "on" : "off"}`, spec: { type: spec.type, name: spec.name, on } };
+      }
+      throw new HttpError(400, `Checklist item "${target.title}" cannot be fixed automatically.`);
+    }));
+    const reason = typeof body.reason === "string" && body.reason.trim() ? { reason: body.reason.trim() } : {};
+    const hub = await c.systems();
+    return c.change(CHECKLIST_FIX_CHANGE, { environmentId: env.id, items: fixItems, ...reason }, checklistFixWriter(hub, env));
   },
   "GET /api/health/value": c=>valueReport(c,can(c.ctx,c.access,"org.manage")),
   "PUT /api/health/value-settings": settings,

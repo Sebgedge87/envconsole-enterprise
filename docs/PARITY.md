@@ -37,7 +37,7 @@ Do not retire the original console until all gaps are closed and the owner signs
 | Monitoring | Azure | `azure` | Merged · #30 Azure health check (with resource inventory) (Azure) | azure · Live subscription checks and resource counts. Client Word summary available. Full inventory, history and score remain. |
 | Reviews | Health check | `health` | Keep · #12 Dataverse health check (Dataverse & Power Platform) | health · All 67 checks run: 35 rewritten, 32 through the original code (read-only bridge). Multi-environment runs, comparisons, score model editor, Word, Excel and Power BI exports. |
 | Reviews | Risk & tech debt register | `risks` | Keep · #41 Risk & tech debt register (Shared) | risks |
-| Reviews | Build checklist | `checklist` | Folded · #12 Dataverse health check (Dataverse & Power Platform) | health · Standard build checklist and custom JSON/CSV templates with automatic Dataverse reads and scoped manual answers. Approved automatic fixes still to wire. |
+| Reviews | Build checklist | `checklist` | Folded · #12 Dataverse health check (Dataverse & Power Platform) | health · Standard build checklist, custom JSON/CSV templates, HTML/CSV exports, scoped manual answers and approval-gated automatic fixes through the change route. |
 | Reviews | Monthly audits | `monthly` | Keep · #40 Monthly record (behind the reports, not a page) (Shared) | monthly |
 | Reviews | Service report (client) | `service` | Keep · #38 Client report and technical report (Shared) | monthly |
 | Reviews | Weekly digest | `digest` | Keep · #42 Weekly digest (with Message Center) (Shared) | supportview · Manual collection and audience exports. Custom feed settings remain. |

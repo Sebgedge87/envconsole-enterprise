@@ -174,6 +174,94 @@ export function layerRemoveWriter(hub: ConnectorHub, env: Environment): Writer<L
   };
 }
 
+/** One failed checklist item to fix automatically through the change route. */
+export interface ChecklistFixItem {
+  checklistId: string;
+  itemId: string;
+  title: string;
+  fix: string;
+  spec:
+    | { type: "setting"; field: string; equals: unknown }
+    | { type: "tableaudit"; table: string; on: boolean }
+    | { type: "flow" | "workflow" | "step"; name: string; on: boolean };
+}
+
+/** Change kind for applying automatic checklist fixes (always requires approval because items can change organisation settings). */
+export const CHECKLIST_FIX_CHANGE: ChangeKind<ChecklistFixItem> = {
+  id: "health.checklist.fix",
+  name: "Apply build checklist fix",
+  risk: "medium",
+  permission: "health.change",
+  alwaysReason: true,
+  alwaysApproval: true,
+  describe: (item) => `${item.title} (${item.fix})`
+};
+
+/** Validates stored or requested checklist fix items. */
+export function parseChecklistFixes(input: unknown): ChecklistFixItem[] {
+  if (!Array.isArray(input) || !input.length) throw new HttpError(400, "Choose at least one checklist fix to apply.");
+  return input.map((raw) => {
+    const o = (raw ?? {}) as Record<string, unknown>;
+    if (typeof o.checklistId !== "string" || !o.checklistId.trim()) throw new HttpError(400, "Missing checklist id.");
+    if (typeof o.itemId !== "string" || !o.itemId.trim()) throw new HttpError(400, "Missing checklist item id.");
+    const title = typeof o.title === "string" && o.title.trim() ? o.title.trim().slice(0, 200) : o.itemId;
+    const fix = typeof o.fix === "string" && o.fix.trim() ? o.fix.trim().slice(0, 200) : "Apply fix";
+    const s = (o.spec ?? {}) as Record<string, unknown>;
+    if (s.type === "setting") {
+      if (typeof s.field !== "string" || !LOGICAL.test(s.field) || s.equals === undefined)
+        throw new HttpError(400, "Invalid organisation setting fix.");
+      return { checklistId: o.checklistId, itemId: o.itemId, title, fix, spec: { type: "setting", field: s.field, equals: s.equals } };
+    }
+    if (s.type === "tableaudit") {
+      if (typeof s.table !== "string" || !LOGICAL.test(s.table) || typeof s.on !== "boolean")
+        throw new HttpError(400, "Invalid table auditing fix.");
+      return { checklistId: o.checklistId, itemId: o.itemId, title, fix, spec: { type: "tableaudit", table: s.table, on: s.on } };
+    }
+    if (s.type === "flow" || s.type === "workflow" || s.type === "step") {
+      if (typeof s.name !== "string" || !s.name.trim() || typeof s.on !== "boolean")
+        throw new HttpError(400, "Invalid component state fix.");
+      return { checklistId: o.checklistId, itemId: o.itemId, title, fix, spec: { type: s.type, name: s.name.trim(), on: s.on } };
+    }
+    throw new HttpError(400, "That checklist item cannot be fixed automatically.");
+  });
+}
+
+/** Creates the ticketed writer for approved automatic checklist fixes. */
+export function checklistFixWriter(hub: ConnectorHub, env: Environment): Writer<ChecklistFixItem> {
+  const auditWrite = tableAuditWriter(hub, env);
+  return async (item, signal, ticket) => {
+    const dv = dataverseReader(env.address, hub.use(DATAVERSE));
+    const w = hub.writer(ticket, DATAVERSE, dataverseBase(env.address));
+    const { spec } = item;
+    if (spec.type === "setting") {
+      const orgs = await dv.get<{ value: Record<string, unknown>[] }>(`organizations?$select=organizationid,${spec.field}`);
+      const org = orgs.value[0];
+      if (!org?.organizationid) throw new HttpError(502, "Could not read the organization record.");
+      const orgId = assertGuid(String(org.organizationid));
+      await w.send("PATCH", `organizations(${orgId})`, { [spec.field]: spec.equals });
+      return { before: { [spec.field]: org[spec.field] }, after: { [spec.field]: spec.equals } };
+    }
+    if (spec.type === "tableaudit") {
+      return auditWrite({ table: spec.table, on: spec.on }, signal, ticket);
+    }
+    const safeName = `'${spec.name.replace(/'/g, "''")}'`;
+    if (spec.type === "step") {
+      const r = await dv.get<{ value: { sdkmessageprocessingstepid: string; statecode: number }[] }>(`sdkmessageprocessingsteps?$select=sdkmessageprocessingstepid,statecode&$filter=name eq ${safeName}`);
+      const row = r.value[0];
+      if (!row) throw new HttpError(404, `Plug-in step "${spec.name}" was not found.`);
+      await w.send("PATCH", `sdkmessageprocessingsteps(${assertGuid(row.sdkmessageprocessingstepid)})`, spec.on ? { statecode: 0, statuscode: 1 } : { statecode: 1, statuscode: 2 });
+      return { before: { on: row.statecode === 0 }, after: { on: spec.on } };
+    }
+    const r = await dv.get<{ value: { workflowid: string; statecode: number }[] }>(
+      `workflows?$select=workflowid,statecode&$filter=name eq ${safeName} and type eq 1${spec.type === "flow" ? " and category eq 5" : ""}`
+    );
+    const row = r.value[0];
+    if (!row) throw new HttpError(404, `"${spec.name}" was not found.`);
+    await w.send("PATCH", `workflows(${assertGuid(row.workflowid)})`, spec.on ? { statecode: 1, statuscode: 2 } : { statecode: 0, statuscode: 1 });
+    return { before: { on: row.statecode === 1 }, after: { on: spec.on } };
+  };
+}
+
 /** Replays approved health changes once, using the stored items. */
 export const HEALTH_RUNNER: ChangeRunner = async (call, kindId, rawItems) => {
   const hub = await call.systems();
@@ -199,6 +287,14 @@ export const HEALTH_RUNNER: ChangeRunner = async (call, kindId, rawItems) => {
       kind: LAYER_REMOVE_CHANGE as ChangeKind<unknown>,
       items: items as unknown[],
       writer: layerRemoveWriter(hub, call.environment) as Writer<unknown>
+    };
+  }
+  if (kindId === CHECKLIST_FIX_CHANGE.id) {
+    const items = parseChecklistFixes(rawItems);
+    return {
+      kind: CHECKLIST_FIX_CHANGE as ChangeKind<unknown>,
+      items: items as unknown[],
+      writer: checklistFixWriter(hub, call.environment) as Writer<unknown>
     };
   }
   throw new HttpError(400, `Unknown health change kind "${kindId}".`);

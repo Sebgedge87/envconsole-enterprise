@@ -84,7 +84,7 @@ const partial = new Map([
   ["checker","Existing jobs grouped by solution, severity counts and rule guidance. Read only."],
   ["audit","Live environment, table and column settings, plus guarded environment, table and column auditing changes through the change route and approval runner."],
   ["layers","Live unmanaged layers, component solution stack, Excel export and guarded layer removal through the change route and approval runner."],
-  ["checklist","Standard build checklist and custom JSON/CSV templates with automatic Dataverse reads and scoped manual answers. Approved automatic fixes still to wire."],
+  ["checklist","Standard build checklist, custom JSON/CSV templates, HTML/CSV exports, scoped manual answers and approval-gated automatic fixes through the change route."],
   ["plugins","All seven review checks selectable together in the Health check picker."],
   ["health", "All 67 checks run: 35 rewritten, 32 through the original code (read-only bridge). Multi-environment runs, comparisons, score model editor, Word, Excel and Power BI exports."],
   ["licences", "Counts, planning, activity and reclaim review available. Validate real audit coverage."]
