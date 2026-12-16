@@ -2,6 +2,9 @@
 
 Written page by page as each page is built. Examples use made-up names (Example Manufacturing Ltd, Sam Example).
 
+## Local demo
+Run `npm run demo` and open http://127.0.0.1:4851 on the same computer. Choose **Example Manufacturing · Demo**. Open the health checks for DEV, UAT or PROD, review Value delivered and Release wave impact, then switch workspaces for Tenant, Business Central, SharePoint and Azure. All readings are fictional. The demo refuses changes to Microsoft systems and has no sign-in, live news collection or scheduled jobs. Console records disappear when the process stops. Downloaded files remain on the computer.
+
 ## Home and Overview
 Choose a client, then use **Workspace** beside the client name to change the page, sidebar and search results together. **Power Platform** groups pages by task. Select a heading to collapse it. **Tenant** groups Capacity with Licences. Other workspaces depend on your permissions and the selected client’s add-ons.
 

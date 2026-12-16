@@ -190,6 +190,7 @@ Function numbers are from the list of 54 in `06-function-review.md`. Sources are
    - Value delivered and Improvements compare saved Enterprise Dataverse reviews using the original calculations, estimates and exports. Includes monthly licence estimates and a cumulative savings chart, recorded flow days, saved page loads and BC audits. Data depends on source page coverage.
    - **Sources:** `alerts.ts`, `monitoring.ts`, `report.ts`, `servicereport.ts`, `monthlymessage.ts`, `monthlyrun.ts`, `valuereport.ts`, `improvements.ts`, `riskregister.ts`, `digest.ts`, `messagecenter.ts`, `releaseplans.ts`, `releasereport.ts`; pages `alerts.js`, `reports.js`, `value.js`, `improvements.js`, `risks.js`, `digest.js`, `releasewave.js`, `help.js`.
 10. **Add-ons:** Assistant panel (46), MCP connector (47), demo data across every platform (48).
+    - `npm run demo` runs a separate in-memory client on loopback port 4851. The original demo transport supplies all platforms. Discovery and health are populated on startup. Sign-in, external collection and client changes are blocked.
     - **Sources:** `assistant.ts`, `assistanttools.ts`, `src/mcp`, `src/demo`.
 11. **Hosted sign-in with Entra** (pack 1). In the same step, local secrets move to DPAPI. The local sign-in key is still a plain file in `.data/keys`, so port `src/core/secure.ts`.
 12. **Carry-over items, as their pages arrive** (`05-carry-over.md`):

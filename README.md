@@ -2,7 +2,9 @@
 
 A new, modular build of Env Console: many organisations, clients and modules switched on per client, and enterprise controls. It reuses the current console's logic (github.com/Sebgedge87/EnvironmentConsole), which keeps running until this build reaches parity.
 
-**Status: building phase 1.** Packs 1–3 (the initial phase: platform core, connectors and core functions, health check) are approved, and phase 1 is being built. Each later module gets its own design pack, and its code starts only once that pack is approved.
+**Status** — Enterprise is under active development. See the [hand-off](docs/HANDOFF.md) and [parity report](docs/PARITY.md) for outstanding work. Keep the original console available until acceptance.
+
+To explore the fictional client, run `npm run demo` after installing dependencies. Choose **Example Manufacturing · Demo** at http://127.0.0.1:4851. The demo runs separately in memory, without authentication, saved credentials or scheduled jobs. Stop it with Ctrl+C.
 
 | Doc | Status |
 |---|---|

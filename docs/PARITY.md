@@ -21,7 +21,7 @@ Do not retire the original console until all gaps are closed and the owner signs
 | Console | CLI | `cli` | Drop page · Local CLI only | Unmapped |
 | Console | Settings | `settings` | Elsewhere · Your settings and Admin, schedules and scoring still needed | Unmapped |
 | Reviews | Tech debt register (old address) | `register` | Drop page · Retire old address | Unmapped |
-| Add-on | Demo mode | `demo` | Keep · #48 Demo mode (Add-on) | Unmapped |
+| Add-on | Demo mode | `demo` | Keep · #48 Demo mode (Add-on) | Unmapped · Standalone npm run demo with synthetic services across platforms. No production module is registered. |
 | Add-on | Page-open test | `pagetest` | Keep · #15 Usage & performance (with Power Pages and the page-open test) (Dataverse & Power Platform) | Unmapped |
 
 ## Declared in Enterprise

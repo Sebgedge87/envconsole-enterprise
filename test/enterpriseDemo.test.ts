@@ -1,0 +1,28 @@
+import { it } from "node:test";
+import assert from "node:assert/strict";
+import { startDemo } from "../apps/local/demo.js";
+
+it("runs fictional workspaces without sign-in, external collection or client changes",async t=>{
+  const {server,url}=await startDemo(0);
+  t.after(()=>server.close());
+  const call=(path:string,method="GET",client="example")=>fetch(url+"/api/"+path,{headers:{"x-client":client},method});
+  const read=async(path:string)=>{
+    const r=await call(path);
+    assert.equal(r.status,200,path);
+    return await r.json() as any;
+  };
+  assert.equal((await read("me")).branding.productName,"Env Console · Demo");
+  assert.equal((await call("me","GET","other")).status,403);
+  for(const path of ["supportview/updates/collect","supportview/updates/messages","admin/environments"])
+    assert.equal((await call(path,"POST")).status,403);
+  assert.equal((await read("sharepoint/sites")).length,3);
+  assert.ok((await read("business-central/environments")).length);
+  assert.ok((await read("azure/health?env=azure")).findings.length);
+  assert.ok((await read("runs/report?environment=prod")).flows.runs.length);
+  assert.ok((await read("licences/summary")).licences.length);
+  assert.ok((await read("supportview/updates/digest")).messages.length);
+  assert.ok((await read("supportview/updates/wave?env=prod")).impacts.length);
+  const report=await read("health/value?from=2000-01&to=2099-01");
+  assert.equal(report.value.licences.freed,10);
+  assert.equal(report.value.performance.length,1);
+});
