@@ -180,7 +180,7 @@ Approving a request runs it once as the requester. Check **Approvals** for the o
 
 ## Capacity
 
-Choose **Tenant capacity report** for all environments returned to the current connection plus registered Dataverse environments. The report deduplicates Power Platform IDs. Database, file and log totals use reported MB. Missing readings are excluded. Select an environment name to filter the table list. A zero is a measured zero. A dash means unknown. Daily counts exclude private and intersect tables.
+Choose **Tenant capacity report** for all environments returned to the current connection plus registered Dataverse environments. The report deduplicates Power Platform IDs. Database, file and log totals use reported MB. Use the **MB** and **GB** pills beside **Refresh tenant** to show sizes in megabytes or gigabytes (1 GB = 1,024 MB) in the tiles and both tables; the console remembers your choice, and downloads stay in MB. Missing readings are excluded. Select an environment name to filter the table list. A zero is a measured zero. A dash means unknown. Daily counts exclude private and intersect tables.
 
 **Add measured table sizes** provides a CSV template keyed by Power Platform environment ID and table logical name. Enter database, file and log MB from the storage breakdown and an ISO measurement date. Leave unknown sizes blank. Measurements are temporary, do not replace environment totals and are never inferred from record counts.
 
