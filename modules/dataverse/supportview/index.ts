@@ -1,3 +1,4 @@
+import { updates } from "./updates.js";
 /**
  * Support view (function 11): the discovery inventory of one Dataverse environment.
  *
@@ -41,20 +42,30 @@ export const SUPPORTVIEW_MANIFEST: ModuleManifest = {
     { id: "supportview.read", name: "See the support view", description: "See what an environment holds, what changed, what isn't approved and what keeps failing, and download the reports." },
     { id: "supportview.run", name: "Run discovery", description: "Take a discovery snapshot of an environment now. Reads the environment only." }
   ],
-  features: [{ id: F, name: "Support view", plan: "essentials", useCases: ["discovery"] }],
+  features: [{ id: F, name: "Support view", plan: "essentials", useCases: ["discovery","digest","messagecenter","releasewave"] }],
   routes: [
+    ...["digest","wave"].map(op=>({method:"GET" as const,path:"/api/supportview/updates/"+op,permission:"supportview.read",feature:F})),
+    { method: "POST", path: "/api/supportview/updates/collect", permission: "supportview.run", feature: F, changesClientSystem: false },
+    { method: "POST", path: "/api/supportview/updates/messages", permission: "supportview.run", feature: F, changesClientSystem: false },
+    { method: "POST", path: "/api/supportview/updates/plans", permission: "supportview.run", feature: F, changesClientSystem: false },
     { method: "GET", path: "/api/supportview/state", permission: "supportview.read", feature: F },
     { method: "POST", path: "/api/supportview/discover", permission: "supportview.run", feature: F, changesClientSystem: false },
     { method: "PUT", path: "/api/supportview/approved", permission: "client.manage", feature: F, changesClientSystem: false },
     { method: "GET", path: "/api/supportview/report", permission: "supportview.read", feature: F }
   ],
-  pages: [{ route: "#/supportview", title: "Support view", group: "Health & monitoring", permission: "supportview.read", feature: F }],
+  pages: [
+    {route:"#/digest",title:"Weekly digest",group:"Health & monitoring",permission:"supportview.read",feature:F},
+    {route:"#/releasewave",title:"Release wave impact",group:"Change & release",permission:"supportview.read",feature:F},
+    { route: "#/supportview", title: "Support view", group: "Health & monitoring", permission: "supportview.read", feature: F }],
   jobs: [{ id: "supportview.daily", schedule: "daily", name: "Support view: daily discovery", description: "Takes a discovery snapshot of each Dataverse environment: solutions, components, who changed them, the data model and failures over the last day. Reads only.", permission: "supportview.read", feature: F }],
-  reports: [{ id: "supportview.report", name: "Configuration discovery", audience: "internal", formats: ["xlsx", "zip"], feature: F,
+  reports: [
+    {id:"supportview.digest",name:"Weekly digest",audience:"both",formats:["docx"],feature:F,page:"#/digest",description:"Select a saved week and audience."},
+    {id:"supportview.wave",name:"Release wave impact",audience:"internal",formats:["docx","xlsx"],feature:F,page:"#/releasewave",description:"Match release plans against a saved discovery snapshot."},
+    { id: "supportview.report", name: "Configuration discovery", audience: "internal", formats: ["xlsx", "zip"], feature: F,
     description: "What changed in an environment's configuration over a period, against the approved baseline. Needs discovery snapshots.",
     page: "#/supportview", route: "/api/supportview/report", ask: { environment: "env", period: "period" } }],
   mcpTools: [],
-  useCases: ["discovery"]
+  useCases: ["discovery","digest","messagecenter","releasewave"]
 };
 
 async function dataverse(c: RouteCall, id: unknown) {
@@ -196,6 +207,7 @@ export const SUPPORTVIEW_JOBS: Record<string, JobWork> = {
 
 /** The Support view module's route handlers. */
 export const SUPPORTVIEW_HANDLERS: Record<string, RouteHandler> = {
+  ...updates,
   "GET /api/supportview/state": (c) => readState(c),
   "POST /api/supportview/discover": (c) => discoverNow(c),
   "PUT /api/supportview/approved": (c) => saveApproved(c),

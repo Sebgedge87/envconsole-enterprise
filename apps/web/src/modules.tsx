@@ -1,3 +1,4 @@
+import { Digest, Wave } from "./updates.js";
 import { Value } from "./value.js";
 import { Azure } from "./azure.js";
 import { Registrations } from "./registrations.js";
@@ -736,6 +737,8 @@ export const MODULE_PAGES: Record<string, { component: (p: PageProps) => ReactNo
   "#/risks": { component: RisksPage },
   "#/investigate": { component: InvestigatePage },
   "#/supportview": { component: SupportView },
+  "#/digest": { component: Digest },
+  "#/releasewave": { component: Wave },
   "#/dependencies": { component: DependencyImpact },
   "#/datamodel": { component: DataModel },
   "#/cascade": { component: CascadeCheck },

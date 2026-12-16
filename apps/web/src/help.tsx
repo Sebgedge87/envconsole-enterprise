@@ -5,6 +5,8 @@ import { Head } from "./pages.js";
 import { Section } from "./kit.js";
 
 const topics: Record<string, string> = {
+  "#/digest": "weekly-digest",
+  "#/releasewave": "release-wave-impact",
   "#/": "home-and-overview",
   "#/overview": "home-and-overview",
   "#/me": "appearance",

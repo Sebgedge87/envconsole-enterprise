@@ -1,6 +1,6 @@
 # Original console comparison
 
-Compared 69 original use cases with enterprise module manifests. 17 have no declared owner. A manifest match alone does not prove functional parity.
+Compared 69 original use cases with enterprise module manifests. 14 have no declared owner. A manifest match alone does not prove functional parity.
 
 Original logic and core tests are in `legacy/`. A missing owner means the Enterprise wiring remains to be reviewed. See [HANDOFF](HANDOFF.md).
 
@@ -14,9 +14,6 @@ Do not retire the original console until all gaps are closed and the owner signs
 |---|---|---|---|---|
 | Overview | Area overviews | `area` | Drop page · Page descriptions | Unmapped |
 | Reviews | Build checklist | `checklist` | Folded · #12 Dataverse health check (Dataverse & Power Platform) | Unmapped |
-| Reviews | Weekly digest | `digest` | Keep · #42 Weekly digest (with Message Center) (Shared) | Unmapped |
-| Reviews | Release wave impact | `releasewave` | Keep · #43 Release wave impact (Shared) | Unmapped |
-| Add-on | Message Center | `messagecenter` | Merged · #42 Weekly digest (with Message Center) (Shared) | Unmapped |
 | Solutions | Solution checker | `checker` | Folded · #12 Dataverse health check (Dataverse & Power Platform) | Unmapped |
 | Solutions | Unmanaged layers | `layers` | Merged · #12 Dataverse health check (Dataverse & Power Platform) | Unmapped |
 | Data & automation | Plugin & integration checks | `plugins` | Folded · #12 Dataverse health check (Dataverse & Power Platform) | Unmapped |
@@ -51,6 +48,9 @@ Do not retire the original console until all gaps are closed and the owner signs
 | Reviews | Risk & tech debt register | `risks` | Keep · #41 Risk & tech debt register (Shared) | risks |
 | Reviews | Monthly audits | `monthly` | Keep · #40 Monthly record (behind the reports, not a page) (Shared) | monthly |
 | Reviews | Service report (client) | `service` | Keep · #38 Client report and technical report (Shared) | monthly |
+| Reviews | Weekly digest | `digest` | Keep · #42 Weekly digest (with Message Center) (Shared) | supportview · Manual collection and audience exports. Custom feed settings remain. |
+| Reviews | Release wave impact | `releasewave` | Keep · #43 Release wave impact (Shared) | supportview · Snapshot matching and combined Excel export. Verify against the live planner. |
+| Add-on | Message Center | `messagecenter` | Merged · #42 Weekly digest (with Message Center) (Shared) | supportview |
 | Solutions | Installed solutions | `solutions` | Merged · #6 Solutions (Dataverse & Power Platform) | solutions |
 | Solutions | Apps & features | `appsfeatures` | Keep · #7 Apps & features (Dataverse & Power Platform) | appsfeatures |
 | Solutions | Environment compare | `envcompare` | Keep · #8 Environment compare (Dataverse & Power Platform) | envcompare |

@@ -40,6 +40,20 @@ Choose a source environment below the table. **Apps and updates** shows publishe
 
 **Usage** reads monthly telemetry. A client manager can enter the Application ID from Application Insights. It needs read access to the resource. Page load times are in milliseconds. A missing sign-in count means telemetry was unavailable.
 
+## Weekly digest
+
+Open **Health and monitoring → Weekly digest**. With Support view run permission, choose **Collect this week** to read the original public feeds for the past seven days. A new collection replaces the edition for the same Monday. If every feed fails the saved edition is retained. Collection is manual. Nothing is emailed or scheduled.
+
+**Read Message Center** checks recent posts on the selected client’s Graph connection. It needs ServiceMessage.Read.All. Review the last check date and act-by dates. Saved editions are rendered with the latest saved notices and release plans, so a later export can differ from an earlier one.
+
+Select a week and an audience. The team, role and department views can include internal information. The client view uses the chosen environment’s latest Support view discovery. Check the audience and content before sharing. Download Word or Markdown for the selected view. Print includes the page’s Message Center section.
+
+## Release wave impact
+
+Open **Change and release → Release wave impact** and select a Dataverse environment. Take a discovery snapshot in **Support view** first. With run permission, choose **Fetch from Microsoft** or import the release planner’s Excel or CSV export. The file should include Product name and Feature name. Importing replaces the plan list for this client.
+
+Choose a look-ahead period. The results match Microsoft products and components in the snapshot. Check the snapshot date and any missing data. Related Message Center posts appear when the saved notice mentions the feature. The automatic-only filter affects the table. Word and Excel include all matches for the environment and period. The combined Excel export requires complete discovery for every Dataverse environment.
+
 ## Value delivered
 Monthly comparisons use completed licence reviews from Licences & activity, finished months saved by Usage & performance, whole UTC days seen in uncapped Run history reads and monthly captures from Business Central. Open those pages regularly to build history. Flow success covers only recorded days. Business Central needs the add-on and two successful captures. Licence savings assume a drop in holders represents paid licences released. Check billing before using that figure.
 
