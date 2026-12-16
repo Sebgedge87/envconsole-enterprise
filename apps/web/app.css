@@ -146,6 +146,7 @@ body { font: 14px/1.45 "Segoe UI Variable", "Segoe UI", Inter, system-ui, sans-s
 .dot.grey { background: var(--text3); }
 .dt-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin-bottom: 10px; }
 .dt-filter { width: 220px; max-width: 100%; }
+.fui-Input:has(input[type="search"]) { min-width: min(260px, 100%); }
 .dt-count { font-size: 13px; color: var(--text2); }
 .dt-table { width: 100%; border-collapse: collapse; font-size: 13px; }
 .dt-table th, .dt-table td { text-align: left; padding: 9px 12px; border-bottom: 1px solid var(--line-head); vertical-align: middle; }
