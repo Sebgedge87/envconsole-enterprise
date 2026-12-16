@@ -185,6 +185,7 @@ Function numbers are from the list of 54 in `06-function-review.md`. Sources are
    - Wired the client subscription health checks, resource counts and Key Vault expiry metadata. Remaining work includes resource-level inventory, Dataverse links, Insights, history, score, shared alerts and reports.
    - **Sources:** `azure.ts`, `keyvault.ts`; page `azure.js`.
 9. **Shared:** Alerts (36), Reports (37), client and technical reports (38), Value delivered with improvements (39), monthly record (40), Risk register (41), weekly digest with Message Center (42), Release wave (43), Help (45), What the console can read (50, new: agree first).
+   - Value delivered and Improvements compare saved Enterprise Dataverse reviews using the original calculations, estimates and exports. Live monthly licence, process, page-load and BC history integration and charts remain.
    - **Sources:** `alerts.ts`, `monitoring.ts`, `report.ts`, `servicereport.ts`, `monthlymessage.ts`, `monthlyrun.ts`, `valuereport.ts`, `improvements.ts`, `riskregister.ts`, `digest.ts`, `messagecenter.ts`, `releaseplans.ts`, `releasereport.ts`; pages `alerts.js`, `reports.js`, `value.js`, `improvements.js`, `risks.js`, `digest.js`, `releasewave.js`, `help.js`.
 10. **Add-ons:** Assistant panel (46), MCP connector (47), demo data across every platform (48).
     - **Sources:** `assistant.ts`, `assistanttools.ts`, `src/mcp`, `src/demo`.

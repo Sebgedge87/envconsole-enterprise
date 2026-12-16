@@ -1,3 +1,4 @@
+import { settings, valueReport } from "./value.js";
 import { healthProject } from "./bi-project.js";
 import { schemaSources } from "./schema.js";
 import { healthTrend } from "./trend.js";
@@ -38,8 +39,10 @@ export const HEALTH_MANIFEST: ModuleManifest = {
     { id: "health.read", name: "Read health", description: "Read saved health checks." },
     { id: "health.run", name: "Run health", description: "Run or stop a health check." }
   ],
-  features: [{ id: feature, name: "Health check", plan: "essentials", useCases: ["health", "healthtrend"] }],
+  features: [{ id: feature, name: "Health check", plan: "essentials", useCases: ["health", "healthtrend", "value", "improvements"] }],
   routes: [
+    { method: "GET", path: "/api/health/value", permission: "health.read", feature },
+    { method: "PUT", path: "/api/health/value-settings", permission: "org.manage", changesClientSystem: false, feature },
     { method: "GET", path: "/api/health/trend", permission: "health.read", feature },
     { method: "GET", path: "/api/health/history", permission: "health.read", feature },
     { method: "POST", path: "/api/health/run", permission: "health.run", changesClientSystem: false, feature },
@@ -51,10 +54,12 @@ export const HEALTH_MANIFEST: ModuleManifest = {
     { method: "PUT", path: "/api/health/model", permission: "org.manage", changesClientSystem: false, feature }
   ],
   pages: [{ route: "#/admin/health-score", title: "Health score", group: "Admin", permission: "org.manage", feature },
+    { route: "#/value", title: "Value delivered", group: "Health & monitoring", permission: "health.read", feature },
     { route: "#/health", title: "Health check", group: "Health & monitoring", permission: "health.read", feature }],
   tiles: [{ id: "score", name: "Health score", route: "#/health", permission: "health.read", feature }],
   jobs: [],
   reports: [
+    { id: "health.value", name: "Value delivered", audience: "both", formats: ["docx","xlsx"], feature, page: "#/value", description: "Compare saved health reviews and export the estimated time and savings." },
     { id: "health.report", name: "Health check report", audience: "both", formats: ["docx", "xlsx", "html", "zip"], feature,
       description: "The latest finished health check for an environment: score, findings and what to do about them.",
       page: "#/health", route: "/api/health/report", ask: { environment: "environment" } },
@@ -62,10 +67,10 @@ export const HEALTH_MANIFEST: ModuleManifest = {
       description: "Every kept health check run for every Dataverse environment, as flat tables for a Power BI report.",
       page: "#/health", route: "/api/health/powerbi" }
   ],
-  mcpTools: [], useCases: ["health", "healthtrend"]
+  mcpTools: [], useCases: ["health", "healthtrend", "value", "improvements"]
 };
 
-interface Run {
+export interface Run {
   id: string;
   at: string;
   product: "dataverse";
@@ -157,6 +162,8 @@ async function report(c: RouteCall, custom = false) {
 
 /** Read history and run one job per environment, stopping between reads. */
 export const HEALTH_HANDLERS: Record<string, RouteHandler> = {
+  "GET /api/health/value": c=>valueReport(c,can(c.ctx,c.access,"org.manage")),
+  "PUT /api/health/value-settings": settings,
   "GET /api/health/report": c => report(c),
   "POST /api/health/report": c => report(c, true),
   // Every Dataverse environment's full runs as flat tables, for a Power BI report.

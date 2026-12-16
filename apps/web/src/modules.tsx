@@ -1,3 +1,4 @@
+import { Value } from "./value.js";
 import { Azure } from "./azure.js";
 import { Registrations } from "./registrations.js";
 import { LicenceActivity } from "./licenceactivity.js";
@@ -715,6 +716,7 @@ function Approvals({ me, client }: PageProps) {
 export const MODULE_PAGES: Record<string, { component: (p: PageProps) => ReactNode }> = {
   "#/admin/health-score": { component: ScoreModel },
   "#/health": { component: Health },
+  "#/value": { component: Value },
   "#/capacity": { component: Capacity },
   "#/bc": { component: BusinessCentral },
   "#/azure": { component: Azure },

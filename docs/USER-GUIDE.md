@@ -40,6 +40,11 @@ Choose a source environment below the table. **Apps and updates** shows publishe
 
 **Usage** reads monthly telemetry. A client manager can enter the Application ID from Application Insights. It needs read access to the resource. Page load times are in milliseconds. A missing sign-in count means telemetry was unavailable.
 
+## Value delivered
+Open **Health and monitoring → Value delivered** and choose the first and last months. For each Dataverse environment, the latest completed full review before the period is the baseline. If none exists, the first completed full review in the period is used. Compare it with the last completed full review in the period. The report looks back through the latest 100 saved runs per environment. A dash means there is no comparison.
+
+Only red or amber checks that turned green count as fixed. Skipped checks do not earn savings. Administrators can edit the estimated weekly minutes per fix and hourly cost per client. A zero hourly rate omits the cash estimate. Review the assumptions before sharing Word or Excel files. The CSV contains the underlying improvement figures.
+
 ## Azure
 Choose **Azure → Health and expiry**. Add the subscription as an Azure environment on the client first, using its subscription ID as the address. The connection needs Reader access. **Health** lists counts and findings, with at most 50 detailed checks per resource type. **Key Vault** lists enabled secret and certificate metadata for up to 50 vaults. Grant Key Vault Reader or list permission for this check. No secret values are requested. Missing access or an unavailable check can leave gaps even when the table is empty.
 
