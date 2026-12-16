@@ -2,21 +2,31 @@
  * Background jobs (function 14): system jobs that need attention in one environment. These are jobs
  * that failed, are suspended, are waiting to start, or have run for over two hours.
  *
- * This is the worked example of wiring the original console's code through the bridge. The logic is
- * the original's legacy/src/core/jobs.ts, unchanged. This module only adds the manifest, the routes
- * and the client's read-only connection (platform/legacy/bridge.ts). Cancel and Resume are still to
- * come: each will be a change kind on the change route, like modules/dataverse/components.
+ * Reads use legacy/src/core/jobs.ts through the read-only bridge. Cancel and Resume go through the
+ * guarded change route (permission, reason, risk level, approval in production, audit per item)
+ * with JOBS_RUNNER carrying out approved requests once.
  */
-import { jobsCsv, jobUrl, listProblemJobs, PROBLEM_LABEL, type Job } from "../../../legacy/src/core/jobs.js";
+import { jobsCsv, jobUrl, listProblemJobs, PROBLEM_LABEL, type Job, type JobAction } from "../../../legacy/src/core/jobs.js";
 import { legacyClient } from "../../../platform/legacy/bridge.js";
+import type { ChangeKind, Writer } from "../../../platform/changes/changes.js";
+import type { ChangeRunner } from "../../../platform/changes/runners.js";
+import { assertGuid } from "../../../platform/connect/contract.js";
+import type { ConnectorHub } from "../../../platform/connect/hub.js";
+import type { Environment } from "../../../platform/directory/directory.js";
+import { can } from "../../../platform/identity/permissions.js";
 import type { RouteCall, RouteHandler } from "../../../platform/http/server.js";
 import { HttpError } from "../../../platform/http/server.js";
 import type { ModuleManifest } from "../../../platform/kernel/manifest.js";
-import { DATAVERSE } from "../../../connectors/dataverse/index.js";
+import { DATAVERSE, dataverseBase } from "../../../connectors/dataverse/index.js";
 
 import { failureDays, failureTile, type TileWork } from "../../../platform/kernel/tiles.js";
 
 const F = "jobs";
+const GUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const ACTION_BODY: Record<JobAction, { statecode: number; statuscode: number }> = {
+  cancel: { statecode: 3, statuscode: 32 },
+  resume: { statecode: 0, statuscode: 0 }
+};
 
 /** The background jobs module's manifest. */
 export const JOBS_MANIFEST: ModuleManifest = {
@@ -24,11 +34,15 @@ export const JOBS_MANIFEST: ModuleManifest = {
   version: "1.0.0",
   name: "Background jobs",
   dependsOn: [],
-  permissions: [{ id: "jobs.read", name: "Read background jobs", description: "See system jobs that failed, are stuck or are running long." }],
+  permissions: [
+    { id: "jobs.read", name: "Read background jobs", description: "See system jobs that failed, are stuck or are running long." },
+    { id: "jobs.change", name: "Cancel or resume background jobs", description: "Cancel or resume system jobs through the change route." }
+  ],
   features: [{ id: F, name: "Background jobs", plan: "essentials", useCases: ["jobs"] }],
   routes: [
     { method: "GET", path: "/api/jobs/list", permission: "jobs.read", feature: F },
-    { method: "GET", path: "/api/jobs/csv", permission: "jobs.read", feature: F }
+    { method: "GET", path: "/api/jobs/csv", permission: "jobs.read", feature: F },
+    { method: "POST", path: "/api/jobs/action", permission: "jobs.change", feature: F, changesClientSystem: true }
   ],
   pages: [{ route: "#/jobs", title: "Background jobs", group: "Health & monitoring", permission: "jobs.read", feature: F }],
   tiles: [{ id: "failures", name: "Failed background jobs", route: "#/jobs", permission: "jobs.read", feature: F }],
@@ -44,11 +58,61 @@ export interface JobRow extends Job {
   link: string;
 }
 
+/** One background job item to cancel or resume. */
+export interface JobActionItem {
+  id: string;
+  name: string;
+}
+
 /** The periods the page offers, in days. */
 export const JOB_PERIODS = [1, 7, 30] as const;
 
+/** Change kind for cancelling or resuming Dataverse background jobs. */
+export function jobChangeKind(action: JobAction): ChangeKind<JobActionItem> {
+  return {
+    id: `jobs.${action}`,
+    name: action === "cancel" ? "Cancel background jobs" : "Resume background jobs",
+    risk: action === "cancel" ? "medium" : "low",
+    permission: "jobs.change",
+    ...(action === "cancel" ? { alwaysReason: true } : {}),
+    describe: (item) => `${item.name} (${item.id})`
+  };
+}
+
+/** Validates one or more job action items. */
+export function parseJobItems(input: unknown): JobActionItem[] {
+  if (!Array.isArray(input) || !input.length) throw new HttpError(400, "Choose at least one background job.");
+  return input.map((raw) => {
+    const o = (raw ?? {}) as Record<string, unknown>;
+    if (typeof o.id !== "string" || !GUID.test(o.id)) throw new HttpError(400, "Each job needs a valid GUID.");
+    const name = typeof o.name === "string" && o.name.trim() ? o.name.trim().slice(0, 200) : o.id;
+    return { id: o.id, name };
+  });
+}
+
+/** Creates the ticketed writer that cancels or resumes system jobs in Dataverse. */
+export function jobActionWriter(hub: ConnectorHub, env: Environment, action: JobAction): Writer<JobActionItem> {
+  return async (item, _signal, ticket) => {
+    await hub.writer(ticket, DATAVERSE, dataverseBase(env.address)).send("PATCH", `asyncoperations(${assertGuid(item.id)})`, ACTION_BODY[action]);
+    return { before: { action: "pending" }, after: { action, ...ACTION_BODY[action] } };
+  };
+}
+
+/** Replays approved background job cancel/resume requests once. */
+export const JOBS_RUNNER: ChangeRunner = async (call, kindId, rawItems) => {
+  const action: JobAction | undefined = kindId === "jobs.cancel" ? "cancel" : kindId === "jobs.resume" ? "resume" : undefined;
+  if (!action) throw new HttpError(400, `Unknown jobs change kind "${kindId}".`);
+  const items = parseJobItems(rawItems);
+  const hub = await call.systems();
+  return {
+    kind: jobChangeKind(action) as ChangeKind<unknown>,
+    items: items as unknown[],
+    writer: jobActionWriter(hub, call.environment, action) as Writer<unknown>
+  };
+};
+
 /** Reads the jobs needing attention in the environment named in the query, over the period asked for (7 days by default). */
-export async function readJobs(c: RouteCall, now = new Date()): Promise<{ environment: { id: string; name: string }; days: number; jobs: JobRow[] }> {
+export async function readJobs(c: RouteCall, now = new Date()): Promise<{ environment: { id: string; name: string }; days: number; canChange: boolean; jobs: JobRow[] }> {
   const env = await c.environment(c.query.get("environment"));
   if (env.kind !== "dataverse") throw new HttpError(400, "Background jobs are for Dataverse environments.");
   const days = Number(c.query.get("days") ?? 7);
@@ -69,6 +133,7 @@ export async function readJobs(c: RouteCall, now = new Date()): Promise<{ enviro
   return {
     environment: { id: env.id, name: env.name },
     days,
+    canChange: can(c.ctx, c.access, "jobs.change"),
     jobs: jobs.map((j) => ({ ...j, problemLabel: PROBLEM_LABEL[j.problem], link: jobUrl(env.address, j.id) }))
   };
 }
@@ -80,6 +145,17 @@ export const JOBS_HANDLERS: Record<string, RouteHandler> = {
     const r = await readJobs(c);
     const env = await c.environment(r.environment.id);
     return { file: jobsCsv({ [r.environment.name]: { url: env.address, jobs: r.jobs } }), type: "text/csv", name: `background-jobs-${r.environment.id}.csv` };
+  },
+  "POST /api/jobs/action": async (c) => {
+    const env = await c.environment(c.query.get("environment"));
+    if (env.kind !== "dataverse") throw new HttpError(400, "Background jobs are for Dataverse environments.");
+    const body = (c.body ?? {}) as { action?: unknown; items?: unknown; reason?: unknown };
+    const action = body.action === "cancel" || body.action === "resume" ? body.action : undefined;
+    if (!action) throw new HttpError(400, 'Action must be "cancel" or "resume".');
+    const items = parseJobItems(body.items);
+    const reason = typeof body.reason === "string" && body.reason.trim() ? { reason: body.reason.trim() } : {};
+    const hub = await c.systems();
+    return c.change(jobChangeKind(action), { environmentId: env.id, items, ...reason }, jobActionWriter(hub, env, action));
   }
 };
 

@@ -12,7 +12,7 @@ import { ASSISTANT_MANIFEST, ASSISTANT_HANDLERS } from "../modules/shared/assist
  */
 import { HEALTH_TILES, HEALTH_HANDLERS, HEALTH_MANIFEST, HEALTH_RUNNER } from "../modules/dataverse/health/index.js";
 import { CAPACITY_TILES, CAPACITY_HANDLERS, CAPACITY_JOBS, CAPACITY_MANIFEST } from "../modules/dataverse/capacity/index.js";
-import { JOBS_HANDLERS, JOBS_MANIFEST, JOBS_TILES } from "../modules/dataverse/jobs/index.js";
+import { JOBS_HANDLERS, JOBS_MANIFEST, JOBS_RUNNER, JOBS_TILES } from "../modules/dataverse/jobs/index.js";
 import { APPS_HANDLERS, APPS_MANIFEST, SOLUTIONS_HANDLERS, SOLUTIONS_MANIFEST } from "../modules/dataverse/solutions/index.js";
 import { RUNS_HANDLERS, RUNS_MANIFEST, RUNS_TILES } from "../modules/dataverse/runs/index.js";
 import { ENVCOMPARE_HANDLERS, ENVCOMPARE_MANIFEST } from "../modules/dataverse/envcompare/index.js";
@@ -82,7 +82,7 @@ export const CORE_MODULES: LoadedModule[] = [
   { manifest: VARIABLES_MANIFEST, handlers: VARIABLES_HANDLERS, runners: { "variables.": VARIABLES_RUNNER } },
   { manifest: ROLES_MANIFEST, handlers: ROLES_HANDLERS, runners: { "roles.": ROLES_RUNNER } },
   { manifest: CAPACITY_MANIFEST, handlers: CAPACITY_HANDLERS, tiles: CAPACITY_TILES, jobs: CAPACITY_JOBS },
-  { manifest: JOBS_MANIFEST, handlers: JOBS_HANDLERS, tiles: JOBS_TILES },
+  { manifest: JOBS_MANIFEST, handlers: JOBS_HANDLERS, tiles: JOBS_TILES, runners: { "jobs.": JOBS_RUNNER } },
   { manifest: RUNS_MANIFEST, handlers: RUNS_HANDLERS, tiles: RUNS_TILES },
   { manifest: SOLUTIONS_MANIFEST, handlers: SOLUTIONS_HANDLERS },
   { manifest: APPS_MANIFEST, handlers: APPS_HANDLERS },

@@ -5,7 +5,7 @@
  */
 import assert from "node:assert/strict";
 import { after, before, describe, it } from "node:test";
-import { JOBS_HANDLERS, JOBS_MANIFEST, JOBS_TILES } from "../modules/dataverse/jobs/index.js";
+import { JOBS_HANDLERS, JOBS_MANIFEST, JOBS_RUNNER, JOBS_TILES } from "../modules/dataverse/jobs/index.js";
 import { legacyClient, legacyEnv } from "../platform/legacy/bridge.js";
 import { DATAVERSE } from "../connectors/dataverse/index.js";
 import type { ConnectorHub } from "../platform/connect/hub.js";
@@ -24,7 +24,7 @@ describe("background jobs (original code through the bridge)", () => {
   ] as any);
   let s: Awaited<ReturnType<typeof moduleServer>>;
   before(async () => {
-    s = await moduleServer([{ manifest: JOBS_MANIFEST, handlers: JOBS_HANDLERS, tiles: JOBS_TILES }], ms);
+    s = await moduleServer([{ manifest: JOBS_MANIFEST, handlers: JOBS_HANDLERS, tiles: JOBS_TILES, runners: { "jobs.": JOBS_RUNNER } }], ms);
   });
   after(() => s.close());
 
@@ -65,5 +65,32 @@ describe("background jobs (original code through the bridge)", () => {
     const client = legacyClient({ id: "prod", clientId: "c", name: "PROD", kind: "dataverse", address: "https://example.crm11.dynamics.com", production: true }, { hub, connector: DATAVERSE });
     await assert.rejects(() => client.update("asyncoperations", FAILED, { statecode: 3 }));
     assert.deepEqual(sent, []);
+  });
+
+  it("cancels and resumes background jobs through the change route and approval runner", async () => {
+    const before = ms.sent.filter((x) => x.method === "PATCH").length;
+    // Viewer cannot cancel or resume; invalid action and missing cancel reason refused.
+    assert.equal((await s.call("/api/jobs/action?environment=dev", "vic", { method: "POST", body: { action: "cancel", items: [{ id: STUCK, name: "Recalculate totals" }], reason: "Stuck" } })).status, 403);
+    assert.equal((await s.call("/api/jobs/action?environment=dev", "con", { method: "POST", body: { action: "delete", items: [{ id: STUCK, name: "Recalculate totals" }], reason: "Stuck" } })).status, 400);
+    assert.equal((await s.call("/api/jobs/action?environment=dev", "con", { method: "POST", body: { action: "cancel", items: [{ id: STUCK, name: "Recalculate totals" }] } })).status, 400);
+
+    // Resume in DEV applies immediately.
+    const resumed = await s.call("/api/jobs/action?environment=dev", "con", { method: "POST", body: { action: "resume", items: [{ id: STUCK, name: "Recalculate totals" }] } });
+    assert.equal(resumed.status, 200);
+    assert.equal(resumed.json.status, "applied");
+    assert.equal(resumed.json.results[0].ok, true);
+    assert.equal(ms.sent.filter((x) => x.method === "PATCH").length, before + 1);
+
+    // Cancel in PROD waits for approval, then applies once when approved.
+    const cancelProd = await s.call("/api/jobs/action?environment=prod", "con", { method: "POST", body: { action: "cancel", items: [{ id: STUCK, name: "Recalculate totals" }], reason: "Job stuck for hours" } });
+    assert.equal(cancelProd.status, 200);
+    assert.equal(cancelProd.json.status, "approval-needed");
+    assert.equal(ms.sent.filter((x) => x.method === "PATCH").length, before + 1);
+
+    const approved = await s.call("/api/admin/approvals/decide", "alex", { method: "POST", body: { id: cancelProd.json.approval.id, approve: true } });
+    assert.equal(approved.status, 200);
+    assert.equal(approved.json.status, "applied");
+    assert.equal(approved.json.parts[0].results[0].ok, true);
+    assert.equal(ms.sent.filter((x) => x.method === "PATCH").length, before + 2);
   });
 });
