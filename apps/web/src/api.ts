@@ -22,7 +22,7 @@ export interface Me {
   hosted?: boolean;
   principal: { id: string; name?: string; account?: string; kind: string };
   orgId: string;
-  clients: { id: string; name: string; isTest: boolean }[];
+  clients: { id: string; name: string; isTest: boolean; tenantId?: string }[];
   client: string | null;
   menu: MenuPage[];
   branding: Branding;
