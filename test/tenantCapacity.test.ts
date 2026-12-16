@@ -126,3 +126,61 @@ it("captures automatic table-level storage when exposed and accepts direct PPAC 
   }
 });
 
+it("keeps tenant capacity collection running in the background when the user navigates away", async (t) => {
+  const ms = fakeMicrosoft([
+    ["GET", /admin\/environments\?/, 200, {
+      value: [{
+        name: "acme",
+        properties: {
+          displayName: "PROD",
+          linkedEnvironmentMetadata: { instanceUrl: "https://acme.crm11.dynamics.com/" },
+          capacity: [{ capacityType: "Database", actualConsumption: 256, capacityUnit: "MB" }]
+        }
+      }]
+    }],
+    ["GET", /EntityDefinitions/, 200, { value: [{ LogicalName: "account" }] }],
+    ["GET", /RetrieveTotalRecordCount/, 200, { EntityRecordCountCollection: { Keys: ["account"], Values: [10] } }]
+  ]);
+  const original = ms.fetch;
+  let release!: () => void;
+  const gate = new Promise<void>((resolve) => { release = resolve; });
+  ms.fetch = (async (url: string, init: RequestInit) => {
+    if (String(url).includes("EntityDefinitions")) await gate;
+    return original(url, init);
+  }) as typeof ms.fetch;
+
+  const s = await moduleServer([{ manifest: CAPACITY_MANIFEST, handlers: CAPACITY_HANDLERS }], ms);
+  t.after(s.close);
+
+  // Start background job; returns immediately with running status.
+  const started = await s.call("/api/capacity/tenant?job=start", "vic", { method: "POST", body: { refresh: false } });
+  assert.equal(started.status, 200);
+  assert.equal(started.json.status, "running");
+
+  // Re-entering the page while still running attaches to the same job instead of restarting.
+  const reattach = await s.call("/api/capacity/tenant?job=start", "vic", { method: "POST", body: { refresh: false } });
+  assert.equal(reattach.json.status, "running");
+  assert.equal(reattach.json.startedAt, started.json.startedAt);
+
+  // Another user does not see vic's job.
+  assert.equal((await s.call("/api/capacity/tenant?job=status", "con")).json.status, "idle");
+
+  // Complete collection while the user is away; returning receives the completed report immediately.
+  release();
+  let polled = (await s.call("/api/capacity/tenant?job=status", "vic")).json;
+  for (let i = 0; i < 40 && polled.status === "running"; i++) {
+    await new Promise((r) => setTimeout(r, 15));
+    polled = (await s.call("/api/capacity/tenant?job=status", "vic")).json;
+  }
+  assert.equal(polled.status, "done");
+  assert.equal(polled.report.totals.database, 256);
+
+  // Returning to the page (job=start without refresh) returns the finished report without re-fetching.
+  const readsBefore = ms.sent.length;
+  const returned = await s.call("/api/capacity/tenant?job=start", "vic", { method: "POST", body: { refresh: false } });
+  assert.equal(returned.json.status, "done");
+  assert.equal(returned.json.report.snapshot, polled.report.snapshot);
+  assert.equal(ms.sent.length, readsBefore);
+});
+
+

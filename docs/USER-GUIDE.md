@@ -467,7 +467,7 @@ Choose a subscription and open **Integrations**. Review Consumption Logic App ru
 
 ## Tracking longer requests
 
-For longer page loads and actions the console opens a progress dialog after a short delay. It shows the task and elapsed time. A moving bar means the service has no completion count yet. **Hide progress** or Escape dismisses the dialog and leaves the request running. Keep the page open for downloads and interactive reports. Tenant capacity shows the current environment and completed count after discovery.
+For longer page loads and actions the console opens a progress dialog after a short delay. It shows the task and elapsed time. A moving bar means the service has no completion count yet. **Hide progress** or Escape dismisses the dialog and leaves the request running. Tenant capacity runs in the background on the server and keeps collecting if you hide progress or move to another area; returning to **Capacity** reconnects to the live progress or shows the finished report.
 
 ## Business Central job queues and updates
 

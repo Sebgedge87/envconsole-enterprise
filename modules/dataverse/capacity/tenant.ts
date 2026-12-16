@@ -227,6 +227,32 @@ export function withSizes(data:Snapshot,csv:string,environmentId?:string):Snapsh
 
 // Short-lived export copies keep all three downloads consistent without collecting the tenant again.
 const copies=new Map<string,{scope:string;until:number;data:Snapshot}>();
+interface TenantJob {
+  status:"running"|"done"|"error";
+  startedAt:number;
+  progress:Progress;
+  snapshot?:string;
+  data?:Snapshot;
+  error?:string;
+  until:number;
+}
+const jobs=new Map<string,TenantJob>();
+
+function storeCopy(scope:string,data:Snapshot) {
+  const snapshot=randomUUID();
+  while(copies.size>=12)copies.delete(copies.keys().next().value!);
+  copies.set(snapshot,{scope,until:Date.now()+900000,data});
+  return snapshot;
+}
+
+function jobView(job:TenantJob|undefined) {
+  if(!job)return {status:"idle" as const};
+  if(job.status==="running")return {status:"running" as const,startedAt:job.startedAt,progress:job.progress};
+  if(job.status==="done" && job.data && job.snapshot)return {status:"done" as const,startedAt:job.startedAt,report:{...job.data,snapshot:job.snapshot}};
+  return {status:"error" as const,startedAt:job.startedAt,error:job.error??"Collection failed."};
+}
+
+/** Collect or read a tenant capacity snapshot, supporting background jobs so navigation never cancels a run. */
 export async function tenantCapacity(c:RouteCall) {
   const client=c.ctx.clientId;
   if(!client)throw new HttpError(400,"Choose a client.");
@@ -235,6 +261,34 @@ export async function tenantCapacity(c:RouteCall) {
   const format=c.query.get("format");
   const now=Date.now();
   for(const [id,copy] of copies)if(copy.until<=now)copies.delete(id);
+  for(const [k,j] of jobs)if(j.status!=="running" && j.until<=now)jobs.delete(k);
+
+  const jobAction=c.query.get("job");
+  if(jobAction==="status")return jobView(jobs.get(scope));
+  if(jobAction==="start"){
+    const refresh=Boolean((c.body as {refresh?:unknown}|undefined)?.refresh);
+    const existing=jobs.get(scope);
+    if(existing?.status==="running")return jobView(existing);
+    if(!refresh && existing?.status==="done" && existing.data && existing.snapshot && existing.until>now)return jobView(existing);
+    const job:TenantJob={status:"running",startedAt:now,progress:{detail:"Discovering environments"},until:now+900000};
+    jobs.set(scope,job);
+    void collect(c,client,job.progress).then(
+      data=>{
+        const snapshot=storeCopy(scope,data);
+        job.status="done";
+        job.data=data;
+        job.snapshot=snapshot;
+        job.until=Date.now()+900000;
+      },
+      err=>{
+        job.status="error";
+        job.error=err instanceof Error?err.message:"Collection failed.";
+        job.until=Date.now()+120000;
+      }
+    );
+    return jobView(job);
+  }
+
   const saved=token?copies.get(token):undefined;
   if(token && saved?.scope!==scope)throw new HttpError(404,"Refresh the tenant report before downloading.");
   const request=c.query.get("request");
@@ -257,8 +311,12 @@ export async function tenantCapacity(c:RouteCall) {
     data=withSizes(data,body.csv,envId);
   }
   if(format)return capacityFile(data,format);
-  const snapshot=randomUUID();
-  while(copies.size>=12)copies.delete(copies.keys().next().value!);
-  copies.set(snapshot,{scope,until:Date.now()+900000,data});
+  const snapshot=storeCopy(scope,data);
+  const currentJob=jobs.get(scope);
+  if(currentJob?.status==="done"){
+    currentJob.data=data;
+    currentJob.snapshot=snapshot;
+    currentJob.until=Date.now()+900000;
+  }
   return {...data,snapshot};
 }

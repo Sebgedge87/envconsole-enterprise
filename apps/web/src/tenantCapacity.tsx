@@ -3,7 +3,7 @@ import { Button, Field } from "@fluentui/react-components";
 import { useEffect, useState } from "react";
 import { api, download, remember, remembered } from "./api.js";
 import { DataTable, Section } from "./kit.js";
-import { State, useAction, useData } from "./pages.js";
+import { State, useAction } from "./pages.js";
 
 type Measure=number|null;
 type Unit="MB"|"GB";
@@ -11,6 +11,13 @@ interface Volume {database:Measure;file:Measure;log:Measure;records:Measure}
 interface Environment extends Volume {id:string;name:string;kind:string;total:Measure;coverage:string;updated:string}
 interface Table extends Volume {id:string;environment:string;table:string;name:string;measured:string}
 interface Report {snapshot:string;at:string;client:string;warnings:string[];totals:Volume & {total:Measure};environments:Environment[];tables:Table[]}
+interface JobStatus {
+  status:"idle"|"running"|"done"|"error";
+  startedAt?:number;
+  progress?:{detail:string;done?:number;total?:number};
+  report?:Report;
+  error?:string;
+}
 const count=(n:Measure)=>n===null?"—":n.toLocaleString("en-GB",{maximumFractionDigits:0});
 /** Sizes arrive in MB; GB divides by 1024. */
 const size=(n:Measure,unit:Unit)=>n===null?"—":(unit==="GB"?n/1024:n).toLocaleString("en-GB",unit==="GB"?{minimumFractionDigits:2,maximumFractionDigits:3}:{maximumFractionDigits:3});
@@ -20,51 +27,94 @@ const metricsFor=(unit:Unit)=>(["database","file","log","records"] as const).map
   key,label:["Database "+unit,"File "+unit,"Log "+unit,"Records"][i]!,numeric:true,
   value:(r:Volume)=>r[key]??undefined,render:(r:Volume)=>key==="records"?count(r[key]):size(r[key],unit)
 }));
-function CollectionProgress({url}:{url:string}){
-  const [started]=useState(Date.now);
+/** Tenant capacity report backed by a server-side job so navigating away never cancels collection. */
+export function TenantCapacity() {
+  const [runNonce,setRunNonce]=useState(0);
+  const [forceRefresh,setForceRefresh]=useState(false);
+  const [data,setData]=useState<Report>();
+  const [loading,setLoading]=useState(true);
+  const [error,setError]=useState("");
+  const [startedAt,setStartedAt]=useState(Date.now);
+  const [progress,setProgress]=useState<{detail:string;done?:number;total?:number}>();
   const [visible,show]=useState(false);
   const [hidden,hide]=useState(false);
-  const [status,set]=useState<{detail:string;done?:number;total?:number}>();
-  useEffect(()=>{
-    if(hidden)return;
-    let live=true;
-    let timer=setTimeout(()=>{show(true);void poll();},1200);
-    async function poll(){
-      try{
-        const response=await api<{progress:typeof status}>(url+"&progress=1");
-        if(live)set(response.progress??undefined);
-      }catch{if(live)set(undefined);}
-      if(live)timer=setTimeout(poll,1500);
-    }
-    return ()=>{live=false;clearTimeout(timer);};
-  },[hidden,url]);
-  if(hidden)return <Button onClick={()=>hide(false)}>Show progress</Button>;
-  return visible?<ProgressDialog title="Collecting tenant capacity" started={started}
-    done={status?.done} total={status?.total} hide={()=>hide(true)}
-    detail={status?.total?status.done+" of "+status.total+" environments checked · "+status.detail:
-      status?.detail??"Collecting environment storage and table record counts"}/>:null;
-}
-const requestUrl=()=>path+"?request="+Array.from(crypto.getRandomValues(new Uint32Array(4))).join("-");
-export function TenantCapacity() {
-  const [url,refresh]=useState(requestUrl);
-  const {data,loading,error}=useData<Report>(url);
   const [imported,set]=useState<Report>();
   const [filter,select]=useState("");
   const action=useAction();
+
+  useEffect(()=>{
+    let live=true;
+    let pollTimer:ReturnType<typeof setTimeout>|undefined;
+    let showTimer:ReturnType<typeof setTimeout>|undefined;
+    setLoading(true);
+    setError("");
+    show(false);
+    hide(false);
+
+    const apply=(res:JobStatus)=>{
+      if(!live)return;
+      if(res.startedAt)setStartedAt(res.startedAt);
+      if(res.status==="done" && res.report){
+        setData(res.report);
+        setLoading(false);
+        setProgress(undefined);
+        show(false);
+      } else if(res.status==="error"){
+        setError(res.error||"Collection failed.");
+        setLoading(false);
+        setProgress(undefined);
+        show(false);
+      } else if(res.status==="running"){
+        setProgress(res.progress);
+        pollTimer=setTimeout(poll,1200);
+      }
+    };
+
+    async function poll(){
+      try{
+        const res=await api<JobStatus>(path+"?job=status");
+        apply(res);
+      }catch(e){
+        if(live){setError(e instanceof Error?e.message:"Could not read collection status.");setLoading(false);}
+      }
+    }
+
+    async function start(){
+      try{
+        const res=await api<JobStatus>(path+"?job=start",{method:"POST",body:{refresh:forceRefresh}});
+        if(!live)return;
+        if(res.status==="running"){
+          const elapsed=res.startedAt?Date.now()-res.startedAt:0;
+          if(elapsed>=1200)show(true);
+          else showTimer=setTimeout(()=>{if(live)show(true);},1200-elapsed);
+        }
+        apply(res);
+      }catch(e){
+        if(live){setError(e instanceof Error?e.message:"Could not start tenant capacity collection.");setLoading(false);}
+      }
+    }
+
+    void start();
+    return ()=>{live=false;clearTimeout(pollTimer);clearTimeout(showTimer);};
+  },[runNonce,forceRefresh]);
+
   const d=imported??data;
   const source=path+"?snapshot="+d?.snapshot;
   const save=(format:string)=>action.run(()=>download(source+"&format="+format,"tenant-capacity."+format),"Downloaded.");
   const [unit,setUnit]=useState<Unit>(()=>remembered(unitKey)==="GB"?"GB":"MB");
   const pickUnit=(u:Unit)=>{setUnit(u);remember(unitKey,u);};
   const metrics=metricsFor(unit);
-  return <Section title="Tenant capacity report" sub="Environment totals are measured separately from Dataverse daily record counts. A dash means the measurement is unavailable."
+  return <Section title="Tenant capacity report" sub="Environment totals are measured separately from Dataverse daily record counts. A dash means the measurement is unavailable. Collection continues on the server if you hide progress or move to another area."
     actions={<>
       <div className="pills" role="group" aria-label="Size unit">
         {(["MB","GB"] as const).map(u=><Button key={u} size="small" aria-pressed={unit===u} appearance={unit===u?"primary":"secondary"} onClick={()=>pickUnit(u)}>{u}</Button>)}
       </div>
-      <Button disabled={loading||action.busy} onClick={()=>{set(undefined);select("");action.clear();refresh(requestUrl());}}>Refresh tenant</Button>
+      <Button disabled={loading||action.busy} onClick={()=>{set(undefined);setData(undefined);select("");action.clear();setForceRefresh(true);setRunNonce(n=>n+1);}}>Refresh tenant</Button>
     </>}>
-    {loading && <CollectionProgress key={url} url={url}/>}
+    {loading && (hidden ? <Button onClick={()=>hide(false)}>Show progress</Button> : visible ? <ProgressDialog title="Collecting tenant capacity" started={startedAt}
+      done={progress?.done} total={progress?.total} hide={()=>hide(true)}
+      detail={progress?.total?progress.done+" of "+progress.total+" environments checked · "+progress.detail:
+        progress?.detail??"Collecting environment storage and table record counts"}/> : null)}
     <State loading={loading} error={error}>
       {d && <>
         <p>{d.client} · {d.environments.length} environments · {new Date(d.at).toLocaleString()}</p>

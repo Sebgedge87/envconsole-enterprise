@@ -76,7 +76,8 @@ const TABLE_COLUMNS: Column<{ table: string; name: string; records: number }>[] 
 ];
 
 function Capacity({ me, client }: PageProps) {
-  const [mode,setMode]=useState("environment");
+  const [mode, setMode] = useState(() => (remembered("capacity-scope") === "tenant" ? "tenant" : "environment"));
+  const pickMode = (v: string) => { setMode(v); remember("capacity-scope", v); };
   const { env, picker, loading, error } = useEnvironment(client);
   const workbook = useAction();
   const report = useData<CapacityAnswer>(env && mode==="environment" ? `/api/capacity/report?environment=${env.id}` : null);
@@ -89,7 +90,7 @@ function Capacity({ me, client }: PageProps) {
       <Head crumb="Tenant" title="Capacity" lede="How much database, file and log storage each environment uses, how fast it's growing, and where it would be at that rate. A reading is kept each day the page is opened (and on each daily run), so growth builds up over time. Read only: nothing is changed." />
       <div className="pills" role="group" aria-label="Capacity scope">
         {([["environment", "Environment history"], ["tenant", "Tenant capacity report"]] as const).map(([v, l]) => (
-          <Button key={v} appearance={mode === v ? "primary" : "secondary"} aria-pressed={mode === v} onClick={() => setMode(v)}>{l}</Button>
+          <Button key={v} appearance={mode === v ? "primary" : "secondary"} aria-pressed={mode === v} onClick={() => pickMode(v)}>{l}</Button>
         ))}
       </div>
       {mode==="tenant"?<TenantCapacity key={client}/>:(
