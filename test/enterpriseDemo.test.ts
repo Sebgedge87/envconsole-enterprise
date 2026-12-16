@@ -42,4 +42,14 @@ it("runs fictional workspaces without sign-in, external collection or client cha
   assert.equal((await read("health/synapse?environment=prod")).summary.profiles,1);
   assert.equal((await read("vulnerabilities/advisories")).summary.matched,2);
   assert.equal((await read("vulnerabilities/disclosures")).disclosures.length,1);
+  const capStart=await fetch(url+"/api/capacity/tenant?job=start",{method:"POST",headers:{"x-client":"example","content-type":"application/json"},body:"{}"});
+  assert.equal(capStart.status,200);
+  const cap=await capStart.json() as any;
+  assert.equal(cap.status,"done");
+  assert.equal(cap.report.history.length,3);
+  assert.ok(cap.report.allowance.log.remaining<0);
+  assert.ok(cap.report.recommendations.some((r:{category:string})=>r.category==="Unused environment"));
+  const capHtml=await call("capacity/tenant?format=html");
+  assert.equal(capHtml.status,200);
+  assert.match(capHtml.headers.get("content-disposition")??"",/filename="Example-Manufacturing-Demo-\d{4}-\d{2}-\d{2}-tenant-capacity\.html"/);
 });

@@ -54,6 +54,10 @@ export function demoTransport():FetchLike {
       {synapselinkprofileentitystateid:"00000000-0000-4000-8000-000000002002",entityname:"incident",_profile_value:"00000000-0000-4000-8000-000000001001",syncstate:4,metadatastate:8,lastsynceddatatime:new Date(Date.now()-36*3600000).toISOString(),crmrecordcount:980,lakerecordcount:980,statecode:0}
     ]});
     if(u.pathname.includes("/synapselinkexternaltablestates"))return Response.json({value:[]});
+    if(u.pathname.endsWith("/audits") && u.searchParams.get("$filter")?.includes("operation eq 4")){
+      const daysAgo=u.hostname.includes("-uat.")?220:u.hostname.includes("-dev.")?5:0;
+      return Response.json({value:[{createdon:new Date(Date.now()-daysAgo*86400000).toISOString()}]});
+    }
     const match=/^example-(dev|uat|prod)\.crm11\.dynamics\.com$/.exec(u.hostname);
     if(match) u.hostname="example-"+match[1]+".example.invalid";
     try {
@@ -89,6 +93,56 @@ export async function seedDemo(store:OrgStore,ctx:TenantContext) {
     dueDate:new Date(now.getTime()+14*86400000).toISOString().slice(0,10),notes:"Fictional demo disclosure record.",
     updatedAt:now.toISOString(),updatedBy:"demo-setup"
   });
+  // Seed 3 saved Tenant capacity snapshots across the last 14 days so 30-day history, allowances,
+  // inactive non-prod detection and all report exports (Word/Excel/Power BI/HTML BI) work out of the box.
+  for(const offsetDays of [14,7,0]){
+    const snapDate=new Date(now.getTime()-offsetDays*86400000);
+    const day=snapDate.toISOString().slice(0,10);
+    const growth=(14-offsetDays)*120;
+    const prodDb=42100+growth, prodFile=158400+growth*2, prodLog=1820+Math.round(growth/4);
+    const uatDb=18400, uatFile=64200, uatLog=690;
+    const devDb=8268, devFile=24264, devLog=399;
+    const totDb=prodDb+uatDb+devDb, totFile=prodFile+uatFile+devFile, totLog=prodLog+uatLog+devLog;
+    const totAll=totDb+totFile+totLog;
+    const uatSignIn=new Date(snapDate.getTime()-220*86400000).toISOString();
+    const devSignIn=new Date(snapDate.getTime()-5*86400000).toISOString();
+    const prodSignIn=new Date(snapDate.getTime()-3600000).toISOString();
+    const allowance={
+      database:{used:totDb,total:102400,remaining:102400-totDb},
+      file:{used:totFile,total:266240,remaining:266240-totFile},
+      log:{used:totLog,total:2048,remaining:2048-totLog},
+      total:{used:totAll,total:370688,remaining:370688-totAll}
+    };
+    const environments=[
+      {id:"prod",name:"Example Manufacturing · Production",kind:"Production",database:prodDb,file:prodFile,log:prodLog,total:prodDb+prodFile+prodLog,records:482150,coverage:"Storage and measured tables",updated:day,lastSignIn:prodSignIn,signInSource:"signin",inactiveDays:0},
+      {id:"uat",name:"Example Manufacturing · UAT",kind:"Sandbox",database:uatDb,file:uatFile,log:uatLog,total:uatDb+uatFile+uatLog,records:215400,coverage:"Storage and measured tables",updated:day,lastSignIn:uatSignIn,signInSource:"signin",inactiveDays:220},
+      {id:"dev",name:"Example Manufacturing · Dev",kind:"Sandbox",database:devDb,file:devFile,log:devLog,total:devDb+devFile+devLog,records:64320,coverage:"Storage and measured tables",updated:day,lastSignIn:devSignIn,signInSource:"signin",inactiveDays:5}
+    ];
+    const tables=[
+      {id:"prod",environment:"Example Manufacturing · Production",table:"asyncoperation",name:"System Jobs",database:412.5,file:0,log:18.2,records:184200,measured:day},
+      {id:"prod",environment:"Example Manufacturing · Production",table:"annotation",name:"Notes & Attachments",database:35,file:620.4,log:0,records:92400,measured:day},
+      {id:"prod",environment:"Example Manufacturing · Production",table:"account",name:"Account",database:148,file:12.5,log:4.1,records:42800,measured:day},
+      {id:"uat",environment:"Example Manufacturing · UAT",table:"asyncoperation",name:"System Jobs",database:280,file:0,log:14.5,records:121000,measured:day},
+      {id:"uat",environment:"Example Manufacturing · UAT",table:"annotation",name:"Notes & Attachments",database:22,file:410,log:0,records:54000,measured:day},
+      {id:"dev",environment:"Example Manufacturing · Dev",table:"account",name:"Account",database:64,file:4.2,log:1.8,records:18200,measured:day}
+    ];
+    const recommendations=[
+      {id:"overage-log",priority:"high",category:"Capacity overage",environment:"Tenant-wide",reclaimableMb:totLog-2048,title:"Log storage is over tenant allowance",detail:`Log storage is ${totLog.toLocaleString("en-GB")} MB against a 2,048 MB allowance (over by ${(totLog-2048).toLocaleString("en-GB")} MB).`,action:"Delete old audit log partitions in Power Platform Admin Center, reduce auditing on noisy tables/columns, or add log capacity add-ons."},
+      {id:"inactive-uat",priority:"high",category:"Unused environment",environment:"Example Manufacturing · UAT",reclaimableMb:uatDb+uatFile+uatLog,title:"Non-production environment unused for over 6 months",detail:"Example Manufacturing · UAT (Sandbox) last recorded a sign-in 220 days ago and uses 83,290 MB.",action:"Confirm with the environment owner whether Example Manufacturing · UAT can be backed up and deleted, or reset to a minimal copy."},
+      {id:"async-prod",priority:"medium",category:"System jobs",environment:"Example Manufacturing · Production",reclaimableMb:412.5,title:"Large System Jobs (asyncoperation) table",detail:"asyncoperation holds 184,200 rows and 412.5 MB in Production.",action:"Configure a recurring Bulk Record Deletion job for succeeded system jobs older than 30 days and turn on 'Automatically delete completed workflow jobs'."}
+    ];
+    await store.putRecord("client/example/capacity-tenant",day,{
+      at:snapDate.toISOString(),
+      client:"Example Manufacturing (Demo)",
+      tenant:"00000000-0000-4000-8000-000000000001",
+      warnings:[],
+      totals:{database:totDb,file:totFile,log:totLog,total:totAll,records:761870},
+      allowance,
+      environments,
+      tables,
+      recommendations
+    });
+  }
   const {fn}=demoFetch();
   await saveDigest(kept,await collectDigest(DEFAULT_DIGEST_SOURCES,{fetchImpl:fn}));
   const graph=graphReader({token:async()=>"fictional"},fn);
