@@ -1,3 +1,4 @@
+import { Incidents } from "./serviceHealth.js";
 /**
  * Support view (function 11): what an environment holds, what needs attention, what changed since the
  * snapshot before, which components keep failing, the approved list and the reports. Content follows
@@ -158,6 +159,7 @@ export function SupportView({ me, client }: PageProps) {
   return (
     <section>
       <Head crumb={CRUMB} title="Support view" lede="What is configured in an environment, what changed and who changed it, what isn't on the approved list, and which components keep failing. Discovery only reads the environment; snapshots are kept by the console." />
+      {me.menu.some(p=>p.route==="#/servicehealth") && <Incidents compact/>}
       <State loading={loading} error={error} empty={!env && "This client has no Dataverse environments yet."}>
         <ScheduleNote client={client} jobKey="supportview/supportview.daily" what="A discovery snapshot of each environment is taken" />
         {picker}

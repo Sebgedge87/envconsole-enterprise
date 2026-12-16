@@ -1,3 +1,4 @@
+import { Snapshots } from "./snapshots.js";
 import { Button, Field, Input } from "@fluentui/react-components";
 import { useState } from "react";
 import { api, download } from "./api.js";
@@ -161,10 +162,27 @@ export function BcReview({names}:{names:string[]}) {
   const query = "environment="+encodeURIComponent(current);
   return <Section title={"Review · "+current}>
     <Choice label="Business Central environment" value={current} onChange={pick} options={options(names)}/>
-    <Choice label="Review" value={view} onChange={choose} options={options(["Apps and updates","Health","Users","Compare","Usage"])}/>
+    <Choice label="Review" value={view} onChange={choose} options={options(["Apps and updates","Health","Users","Compare","Usage","Job queues","What changed"])}/>
     <div key={current}>
-      {view==="Compare"?<Comparison query={query} names={names.filter(n=>n!==current)}/>:
+      {view==="Job queues"?<Queues query={query}/>:view==="What changed"?<Snapshots path={"/api/business-central/snapshots?"+query}/>:view==="Compare"?<Comparison query={query} names={names.filter(n=>n!==current)}/>:
         view==="Users"?<Users query={query}/>:view==="Usage"?<Performance query={query}/>:<Inventory query={query} health={view==="Health"}/>}
     </div>
+  </Section>;
+}
+
+function Queues({query}:{query:string}){
+  type Job={company:string;companyId:string;id:string;description:string;status:string;stopped:boolean;last?:string;due?:string};
+  const {data,loading,error,again}=useData<{jobs:Job[];coverage:{company:string;id:string;count?:number;error?:string}[]}>("/api/business-central/queues?"+query);
+  const [mode,choose]=useState("All jobs");
+  return <Section title="Job queues" actions={<Button disabled={loading} onClick={again}>Refresh queues</Button>}>
+    <State loading={loading} error={error}>
+      {data?.coverage.map(c=><p key={c.id}>{c.company} · {c.error??c.count+" jobs"}</p>)}
+      <Choice label="Job status" value={mode} onChange={choose} options={options(["All jobs","Stopped or blocked"])}/>
+      <DataTable label="Scheduled jobs" rows={(data?.jobs??[]).filter(j=>mode==="All jobs"||j.stopped)} rowKey={j=>j.companyId+"/"+j.id} columns={[
+        {key:"company",label:"Company",value:j=>j.company},{key:"job",label:"Job",value:j=>j.description},
+        {key:"status",label:"Status",value:j=>j.status},{key:"last",label:"Last run",value:j=>j.last??"Unknown"},
+        {key:"due",label:"Next due",value:j=>j.due??"Unknown"}
+      ]}/>
+    </State>
   </Section>;
 }

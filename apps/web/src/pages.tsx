@@ -1,3 +1,5 @@
+import { useProgress } from "./progress.js";
+import { ConnectionReview } from "./serviceHealth.js";
 import { ActionDialog, useReview } from "./dialog.js";
 /** Home and the admin pages. Each reads and writes through the admin module's API routes. */
 import { accentFor, brandThemes } from "./brandtheme.js";
@@ -22,6 +24,9 @@ export function useData<T>(path: string | null): { data: T | undefined; error: s
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(true);
   const [n, setN] = useState(0);
+  const route=path?.split("?")[0] ?? "";
+  useProgress(loading && !!path && !["/api/health/history","/api/health/batch","/api/capacity/tenant"].includes(route),
+    "Loading "+route.slice(5).replace(/[/-]/g," "));
   // Read again when the chosen client changes, even if the address doesn't name it.
   const client = currentClientId();
   useEffect(() => {
@@ -43,10 +48,14 @@ export function useData<T>(path: string | null): { data: T | undefined; error: s
 }
 
 /** Runs an action with a busy flag and a note; an empty `done` message shows nothing when it works. */
-export function useAction(): { run: (f: () => Promise<unknown>, done?: string) => Promise<boolean>; note: ReactNode; busy: boolean; clear: () => void } {
+export function useAction(label?:string): { run: (f: () => Promise<unknown>, done?: string) => Promise<boolean>; note: ReactNode; busy: boolean; clear: () => void } {
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
   const [busy, setBusy] = useState(false);
+  const [task,setTask]=useState("");
+  useProgress(busy,task);
   const run = async (f: () => Promise<unknown>, done = "Saved.") => {
+    const trigger=document.activeElement?.closest("button");
+    setTask(label ?? (trigger?.getAttribute("aria-label") || trigger?.textContent?.trim() || "Processing request"));
     setBusy(true);
     try {
       await f();
@@ -305,6 +314,7 @@ function Clients({ me, client, reload }: PageProps) {
       {client && (
         <div className="clients-pair">
           <ConnectionSection client={client} />
+          {me.canProbe && <ConnectionReview key={client}/>}
           {!me.hosted && <YourSignIn client={client} />}
         </div>
       )}

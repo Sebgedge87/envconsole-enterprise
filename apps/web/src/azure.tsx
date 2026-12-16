@@ -11,7 +11,7 @@ type AzureFindingRow = {rag:string;resource:string;kind:string;where:string;titl
 type AzureReport = {errors:string[];counts:Record<string,number>;findings:AzureFindingRow[];dataverseHosts?:string[];score?:{value:number|null;label:string};history?:{at:string;v:number}[]};
 type Inventory = {count:number;resources:{id:string;name:string;type:string;location:string;resourceGroup:string;kind?:string;sku?:string}[]};
 type Insights = {components:{name:string;resourceGroup:string;appId:string;exceptions24h?:number;requests24h?:number;failedRequests24h?:number;p95Ms?:number;error?:string}[]};
-type View = "Health" | "Resources" | "Insights" | "Key Vault";
+type View = "Integrations" | "Health" | "Resources" | "Insights" | "Key Vault";
 
 function Review({id,view,dataverse}:{id:string;view:View;dataverse:string}) {
   const action=useAction();
@@ -86,11 +86,53 @@ export function Azure() {
       {id && <>
         <div className="row-form">
           <Choice label="Subscription" value={id} onChange={select} options={subs.map(x=>({value:x.id,label:x.name}))}/>
-          <Choice label="Review" value={view} onChange={(v)=>choose(v as View)} options={["Health","Resources","Insights","Key Vault"].map(value=>({value,label:value}))}/>
+          <Choice label="Review" value={view} onChange={(v)=>choose(v as View)} options={["Health","Resources","Insights","Integrations","Key Vault"].map(value=>({value,label:value}))}/>
           {view==="Health" && !!dvs.length && <Choice label="Match Dataverse links" value={dataverse} onChange={pickDv} options={[{value:"",label:"None"},...dvs.map(x=>({value:x.id,label:x.name}))]}/>}
         </div>
-        <Review key={`${id}:${view}:${dataverse}`} id={id} view={view} dataverse={dataverse}/>
+        {view==="Integrations"?<Integrations key={id} id={id}/>:<Review key={`${id}:${view}:${dataverse}`} id={id} view={view} dataverse={dataverse}/>}
       </>}
     </State>
   </>;
+}
+
+interface IntegrationStatus {
+  warnings:string[];
+  runs:{workflow:string;run:string;status:string;start?:string;end?:string}[];
+  functions:{component:string;app:string;operation:string;invocations:number;failures:number}[];
+  queues:{name:string;deadLetters:number|null}[];
+}
+function Integrations({id}:{id:string}){
+  const {data,loading,error,again}=useData<IntegrationStatus>("/api/azure/integrations?env="+encodeURIComponent(id));
+  const [attention,filter]=useState(false);
+  return <Section title="Integration activity" sub="Consumption workflows and function telemetry cover the last 24 hours. Service Bus counts are current."
+    actions={<Button disabled={loading} onClick={again}>Refresh</Button>}>
+    <State loading={loading} error={error}>
+      {data && <>
+        {data.warnings.map((w,i)=><p className="banner warn" key={i}>{w}</p>)}
+        <Choice label="Integration status" value={attention?"attention":"all"} onChange={v=>filter(v==="attention")}
+          options={[{value:"all",label:"All results"},{value:"attention",label:"Needs attention"}]}/>
+        <h3>Logic App runs</h3>
+        <DataTable rows={data.runs.filter(r=>!attention||!["Succeeded","Skipped","Running"].includes(r.status))} pageSize={25} label="Logic App runs" rowKey={r=>r.workflow+r.run} columns={[
+          {key:"workflow",label:"Workflow",head:true,value:r=>r.workflow},
+          {key:"status",label:"Outcome",value:r=>r.status},
+          {key:"start",label:"Started",value:r=>r.start},
+          {key:"end",label:"Finished",value:r=>r.end},
+          {key:"run",label:"Run",value:r=>r.run}
+        ]}/>
+        <h3>Function failures</h3>
+        <DataTable rows={data.functions.filter(r=>!attention||r.failures)} pageSize={25} label="Function failures" rowKey={r=>JSON.stringify([r.component,r.app,r.operation])} columns={[
+          {key:"app",label:"Function app",head:true,value:r=>r.app},
+          {key:"name",label:"Function",value:r=>r.operation},
+          {key:"insights",label:"Insights resource",value:r=>r.component},
+          {key:"invocations",label:"Invocations",value:r=>r.invocations},
+          {key:"failures",label:"Failures",value:r=>r.failures}
+        ]}/>
+        <h3>Service Bus dead letters</h3>
+        <DataTable rows={data.queues.filter(r=>!attention||r.deadLetters!==0)} pageSize={25} label="Service Bus" rowKey={r=>r.name} columns={[
+          {key:"queue",label:"Queue or subscription",head:true,value:r=>r.name},
+          {key:"dead",label:"Dead letters",value:r=>r.deadLetters??"Unknown"}
+        ]}/>
+      </>}
+    </State>
+  </Section>;
 }

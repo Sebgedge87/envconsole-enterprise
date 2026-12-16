@@ -1,10 +1,11 @@
+import { useActivity } from "./activity.js";
 /**
  * Dataverse pages wired through the bridge to the original console's code: Run history (13),
  * Solutions (9), Apps & features (10), Environment compare (8), Solution compare (11) and
  * Deployment readiness (12). Content and behaviour follow the original's
  * public/pages/runs.js, solutions.js and appsfeatures.js; the layout uses the Fluent kit.
  */
-import { Button, Checkbox, Link } from "@fluentui/react-components";
+import { Button, Checkbox, Link, Field, Input } from "@fluentui/react-components";
 import { ArrowDownload20Regular, ArrowClockwise20Regular } from "@fluentui/react-icons";
 import { useEffect, useMemo, useState } from "react";
 import { download } from "./api.js";
@@ -16,7 +17,7 @@ const CRUMB = "Dataverse & Power Platform";
 const when = (iso?: string) => (iso ? new Date(iso).toLocaleString(undefined, { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }) : "");
 const day = (iso?: string) => (iso ? new Date(iso).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" }) : "");
 const firstLine = (s = "", n = 220) => { const l = s.split(/\r?\n/).find((x) => x.trim()) ?? ""; return l.length > n ? `${l.slice(0, n)}…` : l; };
-const PERIODS = [{ value: "1", label: "Last day" }, { value: "7", label: "Last 7 days" }, { value: "30", label: "Last 30 days" }];
+const PERIODS = [{ value: "1", label: "Last day" }, { value: "7", label: "Last 7 days" }, { value: "14", label: "Last 14 days" }, { value: "30", label: "Last 30 days" }, {value:"custom",label:"Custom"}];
 
 /* ------------------------------------------------------------------ Run history */
 
@@ -24,6 +25,8 @@ interface FlowRun { id: string; flowName: string; status: string; start: string;
 interface PluginLog { id: string; typeName: string; message: string; table?: string; at: string; durationMs?: number; mode: string; failed: boolean; exception?: string }
 interface FailureGroup { kind: "flow" | "plugin"; name: string; failures: number; total: number; lastError?: string; lastAt?: string }
 interface RunReport {
+  canChange:boolean;
+  problems:{name:string;owner?:string;error:string;first:string;last:string;count:number;latest:string}[];
   flows: { available: boolean; error?: string; runs: FlowRun[] };
   plugins: { setting?: "off" | "exceptions" | "all"; error?: string; logs: PluginLog[] };
   daily: { day: string; flowSucceeded: number; flowFailed: number; flowOther: number; pluginFailed: number; pluginSucceeded: number }[];
@@ -144,23 +147,32 @@ export function Runs({ me, client }: PageProps) {
   const [slot, setSlot] = useState<number>();
   const [source, setSource] = useState("all");
   const csv = useAction();
-  const q = env ? `environment=${env.id}&days=${days}` : "";
-  const answer = useData<RunReport>(env ? `/api/runs/report?${q}` : null);
-  if (!client) return <NeedClient me={me} />;
-  const r = answer.data;
+  const [from,start]=useState(""),[to,end]=useState("");
+  const valid=from && to && from<=to && Number.isFinite(Date.parse(from)) && Number.isFinite(Date.parse(to)) && Date.parse(to)<8640000000000000;
+  const range=valid?from+".."+new Date(Date.parse(to)+86400000).toISOString():"";
+  const q=env && (days!=="custom"||range)?"environment="+env.id+"&"+(days==="custom"?"range="+encodeURIComponent(range):"days="+days):"";
+  const answer=useData<RunReport>(q?"/api/runs/report?"+q:null);
+  const change=useActivity(answer.again);
+  const r=q?answer.data:undefined;
   const runs = (r?.flows.runs ?? []).filter(x => slot === undefined ? !failedOnly || x.status === "failed" :
     source !== "plugin" && x.status === "failed" && timeSlot(x.start) === slot);
   const logs = (r?.plugins.logs ?? []).filter(x => slot === undefined ? !failedOnly || x.failed :
     source !== "flow" && x.failed && timeSlot(x.at) === slot);
   useEffect(() => { setSlot(undefined); setSource("all"); }, [q, r]);
+  if (!client) return <NeedClient me={me} />;
   return (
     <section>
-      <Head crumb={CRUMB} title="Run history" lede="Cloud flow runs and plug-in errors in one environment, with the error behind each failure and the components failing most. Read only." />
+      <Head crumb={CRUMB} title="Run history" lede="Cloud flow runs and plug-in errors in one environment, with the error behind each failure and the components failing most." />
       <State loading={loading} error={error} empty={!env && "This client has no Dataverse environments yet."}>
         {picker}
         <div className="row-form">
           <Choice label="Period" value={days} onChange={setDays} options={PERIODS} />
-          <Button appearance="subtle" icon={<ArrowClockwise20Regular />} onClick={answer.again} disabled={answer.loading}>Refresh</Button>
+          {days==="custom" && <>
+            <Field label="From (UTC)"><Input type="date" value={from} onChange={(_,d)=>start(d.value)}/></Field>
+            <Field label="Through (UTC)"><Input type="date" value={to} onChange={(_,d)=>end(d.value)}/></Field>
+            {!valid && <span>Choose a start and end date in order.</span>}
+          </>}
+          <Button appearance="subtle" icon={<ArrowClockwise20Regular />} onClick={answer.again} disabled={!q || answer.loading}>Refresh</Button>
         </div>
         <State loading={answer.loading} error={answer.error}>
           {r && (
@@ -169,14 +181,32 @@ export function Runs({ me, client }: PageProps) {
               <Section title="Failing most" sub="Flows and plug-ins by number of failures in the period." flush>
                 <DataTable rows={r.top} columns={TOP_COLUMNS} viewOwner={me} label="Failing most" rowKey={(g) => `${g.kind}:${g.name}`} initialSort={{ key: "failures", desc: true }} empty="Nothing failed in this period." />
               </Section>
+              {!!r.problems.length && <Section title={"Recurring errors · "+env?.name} sub="Grouped by component and first error line. Latest shows the most recent recorded outcome for that component.">
+          <DataTable label="Recurring errors" rows={r.problems} rowKey={row=>String(r.problems.indexOf(row))} empty="No failures in the available records." columns={[
+            {key:"name",label:"Component",head:true,value:r=>r.name},{key:"owner",label:"Flow owner",value:r=>r.owner || "—"},
+            {key:"error",label:"Error",value:r=>r.error},{key:"count",label:"Failures",numeric:true,value:r=>r.count},
+            {key:"first",label:"First seen",value:r=>r.first,render:r=>when(r.first)},
+            {key:"last",label:"Last seen",value:r=>r.last,render:r=>when(r.last)},
+            {key:"latest",label:"Latest",value:r=>r.latest}
+          ]}/>
+        </Section>}
               <Section title="Cloud flow runs" sub={n(runs.length, failedOnly ? "failed run" : "run")} flush
                 actions={<>
                   <Checkbox label="Failures only" disabled={slot !== undefined} checked={failedOnly || slot !== undefined} onChange={(_, d) => setFailedOnly(!!d.checked)} />
                   <Button icon={<ArrowDownload20Regular />} disabled={csv.busy} onClick={() => csv.run(() => download(`/api/runs/csv?${q}`, "run-history.csv"), "Downloaded.")}>All failures CSV</Button>
+                  <Button icon={<ArrowDownload20Regular />} disabled={csv.busy} onClick={()=>csv.run(()=>download("/api/runs/workbook?"+q,"run-history.xlsx"),"Downloaded.")}>All environments Excel</Button>
                 </>}>
                 {csv.note}
                 <DataTable rows={runs} columns={FLOW_COLUMNS} viewOwner={me} label="Cloud flow runs" rowKey={(x) => x.id} initialSort={{ key: "start", desc: true }} empty={r.flows.available ? "No runs to show." : "Flow run history isn't available in this environment."} />
               </Section>
+              {change.feedback}
+              {r.canChange && env && r.plugins.setting && <div className="row-form">
+                <strong>Plug-in tracing</strong>
+                {["off","exceptions","all"].map(action=><Button key={action} disabled={action===r.plugins.setting}
+                  onClick={()=>change.ask("Change tracing · "+env.name,
+                    "Change plug-in tracing from "+r.plugins.setting+" to "+action+" across the environment. Logging all runs can increase storage use and capture sensitive details.",
+                    "/api/runs/trace",{environment:env.id,before:r.plugins.setting!,action},true)}>{TRACE[action]}</Button>)}
+              </div>}
               <Section title="Plug-in trace logs" sub={failedOnly ? n(logs.length, "error") : n(logs.length, "entry", "entries")} flush>
                 <DataTable rows={logs} columns={LOG_COLUMNS} viewOwner={me} label="Plug-in trace logs" rowKey={(x) => x.id} initialSort={{ key: "at", desc: true }} empty={r.plugins.setting === "off" ? "The plug-in trace log is off, so plug-in errors aren't logged." : "No plug-in errors in this period."} />
               </Section>

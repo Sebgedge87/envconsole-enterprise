@@ -20,6 +20,7 @@ export interface Branding {
 /** What /api/me returns. */
 export interface Me {
   hosted?: boolean;
+  canProbe?:boolean;
   principal: { id: string; name?: string; account?: string; kind: string };
   orgId: string;
   clients: { id: string; name: string; isTest: boolean; tenantId?: string }[];

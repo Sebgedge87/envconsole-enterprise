@@ -1,3 +1,5 @@
+import { traceRunner } from "../modules/dataverse/runs/tracing.js";
+import { SERVICE_HEALTH,SERVICE_HANDLERS,ACCESS_CHECK,ACCESS_HANDLERS } from "../modules/tenant/servicehealth/index.js";
 import { point } from "../modules/dataverse/health/value.js";
 import { AZURE_MANIFEST, AZURE_HANDLERS } from "../modules/azure/index.js";
 import { REGISTRATIONS_HANDLERS, REGISTRATIONS_MANIFEST } from "../modules/tenant/registrations/index.js";
@@ -83,7 +85,7 @@ export const CORE_MODULES: LoadedModule[] = [
   { manifest: ROLES_MANIFEST, handlers: ROLES_HANDLERS, runners: { "roles.": ROLES_RUNNER } },
   { manifest: CAPACITY_MANIFEST, handlers: CAPACITY_HANDLERS, tiles: CAPACITY_TILES, jobs: CAPACITY_JOBS },
   { manifest: JOBS_MANIFEST, handlers: JOBS_HANDLERS, tiles: JOBS_TILES, runners: { "jobs.": JOBS_RUNNER } },
-  { manifest: RUNS_MANIFEST, handlers: RUNS_HANDLERS, tiles: RUNS_TILES },
+  { manifest: RUNS_MANIFEST, handlers: RUNS_HANDLERS, tiles: RUNS_TILES, runners: {"runs.":traceRunner} },
   { manifest: SOLUTIONS_MANIFEST, handlers: SOLUTIONS_HANDLERS },
   { manifest: APPS_MANIFEST, handlers: APPS_HANDLERS },
   { manifest: ENVCOMPARE_MANIFEST, handlers: ENVCOMPARE_HANDLERS },
@@ -105,6 +107,8 @@ export const CORE_MODULES: LoadedModule[] = [
   { manifest: EXPIRING_MANIFEST, handlers: EXPIRING_HANDLERS, tiles: EXPIRING_TILES, jobs: EXPIRING_JOBS },
   { manifest: HANDOVER_MANIFEST, handlers: HANDOVER_HANDLERS, runners: { "handover.": HANDOVER_RUNNER } },
   // Tenant (Microsoft 365 / Entra)
+  { manifest:SERVICE_HEALTH,handlers:SERVICE_HANDLERS },
+  { manifest:ACCESS_CHECK,handlers:ACCESS_HANDLERS },
   { manifest: GOVERNANCE_MANIFEST, handlers: GOVERNANCE_HANDLERS },
   { manifest: REGISTRATIONS_MANIFEST, handlers: REGISTRATIONS_HANDLERS },
   { manifest: LICENCES_MANIFEST, handlers: LICENCES_HANDLERS }

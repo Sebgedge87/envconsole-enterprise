@@ -191,9 +191,10 @@ Choose the environment and **Download Excel** to get the latest capacity, growth
 Choose the environment and the period (last day, 7 days or 30 days). The tiles count failed jobs, jobs waiting, jobs waiting over an hour and jobs running over two hours. The table lists each problem job with its type, when it was created and Microsoft's message; the job name opens it in Dataverse. **Download CSV** saves the list. The page only reads: cancelling or resuming a job is not offered yet.
 
 ## Run history
-Use the chart selector for daily volumes, failures or 95th-percentile duration. The heatmap groups failures by weekday and UTC hour. Choose a populated cell to filter the detailed run and trace tables. Clear the hour to return to the period. The CSV covers all failures for the period.
+Choose **Custom** for an inclusive range of UTC dates up to two years. Recurring errors group failures by component and first error line, with the owner when available and the latest recorded outcome.
+Use the chart selector for daily volumes, failures or 95th-percentile duration. The heatmap groups failures by weekday and UTC hour. Choose a populated cell to filter the detailed run and trace tables. Clear the hour to return to the period. The CSV covers all failures for the period. **All environments Excel** exports recurring errors, flow runs, plug-in logs and read status for every Dataverse environment in this client.
 
-Choose the environment and period. The tiles show flow runs and how many succeeded, failed flow runs, plug-in errors, and whether the plug-in trace log is on (if it's off, plug-in errors aren't logged). **Failures per day** charts failed flow runs and plug-in errors together. **Failing most** ranks flows and plug-ins by failures, with the last error. The two tables list each flow run and plug-in log with the error behind it; untick **Failures only** to see everything. **Download CSV** saves the failures. Read only.
+Choose the environment and period. The tiles show flow runs and how many succeeded, failed flow runs, plug-in errors, and whether the plug-in trace log is on (if it's off, plug-in errors aren't logged). **Failures per day** charts failed flow runs and plug-in errors together. **Failing most** ranks flows and plug-ins by failures, with the last error. The two tables list each flow run and plug-in log with the error behind it; untick **Failures only** to see everything. **Download CSV** saves the failures. Authorised operators can request a change to plug-in tracing with a reason and approval.
 
 ## Solutions
 Every solution in every Dataverse environment of the client, side by side: the version, **M** (managed) or **U** (unmanaged), and when it was installed or last updated. Rows marked as differing aren't the same everywhere. Microsoft's solutions are hidden until you tick **Show Microsoft solutions**; pick publishers to narrow the list. **Download CSV** saves the table. Read only.
@@ -322,11 +323,9 @@ For a focused health run, open **Run health check** and select only plug-ins and
 
 Under **Power Platform → Health & monitoring**, open **Health check** and choose an environment. Choose **Run health check** to see the checks available for this build and plan. Expand an area to read its checks or use the separate checkbox to select the group. Searching expands matches and limits group selection to matching checks. **Select all** and **Clear all** apply to the whole list. All are selected initially. Choose **None** to start over, tick an area or individual checks, or use **Find a check**. While searching, the area checkbox applies to matching checks only. Choose **Run** to read Dataverse without changing it.
 
-**Environments** starts with the current environment. Select several or choose **All environments** to run the same checks in each, one at a time. Search narrows the buttons and preserves your selection. Review the names before choosing **Run**. Keep this page open until the last environment finishes. Each review counts towards the hourly run limit.
+**Environments** starts with the current environment. Select several or choose **All environments** to run the same checks in each, one at a time. Search narrows the buttons and preserves your selection. Review the names before choosing **Run**. After the server accepts a multi-environment run you can close this tab. The server must stay running. Each review counts towards the hourly run limit.
 
-**Stop** lets you stop the active review and skip the rest. Before progress is available you can skip the remaining environments while the current one finishes. A failed request is shown separately and the next environment can still run.
-
-**Environment comparison** shows the completed results side by side. Select a rating to see the details or choose **Only different ratings**. This comparison lasts until you run again or leave the current view. Each saved review remains in its own environment’s history.
+The progress dialog shows the sources read for one environment or the number of environments finished and the current environment for a batch. Choose **Hide progress** to inspect the page, then **Show progress** to return. Use **Stop** for the current review or **Stop queue** to skip remaining work. The queue shows results and failures separately. Open an environment’s history to read its saved report.
 
 Filter results by area above the findings table. The count above the run button shows how much of the plan is available. Each saved run shows how many of its selected checks could run. A targeted run appears in **Recent runs** and leaves the last full review on Overview.
 
@@ -450,3 +449,30 @@ On Windows, start the console under the same Windows account each time. The firs
 Use a version 1 pcx-export JSON bundle and the commands in the README. The importer groups environments by project and places unassigned environments under **Not in a project**. If two project names would merge into a single client ID, rename one in a working copy of the bundle. Review notices for environments in more than one project. The first assignment wins.
 
 The preview checks existing records and does not write client data. Supported monthly, daily change, flow and page-load histories go to the matching client’s storage. Other records remain archived or are listed as skipped. Old archive copies are retained when a new import populates the active collections. Check historical reports, permissions and connections before switching. Keep the previous installation available.
+
+## Microsoft service health
+
+In **Tenant → Microsoft service health**, check the status Microsoft reports for each service. Select a service to filter open incidents, or include resolved incidents. **Support view** shows current incidents alongside environment findings. Microsoft Graph needs **ServiceHealth.Read.All**. A permission error leaves status unknown.
+
+## Connection read access
+
+In **Administration → Clients**, select a client and choose **Check read access**. Client managers can check the connection with small, read-only requests. Granted applies only to the listed read. Denied means the connection needs sign-in or permissions. Throttled means try again later. Untested covers missing configuration, disabled add-ons and unavailable resources. The console does not request consent or save the returned client data.
+
+## Azure integrations
+
+Choose a subscription and open **Integrations**. Review Consumption Logic App run outcomes and Azure Functions telemetry from the last day, plus current dead-letter counts for Service Bus queues and topic subscriptions. **Needs attention** includes failed function calls, unexpected workflow outcomes and nonzero or unknown dead-letter counts. Missing telemetry is inconclusive. The console never reads queue messages or workflow inputs and cannot retry a job.
+
+
+## Tracking longer requests
+
+For longer page loads and actions the console opens a progress dialog after a short delay. It shows the task and elapsed time. A moving bar means the service has no completion count yet. **Hide progress** or Escape dismisses the dialog and leaves the request running. Keep the page open for downloads and interactive reports. Tenant capacity shows the current environment and completed count after discovery.
+
+## Business Central job queues and updates
+
+In **Business Central → Environments**, choose an environment and **Job queues**. Select **Stopped or blocked** to narrow the list. A company with an unavailable API is listed separately. Unknown run times mean the API supplied no usable timestamp.
+
+Choose **What changed** and **Save snapshot** before an update. Repeat after the update and choose the earlier and later captures. Review version changes, extension additions and removals. The application version and a complete installed extension inventory are required. Platform versions are compared when present in both captures.
+
+## SharePoint access changes
+
+In **SharePoint → Sites**, choose **Review site → Who gained access**. Save two snapshots at different times. Check additions and changed roles for visible site grants, group memberships, uniquely secured items and sharing links. A grant alone cannot establish effective access through nested groups. The console omits link URLs and refuses sampled or incomplete reviews. Users with read access can compare saved snapshots. Saving requires run permission.

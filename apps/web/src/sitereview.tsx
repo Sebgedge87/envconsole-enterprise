@@ -1,3 +1,4 @@
+import { Snapshots } from "./snapshots.js";
 import { Button } from "@fluentui/react-components";
 import { useState } from "react";
 import { download } from "./api.js";
@@ -135,12 +136,12 @@ export function SiteReview({id}:{id:string}) {
   return <Section title={r?.site.name ?? "Site review"} actions={<Button disabled={loading} onClick={again}>Refresh review</Button>}>
     <State loading={loading} error={error}>{r && <>
       <div className="row-form">
-        <Choice label="Site review" value={view} onChange={choose} options={["Storage","Access and sharing","Health"].map(value=>({value,label:value}))}/>
+        <Choice label="Site review" value={view} onChange={choose} options={["Storage","Access and sharing","Health","Who gained access"].map(value=>({value,label:value}))}/>
         <Button disabled={action.busy} onClick={()=>action.run(()=>download("/api/sharepoint/workbook?"+query,"sharepoint.xlsx"),"Downloaded.")}>Export to Excel</Button>
         <Button disabled={action.busy} onClick={()=>action.run(()=>download("/api/sharepoint/client?"+query,"review.docx"),"Downloaded.")}>Client Word summary</Button>
       </div>{action.note}
       {r.errors.map((e,i)=><p key={i} role="alert">{e}</p>)}
-      {view==="Storage"?<>
+      {view==="Who gained access"?<Snapshots key={id} path={"/api/sharepoint/snapshots?"+query}/>:view==="Storage"?<>
         <p>Owners · {r.owners.map(p=>p.name).join(", ") || "None returned"}</p>
         <p>Used · {r.storage ?? "Unknown"} · Limit · {r.limit ?? "Unknown"}</p>
         <p>{r.perMonthMb===undefined?"Growth needs at least two readings a week apart.":r.perMonthMb.toFixed(1)+" MB per 30 days."}

@@ -1,6 +1,10 @@
 # Hand-off: where the build is and what comes next
 
-Functions 49–54 have owner direction. See [scope](NEW-FUNCTIONS.md).
+Functions 49–54 are wired for synthetic testing. Business Central includes company queues and version snapshots. SharePoint compares visible access snapshots and rejects sampled reads. Validate permissions and endpoint support with live tenants before release.
+
+Long reads and actions show a delayed Fluent dialog. Health and tenant capacity show measured progress. Capacity polling is scoped to the current organisation, client, principal and request on the collecting server. See [scope](NEW-FUNCTIONS.md).
+
+Function 51 reads Consumption workflow outcomes, Functions telemetry and Service Bus counts. Functions 49 and 50 use the Graph service health API and on-demand read checks for client managers. Tests use synthetic Microsoft responses.
 
 Tenant capacity includes environment discovery, complete available table counts, optional measured-size CSV and Word, Excel and offline Power BI outputs. Local sign-in and client switching are available in the header.
 

@@ -51,3 +51,34 @@ it("reports the whole tenant, including unknown counts and sizes, and exports on
     assert.equal(ms.sent.length,reads);
   }finally{s.close();}
 });
+
+it("reports live capacity progress only to the requester and clears it on completion",async t=>{
+  const ms=fakeMicrosoft([
+    ["GET",/admin\/environments\?/,200,{value:["acme","acme-dev"].map(name=>({name,properties:{
+      linkedEnvironmentMetadata:{instanceUrl:"https://"+name+".crm11.dynamics.com/"},capacity:[{capacityType:"Database",actualConsumption:1}]}}))}],
+    ["GET",/EntityDefinitions/,200,{value:[]}]
+  ]);
+  const original=ms.fetch;
+  let resume!:()=>void;
+  const gate=new Promise<void>(resolve=>{resume=resolve;});
+  ms.fetch=(async(url:string,init:RequestInit)=>{
+    if(String(url).includes("EntityDefinitions"))await gate;
+    return original(url,init);
+  }) as typeof ms.fetch;
+  const s=await moduleServer([{manifest:CAPACITY_MANIFEST,handlers:CAPACITY_HANDLERS}],ms);
+  t.after(s.close);
+  const url="/api/capacity/tenant?request=demo";
+  const status=async(user:string)=>(await s.call(url+"&progress=1",user)).json.progress;
+  const report=s.call(url,"vic");
+  try{
+    let value;
+    for(let i=0;i<100&&!value?.total;i++){
+      await new Promise(resolve=>setTimeout(resolve,10));
+      value=await status("vic");
+    }
+    assert.deepEqual(value,{detail:"acme",done:0,total:2});
+    assert.equal(await status("con"),null);
+    assert.equal((await s.call(url,"vic")).status,409);
+  }finally{resume();await report;}
+  assert.equal(await status("vic"),null);
+});

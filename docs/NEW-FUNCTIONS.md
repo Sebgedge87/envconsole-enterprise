@@ -1,6 +1,6 @@
 # Functions 49–54 for owner review
 
-Proposed first release, awaiting agreement. Each page shows the selected client, last successful collection time, coverage and missing permissions. Use the existing organisation and client boundary, module switches and read permissions. Require the corresponding run permission for manual collection. Store summaries within the client. Never collect message bodies, run inputs, queue payloads or credentials.
+Owner-directed scope for the first release. Each page shows the selected client, last successful collection time, coverage and missing permissions. Use the existing organisation and client boundary, module switches and read permissions. Require the corresponding run permission for manual collection. Store summaries within the client. Never collect message bodies, run inputs, queue payloads or credentials.
 
 | Function | Page and question | Proposed collection and acceptance check |
 |---|---|---|
@@ -11,4 +11,4 @@ Proposed first release, awaiting agreement. Each page shows the selected client,
 | 53 | Business Central · What changed after the update? | Compare two complete environment snapshots of versions and installed extensions. Show added, removed and updated extensions. An incomplete list cannot imply removal. |
 | 54 | SharePoint · Who gained access? | Compare two complete snapshots of visible site permissions and sharing links. Group by site, principal and role. Distinguish inherited access where available. Exclude link URLs and flag partial coverage. |
 
-The proposed defaults are manual checks plus existing scheduled reads where configured, in-console warnings only and existing retention settings. Before release test two clients with identical resource names, revoked access between captures, empty and partial responses, dark and light themes, phone layouts and keyboard navigation.
+The defaults are manual checks plus existing scheduled reads where configured, in-console warnings only and existing retention settings. Before release test two clients with identical resource names, revoked access between captures, empty and partial responses, dark and light themes, phone layouts and keyboard navigation.

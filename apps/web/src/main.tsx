@@ -1,3 +1,4 @@
+import { PendingWork } from "./progress.js";
 import { Help, helpLink } from "./help.js";
 import { Reports } from "./reports.js";
 /**
@@ -55,6 +56,7 @@ const ICONS: Record<string, ReactElement> = {
   "#/auditexplorer": <DocumentSearch20Regular />,
   "#/usage": <Gauge20Regular />,
   "#/expiring": <CalendarError20Regular />,
+  "#/servicehealth": <HeartPulse20Regular />,
   "#/governance": <Key20Regular />,
   "#/registrations": <Key20Regular />,
   "#/licences": <Key20Regular />,
@@ -291,6 +293,7 @@ function App() {
 
   return (
     <FluentProvider theme={brandThemes(b.colour)[prefs.theme === "slate" || prefs.theme === "sepia" ? prefs.theme : dark ? "dark" : "light"]} style={{ ["--brand" as string]: b.colour, ["--link" as string]: prefs.theme === "slate" ? "color-mix(in srgb, " + b.colour + " 18%, white)" : prefs.theme === "sepia" ? "color-mix(in srgb, " + b.colour + " 70%, black)" : accentFor(b.colour, dark) }}>
+      <PendingWork/>
       <div className={`shell lvl-${b.level}`}>
       <a className="skip" href="#main">Skip to the page</a>
       <header className="top">
