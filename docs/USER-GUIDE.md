@@ -269,6 +269,8 @@ Answers "who changed this?" from Dataverse's audit log. It only reads.
 If nothing shows, auditing may be off for the environment or the table. Microsoft Purview audit exports from the original console aren't here yet: starting a Purview search changes the client's tenant, so it waits for agreement as a change.
 
 ## Usage & performance
+On a local installation, **Tested from this PC** opens pages in Microsoft Edge. Enter a table logical name to time its view, add a record ID to include the form, or enter an app ID to open its home page. You can also enter an address on the environment, Power Pages or Business Central. Use only trusted pages without secrets. Choose how many times to open each page and select **Run page-open test**. Sign in to Edge when prompted. Each client has a separate browser profile. The history shows the first open, average, median, time waiting for data and individual results. Failed opens are excluded from averages. The console shows up to 50 tests per month for the last three months with results.
+
 Shows how many people sign in each month and how fast pages load. It only reads.
 
 **Usage**: choose an environment and a period (6, 12 or 24 months). Sign-ins come from Dataverse's audit log, so **Log access** must be on in the environment's audit settings. Page loads come from Application Insights. A note at the top names any source that is missing or couldn't be read. The tiles show the latest month; the charts show people signing in and the time within which 95% of pages loaded. Below are the slowest and busiest pages, use by app and by table (forms and views apart). **Download Excel** saves it all. Finished months are kept in the console, so the history stays when Application Insights drops old data.

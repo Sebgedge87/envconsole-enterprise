@@ -1,3 +1,4 @@
+import { pageTestHandlers } from "../../modules/dataverse/usage/pageTest.js";
 /**
  * Local mode: the console on one PC, for one organisation ("local"), with a file store. The person
  * at the PC is the organisation admin. It listens on 127.0.0.1 only and refuses other Host names,
@@ -88,7 +89,7 @@ export async function startLocal(o: LocalOptions): Promise<{ server: Server; url
   const server = createApiServer({
     backend,
     registry,
-    handlers: Object.assign({}, ...modules.map((m) => m.handlers)),
+    handlers: Object.assign({}, ...modules.map((m) => m.handlers), pageTestHandlers(o.dataDir ?? ".data")),
     runners: runnersOf(modules),
     events,
     staticDir,

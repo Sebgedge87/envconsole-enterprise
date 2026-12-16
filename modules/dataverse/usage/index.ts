@@ -1,3 +1,4 @@
+import { pageTestHandlers } from "./pageTest.js";
 /**
  * Usage & performance (function 15): people signing in each month (from the audit log, as User
  * activity), page load times from the environment's Application Insights (by month, slowest and
@@ -35,9 +36,11 @@ export const USAGE_MANIFEST: ModuleManifest = {
   version: "1.0.0",
   name: "Usage & performance",
   dependsOn: [],
-  permissions: [{ id: "usage.read", name: "See usage and performance", description: "See sign-ins, page load times and Power Pages sites in each environment." }],
-  features: [{ id: F, name: "Usage & performance", plan: "essentials", useCases: ["usage", "powerpages"] }],
+  permissions: [{ id: "usage.run", name: "Run local page tests", description: "Time pages in Microsoft Edge on this PC." }, { id: "usage.read", name: "See usage and performance", description: "See sign-ins, page load times and Power Pages sites in each environment." }],
+  features: [{ id: F, name: "Usage & performance", plan: "essentials", useCases: ["usage", "powerpages", "pagetest"] }],
   routes: [
+    { method: "GET", path: "/api/usage/tests", permission: "usage.read", feature: F },
+    { method: "POST", path: "/api/usage/test", permission: "usage.run", feature: F, changesClientSystem: false },
     { method: "GET", path: "/api/usage/summary", permission: "usage.read", feature: F },
     { method: "PUT", path: "/api/usage/appinsights", permission: "client.manage", feature: F, changesClientSystem: false },
     { method: "GET", path: "/api/usage/powerpages", permission: "usage.read", feature: F },
@@ -50,7 +53,7 @@ export const USAGE_MANIFEST: ModuleManifest = {
     description: "Sign-ins and page load times for an environment over the last 12 months.",
     page: "#/usage", route: "/api/usage/summary", ask: { environment: "environment" } }],
   mcpTools: [],
-  useCases: ["usage", "powerpages"]
+  useCases: ["usage", "powerpages", "pagetest"]
 };
 
 /** Where an environment's Application Insights app ID is kept. */
@@ -122,6 +125,7 @@ const dataverseEnv = async (c: RouteCall, id: unknown) => {
 
 /** The usage module's route handlers. */
 export const USAGE_HANDLERS: Record<string, RouteHandler> = {
+  ...pageTestHandlers(),
   // Sign-ins and page loads by month for one environment (months=12, or YYYY-MM..YYYY-MM); format=xlsx for Excel.
   "GET /api/usage/summary": async (c) => {
     const env = await dataverseEnv(c, c.query.get("environment"));

@@ -49,6 +49,7 @@ function UsageTab({ me, client }: Pick<PageProps, "me" | "client">) {
       {picker}
       <Choice label="Period" value={span} onChange={setSpan} options={SPANS} />
     </Section>
+    {me.selfApprove && env && <PageTiming key={env.id} environment={env.id}/>}
     <State loading={loading && !d} error={error}>
       {d && <>
         {d.missing.map((m) => <p key={m} className="banner warn" role="status">{m}</p>)}
@@ -166,4 +167,50 @@ export function UsagePage({ me, client }: PageProps) {
     <Choice label="View" value={tab} onChange={setTab} options={TABS} />
     {tab === "usage" ? <UsageTab me={me} client={client} /> : <PowerPagesTab me={me} />}
   </section>;
+}
+
+interface Timing {
+  target:{name:string}; firstMs?:number; avgMs?:number; medianMs?:number; dataAvgMs?:number;
+  errors:string[]; runs:{ms?:number}[];
+}
+function PageTiming({environment}:{environment:string}) {
+  const query="?environment="+encodeURIComponent(environment);
+  const {data,loading,error,again}=useData<{tests:{at:string;results:Timing[]}[];canRun:boolean}>("/api/usage/tests"+query);
+  const action=useAction();
+  const [runs,choose]=useState("3");
+  const rows=data?.tests.flatMap(t=>t.results.map((result,i)=>({...result,at:t.at,key:t.at+"-"+i})))??[];
+  return <Section title="Tested from this PC" sub="Edge opens the selected pages in a separate profile for this client. Sign in if prompted.">
+    <State loading={loading} error={error}>
+      {data?.canRun && <form onSubmit={event=>{
+        event.preventDefault();
+        const form=new FormData(event.currentTarget);
+        const field=(key:string)=>String(form.get(key)??"").trim();
+        const body={table:field("table"),record:field("record"),app:field("app"),urls:field("url")?[field("url")]:[],runs:Number(runs)};
+        void action.run(async()=>{
+          await api("/api/usage/test"+query,{method:"POST",body});
+          again();
+        },"Test finished. Review the timings below.");
+      }}>
+        <div className="tiles">
+          <Field label="Table logical name"><Input name="table" placeholder="contact"/></Field>
+          <Field label="Record ID for its form"><Input name="record"/></Field>
+          <Field label="App ID"><Input name="app"/></Field>
+          <Field label="Environment, Power Pages or Business Central URL"><Input name="url" type="url"/></Field>
+        </div>
+        <p>Opens per page</p>
+        <Choice label="Opens per page" value={runs} onChange={choose} options={["1","3","5","10"].map(value=>({value,label:value}))}/>
+        <Button appearance="primary" type="submit" disabled={action.busy}>{action.busy?"Timing pages…":"Run page-open test"}</Button>
+        {action.note}
+      </form>}
+      <DataTable label="Local page timings" rows={rows} rowKey={r=>r.key} empty="No saved tests for this environment." columns={[
+        {key:"at",label:"Tested",value:r=>r.at,render:r=>new Date(r.at).toLocaleString()},
+        {key:"name",label:"Page",head:true,value:r=>r.target.name},
+        ...(["firstMs","avgMs","medianMs","dataAvgMs"] as const).map((key,i)=>({
+          key,label:["First","Average","Median","Waiting for data"][i]!,
+          value:(r:Timing)=>r[key],render:(r:Timing)=>r[key]===undefined?"—":secs(r[key]!)
+        })),
+        {key:"runs",label:"Individual opens",value:r=>r.runs.map(x=>x.ms===undefined?"Failed":secs(x.ms)).join(", ")+" "+r.errors.join(" ")}
+      ]}/>
+    </State>
+  </Section>;
 }

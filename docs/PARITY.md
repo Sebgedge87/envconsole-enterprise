@@ -1,6 +1,6 @@
 # Original console comparison
 
-Compared 69 original use cases with enterprise module manifests. 11 have no declared owner. A manifest match alone does not prove functional parity.
+Compared 69 original use cases with enterprise module manifests. 10 have no declared owner. A manifest match alone does not prove functional parity.
 
 Original logic and core tests are in `legacy/`. A missing owner means the Enterprise wiring remains to be reviewed. See [HANDOFF](HANDOFF.md).
 
@@ -22,7 +22,6 @@ Do not retire the original console until all gaps are closed and the owner signs
 | Console | Settings | `settings` | Elsewhere · Your settings and Admin, schedules and scoring still needed | Unmapped |
 | Reviews | Tech debt register (old address) | `register` | Drop page · Retire old address | Unmapped |
 | Add-on | Demo mode | `demo` | Keep · #48 Demo mode (Add-on) | Unmapped · Standalone npm run demo with synthetic services across platforms. No production module is registered. |
-| Add-on | Page-open test | `pagetest` | Keep · #15 Usage & performance (with Power Pages and the page-open test) (Dataverse & Power Platform) | Unmapped |
 
 ## Declared in Enterprise
 
@@ -86,3 +85,4 @@ Do not retire the original console until all gaps are closed and the owner signs
 | Console | Help | `help` | Keep · #45 Help (Shared) | admin |
 | Add-on | Assistant panel | `assistant` | Keep · #46 Assistant panel (Add-on) | assistant · Local topics, structured queries and a link to record investigation. Model-backed conversation remains. |
 | Add-on | MCP connector (Claude, Copilot Studio) | `mcp` | Keep · #47 MCP connector (Add-on) | assistant · All twelve original tools plus client overview. External client interoperability still needs live verification. |
+| Add-on | Page-open test | `pagetest` | Keep · #15 Usage & performance (with Power Pages and the page-open test) (Dataverse & Power Platform) | usage · Local Edge only. Automated timings verified with a stand-in browser. Signed-in Microsoft pages still need a Windows trial. |
