@@ -27,6 +27,7 @@ it("scopes Business Central health, comparison, user and usage reads to an enabl
   assert.equal(r.json.apps[0].publisher,"Example Ltd");
   assert.equal(r.json.history.length,1);
   assert.ok(r.json.checks.length);
+  assert.equal((await s.call(path("client"),"vic")).bytes.subarray(0,2).toString(),"PK");
   assert.equal((await s.call(path("workbook"),"vic")).bytes.subarray(0,2).toString(),"PK");
   const u = (await s.call(path("users"),"vic")).json.users[0];
   assert.equal(u.entraEnabled,false);

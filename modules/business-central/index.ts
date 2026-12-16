@@ -1,3 +1,4 @@
+import { clientReport } from "../../platform/legacy/clientReport.js";
 import { BUSINESS_CENTRAL } from "../../connectors/business-central/index.js";
 import { APP_INSIGHTS } from "../../connectors/app-insights/index.js";
 import { GRAPH, graphReader } from "../../connectors/graph/index.js";
@@ -21,11 +22,11 @@ export const BC_MANIFEST: ModuleManifest = {
   features: [{ id: access.feature, name: "Environments", plan: "essentials", addOn: "business-central", useCases }],
   pages: [{ route: "#/bc", title: "Environments", group: "Business Central", ...access }],
   routes: [
-    ...["environments","report","compare","users","usage","workbook"].map(path=>({method:"GET" as const,path:"/api/business-central/"+path,...access})),
+    ...["environments","report","compare","users","usage","workbook","client"].map(path=>({method:"GET" as const,path:"/api/business-central/"+path,...access})),
     {method:"POST",path:"/api/business-central/capture",permission:"bc.run",feature:access.feature,changesClientSystem:false},
     {method:"PUT",path:"/api/business-central/insights",permission:"client.manage",feature:access.feature,changesClientSystem:false}
   ],
-  jobs: [], reports: [{id:"business-central.review",name:"Business Central review",description:"Select a Business Central environment to export health findings and application details.",page:"#/bc",formats:["xlsx"],audience:"internal",feature:access.feature}], mcpTools: [], useCases
+  jobs: [], reports: [{id:"business-central.client",name:"Business Central client health summary",description:"Select the scope on the review page and download a Word summary.",page:"#/bc",formats:["docx"],audience:"client",feature:access.feature},{id:"business-central.review",name:"Business Central review",description:"Select a Business Central environment to export health findings and application details.",page:"#/bc",formats:["xlsx"],audience:"internal",feature:access.feature}], mcpTools: [], useCases
 };
 
 async function context(c:RouteCall) {
@@ -66,6 +67,10 @@ const book = (file:Buffer,name:string)=>({file,name:name+".xlsx",type:"applicati
 export const BC_HANDLERS: Record<string, RouteHandler> = {
   "GET /api/business-central/environments":async c=>(await context(c)).envs,
   "GET /api/business-central/report":report,
+  "GET /api/business-central/client":async c=>{
+    const r=await report(c);
+    return clientReport(c,"Business Central",r.env.name,r.checks,!!r.errors.length,r.score.value);
+  },
   "POST /api/business-central/capture":async c=>{
     const {store,read,admin,select} = await context(c);
     const env = select("environment");

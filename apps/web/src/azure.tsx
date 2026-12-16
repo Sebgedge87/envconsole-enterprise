@@ -2,14 +2,18 @@ import { Button } from "@fluentui/react-components";
 import { useState } from "react";
 import { Choice } from "./choice.js";
 import { DataTable, Section } from "./kit.js";
-import { Head, State, useData } from "./pages.js";
+import { download } from "./api.js";
+import { Head, State, useAction, useData } from "./pages.js";
 
 type Expiry = {errors:string[];items:{key:string;status:string;owner?:string;name:string;kind:string;date?:string;days?:number}[]};
 type AzureReport = {errors:string[];counts:Record<string,number>;findings:{rag:string;resource:string;kind:string;where:string;title:string;recommendation:string}[]};
 
 function Review({id,health}:{id:string;health:boolean}) {
+  const action=useAction();
   const {data,loading,error,again} = useData<AzureReport|Expiry>("/api/azure/"+(health?"health":"expiry")+"?env="+encodeURIComponent(id));
   return <Section title={health?"Resource inventory":"Key Vault expiry"} actions={<Button onClick={again}>Refresh</Button>}>
+    {health && <Button disabled={action.busy} onClick={()=>action.run(()=>download("/api/azure/client?env="+encodeURIComponent(id),"azure-review.docx"),"Downloaded.")}>Client Word summary</Button>}
+    {action.note}
     <State loading={loading} error={error}>
       {!!data?.errors.length && <div role="alert">Some checks were unavailable. Results are incomplete.
         <ul>{data.errors.map((e,i)=><li key={i}>{e}</li>)}</ul></div>}

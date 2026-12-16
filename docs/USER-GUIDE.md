@@ -68,6 +68,7 @@ Only red or amber checks that turned green count as fixed. Skipped checks do not
 Choose **Azure → Health and expiry**. Add the subscription as an Azure environment on the client first, using its subscription ID as the address. The connection needs Reader access. **Health** lists counts and findings, with at most 50 detailed checks per resource type. **Key Vault** lists enabled secret and certificate metadata for up to 50 vaults. Grant Key Vault Reader or list permission for this check. No secret values are requested. Missing access or an unavailable check can leave gaps even when the table is empty.
 
 ## SharePoint
+In Storage, select a folder to see its subfolders and direct file totals. Use the folder path to return. Health charts show up to 90 complete daily scores after two readings. **Client Word summary** refreshes the site and omits raw evidence. Review before sharing.
 Select **Review site** to read storage, access and health. The inventory shows the owner and activity date when the Graph usage report identifies the site. Unknown activity is distinct from inactivity. Storage readings are kept once per UTC day for each reviewed site. A projection needs at least seven days of history, a known limit and positive growth.
 
 **Access and sharing** shows site groups, guests, sharing links and items with unique permissions. Expand **View access** for the assigned roles. Check sample limits and errors before interpreting gaps. **Health** includes the tenant sharing context separately from the site score. **Export to Excel** rereads the site and includes personal data. Keep the workbook internal.
@@ -85,6 +86,7 @@ The **Word** and **HTML** health reports are the original console's full report.
 **Power BI** (Health check › Power BI project) is a full health check report with the data inside: score, areas, every finding and its evidence, for each Dataverse environment. It doesn't connect or refresh; download a new one for newer results. Keep it with the client's other documents.
 
 ## Reports
+Use the client Word summaries for Business Central, Azure or SharePoint to share priorities and recommended actions. Check coverage first. Partial results omit the overall score.
 Search by name, module or format and choose an audience. Tenant workbooks download here. Business Central and SharePoint link to the workspace so you can select an environment or site. Review personal information before sharing.
 Menu: Shared › Reports.
 

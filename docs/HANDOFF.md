@@ -179,10 +179,10 @@ Function numbers are from the list of 54 in `06-function-review.md`. Sources are
    - Functions 22–26 are on the Business Central workspace. Live reports, internal workbooks, monthly snapshots, comparison, Graph account matching and Application Insights need live verification. Per-user BC sign-ins and deployment blocker evidence remain outstanding.
    - **Sources:** `businesscentral.ts`, `bcread.ts`, `bcmonthly.ts`; pages `bc.js`, `bcenvs.js`, `bcoverview.js`.
 7. **SharePoint (27–29, 54).** Function 54 is new (agree first).
-   - Site reports, library and folder sizes, sampled sharing and item permissions, storage growth, health and internal Excel are available. Link and guest removal, creator attribution, deeper folder navigation, health history and client wording remain.
+   - Site reports, library and folder sizes, sampled sharing and item permissions, storage growth, health and internal Excel are available. Nested folder browsing, daily health history and client Word summaries are available. Link and guest removal and creator attribution remain.
    - **Sources:** `sharepoint.ts`; pages `sp.js`, `spoverview.js`, `spsites.js`.
 8. **Azure (30, 31, 51).** Function 51 is new (agree first).
-   - Wired the client subscription health checks, resource counts and Key Vault expiry metadata. Remaining work includes resource-level inventory, Dataverse links, Insights, history, score, shared alerts and reports.
+   - Wired the client subscription health checks, resource counts and Key Vault expiry metadata. Remaining work includes resource-level inventory, Dataverse links, Insights, history, score, shared alerts and detailed reports. Client Word summaries are available for Azure and BC.
    - **Sources:** `azure.ts`, `keyvault.ts`; page `azure.js`.
 9. **Shared:** Alerts (36), Reports (37), client and technical reports (38), Value delivered with improvements (39), monthly record (40), Risk register (41), weekly digest with Message Center (42), Release wave (43), Help (45), What the console can read (50, new: agree first).
    - Reports includes the tenant workbooks and links to BC and SharePoint exports, filtered by permissions. Audit log and CSV can isolate connection sign-ins and sign-outs. Hosted access history is still outstanding.

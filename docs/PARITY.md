@@ -40,7 +40,7 @@ Do not retire the original console until all gaps are closed and the owner signs
 | Monitoring | Value delivered | `value` | Keep · #39 Value delivered (Shared) | health · Health, licence, BC, flow and performance comparisons. Validate estimates with client billing. |
 | Monitoring | Expiring & broken | `expiring` | Keep · #21 Expiring & broken (connections, trials) (Dataverse & Power Platform), #31 Expiring (Key Vault) (Azure), #34 App registrations and guests (expiring secrets and certificates) (Tenant) | azure, expiring, registrations |
 | Monitoring | Scheduled monitoring | `monitoring` | Drop page · Schedules under Settings | alerts |
-| Monitoring | Azure | `azure` | Merged · #30 Azure health check (with resource inventory) (Azure) | azure · Live subscription checks and resource counts. Full inventory, history, score and reports remain. |
+| Monitoring | Azure | `azure` | Merged · #30 Azure health check (with resource inventory) (Azure) | azure · Live subscription checks and resource counts. Client Word summary available. Full inventory, history and score remain. |
 | Reviews | Health check | `health` | Keep · #12 Dataverse health check (Dataverse & Power Platform) | health · All 67 checks run: 35 rewritten, 32 through the original code (read-only bridge). Multi-environment runs, comparisons, score model editor, Word, Excel and Power BI exports. |
 | Reviews | Risk & tech debt register | `risks` | Keep · #41 Risk & tech debt register (Shared) | risks |
 | Reviews | Monthly audits | `monthly` | Keep · #40 Monthly record (behind the reports, not a page) (Shared) | monthly |
@@ -73,12 +73,12 @@ Do not retire the original console until all gaps are closed and the owner signs
 | Tenant | Licences & activity (licences to reclaim) | `licences` | Keep · #33 Licences & activity (Tenant) | licences · Counts, planning, activity and reclaim review available. Validate real audit coverage. |
 | Tenant | Capacity | `capacity` | Keep · #20 Capacity (Dataverse & Power Platform) | capacity |
 | Business Central | Business Central environments & apps | `bc` | Keep · #22 BC environments & apps (Business Central) | business-central · App inventory and update window available. Verify update blockers and support dates. |
-| Business Central | BC health check | `bchealth` | Keep · #23 Business Central health check (Business Central) | business-central · Live score, evidence, monthly progress and internal workbook. Client report outstanding. |
+| Business Central | BC health check | `bchealth` | Keep · #23 Business Central health check (Business Central) | business-central · Live score, evidence, monthly progress and internal workbook. Client Word summary available. |
 | Business Central | BC users & permissions | `bcusers` | Keep · #24 BC users & permissions (Business Central) | business-central · Permissions by company, Entra status and tenant sign-in. Per-user BC usage remains. |
 | Business Central | Compare BC environments | `bccompare` | Keep · #25 Compare BC environments (Business Central) | business-central · Differences by area. Confirm deployment blockers separately. |
-| SharePoint | SharePoint sites & storage | `sp` | Keep · #27 Sites & storage (SharePoint) | sharepoint · Site and library storage, growth and top-level folders. Deeper folder navigation outstanding. |
+| SharePoint | SharePoint sites & storage | `sp` | Keep · #27 Sites & storage (SharePoint) | sharepoint · Site and library storage, growth and nested folder navigation. |
 | SharePoint | SharePoint access & sharing | `spaccess` | Keep · #28 Access & sharing (SharePoint) | sharepoint · Sampled links, guests and permission reads. Creator attribution and guarded removals outstanding. |
-| SharePoint | SharePoint health check | `sphealth` | Keep · #29 SharePoint health check (SharePoint) | sharepoint · Live checks and internal workbook. Health history and client reports remain. |
+| SharePoint | SharePoint health check | `sphealth` | Keep · #29 SharePoint health check (SharePoint) | sharepoint · Live checks and internal workbook. Daily score history and client Word summary available. |
 | Console | Reports | `reports` | Keep · #37 Reports (Shared) | admin · Module catalogue and downloads. Check remaining client-facing packs. |
 | Console | Console activity | `activity` | Elsewhere · Admin → Audit log | admin |
 | Console | Approvals | `approvals` | Keep · #44 Approvals (Shared) | admin |

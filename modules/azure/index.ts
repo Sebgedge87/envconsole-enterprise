@@ -1,3 +1,4 @@
+import { clientReport } from "../../platform/legacy/clientReport.js";
 import { AZURE } from "../../connectors/azure/index.js";
 import { ARM, azureReport, type AzureDeps } from "../../legacy/src/core/azure.js";
 import { keyVaultItems } from "../../legacy/src/core/expiring.js";
@@ -11,8 +12,8 @@ export const AZURE_MANIFEST:ModuleManifest = {
   permissions:[{id:access.permission,name:"Read Azure health",description:"Read subscription health and Key Vault expiry metadata."}],
   features:[{id:access.feature,name:"Subscription review",plan:"essentials",useCases}],
   pages:[{route:"#/azure",title:"Health and expiry",group:"Azure",...access}],
-  routes:["health","expiry"].map(op=>({method:"GET",path:"/api/azure/"+op,...access})),
-  jobs:[],reports:[],mcpTools:[],useCases
+  routes:["health","expiry","client"].map(op=>({method:"GET",path:"/api/azure/"+op,...access})),
+  jobs:[],reports: [{id:"azure.client",name:"Azure client health summary",description:"Select the scope on the review page and download a Word summary.",page:"#/azure",formats:["docx"],audience:"client",feature:access.feature},],mcpTools:[],useCases
 };
 
 // Both original readers enumerate subscriptions. Supply only the client's directory
@@ -55,6 +56,10 @@ async function scoped(c:RouteCall):Promise<AzureDeps & {subscription:string}> {
 }
 
 export const AZURE_HANDLERS:Record<string,RouteHandler> = {
+  "GET /api/azure/client":async c=>{
+    const r=await azureReport(await scoped(c));
+    return clientReport(c,"Azure",r.subscriptions[0]?.name??"Subscription",r.findings,!!r.errors.length);
+  },
   "GET /api/azure/health":async c=>azureReport(await scoped(c)),
   "GET /api/azure/expiry":async c=>keyVaultItems(await scoped(c),new Date())
 };

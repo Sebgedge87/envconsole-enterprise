@@ -1,8 +1,9 @@
+import { clientReport } from "../../platform/legacy/clientReport.js";
 import { createHash } from "node:crypto";
 import { GRAPH } from "../../connectors/graph/index.js";
 import { SHAREPOINT } from "../../connectors/sharepoint/index.js";
 import { spReader } from "../../legacy/src/core/spread.js";
-import { spSites, spSiteReport, spTenant, spFindings, spTenantFindings, spScore, spOwners, spGuests, spItemAccess,
+import { spFolderChildren, spSites, spSiteReport, spTenant, spFindings, spTenantFindings, spScore, spOwners, spGuests, spItemAccess,
   sharingName, humanBytes } from "../../legacy/src/core/sharepoint.js";
 import { capacityGrowth, type CapacityReading } from "../../legacy/src/core/capacity.js";
 import { buildXlsx } from "../../platform/documents/xlsx.js";
@@ -17,8 +18,8 @@ export const SP_MANIFEST: ModuleManifest = {
   permissions: [{ id: access.permission, name: "Read SharePoint sites", description: "Read sites, storage, sharing and health." }],
   features: [{ id: access.feature, name: "Sites", plan: "essentials", addOn: "sharepoint", useCases }],
   pages: [{ route: "#/sharepoint", title: "Sites", group: "SharePoint", ...access }],
-  routes: ["sites","report","access","workbook"].map(op=>({method:"GET",path:"/api/sharepoint/"+op,...access})),
-  jobs: [], reports: [{id:"sharepoint.review",name:"SharePoint site review",description:"Choose a site to export library usage, sharing links, access and health.",page:"#/sharepoint",formats:["xlsx"],audience:"internal",feature:access.feature}], mcpTools: [], useCases
+  routes: ["sites","report","folders","client","access","workbook"].map(op=>({method:"GET",path:"/api/sharepoint/"+op,...access})),
+  jobs: [], reports: [{id:"sharepoint.client",name:"SharePoint client health summary",description:"Select the scope on the review page and download a Word summary.",page:"#/sharepoint",formats:["docx"],audience:"client",feature:access.feature},{id:"sharepoint.review",name:"SharePoint site review",description:"Choose a site to export library usage, sharing links, access and health.",page:"#/sharepoint",formats:["xlsx"],audience:"internal",feature:access.feature}], mcpTools: [], useCases
 };
 
 async function reader(c:RouteCall) {
@@ -56,7 +57,11 @@ async function review(c:RouteCall) {
     perMonthMb = capacityGrowth(history)?.perMonthMb.file;
     if (limit && perMonthMb && perMonthMb>0) daysLeft=Math.max(0,Math.ceil((limit-used)/1048576*30/perMonthMb));
   }
-  return {site,errors,checks,score:r.errors.length?null:spScore(checks),tenantChecks:spTenantFindings(tenant),
+  const score=r.errors.length || checks.some(f=>f.error)?null:spScore(checks);
+  const scores="client/"+c.ctx.clientId+"/sp-scores/"+key;
+  if(score?.value!=null) await c.store.putRecord(scores,date,{at:date,v:score.value});
+  const history=(await c.store.listRecords<{at:string;v:number}>(scores,10000)).map(x=>x.data).slice(-90);
+  return {site,errors,checks,score,history,tenantChecks:spTenantFindings(tenant),
     sharing:sharingName(tenant.settings?.sharing ?? ""),settings:r.settings,owners:spOwners(r),guests:spGuests(r),
     groups:r.groups,links:r.links,checked:r.sharingChecked,more:r.sharingMore,libraries:r.libraries,perMonthMb,daysLeft,
     storage:r.storage?humanBytes(r.storage.used):undefined,limit:r.storage?.limit?humanBytes(r.storage.limit):undefined,
@@ -78,6 +83,19 @@ export const SP_HANDLERS:Record<string,RouteHandler> = {
     });
   },
   "GET /api/sharepoint/report":review,
+  "GET /api/sharepoint/client":async c=>{
+    const r=await review(c);
+    return clientReport(c,"SharePoint",r.site.name,r.checks,!!r.errors.length,r.score?.value);
+  },
+  "GET /api/sharepoint/folders":async c=>{
+    const {read,site}=await selected(c);
+    const drive=c.query.get("drive")??"",item=c.query.get("item")??"";
+    if (![drive,item].every(id=>/^[a-zA-Z0-9_!.-]{1,200}$/.test(id) && id!=="." && id!==".."))
+      throw new HttpError(400,"Invalid library or folder.");
+    const drives=await read.graphAll<{id:string;driveType:string}>(`/v1.0/sites/${site.id}/drives?$select=id,driveType`,5);
+    if(!drives.some(d=>d.id===drive && d.driveType==="documentLibrary")) throw new HttpError(404,"Library unavailable on this site.");
+    return spFolderChildren(read,drive,item);
+  },
   "GET /api/sharepoint/access":async c=>{
     const {read,site} = await selected(c);
     const list = c.query.get("list") ?? "";

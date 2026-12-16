@@ -26,6 +26,7 @@ it("restricts Azure health and vault metadata to one client subscription, includ
   assert.equal(result.json.items[0].name,"renew");
   assert.deepEqual(result.json.errors.map((e:string)=>e.split(":")[0]),["team","other"]);
   assert.ok(!JSON.stringify(result.json).includes("private-value"));
+  assert.equal((await s.call("/api/azure/client?env=cloud","vic")).bytes.subarray(0,2).toString(),"PK");
   const health = await s.call("/api/azure/health?env=cloud","vic");
   assert.equal(health.json.subscriptions[0].id,address);
   assert.ok(health.json.errors.length);

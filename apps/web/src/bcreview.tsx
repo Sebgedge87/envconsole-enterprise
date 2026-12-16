@@ -26,6 +26,7 @@ function Inventory({query,health}:{query:string;health:boolean}) {
     <div className="row-form">
       <Button onClick={again}>Refresh details</Button>
       <Button disabled={file.busy} onClick={()=>file.run(()=>download(base+"workbook?"+query,"business-central.xlsx"),"Downloaded.")}>Export review to Excel</Button>
+        <Button disabled={file.busy} onClick={()=>file.run(()=>download(base+"client?"+query,"review.docx"),"Downloaded.")}>Client Word summary</Button>
       {health && r.canCapture && <Button onClick={()=>review.open({title:"Save monthly review",detail:"Read the environment again and replace this month’s saved health summary. Earlier months are kept.",
         action:"Save review",submit:async()=>{await api(base+"capture?"+query,{method:"POST",body:{}});again();}})}>Save monthly review</Button>}
       {file.note}{review.dialog}
