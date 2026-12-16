@@ -81,4 +81,40 @@ describe("audit explorer", () => {
     assert.equal(j.results.dev[0].deleted, 120);
     assert.equal(ms.sent.filter((x) => x.method !== "GET").length, 0);
   });
+
+  it("lists and exports Purview audit searches read-only and starts new searches only after approval", async () => {
+    const { AUDITEXPLORER_HANDLERS, AUDITEXPLORER_MANIFEST, AUDITEXPLORER_RUNNER } = await import("../modules/dataverse/auditexplorer/index.js");
+    const qid = "33333333-3333-3333-3333-333333333333";
+    const pms = fakeMicrosoft([
+      ["GET", /security\/auditLog\/queries$/, 200, { value: [{ id: qid, displayName: "Weekly check", status: "succeeded", filterStartDateTime: "2026-12-01T00:00:00Z", filterEndDateTime: "2026-12-07T00:00:00Z" }] }],
+      ["GET", new RegExp(`security/auditLog/queries/${qid}/records`), 200, { value: [{ id: "r1", createdDateTime: "2026-12-02T10:00:00Z", userPrincipalName: "sam@example.com", service: "Dynamics365", auditLogRecordType: "CRM", operation: "Update", objectId: "acc-1" }] }],
+      ["POST", /security\/auditLog\/queries$/, 201, { id: "44444444-4444-4444-4444-444444444444", status: "notStarted" }]
+    ]);
+    const ps = await moduleServer([{ manifest: AUDITEXPLORER_MANIFEST, handlers: AUDITEXPLORER_HANDLERS, runners: { "auditexplorer.": AUDITEXPLORER_RUNNER } }], pms);
+    try {
+      const list = await ps.call("/api/auditexplorer/purview", "vic");
+      assert.equal(list.status, 200);
+      assert.equal(list.json.canStart, false);
+      assert.equal(list.json.queries[0].id, qid);
+      const csv = await ps.call(`/api/auditexplorer/purview?query=${qid}&format=csv`, "vic");
+      assert.equal(csv.status, 200);
+      assert.match(csv.bytes.toString("utf8"), /sam@example\.com/);
+
+      // Viewer refused; missing reason refused; valid request always waits for approval.
+      assert.equal((await ps.call("/api/auditexplorer/purview/start?environment=dev", "vic", { method: "POST", body: { displayName: "Audit", from: "2026-12-01", to: "2026-12-07", reason: "Check" } })).status, 403);
+      assert.equal((await ps.call("/api/auditexplorer/purview/start?environment=dev", "con", { method: "POST", body: { displayName: "Audit", from: "2026-12-01", to: "2026-12-07" } })).status, 400);
+      const req = await ps.call("/api/auditexplorer/purview/start?environment=dev", "con", { method: "POST", body: { displayName: "Audit", from: "2026-12-01", to: "2026-12-07", reason: "Compliance review" } });
+      assert.equal(req.status, 200);
+      assert.equal(req.json.status, "approval-needed");
+      assert.equal(pms.sent.filter((x) => x.method === "POST").length, 0);
+
+      const ok = await ps.call("/api/admin/approvals/decide", "alex", { method: "POST", body: { id: req.json.approval.id, approve: true } });
+      assert.equal(ok.status, 200);
+      assert.equal(ok.json.status, "applied");
+      assert.equal(ok.json.parts[0].results[0].ok, true);
+      assert.equal(pms.sent.filter((x) => x.method === "POST").length, 1);
+    } finally {
+      ps.close();
+    }
+  });
 });

@@ -21,7 +21,7 @@ import { DATAMODEL_HANDLERS, DATAMODEL_MANIFEST } from "../modules/dataverse/dat
 import { CASCADE_HANDLERS, CASCADE_MANIFEST } from "../modules/dataverse/cascade/index.js";
 import { USAGE_TILES, USAGE_HANDLERS, USAGE_MANIFEST } from "../modules/dataverse/usage/index.js";
 import { EXPIRING_TILES, EXPIRING_HANDLERS, EXPIRING_JOBS, EXPIRING_MANIFEST } from "../modules/dataverse/expiring/index.js";
-import { AUDITEXPLORER_HANDLERS, AUDITEXPLORER_MANIFEST } from "../modules/dataverse/auditexplorer/index.js";
+import { AUDITEXPLORER_HANDLERS, AUDITEXPLORER_MANIFEST, AUDITEXPLORER_RUNNER } from "../modules/dataverse/auditexplorer/index.js";
 import { USERSETTINGS_HANDLERS, USERSETTINGS_MANIFEST, USERSETTINGS_RUNNER } from "../modules/dataverse/usersettings/index.js";
 import { SECURITY_HANDLERS, SECURITY_MANIFEST, SECURITY_RUNNER } from "../modules/dataverse/security/index.js";
 import { HANDOVER_HANDLERS, HANDOVER_MANIFEST, HANDOVER_RUNNER } from "../modules/dataverse/handover/index.js";
@@ -100,7 +100,7 @@ export const CORE_MODULES: LoadedModule[] = [
   { manifest: CASCADE_MANIFEST, handlers: CASCADE_HANDLERS },
   { manifest: SECURITY_MANIFEST, handlers: SECURITY_HANDLERS, runners: { "security.": SECURITY_RUNNER } },
   { manifest: USERSETTINGS_MANIFEST, handlers: USERSETTINGS_HANDLERS, runners: { "usersettings.": USERSETTINGS_RUNNER } },
-  { manifest: AUDITEXPLORER_MANIFEST, handlers: AUDITEXPLORER_HANDLERS },
+  { manifest: AUDITEXPLORER_MANIFEST, handlers: AUDITEXPLORER_HANDLERS, runners: { "auditexplorer.": AUDITEXPLORER_RUNNER } },
   { manifest: USAGE_MANIFEST, handlers: USAGE_HANDLERS, tiles: USAGE_TILES },
   { manifest: EXPIRING_MANIFEST, handlers: EXPIRING_HANDLERS, tiles: EXPIRING_TILES, jobs: EXPIRING_JOBS },
   { manifest: HANDOVER_MANIFEST, handlers: HANDOVER_HANDLERS, runners: { "handover.": HANDOVER_RUNNER } },

@@ -10,7 +10,7 @@ import { useEffect, useMemo, useState } from "react";
 import { api, download } from "./api.js";
 import { Choice } from "./choice.js";
 import { DataTable, Section, useEnvironment, type Column, type MatrixEnv } from "./kit.js";
-import { Head, NeedClient, useAction, type PageProps } from "./pages.js";
+import { Head, NeedClient, State, useAction, useData, type PageProps } from "./pages.js";
 
 const CRUMB = "Dataverse & Power Platform";
 type Category = "created" | "updated" | "deleted" | "assigned" | "shared" | "signin" | "security" | "other";
@@ -26,7 +26,7 @@ const CATS: [Category, string, string][] = [["created", "Created", "good"], ["up
 const CAT = Object.fromEntries(CATS.map(([k, l, c]) => [k, { label: l, cls: c }])) as Record<Category, { label: string; cls: string }>;
 const when = (s?: string) => (s ? s.slice(0, 16).replace("T", " ") : "");
 const PERIODS = [{ value: "24h", label: "24 hours" }, { value: "7d", label: "7 days" }, { value: "30d", label: "30 days" }, { value: "90d", label: "90 days" }, { value: "dates", label: "Dates" }];
-const TABS = [{ value: "record", label: "A record" }, { value: "person", label: "A person" }, { value: "everyone", label: "Everyone" }];
+const TABS = [{ value: "record", label: "A record" }, { value: "person", label: "A person" }, { value: "everyone", label: "Everyone" }, { value: "purview", label: "Purview exports" }];
 const kind = (e: Entry) => <span className={`chip ${CAT[e.category].cls}`} title={e.action}>{CAT[e.category].label}</span>;
 
 /** What probably made one change, on request. */
@@ -162,13 +162,70 @@ function ActivityTab({ me, client, everyone }: Pick<PageProps, "me" | "client"> 
   </>;
 }
 
+function PurviewTab({ client }: { client: string }) {
+  const { env, picker } = useEnvironment(client);
+  const list = useData<{ queries: { id: string; displayName?: string; status?: string; filterStartDateTime?: string; filterEndDateTime?: string; createdDateTime?: string }[]; canStart: boolean }>("/api/auditexplorer/purview");
+  const dl = useAction();
+  const [name, setName] = useState("Dataverse audit export");
+  const [from, setFrom] = useState(() => new Date(Date.now() - 7 * 86_400_000).toISOString().slice(0, 10));
+  const [to, setTo] = useState(() => new Date().toISOString().slice(0, 10));
+  const [users, setUsers] = useState("");
+  const [reason, setReason] = useState("");
+  const start = useAction();
+  const [msg, setMsg] = useState("");
+  const requestStart = () => {
+    if (!env) return;
+    void start.run(async () => {
+      const r = await api<{ status: string }>(`/api/auditexplorer/purview/start?environment=${encodeURIComponent(env.id)}`, {
+        method: "POST",
+        body: { displayName: name, from, to: `${to}T23:59:59Z`, ...(users.trim() ? { users: users.split(/[,;\s]+/).filter(Boolean) } : {}), reason: reason.trim() }
+      });
+      setMsg(r.status === "approval-needed" ? "Waiting for approval on Approvals. Once approved, the Purview search starts in the client's tenant." : "Purview search started.");
+      setReason("");
+      list.again();
+    }, "");
+  };
+  return <>
+    <Section title="Microsoft Purview audit searches" sub="Read existing Purview audit log queries and download completed results as CSV. Starting a new search goes through the change route and always requires approval."
+      actions={<Button disabled={list.loading} onClick={list.again}>Refresh</Button>}>
+      {dl.note}
+      <State loading={list.loading && !list.data} error={list.error}>
+        <DataTable label="Purview audit queries" rows={list.data?.queries ?? []} rowKey={(q) => q.id} empty="No Purview audit queries returned." columns={[
+          { key: "name", label: "Query", head: true, value: (q) => q.displayName ?? q.id },
+          { key: "status", label: "Status", value: (q) => q.status ?? "" },
+          { key: "range", label: "Period", value: (q) => `${(q.filterStartDateTime ?? "").slice(0, 10)} – ${(q.filterEndDateTime ?? "").slice(0, 10)}` },
+          { key: "created", label: "Created", value: (q) => (q.createdDateTime ?? "").slice(0, 16).replace("T", " ") },
+          { key: "export", label: "Export", value: () => "", render: (q) => q.status?.toLowerCase() === "succeeded"
+            ? <Button size="small" disabled={dl.busy} onClick={() => dl.run(() => download(`/api/auditexplorer/purview?query=${encodeURIComponent(q.id)}&format=csv`, `purview-${q.id.slice(0, 8)}.csv`), "Downloaded.")}>Download CSV</Button>
+            : null }
+        ]} />
+      </State>
+    </Section>
+    {list.data?.canStart && (
+      <Section title="Request a new Purview audit search" sub="Creates an audit search job in Microsoft Purview. Always requires a reason and approval.">
+        {picker}
+        <div className="row-form wrap">
+          <Field label="Search name" required><Input value={name} onChange={(_, d) => setName(d.value)} /></Field>
+          <Field label="From" required><Input type="date" value={from} onChange={(_, d) => setFrom(d.value)} /></Field>
+          <Field label="To" required><Input type="date" value={to} onChange={(_, d) => setTo(d.value)} /></Field>
+          <Field label="Users (optional, comma-separated)"><Input value={users} onChange={(_, d) => setUsers(d.value)} placeholder="sam@example.com" /></Field>
+          <Field label="Reason" required><Input value={reason} onChange={(_, d) => setReason(d.value)} placeholder="Ticket or investigation reference" /></Field>
+          <Button appearance="primary" disabled={start.busy || !env || !name.trim() || !reason.trim()} onClick={requestStart}>Request search</Button>
+        </div>
+        {msg && <p className="muted small" role="status">{msg}</p>}
+        {start.note}
+      </Section>
+    )}
+  </>;
+}
+
 /** The Audit explorer page. */
 export function AuditExplorer({ me, client }: PageProps) {
   const [tab, setTab] = useState("record");
   if (!client) return <NeedClient me={me} />;
   return <section>
-    <Head crumb={CRUMB} title="Audit explorer" lede="Who changed what, from Dataverse's audit log: a record's whole history with before and after values, or everything one person, or everyone, did in a period. Reads only." />
+    <Head crumb={CRUMB} title="Audit explorer" lede="Who changed what, from Dataverse's audit log and Microsoft Purview: a record's whole history with before and after values, everything one person or everyone did, or Purview audit exports." />
     <Choice label="Look up" value={tab} onChange={setTab} options={TABS} />
-    {tab === "record" ? <RecordTab me={me} client={client} /> : <ActivityTab key={tab} me={me} client={client} everyone={tab === "everyone"} />}
+    {tab === "record" ? <RecordTab me={me} client={client} /> : tab === "purview" ? <PurviewTab client={client} /> : <ActivityTab key={tab} me={me} client={client} everyone={tab === "everyone"} />}
   </section>;
 }
