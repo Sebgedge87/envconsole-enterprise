@@ -14,7 +14,7 @@ const categories:Record<string,AreaId> = {processes:"processes",design:"design",
   security:"security",configuration:"alm",storage:"data",scripts:"code",portals:"powerpages",microsoft:"rulesets"};
 const areas = new Map(catalogue.map(x=>[x.id,x.area]));
 
-function point(run:Run):HealthTrendPoint {
+export function point(run:Run):HealthTrendPoint {
   const findings:HealthTrendPoint["findings"] = [];
   for (const f of run.findings) {
     const area = areas.get(f.id);

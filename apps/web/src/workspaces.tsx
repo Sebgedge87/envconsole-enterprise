@@ -1,3 +1,4 @@
+import { AssistantTools } from "./assistantTools.js";
 import { SiteReview } from "./sitereview.js";
 import { Button, Input } from "@fluentui/react-components";
 import { useState } from "react";
@@ -56,7 +57,7 @@ export function SharePoint() {
 interface Reading { name: string; route: string; value?: string | number; sub?: string; tone?: string }
 
 /** Answer common questions locally from the same readings as Overview. */
-export function Assistant() {
+export function Assistant({me}:PageProps) {
   const { data, loading, error, again } = useData<Reading[]>("/api/assistant/readings");
   const [question, ask] = useState("");
   const words = question.toLowerCase().match(/[a-z]{3,}/g)?.filter(w => !["how","many","what","the","are","our","show","does","have","any","which"].includes(w)) ?? [];
@@ -75,6 +76,8 @@ export function Assistant() {
         {!matches.length && <p>No matching readings. Try another topic or open Overview to check coverage.</p>}
         {matches.map(r => <p key={r.route + r.name}><a href={r.route}>{r.name}</a> · <strong>{r.value ?? "No reading"}</strong><br />{r.sub}</p>)}
       </State>
+    <AssistantTools/>
+    {me.menu.some(p=>p.route==="#/investigate") && <Section title="Live record investigation"><a href="#/investigate">Find flow runs, failed steps and plug-in logs for a record</a></Section>}
     </Section>
   </>;
 }

@@ -77,6 +77,8 @@ Choose **SharePoint → Sites** to search visible sites by name or address, chec
 ## Assistant
 Choose **Assistant & MCP → Assistant**. Select a suggested question or type a topic to find saved Overview readings. The assistant matches keywords locally and links to the source pages. It does not send data to a model.
 
+Under **Read client data**, start with **List environments**, then enter a returned name in the tool you need. Saved queries use the current client. Health queries use complete full runs. **Compare live** reads the selected Dataverse environments immediately. Open **Live record investigation** for flow runs, failed steps and plug-in logs where permitted.
+
 ## MCP connector
 Choose **Assistant & MCP → MCP connector**. Use **Test connection** to check tool discovery. A trusted MCP client needs the displayed Streamable HTTP endpoint, the console’s authentication and the **x-client** header shown. **client_overview** takes no arguments and returns permitted overview readings for that client. Keep local mode on the local machine.
 

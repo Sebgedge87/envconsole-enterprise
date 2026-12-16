@@ -33,6 +33,24 @@ it("gates workspace reads, admin controls and MCP by client and permission", asy
     assert.equal((await rpc("tools/call", { name: "client_overview", arguments: { client: "other" } })).json.error.code, -32602);
     assert.equal((await rpc("tools/call", { name: "client_overview" })).json.result.content[0].type, "text");
     assert.equal(ms.sent.length, sent);
+    const query = (name:string,args={})=>s.call("/api/assistant/query","vic",{method:"POST",body:{name,arguments:args}});
+    const tools = async()=> (await s.call("/api/assistant/tools","vic")).json.map((t:{name:string})=>t.name);
+    assert.ok((await tools()).includes("health_summary"));
+    const env=JSON.parse((await query("list_environments")).json.text).environments[0].name;
+    for (const [name,args] of Object.entries({
+      health_summary:{env},health_findings:{env},release_wave:{env},weekly_digest:{},message_center:{},
+      expiring:{},changes:{env,from:"2025-01-01",to:"2025-01-02"},page_performance:{name:env},
+      improvements:{from:"2025-01",to:"2025-02"}
+    })) assert.equal((await query(name,args)).status,200,name);
+    if ((await tools()).includes("monthly_audit"))
+      assert.match((await query("monthly_audit",{env,month:"2025-04"})).json.text,/2025-04/);
+    assert.equal((await query("health_summary",{env:"other.invalid"})).status,400);
+    assert.equal((await query("health_summary",{env,client:"other"})).status,400);
+    await enable(["health","business-central"]);
+    assert.ok(!(await tools()).includes("health_summary"));
+    assert.equal((await query("health_summary",{env})).status,400);
+    assert.equal((await query("page_performance",{source:"bc",name:"example"})).status,400);
+    assert.equal(ms.sent.length,sent);
     await enable(["assistant"]);
     assert.equal((await rpc("tools/list")).status, 403);
     assert.ok(ms.sent.every(r => r.method === "GET"));

@@ -1,3 +1,4 @@
+import { catalogue, runner } from "./tools.js";
 import { MCP_PROTOCOL, resultText } from "../../../legacy/src/mcp/server.js";
 import type { ModuleManifest } from "../../../platform/kernel/manifest.js";
 import type { RouteCall, RouteHandler } from "../../../platform/http/server.js";
@@ -13,7 +14,9 @@ export const ASSISTANT_MANIFEST: ModuleManifest = {
     { route: "#/assistant", title: "Assistant", group: "Assistant & MCP", ...access },
     { route: "#/mcp", title: "MCP connector", group: "Assistant & MCP", ...access }
   ],
-  routes: [{ method: "GET", path: "/api/assistant/readings", ...access },
+  routes: [{ method: "GET", path: "/api/assistant/tools", ...access },
+    { method: "POST", path: "/api/assistant/query", changesClientSystem: false, ...access },
+    { method: "GET", path: "/api/assistant/readings", ...access },
     { method: "POST", path: "/api/assistant/mcp", changesClientSystem: false, ...access }],
   jobs: [], reports: [], mcpTools: [{ name: tool.name, ...access }], useCases: ["assistant","mcp"]
 };
@@ -47,7 +50,16 @@ async function mcp(c: RouteCall) {
   }
 }
 
-export const ASSISTANT_HANDLERS: Record<string, RouteHandler> = {
+export function ASSISTANT_HANDLERS<R extends { incomplete:boolean; subset:boolean; coverage:{ran:number} }>(
+  point:Parameters<typeof runner<R>>[0]): Record<string, RouteHandler> {
+ const run=runner(point);
+ return {
+  "GET /api/assistant/tools": async c=>catalogue(c),
+  "POST /api/assistant/query": async c=>{
+    const request=c.body as {name?:unknown;arguments?:unknown};
+    return {text:resultText(await run(c,request?.name,request?.arguments))};
+  },
   "GET /api/assistant/readings": readings,
   "POST /api/assistant/mcp": mcp
 };
+}

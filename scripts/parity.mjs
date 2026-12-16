@@ -61,6 +61,7 @@ if (reviewIds.some(id => !ids.has(id)) || outcomes.size !== reviewIds.length) th
 const gaps = cases.filter(c => !owners.has(c.id));
 const partial = new Map([
   ["demo","Standalone npm run demo with synthetic services across platforms. No production module is registered."],
+  ["assistant","Local topics, structured queries and a link to record investigation. Model-backed conversation remains."],
   ["mcp","Authenticated client overview tool. Wider original tool coverage remains."],
   ["access","Delegated events and first hosted token use. Verify live Entra sessions."],
   ["reports","Module catalogue and downloads. Check remaining client-facing packs."],

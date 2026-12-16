@@ -1,3 +1,4 @@
+import { point } from "../modules/dataverse/health/value.js";
 import { AZURE_MANIFEST, AZURE_HANDLERS } from "../modules/azure/index.js";
 import { REGISTRATIONS_HANDLERS, REGISTRATIONS_MANIFEST } from "../modules/tenant/registrations/index.js";
 import { GOVERNANCE_HANDLERS, GOVERNANCE_MANIFEST } from "../modules/tenant/governance/index.js";
@@ -74,7 +75,7 @@ export const CORE_MODULES: LoadedModule[] = [
   { manifest: BC_MANIFEST, handlers: BC_HANDLERS },
   { manifest: AZURE_MANIFEST, handlers: AZURE_HANDLERS },
   { manifest: SP_MANIFEST, handlers: SP_HANDLERS },
-  { manifest: ASSISTANT_MANIFEST, handlers: ASSISTANT_HANDLERS },
+  { manifest: ASSISTANT_MANIFEST, handlers: ASSISTANT_HANDLERS(point) },
   // Dataverse & Power Platform
   { manifest: HEALTH_MANIFEST, handlers: HEALTH_HANDLERS, tiles: HEALTH_TILES },
   { manifest: COMPONENTS_MANIFEST, handlers: COMPONENTS_HANDLERS, tiles: COMPONENTS_TILES, runners: { "components.": COMPONENTS_RUNNER } },
