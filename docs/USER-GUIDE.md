@@ -32,6 +32,13 @@ Use **Arrange tiles** to change the order, choose **Wide** for a two-column tile
 
 ## Business Central
 Choose **Business Central → Environments** to compare environment type, version, country and status. Refresh reads the client’s Business Central admin centre and needs permission to list environments.
+Choose a source environment below the table. **Apps and updates** shows publishers, extension types, available versions, upgrade timing and storage where the admin centre permits it. If listing is refused, add an environment to this client with its exact Business Central name.
+
+**Health** shows the score, evidence, recommendations and estimated effort. Save a monthly review to record a new reading for this month, replacing any earlier reading for the month. Progress compares with the previous saved month. The Excel review contains internal information.
+
+**Users** lists all-company and company-specific permissions separately. The Entra match uses the sign-in name. Its date is the last successful sign-in across applications. Use **Compare** to review another environment’s versions, apps, extensions and permission sets. Check coverage warnings before interpreting missing items.
+
+**Usage** reads monthly telemetry. A client manager can enter the Application ID from Application Insights. It needs read access to the resource. Page load times are in milliseconds. A missing sign-in count means telemetry was unavailable.
 
 ## SharePoint
 Choose **SharePoint → Sites** to search visible sites by name or address, check dates and open a site. This uses Microsoft Graph site search and requires site read access. Personal OneDrive sites are excluded.

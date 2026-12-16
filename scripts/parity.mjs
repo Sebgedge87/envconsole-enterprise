@@ -60,6 +60,10 @@ if (reviewIds.some(id => !ids.has(id)) || outcomes.size !== reviewIds.length) th
 
 const gaps = cases.filter(c => !owners.has(c.id));
 const partial = new Map([
+  ["bc","App inventory and update window available. Verify update blockers and support dates."],
+  ["bcusers","Permissions by company, Entra status and tenant sign-in. Per-user BC usage remains."],
+  ["bchealth","Live score, evidence, monthly progress and internal workbook. Client report outstanding."],
+  ["bccompare","Differences by area. Confirm deployment blockers separately."],
   ["governance", "Environment inventory, policy scope, blocked flow references and Excel. Validate optional owner and activity metadata with a test tenant."],
   ["healthtrend", "Trend tab uses saved runs. Historical imports and real-tenant verification remain."],
   ["overview", "Module tiles available. Verify coverage for each workspace."],

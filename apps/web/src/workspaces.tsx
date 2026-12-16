@@ -2,6 +2,7 @@ import { Button, Input } from "@fluentui/react-components";
 import { useState } from "react";
 import { api } from "./api.js";
 import { Head, State, useAction, useData, type PageProps } from "./pages.js";
+import { BcReview } from "./bcreview.js";
 import { DataTable, Section } from "./kit.js";
 
 interface Environment { name: string; type: string; country: string; status: string; version: string }
@@ -23,6 +24,7 @@ export function BusinessCentral() {
         ]} />
       </State>
     </Section>
+    {!!data?.length && <BcReview names={data.map(r=>r.name)}/>}
   </>;
 }
 

@@ -1,6 +1,6 @@
 # Original console comparison
 
-Compared 69 original use cases with enterprise module manifests. 25 have no declared owner. A manifest match alone does not prove functional parity.
+Compared 69 original use cases with enterprise module manifests. 22 have no declared owner. A manifest match alone does not prove functional parity.
 
 Original logic and core tests are in `legacy/`. A missing owner means the Enterprise wiring remains to be reviewed. See [HANDOFF](HANDOFF.md).
 
@@ -24,9 +24,6 @@ Do not retire the original console until all gaps are closed and the owner signs
 | Solutions | Unmanaged layers | `layers` | Merged · #12 Dataverse health check (Dataverse & Power Platform) | Unmapped |
 | Data & automation | Plugin & integration checks | `plugins` | Folded · #12 Dataverse health check (Dataverse & Power Platform) | Unmapped |
 | Security & users | Audit | `audit` | Folded · #12 Dataverse health check (Dataverse & Power Platform) | Unmapped |
-| Business Central | BC health check | `bchealth` | Keep · #23 Business Central health check (Business Central) | Unmapped |
-| Business Central | BC users & permissions | `bcusers` | Keep · #24 BC users & permissions (Business Central) | Unmapped |
-| Business Central | Compare BC environments | `bccompare` | Keep · #25 Compare BC environments (Business Central) | Unmapped |
 | SharePoint | SharePoint access & sharing | `spaccess` | Keep · #28 Access & sharing (SharePoint) | Unmapped |
 | SharePoint | SharePoint health check | `sphealth` | Keep · #29 SharePoint health check (SharePoint) | Unmapped |
 | Console | Reports | `reports` | Keep · #37 Reports (Shared) | Unmapped |
@@ -49,7 +46,7 @@ Do not retire the original console until all gaps are closed and the owner signs
 | Monitoring | Flow runs for a record | `recordruns` | Keep · #13 Run history (with "for a record") (Dataverse & Power Platform) | investigate |
 | Monitoring | Background jobs | `jobs` | Keep · #14 Background jobs (Dataverse & Power Platform) | jobs |
 | Monitoring | Health trends | `healthtrend` | Merged · #12 Dataverse health check (Dataverse & Power Platform) | health · Trend tab uses saved runs. Historical imports and real-tenant verification remain. |
-| Monitoring | Usage & performance | `usage` | Keep · #15 Usage & performance (with Power Pages and the page-open test) (Dataverse & Power Platform), #26 BC usage & performance (Business Central) | usage |
+| Monitoring | Usage & performance | `usage` | Keep · #15 Usage & performance (with Power Pages and the page-open test) (Dataverse & Power Platform), #26 BC usage & performance (Business Central) | business-central, usage |
 | Monitoring | Expiring & broken | `expiring` | Keep · #21 Expiring & broken (connections, trials) (Dataverse & Power Platform), #31 Expiring (Key Vault) (Azure), #34 App registrations and guests (expiring secrets and certificates) (Tenant) | expiring, registrations |
 | Monitoring | Scheduled monitoring | `monitoring` | Drop page · Schedules under Settings | alerts |
 | Reviews | Health check | `health` | Keep · #12 Dataverse health check (Dataverse & Power Platform) | health · All 67 checks run: 35 rewritten, 32 through the original code (read-only bridge). Multi-environment runs, comparisons, score model editor, Word, Excel and Power BI exports. |
@@ -80,7 +77,10 @@ Do not retire the original console until all gaps are closed and the owner signs
 | Tenant | Tenant environments & DLP | `governance` | Keep · #32 Tenant environments & DLP (Tenant) | governance · Environment inventory, policy scope, blocked flow references and Excel. Validate optional owner and activity metadata with a test tenant. |
 | Tenant | Licences & activity (licences to reclaim) | `licences` | Keep · #33 Licences & activity (Tenant) | licences · Counts, planning, activity and reclaim review available. Validate real audit coverage. |
 | Tenant | Capacity | `capacity` | Keep · #20 Capacity (Dataverse & Power Platform) | capacity |
-| Business Central | Business Central environments & apps | `bc` | Keep · #22 BC environments & apps (Business Central) | business-central |
+| Business Central | Business Central environments & apps | `bc` | Keep · #22 BC environments & apps (Business Central) | business-central · App inventory and update window available. Verify update blockers and support dates. |
+| Business Central | BC health check | `bchealth` | Keep · #23 Business Central health check (Business Central) | business-central · Live score, evidence, monthly progress and internal workbook. Client report outstanding. |
+| Business Central | BC users & permissions | `bcusers` | Keep · #24 BC users & permissions (Business Central) | business-central · Permissions by company, Entra status and tenant sign-in. Per-user BC usage remains. |
+| Business Central | Compare BC environments | `bccompare` | Keep · #25 Compare BC environments (Business Central) | business-central · Differences by area. Confirm deployment blockers separately. |
 | SharePoint | SharePoint sites & storage | `sp` | Keep · #27 Sites & storage (SharePoint) | sharepoint |
 | Console | Console activity | `activity` | Elsewhere · Admin → Audit log | admin |
 | Console | Approvals | `approvals` | Keep · #44 Approvals (Shared) | admin |

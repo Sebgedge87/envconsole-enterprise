@@ -1,0 +1,153 @@
+import { Button, Field, Input } from "@fluentui/react-components";
+import { useState } from "react";
+import { api, download } from "./api.js";
+import { Choice } from "./choice.js";
+import { useReview } from "./dialog.js";
+import { DataTable, LineChart, Section } from "./kit.js";
+import { State, useAction, useData } from "./pages.js";
+
+type App = {id:string;name:string;publisher:string;version:string;state?:string;publishedAs?:string;installed?:boolean};
+type Finding = {id:string;title:string;rag:string;progress:string;summary:string;effort?:string;recommendation?:string;
+  criteria:string;error?:string;evidence:{label:string;detail?:string}[]};
+type Report = {admin:boolean;apps:App[];extensions:App[];updates:App[];errors:string[];checks:Finding[];canCapture:boolean;
+  score:{value:number|null;label:string};history:{id:string;score:number|null;red:number;amber:number}[];previous?:string;
+  update?:{date?:string;targetVersion:string;latestDate?:string};window?:{start:string;end:string;timeZone:string};
+  usedKb?:number;capacityKb?:number;companies:{name:string;id:string}[]};
+const base = "/api/business-central/";
+const options = (names:string[])=>names.map(value=>({value,label:value}));
+const storage = (kb?:number)=>kb===undefined?"—":(kb/1048576).toFixed(2)+" GB";
+
+function Inventory({query,health}:{query:string;health:boolean}) {
+  const {data:r,error,loading,again} = useData<Report>(base+"report?"+query);
+  const file = useAction();
+  const review = useReview();
+  const apps = r?.apps ?? [];
+  return <State loading={loading} error={error}>{r && <>
+    <div className="row-form">
+      <Button onClick={again}>Refresh details</Button>
+      <Button disabled={file.busy} onClick={()=>file.run(()=>download(base+"workbook?"+query,"business-central.xlsx"),"Downloaded.")}>Export review to Excel</Button>
+      {health && r.canCapture && <Button onClick={()=>review.open({title:"Save monthly review",detail:"Read the environment again and replace this month’s saved health summary. Earlier months are kept.",
+        action:"Save review",submit:async()=>{await api(base+"capture?"+query,{method:"POST",body:{}});again();}})}>Save monthly review</Button>}
+      {file.note}{review.dialog}
+    </div>
+    {r.errors.map((e,i)=><p key={i} role="alert">{e}</p>)}
+    {health?<><Section title={"Health · "+(r.score.value===null?"Unrated":r.score.value+" / 100 · "+r.score.label)}
+      sub={r.previous?"Compared with "+r.previous:"Save a monthly review to track progress."}>
+      <DataTable label="Health checks" rows={r.checks} rowKey={f=>f.id} columns={[
+        {key:"rating",label:"Rating",value:f=>f.error?"Unavailable":f.rag},{key:"title",label:"Check",value:f=>f.title},
+        {key:"progress",label:"Progress",value:f=>f.progress},{key:"effort",label:"Effort",value:f=>f.effort},
+        {key:"summary",label:"Evidence",value:f=>f.summary,render:f=><details><summary>{f.error || f.summary}</summary><p>{f.criteria}</p>
+          {f.evidence.map((item,i)=><p key={i}>{item.label} · {item.detail}</p>)}</details>},
+        {key:"action",label:"Recommendation",value:f=>f.recommendation}
+      ]}/>
+    </Section>
+    <Section title="Monthly history">
+      <DataTable label="Monthly history" rows={r.history} rowKey={h=>h.id} columns={[
+        {key:"month",label:"Month",value:h=>h.id},{key:"score",label:"Score",value:h=>h.score ?? "Unrated"},
+        {key:"red",label:"Red",value:h=>h.red},{key:"amber",label:"Amber",value:h=>h.amber}
+      ]}/>
+    </Section></>:<>
+      <Section title="Updates and storage">
+        <p>Update window · {r.window?[r.window.start,r.window.end,r.window.timeZone].join(" "):"Unavailable or unset"}</p>
+        <p>Next update · {r.update?[r.update.targetVersion,r.update.date ?? "Date unavailable",r.update.latestDate && "Latest "+r.update.latestDate].filter(Boolean).join(" · "):"None returned"}</p>
+        <p>Database · {storage(r.usedKb)} · Tenant capacity · {storage(r.capacityKb)}</p>
+        <p>Companies · {r.companies.map(x=>x.name).join(", ") || "None returned"}</p>
+      </Section>
+      <Section title="Apps">
+        <DataTable label="Apps" rows={apps} rowKey={a=>a.id || a.name} columns={[
+          {key:"name",label:"App",value:a=>a.name},{key:"publisher",label:"Publisher",value:a=>a.publisher},
+          {key:"version",label:"Version",value:a=>a.version},{key:"state",label:"State",value:a=>a.state},
+          {key:"update",label:"Available update",value:a=>r.updates.find(u=>u.id===a.id && a.id)?.version}
+        ]}/>
+      </Section>
+      <Section title="Extensions">
+        <DataTable label="Extensions" rows={r.extensions} rowKey={x=>x.id || x.name} columns={[
+          {key:"name",label:"Extension",value:a=>a.name},{key:"publisher",label:"Publisher",value:a=>a.publisher},
+          {key:"version",label:"Version",value:a=>a.version},{key:"as",label:"Published as",value:a=>a.publishedAs},
+          {key:"installed",label:"Installed",value:a=>a.installed?"Yes":"No"}
+        ]}/>
+      </Section>
+    </>}
+  </>}</State>;
+}
+
+type User = {id:string;userName:string;displayName:string;enabled:boolean;entraEnabled?:boolean;last?:string;permissions:{roleId:string;company:string}[]};
+function Users({query}:{query:string}) {
+  const {data,loading,error} = useData<{users:User[];companies:{name:string;id:string}[];warnings:string[]}>(base+"users?"+query);
+  return <Section title="Users and permissions" sub="Last sign-in covers Entra across applications. A blank date gives no evidence of inactivity.">
+    <State loading={loading} error={error}>
+      {data?.warnings.map((w,i)=><p role="alert" key={i}>{w}</p>)}
+      <DataTable label="Business Central users" rows={data?.users ?? []} rowKey={u=>u.id || u.userName} columns={[
+        {key:"name",label:"Person",value:u=>u.displayName},{key:"login",label:"Sign-in",value:u=>u.userName},
+        {key:"bc",label:"BC",value:u=>u.enabled?"Enabled":"Disabled"},
+        {key:"entra",label:"Entra",value:u=>u.entraEnabled===undefined?"Unknown":u.entraEnabled?"Enabled":"Disabled"},
+        {key:"last",label:"Last Entra sign-in",value:u=>u.last?.slice(0,10)},
+        ...[{name:"",id:"all"},...(data?.companies ?? [])].map(company=>({key:company.id,label:company.name || "All companies",
+          value:(u:User)=>u.permissions.filter(p=>p.company===company.name).map(p=>p.roleId).join(", ")}))
+      ]}/>
+    </State>
+  </Section>;
+}
+
+function Comparison({query,names}:{query:string;names:string[]}) {
+  const [selected,pick] = useState("");
+  const target = names.includes(selected)?selected:names[0];
+  return <Section title="Compare environments">
+    {!target?<p>Add a second Business Central environment to compare.</p>:<>
+      <Choice label="Target" options={options(names)} value={target} onChange={pick}/>
+      <Differences key={target} path={base+"compare?"+query+"&target="+encodeURIComponent(target)}/>
+    </>}
+  </Section>;
+}
+
+type Difference = {name:string;kind:string;impact:string;a?:string;b?:string};
+function Differences({path}:{path:string}) {
+  const {data,error,loading} = useData<{errors:string[];rows:Difference[]}>(path);
+  return <State loading={loading} error={error}>
+    {data?.errors.map((e,i)=><p key={i} role="alert">{e}</p>)}
+    <DataTable label="Differences" rows={data?.rows ?? []} rowKey={r=>r.kind+r.name} empty="No differences in available data." columns={[
+      {key:"impact",label:"Review",value:r=>r.impact},{key:"kind",label:"Area",value:r=>r.kind},
+      {key:"name",label:"Item",value:r=>r.name},{key:"a",label:"Source",value:r=>r.a ?? "—"},{key:"b",label:"Target",value:r=>r.b ?? "—"}
+    ]}/>
+  </State>;
+}
+
+type Reading = {month:string;views:number;users:number;avgMs:number;p95Ms:number;signIns?:number};
+function Performance({query}:{query:string}) {
+  const {data,error,loading,again} = useData<{connected:boolean;canManage:boolean;pages:Reading[]}>(base+"usage?"+query);
+  const [id,enter] = useState("");
+  const action = useAction();
+  return <Section title="Usage and performance" sub="Monthly readings from this environment’s Application Insights resource.">
+    {action.note}
+    <State loading={loading} error={error}>
+      {data?.canManage && <div className="row-form"><Field label="Application Insights application ID"><Input value={id} onChange={(_,d)=>enter(d.value)}/></Field>
+        <Button disabled={action.busy || !id.trim()} onClick={()=>action.run(async()=>{
+          await api(base+"insights?"+query,{method:"PUT",body:{appId:id.trim()}});enter("");again();
+        })}>Connect</Button></div>}
+      {data?.connected?<><Button onClick={()=>action.run(()=>download(base+"usage?format=xlsx&"+query,"bc-usage.xlsx"),"Downloaded.")}>Export usage to Excel</Button>
+        <LineChart label="Average page load" points={data.pages.map(p=>({at:p.month,v:p.avgMs}))} format={v=>v+" ms"}/>
+        <DataTable label="Monthly usage" rows={data.pages} rowKey={p=>p.month} columns={[
+          {key:"month",label:"Month",value:p=>p.month},{key:"views",label:"Pages",value:p=>p.views},
+          {key:"users",label:"People",value:p=>p.users},{key:"signIns",label:"Sign-ins",value:p=>p.signIns},
+          {key:"avg",label:"Average (ms)",value:p=>p.avgMs},{key:"p95",label:"95% within (ms)",value:p=>p.p95Ms}
+        ]}/>
+      </>:<p>Ask a client manager to connect Application Insights.</p>}
+    </State>
+  </Section>;
+}
+
+/** Business Central detail reads follow the current selection. */
+export function BcReview({names}:{names:string[]}) {
+  const [name,pick] = useState("");
+  const [view,choose] = useState("Apps and updates");
+  const current = names.includes(name)?name:names[0]!;
+  const query = "environment="+encodeURIComponent(current);
+  return <Section title={"Review · "+current}>
+    <Choice label="Business Central environment" value={current} onChange={pick} options={options(names)}/>
+    <Choice label="Review" value={view} onChange={choose} options={options(["Apps and updates","Health","Users","Compare","Usage"])}/>
+    <div key={current}>
+      {view==="Compare"?<Comparison query={query} names={names.filter(n=>n!==current)}/>:
+        view==="Users"?<Users query={query}/>:view==="Usage"?<Performance query={query}/>:<Inventory query={query} health={view==="Health"}/>}
+    </div>
+  </Section>;
+}
