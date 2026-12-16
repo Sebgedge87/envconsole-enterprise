@@ -63,6 +63,98 @@ async function report(c:RouteCall) {
 
 const book = (file:Buffer,name:string)=>({file,name:name+".xlsx",type:"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"});
 
+/** One deployment blocker or warning found when comparing a source and target BC environment. */
+export interface BcDeploymentBlocker {
+  severity: "blocker" | "warning";
+  area: string;
+  item: string;
+  evidence: string;
+  action: string;
+}
+
+const BC_APP_ID = "996def3d-b36c-4153-8607-a6fd3c01b89f";
+
+function compareVersion(a?: string, b?: string): number {
+  const pa = (a ?? "").split(".").map((n) => Number.parseInt(n, 10) || 0);
+  const pb = (b ?? "").split(".").map((n) => Number.parseInt(n, 10) || 0);
+  const len = Math.max(pa.length, pb.length);
+  for (let i = 0; i < len; i++) {
+    const d = (pa[i] ?? 0) - (pb[i] ?? 0);
+    if (d !== 0) return d;
+  }
+  return 0;
+}
+
+/** Identifies deployment blockers and warnings when promoting from source to target in Business Central. */
+export function bcDeploymentBlockers(
+  source: Awaited<ReturnType<typeof bcEnvironmentReport>>,
+  target: Awaited<ReturnType<typeof bcEnvironmentReport>>
+): BcDeploymentBlocker[] {
+  const out: BcDeploymentBlocker[] = [];
+  if (target.env.status && target.env.status.toLowerCase() !== "active") {
+    out.push({
+      severity: "blocker",
+      area: "Environment state",
+      item: target.env.name,
+      evidence: `Target environment status is "${target.env.status}" (not Active).`,
+      action: "Wait until the target environment is Active before deploying."
+    });
+  }
+  if (source.env.version && target.env.version && compareVersion(source.env.version, target.env.version) > 0) {
+    out.push({
+      severity: "blocker",
+      area: "Application version",
+      item: `${source.env.name} → ${target.env.name}`,
+      evidence: `Source is on ${source.env.version} while target is on ${target.env.version}.`,
+      action: "Upgrade the target environment before deploying apps compiled against the newer runtime."
+    });
+  }
+  for (const ext of source.extensions) {
+    if (ext.publishedAs?.toLowerCase() === "dev") {
+      out.push({
+        severity: "warning",
+        area: "Extension scope",
+        item: ext.name,
+        evidence: `Published as Dev (${ext.version}) in ${source.env.name}.`,
+        action: "Package and publish as a Per-Tenant Extension (PTE) rather than a Dev-scoped extension."
+      });
+    }
+  }
+  for (const ext of target.extensions) {
+    if (ext.installed === false) {
+      out.push({
+        severity: "blocker",
+        area: "Uninstalled extension",
+        item: ext.name,
+        evidence: `Published (${ext.version}) in ${target.env.name} but not installed.`,
+        action: "Install or remove the stale extension in the target environment before deploying."
+      });
+    }
+  }
+  const targetApps = new Map(target.apps.map((a) => [a.name.toLowerCase(), a]));
+  for (const app of source.apps) {
+    const t = targetApps.get(app.name.toLowerCase());
+    if (!t) {
+      out.push({
+        severity: "warning",
+        area: "Missing app",
+        item: app.name,
+        evidence: `Installed in ${source.env.name} (${app.version}) but not present in ${target.env.name}.`,
+        action: "Install the dependency in the target environment if extensions rely on it."
+      });
+    } else if (compareVersion(app.version, t.version) > 0) {
+      out.push({
+        severity: "warning",
+        area: "App version skew",
+        item: app.name,
+        evidence: `${source.env.name} has ${app.version}; ${target.env.name} has ${t.version}.`,
+        action: "Update the app in the target environment so dependency versions match."
+      });
+    }
+  }
+  return out;
+}
+
 /** Live review reads only from the selected client's authorised environment list. */
 export const BC_HANDLERS: Record<string, RouteHandler> = {
   "GET /api/business-central/environments":async c=>(await context(c)).envs,
@@ -91,13 +183,18 @@ export const BC_HANDLERS: Record<string, RouteHandler> = {
       {name:"Extensions",rows:[["Extension","Publisher","Version","Published as"],...r.extensions.map(x=>[x.name,x.publisher,x.version,x.publishedAs])]}
     ],{title:"Business Central · "+r.env.name,brand:(await c.directory.branding()).colour.slice(1)}),"business-central");
   },
+
   "GET /api/business-central/compare":async c=>{
     const {read,admin,select} = await context(c);
     const a = select("environment"), b = select("target");
     if (a.name===b.name) throw new HttpError(400,"Choose two different environments.");
     const [left,right] = await Promise.all([a,b].map(e=>bcEnvironmentReport(read,e,{admin})));
     const errors = [...left!.errors.map(e=>a.name+" · "+e),...right!.errors.map(e=>b.name+" · "+e),...(admin?[]:[NO_ADMIN_NOTE])];
-    return {errors,rows:compareBc(left!,right!).map(d=>({...d,impact:errors.length?"Check coverage":
+    const blockers = bcDeploymentBlockers(left!, right!);
+    const blockerNames = new Set(blockers.filter((x) => x.severity === "blocker").map((x) => x.item.toLowerCase()));
+    return {errors,blockers,rows:compareBc(left!,right!).map(d=>({...d,
+      blocker: d.name === "Version" && blockers.some((x) => x.area === "Application version") || blockerNames.has(d.name.toLowerCase()),
+      impact:errors.length?"Check coverage":
       d.name==="Type" || d.name==="Update window"?"Configuration":d.kind==="Permission sets"?"Access review":"Deployment review"}))};
   },
   "GET /api/business-central/users":async c=>{
@@ -107,15 +204,30 @@ export const BC_HANDLERS: Record<string, RouteHandler> = {
     type Account = {userPrincipalName:string;accountEnabled?:boolean;signInActivity?:{lastSuccessfulSignInDateTime?:string}};
     const graph = graphReader(hub.use(GRAPH));
     const list = (full:boolean)=>graph.all<Account>("users?$top=500&$select=userPrincipalName,accountEnabled"+(full?",signInActivity":""),20000);
-    const accounts = await list(true).catch(()=>{
-      warnings.push("Entra sign-ins unavailable.");
-      return list(false).catch(()=>{warnings.push("Entra accounts unavailable.");return [];});
-    });
+    const [accounts, bcSignIns] = await Promise.all([
+      list(true).catch(()=>{
+        warnings.push("Entra sign-ins unavailable.");
+        return list(false).catch(()=>{warnings.push("Entra accounts unavailable.");return [];});
+      }),
+      graph.all<{userPrincipalName?:string;createdDateTime?:string}>(
+        `auditLogs/signIns?$filter=appId eq '${BC_APP_ID}' and status/errorCode eq 0&$select=userPrincipalName,createdDateTime&$orderby=createdDateTime desc&$top=500`,
+        5000
+      ).catch(()=>{
+        warnings.push("Per-user Business Central sign-in logs unavailable (needs AuditLog.Read.All).");
+        return [];
+      })
+    ]);
     if (accounts.length>=20000) warnings.push("Entra lookup limited to 20,000 accounts.");
     const byLogin = new Map(accounts.filter(x=>x.userPrincipalName).map(x=>[x.userPrincipalName.toLowerCase(),x]));
+    const lastBc = new Map<string,string>();
+    for (const s of bcSignIns) {
+      const upn = s.userPrincipalName?.toLowerCase();
+      if (upn && s.createdDateTime && (!lastBc.has(upn) || s.createdDateTime > lastBc.get(upn)!)) lastBc.set(upn, s.createdDateTime);
+    }
     return {warnings,companies:r.companies,users:r.users.map(u=>{
-      const account = byLogin.get(u.userName.toLowerCase());
-      return {...u,entraEnabled:account?.accountEnabled,last:account?.signInActivity?.lastSuccessfulSignInDateTime};
+      const key = u.userName.toLowerCase();
+      const account = byLogin.get(key);
+      return {...u,entraEnabled:account?.accountEnabled,last:account?.signInActivity?.lastSuccessfulSignInDateTime,lastBcSignIn:lastBc.get(key)};
     })};
   },
   "GET /api/business-central/usage":async c=>{

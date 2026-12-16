@@ -72,16 +72,18 @@ function Inventory({query,health}:{query:string;health:boolean}) {
   </>}</State>;
 }
 
-type User = {id:string;userName:string;displayName:string;enabled:boolean;entraEnabled?:boolean;last?:string;permissions:{roleId:string;company:string}[]};
+type User = {id:string;userName:string;displayName:string;enabled:boolean;entraEnabled?:boolean;last?:string;lastBcSignIn?:string;permissions:{roleId:string;company:string}[]};
 function Users({query}:{query:string}) {
-  const {data,loading,error} = useData<{users:User[];companies:{name:string;id:string}[];warnings:string[]}>(base+"users?"+query);
-  return <Section title="Users and permissions" sub="Last sign-in covers Entra across applications. A blank date gives no evidence of inactivity.">
+  const {data,loading,error,again} = useData<{users:User[];companies:{name:string;id:string}[];warnings:string[]}>(base+"users?"+query);
+  return <Section title="Users and permissions" sub="Last BC sign-in comes from Business Central Entra sign-in logs; Last Entra sign-in covers all applications. A blank date gives no evidence of inactivity."
+    actions={<Button disabled={loading} onClick={again}>Refresh</Button>}>
     <State loading={loading} error={error}>
       {data?.warnings.map((w,i)=><p role="alert" key={i}>{w}</p>)}
       <DataTable label="Business Central users" rows={data?.users ?? []} rowKey={u=>u.id || u.userName} columns={[
-        {key:"name",label:"Person",value:u=>u.displayName},{key:"login",label:"Sign-in",value:u=>u.userName},
+        {key:"name",label:"Person",head:true,value:u=>u.displayName},{key:"login",label:"Sign-in",mono:true,value:u=>u.userName},
         {key:"bc",label:"BC",value:u=>u.enabled?"Enabled":"Disabled"},
         {key:"entra",label:"Entra",value:u=>u.entraEnabled===undefined?"Unknown":u.entraEnabled?"Enabled":"Disabled"},
+        {key:"bcLast",label:"Last BC sign-in",value:u=>u.lastBcSignIn?.slice(0,10)},
         {key:"last",label:"Last Entra sign-in",value:u=>u.last?.slice(0,10)},
         ...[{name:"",id:"all"},...(data?.companies ?? [])].map(company=>({key:company.id,label:company.name || "All companies",
           value:(u:User)=>u.permissions.filter(p=>p.company===company.name).map(p=>p.roleId).join(", ")}))
@@ -101,14 +103,28 @@ function Comparison({query,names}:{query:string;names:string[]}) {
   </Section>;
 }
 
-type Difference = {name:string;kind:string;impact:string;a?:string;b?:string};
+type Blocker = {severity:"blocker"|"warning";area:string;item:string;evidence:string;action:string};
+type Difference = {name:string;kind:string;impact:string;blocker?:boolean;a?:string;b?:string};
 function Differences({path}:{path:string}) {
-  const {data,error,loading} = useData<{errors:string[];rows:Difference[]}>(path);
+  const {data,error,loading,again} = useData<{errors:string[];blockers?:Blocker[];rows:Difference[]}>(path);
+  const blockers = data?.blockers ?? [];
   return <State loading={loading} error={error}>
+    <div className="row-form"><Button disabled={loading} onClick={again}>Refresh comparison</Button></div>
     {data?.errors.map((e,i)=><p key={i} role="alert">{e}</p>)}
+    {blockers.length > 0 ? <>
+      <h3>Deployment blockers and warnings ({blockers.length})</h3>
+      <DataTable label="Deployment blockers" rows={blockers.map((b,i)=>({...b,k:`${b.area}-${b.item}-${i}`}))} rowKey={r=>r.k} columns={[
+        {key:"severity",label:"Severity",value:r=>r.severity==="blocker"?"Blocker":"Warning",render:r=><span className={`chip ${r.severity==="blocker"?"bad":"warn"}`}>{r.severity==="blocker"?"Blocker":"Warning"}</span>},
+        {key:"area",label:"Area",value:r=>r.area},
+        {key:"item",label:"Item",head:true,value:r=>r.item},
+        {key:"evidence",label:"Evidence",value:r=>r.evidence},
+        {key:"action",label:"Recommended action",value:r=>r.action}
+      ]}/>
+    </> : data && <p className="muted small">No deployment blockers detected between these environments.</p>}
+    <h3>Differences</h3>
     <DataTable label="Differences" rows={data?.rows ?? []} rowKey={r=>r.kind+r.name} empty="No differences in available data." columns={[
-      {key:"impact",label:"Review",value:r=>r.impact},{key:"kind",label:"Area",value:r=>r.kind},
-      {key:"name",label:"Item",value:r=>r.name},{key:"a",label:"Source",value:r=>r.a ?? "—"},{key:"b",label:"Target",value:r=>r.b ?? "—"}
+      {key:"impact",label:"Review",value:r=>r.blocker?"Blocker":r.impact},{key:"kind",label:"Area",value:r=>r.kind},
+      {key:"name",label:"Item",head:true,value:r=>r.name},{key:"a",label:"Source",value:r=>r.a ?? "—"},{key:"b",label:"Target",value:r=>r.b ?? "—"}
     ]}/>
   </State>;
 }

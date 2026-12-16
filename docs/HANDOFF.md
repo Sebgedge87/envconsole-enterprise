@@ -180,7 +180,7 @@ Function numbers are from the list of 54 in `06-function-review.md`. Sources are
    - Function 33 combines Graph holders with the original monthly userActivity and licenceReclaim logic. Function 34 uses appCredentials and appUserIds, with an independent Graph guest read. Validate audit retention, licensing and delegated permissions with a test tenant. Service health still needs agreement.
    - **Sources:** `governance.ts`, `useractivity.ts`, `licencereclaim.ts`, `entragroups.ts`; pages `governance.js`, `useractivity.js`, `activity.js`.
 6. **Business Central (22–26, 52, 53).** Function 52 is new (agree first); function 53 is new too (agree first).
-   - Functions 22–26 are on the Business Central workspace. Live reports, internal workbooks, monthly snapshots, comparison, Graph account matching and Application Insights need live verification. Per-user BC sign-ins and deployment blocker evidence remain outstanding.
+   - Functions 22–26 are on the Business Central workspace, including per-user BC sign-ins (`auditLogs/signIns` filtered to Business Central) and deployment blocker evidence in environment comparison. Live reports, internal workbooks, monthly snapshots, comparison, Graph account matching and Application Insights need live verification.
    - **Sources:** `businesscentral.ts`, `bcread.ts`, `bcmonthly.ts`; pages `bc.js`, `bcenvs.js`, `bcoverview.js`.
 7. **SharePoint (27–29, 54).** Function 54 is new (agree first).
    - Site reports, library and folder sizes, sampled sharing and item permissions with creator/editor attribution, storage growth, health, internal Excel, nested folder browsing, daily health history, client Word summaries, and approval-gated sharing-link and guest removal through the change route (`SP_RUNNER`) are available.
