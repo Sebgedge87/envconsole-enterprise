@@ -18,6 +18,7 @@ export function demoTransport():FetchLike {
   return async (url,options)=>{
     if(options.method!=="GET") return new Response("Read-only demo",{status:405});
     const u=new URL(url);
+    if(u.hostname==="example.sharepoint.com" && u.pathname.endsWith("/_api/web/RoleAssignments"))return Response.json({value:[{Member:{Title:"Example Owners"},RoleDefinitionBindings:[{Name:"Full Control"}]}]});
     if(u.hostname==="graph.microsoft.com" && u.pathname==="/v1.0/admin/serviceAnnouncement/healthOverviews")return Response.json({value:[{id:"power",service:"Power Platform",status:"serviceDegradation"}]});
     if(u.hostname==="graph.microsoft.com" && u.pathname==="/v1.0/admin/serviceAnnouncement/issues")return Response.json({value:[{id:"DEMO-01",classification:"incident",title:"Delayed cloud flows",impactDescription:"Some flows may start late.",service:"Power Platform",status:"investigating",isResolved:false,startDateTime:new Date(Date.now()-3600000).toISOString(),lastModifiedDateTime:new Date().toISOString()}]});
     const match=/^example-(dev|uat|prod)\.crm11\.dynamics\.com$/.exec(u.hostname);

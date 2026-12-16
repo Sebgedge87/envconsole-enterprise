@@ -1,3 +1,5 @@
+import { comparison } from "../../platform/storage/comparison.js";
+import { accessSnapshot } from "./history.js";
 import { clientReport } from "../../platform/legacy/clientReport.js";
 import { createHash } from "node:crypto";
 import { GRAPH } from "../../connectors/graph/index.js";
@@ -20,12 +22,15 @@ const useCases = ["sp","spaccess","sphealth"];
 export const SP_MANIFEST: ModuleManifest = {
   id: "sharepoint", version: "1.0.0", name: "SharePoint", dependsOn: [],
   permissions: [
+    {id:"sharepoint.run",name:"Capture site access",description:"Save a complete review of visible permissions and sharing."},
     { id: access.permission, name: "Read SharePoint sites", description: "Read sites, storage, sharing and health." },
     { id: changeAccess.permission, name: "Remove SharePoint links and guests", description: "Remove sharing links and guest access through the change route." }
   ],
   features: [{ id: access.feature, name: "Sites", plan: "essentials", addOn: "sharepoint", useCases }],
   pages: [{ route: "#/sharepoint", title: "Sites", group: "SharePoint", ...access }],
   routes: [
+    { method:"GET", path:"/api/sharepoint/snapshots", ...access },
+    { method:"POST", path:"/api/sharepoint/snapshots", permission:"sharepoint.run", feature:access.feature,changesClientSystem:false },
     ...["sites","report","folders","client","access","workbook"].map(op=>({method:"GET" as const,path:"/api/sharepoint/"+op,...access})),
     { method: "POST", path: "/api/sharepoint/links/remove", ...changeAccess },
     { method: "POST", path: "/api/sharepoint/guests/remove", ...changeAccess }
@@ -97,6 +102,11 @@ async function review(c:RouteCall) {
 
 /** Site and item reads resolve the address from Graph, never a supplied URL. */
 export const SP_HANDLERS:Record<string,RouteHandler> = {
+  "GET /api/sharepoint/snapshots":async c=>comparison(c,"sharepoint",(await selected(c)).site.id),
+  "POST /api/sharepoint/snapshots":async c=>{
+    const {read,site}=await selected(c);
+    return comparison(c,"sharepoint",site.id,()=>accessSnapshot(read,site));
+  },
   "GET /api/sharepoint/sites":async c=>{
     const read = await reader(c);
     const [sites,tenant] = await Promise.all([spSites(read),spTenant(read)]);

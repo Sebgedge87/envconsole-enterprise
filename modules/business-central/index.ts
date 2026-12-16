@@ -1,3 +1,5 @@
+import { comparison } from "../../platform/storage/comparison.js";
+import { queues,versions } from "./activity.js";
 import { clientReport } from "../../platform/legacy/clientReport.js";
 import { BUSINESS_CENTRAL } from "../../connectors/business-central/index.js";
 import { APP_INSIGHTS } from "../../connectors/app-insights/index.js";
@@ -22,7 +24,8 @@ export const BC_MANIFEST: ModuleManifest = {
   features: [{ id: access.feature, name: "Environments", plan: "essentials", addOn: "business-central", useCases }],
   pages: [{ route: "#/bc", title: "Environments", group: "Business Central", ...access }],
   routes: [
-    ...["environments","report","compare","users","usage","workbook","client"].map(path=>({method:"GET" as const,path:"/api/business-central/"+path,...access})),
+    ...["queues","snapshots","environments","report","compare","users","usage","workbook","client"].map(path=>({method:"GET" as const,path:"/api/business-central/"+path,...access})),
+    {method:"POST",path:"/api/business-central/snapshots",permission:"bc.run",feature:access.feature,changesClientSystem:false},
     {method:"POST",path:"/api/business-central/capture",permission:"bc.run",feature:access.feature,changesClientSystem:false},
     {method:"PUT",path:"/api/business-central/insights",permission:"client.manage",feature:access.feature,changesClientSystem:false}
   ],
@@ -159,6 +162,16 @@ export function bcDeploymentBlockers(
 export const BC_HANDLERS: Record<string, RouteHandler> = {
   "GET /api/business-central/environments":async c=>(await context(c)).envs,
   "GET /api/business-central/report":report,
+  "GET /api/business-central/queues":async c=>{
+    const {read,select}=await context(c);
+    return queues(read,select("environment"));
+  },
+  "GET /api/business-central/snapshots":async c=>comparison(c,"bc",(await context(c)).select("environment").name),
+  "POST /api/business-central/snapshots":async c=>{
+    const {read,select}=await context(c);
+    const env=select("environment");
+    return comparison(c,"bc",env.name,()=>versions(read,env));
+  },
   "GET /api/business-central/client":async c=>{
     const r=await report(c);
     return clientReport(c,"Business Central",r.env.name,r.checks,!!r.errors.length,r.score.value);

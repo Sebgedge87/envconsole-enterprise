@@ -17,6 +17,17 @@ it("runs fictional workspaces without sign-in, external collection or client cha
     assert.equal((await call(path,"POST")).status,403);
   assert.equal((await read("sharepoint/sites")).length,3);
   assert.ok((await read("business-central/environments")).length);
+  const site=encodeURIComponent((await read("sharepoint/sites"))[0].id);
+  assert.ok((await read("business-central/queues?environment=Production")).jobs.length);
+  for(const path of ["business-central/snapshots?environment=Production","sharepoint/snapshots?site="+site]){
+    for(let i=0;i<2;i++){
+      const response=await call(path,"POST");
+      assert.equal(response.status,200,path+" "+await response.text());
+    }
+    const {list}=await read(path);
+    assert.equal(list.length,2);
+    assert.deepEqual((await read(path+"&from="+list[1].id+"&to="+list[0].id)).changes,[]);
+  }
   assert.ok((await read("azure/health?env=azure")).findings.length);
   assert.ok((await read("runs/report?environment=prod")).flows.runs.length);
   assert.ok((await read("licences/summary")).licences.length);
