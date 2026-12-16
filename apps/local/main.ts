@@ -80,7 +80,7 @@ export async function startLocal(o: LocalOptions): Promise<{ server: Server; url
   const staticDir = o.staticDir ?? resolve(fileURLToPath(import.meta.url), "../../../web");
   await ensureLocalAdmin(backend);
   let port = o.port ?? 4850;
-  const signIn = localSignIn({ backend, orgId: LOCAL_ORG, principal: LOCAL_PRINCIPAL, protector: aesProtector(o.signInKey ?? (o.backend && !o.dataDir ? randomBytes(32) : localKey(o.dataDir ?? ".data"))), port: () => port, ...(o.signInFetch ? { fetch: o.signInFetch, readFetch: o.signInFetch as unknown as FetchLike } : {}) });
+  const signIn = localSignIn({ backend, orgId: LOCAL_ORG, principal: LOCAL_PRINCIPAL, protector: aesProtector(o.signInKey ?? (o.backend && !o.dataDir ? randomBytes(32) : await localKey(o.dataDir ?? ".data"))), port: () => port, ...(o.signInFetch ? { fetch: o.signInFetch, readFetch: o.signInFetch as unknown as FetchLike } : {}) });
   const modules: LoadedModule[] = [{ manifest: ADMIN_MANIFEST, handlers: ADMIN_HANDLERS }, signIn.module, ...(o.modules ?? CORE_MODULES)];
   const registry = new ModuleRegistry(modules.map((m) => m.manifest));
   const person = localPerson(backend);

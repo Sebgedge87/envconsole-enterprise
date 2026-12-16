@@ -88,3 +88,6 @@ export function legacyStore(store: OrgStore, ctx: TenantContext): Store {
     }
   };
 }
+
+/** Use the original Windows current-user protector for the local sign-in key. */
+export { defaultProtector as localKeyProtector } from "../../legacy/src/core/secure.js";

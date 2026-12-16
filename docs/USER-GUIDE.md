@@ -413,3 +413,7 @@ Choose **Check flows** on a tracked environment to compare solution flow connect
 Under **Tenant**, review application secrets and certificates with expiry dates. The page relates application IDs to application users in tracked Dataverse environments. A match shows where the app has an account. It does not prove a specific credential is in use. Choose an application to review its credentials in Microsoft’s portal.
 
 Guest activity uses the last successful sign-in returned by Microsoft Graph. An unknown date is insufficient evidence of inactivity. If audit access is denied, the console tries to read the guest list without sign-in history. Neither list changes directory objects.
+
+## Local sign-in key
+
+On Windows, start the console under the same Windows account each time. The first start protects an existing sign-in key with Windows DPAPI after verifying it can be recovered. A copied key file alone cannot restore sign-in on a different machine or account. Older console versions cannot read the protected file. On Linux and macOS the key remains a user-only file. Protect the data folder and its backups.

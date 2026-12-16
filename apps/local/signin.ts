@@ -5,7 +5,8 @@
  * sign-in. The refresh token is kept encrypted with a key file in the data folder. See
  * platform/connect/delegated.ts and platform/connect/discovery.ts.
  */
-import { mkdirSync, readFileSync, writeFileSync, chmodSync, existsSync } from "node:fs";
+import { localKeyProtector } from "../../platform/legacy/bridge.js";
+import { renameSync, unlinkSync, mkdirSync, readFileSync, writeFileSync, chmodSync, existsSync } from "node:fs";
 import { join } from "node:path";
 import { randomBytes } from "node:crypto";
 import type { IncomingMessage, ServerResponse } from "node:http";
@@ -51,20 +52,45 @@ export const SIGNIN_MANIFEST: ModuleManifest = {
   useCases: []
 };
 
-/** Reads the key that encrypts saved sign-ins, making it (readable only by this account) the first time. */
-export function localKey(dataDir: string): Buffer {
+const protectedPrefix = "dpapi:v1:";
+
+function decodeKey(raw: string): Buffer {
+  const key = Buffer.from(raw,"base64");
+  if (key.length !== 32 || key.toString("base64") !== raw)
+    throw new Error("Invalid local sign-in key. Restore the original key file.");
+  return key;
+}
+
+/** Wrap the existing key in place only after a successful current-user round trip. */
+export async function localKey(dataDir: string, protector = localKeyProtector()): Promise<Buffer> {
   const dir = join(dataDir, "keys");
   const file = join(dir, "signin.key");
-  if (!existsSync(file)) {
-    mkdirSync(dir, { recursive: true, mode: 0o700 });
-    writeFileSync(file, randomBytes(32).toString("base64"), { mode: 0o600, flag: "wx" });
+  mkdirSync(dir, { recursive: true, mode: 0o700 });
+  const exists = existsSync(file);
+  if (exists && process.platform !== "win32") chmodSync(file, 0o600);
+  const raw = exists ? readFileSync(file, "utf8").trim() : randomBytes(32).toString("base64");
+  if (raw.startsWith(protectedPrefix)) {
+    if (protector.kind !== "dpapi") throw new Error("This sign-in key needs the original Windows account.");
+    return decodeKey(await protector.unprotect(raw.slice(protectedPrefix.length)));
   }
-  try {
-    chmodSync(file, 0o600);
-  } catch {
-    // Windows ignores file modes; the data folder is under the person's own profile.
+  const key = decodeKey(raw);
+  if (exists && protector.kind === "none") return key;
+  let encoded = raw;
+  if (protector.kind === "dpapi") {
+    const wrapped = await protector.protect(raw);
+    if (!wrapped || wrapped === raw || await protector.unprotect(wrapped) !== raw)
+      throw new Error("Could not verify Windows protection for the local sign-in key.");
+    encoded = protectedPrefix + wrapped;
   }
-  return Buffer.from(readFileSync(file, "utf8").trim(), "base64");
+  if (!exists) {
+    writeFileSync(file, encoded, { mode: 0o600, flag: "wx", flush: true });
+  } else {
+    const temp = file + "." + randomBytes(12).toString("hex");
+    writeFileSync(temp, encoded, { mode: 0o600, flag: "wx", flush: true });
+    try { renameSync(temp, file); }
+    catch (error) { unlinkSync(temp); throw error; }
+  }
+  return key;
 }
 
 const html = (title: string, text: string) => {
