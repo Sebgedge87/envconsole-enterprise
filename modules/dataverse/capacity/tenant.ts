@@ -231,6 +231,48 @@ export function withSizes(data:Snapshot,csv:string,environmentId?:string):Snapsh
   return {...data,tables,recommendations:buildCapacityRecommendations(data.environments,tables)};
 }
 
+const RETENTION_DAYS = 30;
+const DAY_ID = /^\d{4}-\d{2}-\d{2}$/;
+const historyCollection = (clientId: string) => `client/${clientId}/capacity-tenant`;
+
+export interface SavedCapacitySummary {
+  date: string;
+  at: string;
+  environments: number;
+  total: number | null;
+}
+
+async function listSavedHistory(c: RouteCall, clientId: string, nowMs: number): Promise<{ date: string; data: Snapshot }[]> {
+  const cutoff = new Date(nowMs - RETENTION_DAYS * 86_400_000).toISOString().slice(0, 10);
+  const rows = await c.store.listRecords<Snapshot>(historyCollection(clientId), 90);
+  const kept: { date: string; data: Snapshot }[] = [];
+  for (const r of rows) {
+    if (!DAY_ID.test(r.id) || r.id < cutoff) {
+      await c.store.deleteRecord(historyCollection(clientId), r.id).catch(() => undefined);
+    } else {
+      kept.push({ date: r.id, data: r.data });
+    }
+  }
+  return kept.sort((a, b) => b.date.localeCompare(a.date));
+}
+
+function summarizeHistory(rows: { date: string; data: Snapshot }[]): SavedCapacitySummary[] {
+  return rows.map(({ date, data }) => ({
+    date,
+    at: data.at,
+    environments: data.environments.length,
+    total: data.totals.total
+  }));
+}
+
+async function saveSnapshot(c: RouteCall, clientId: string, data: Snapshot, nowMs: number): Promise<SavedCapacitySummary[]> {
+  const day = data.at.slice(0, 10);
+  if (DAY_ID.test(day)) {
+    await c.store.putRecord(historyCollection(clientId), day, data);
+  }
+  return summarizeHistory(await listSavedHistory(c, clientId, nowMs));
+}
+
 // Short-lived export copies keep all three downloads consistent without collecting the tenant again.
 const copies=new Map<string,{scope:string;until:number;data:Snapshot}>();
 interface TenantJob {
@@ -239,6 +281,7 @@ interface TenantJob {
   progress:Progress;
   snapshot?:string;
   data?:Snapshot;
+  history?:SavedCapacitySummary[];
   error?:string;
   until:number;
 }
@@ -254,20 +297,30 @@ function storeCopy(scope:string,data:Snapshot) {
 function jobView(job:TenantJob|undefined) {
   if(!job)return {status:"idle" as const};
   if(job.status==="running")return {status:"running" as const,startedAt:job.startedAt,progress:job.progress};
-  if(job.status==="done" && job.data && job.snapshot)return {status:"done" as const,startedAt:job.startedAt,report:{...job.data,snapshot:job.snapshot}};
+  if(job.status==="done" && job.data && job.snapshot)return {status:"done" as const,startedAt:job.startedAt,report:{...job.data,snapshot:job.snapshot,history:job.history??[]}};
   return {status:"error" as const,startedAt:job.startedAt,error:job.error??"Collection failed."};
 }
 
-/** Collect or read a tenant capacity snapshot, supporting background jobs so navigation never cancels a run. */
+/** Collect or read a tenant capacity snapshot, persisting 30 days of snapshots per client and running in the background. */
 export async function tenantCapacity(c:RouteCall) {
   const client=c.ctx.clientId;
   if(!client)throw new HttpError(400,"Choose a client.");
   const scope=JSON.stringify([c.ctx.orgId,client,c.ctx.principal.id]);
   const token=c.query.get("snapshot");
   const format=c.query.get("format");
+  const savedDay=c.query.get("saved");
   const now=Date.now();
   for(const [id,copy] of copies)if(copy.until<=now)copies.delete(id);
   for(const [k,j] of jobs)if(j.status!=="running" && j.until<=now)jobs.delete(k);
+
+  if(savedDay){
+    if(!DAY_ID.test(savedDay))throw new HttpError(400,"Choose a valid saved date (YYYY-MM-DD).");
+    const rows=await listSavedHistory(c,client,now);
+    const hit=rows.find(r=>r.date===savedDay);
+    if(!hit)throw new HttpError(404,"That saved snapshot is no longer available.");
+    const snapshot=storeCopy(scope,hit.data);
+    return {...hit.data,snapshot,history:summarizeHistory(rows)};
+  }
 
   const jobAction=c.query.get("job");
   if(jobAction==="status")return jobView(jobs.get(scope));
@@ -275,15 +328,28 @@ export async function tenantCapacity(c:RouteCall) {
     const refresh=Boolean((c.body as {refresh?:unknown}|undefined)?.refresh);
     const existing=jobs.get(scope);
     if(existing?.status==="running")return jobView(existing);
-    if(!refresh && existing?.status==="done" && existing.data && existing.snapshot && existing.until>now)return jobView(existing);
+    if(!refresh){
+      const rows=await listSavedHistory(c,client,now);
+      if(rows.length){
+        const latest=rows[0]!.data;
+        const snapshot=existing?.status==="done" && existing.data?.at===latest.at && existing.snapshot && copies.has(existing.snapshot)
+          ? existing.snapshot : storeCopy(scope,latest);
+        const history=summarizeHistory(rows);
+        const restored:TenantJob={status:"done",startedAt:Date.parse(latest.at)||now,progress:{detail:"Loaded saved snapshot"},snapshot,data:latest,history,until:now+900000};
+        jobs.set(scope,restored);
+        return jobView(restored);
+      }
+    }
     const job:TenantJob={status:"running",startedAt:now,progress:{detail:"Discovering environments"},until:now+900000};
     jobs.set(scope,job);
     void collect(c,client,job.progress).then(
-      data=>{
+      async data=>{
         const snapshot=storeCopy(scope,data);
+        const history=await saveSnapshot(c,client,data,Date.now()).catch(()=>[] as SavedCapacitySummary[]);
         job.status="done";
         job.data=data;
         job.snapshot=snapshot;
+        job.history=history;
         job.until=Date.now()+900000;
       },
       err=>{
@@ -318,11 +384,13 @@ export async function tenantCapacity(c:RouteCall) {
   }
   if(format)return capacityFile(data,format);
   const snapshot=storeCopy(scope,data);
+  const history=await saveSnapshot(c,client,data,now).catch(()=>[] as SavedCapacitySummary[]);
   const currentJob=jobs.get(scope);
   if(currentJob?.status==="done"){
     currentJob.data=data;
     currentJob.snapshot=snapshot;
+    currentJob.history=history;
     currentJob.until=Date.now()+900000;
   }
-  return {...data,snapshot};
+  return {...data,snapshot,history};
 }

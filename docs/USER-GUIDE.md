@@ -186,7 +186,7 @@ Choose **Tenant capacity report** for all environments returned to the current c
 
 **Add measured table sizes** populates per-table database, file and log sizes automatically where Microsoft exposes them. Where Microsoft only provides them in the Power Platform Admin Center, download the CSV template keyed by Power Platform environment ID and table logical name, or select an environment and import a table storage CSV downloaded directly from Power Platform Admin Center. Leave unknown sizes blank. Measurements are temporary, do not replace environment totals and are never inferred from record counts.
 
-Download **Word** for the summary and top 25 tables per environment, **Excel** for all rows and coverage, or **Power BI** for an offline project. Extract the ZIP and open Capacity.pbip in Power BI Desktop. The report is a snapshot. For a new reading choose **Refresh tenant** and reapply the CSV. Download copies expire after 15 minutes or earlier on restart or eviction.
+Download **Word** for the summary, recommendations and top 25 tables per environment, **Excel** for all rows and coverage, or **Power BI** for a fully offline project. Extract the ZIP and open Capacity.pbip in Power BI Desktop. Completed tenant snapshots are saved automatically per client in the console's own storage for 30 days (older snapshots are pruned automatically) with no extra storage setup needed; use **Saved snapshot (30-day history)** to open an earlier day, or choose **Refresh tenant** for a new reading.
 Choose the environment and **Download Excel** to get the latest capacity, growth projections when available, saved readings and largest tables. Storage figures are in MB.
 
 ## Background jobs

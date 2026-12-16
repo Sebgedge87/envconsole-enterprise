@@ -2,6 +2,7 @@ import { ProgressDialog } from "./progress.js";
 import { Button, Field } from "@fluentui/react-components";
 import { useEffect, useState } from "react";
 import { api, download, remember, remembered } from "./api.js";
+import { Choice } from "./choice.js";
 import { DataTable, Section } from "./kit.js";
 import { State, useAction } from "./pages.js";
 
@@ -11,7 +12,8 @@ interface Volume {database:Measure;file:Measure;log:Measure;records:Measure}
 interface Environment extends Volume {id:string;name:string;kind:string;total:Measure;coverage:string;updated:string;lastSignIn?:string|null;signInSource?:"signin"|"audit"|"unavailable";inactiveDays?:number|null}
 interface Table extends Volume {id:string;environment:string;table:string;name:string;measured:string}
 interface Recommendation {id:string;priority:"high"|"medium"|"low";category:string;environment:string;reclaimableMb:Measure;title:string;detail:string;action:string}
-interface Report {snapshot:string;at:string;client:string;warnings:string[];totals:Volume & {total:Measure};environments:Environment[];tables:Table[];recommendations?:Recommendation[]}
+interface SavedSummary {date:string;at:string;environments:number;total:Measure}
+interface Report {snapshot:string;at:string;client:string;warnings:string[];totals:Volume & {total:Measure};environments:Environment[];tables:Table[];recommendations?:Recommendation[];history?:SavedSummary[]}
 interface JobStatus {
   status:"idle"|"running"|"done"|"error";
   startedAt?:number;
@@ -118,7 +120,23 @@ export function TenantCapacity() {
         progress?.detail??"Collecting environment storage and table record counts"}/> : null)}
     <State loading={loading} error={error}>
       {d && <>
-        <p>{d.client} · {d.environments.length} environments · {new Date(d.at).toLocaleString()}</p>
+        <p>{d.client} · {d.environments.length} environments · {new Date(d.at).toLocaleString()} · Kept for 30 days per client</p>
+        {d.history && d.history.length > 1 && (
+          <div className="row-form">
+            <Choice
+              label="Saved snapshot (30-day history)"
+              value={d.at.slice(0,10)}
+              onChange={(day)=>{
+                void action.run(async()=>{
+                  const loaded=await api<Report>(path+"?saved="+encodeURIComponent(day));
+                  set(loaded);
+                  select("");
+                },"Loaded saved snapshot from "+day+".");
+              }}
+              options={d.history.map(h=>({value:h.date,label:`${h.date} (${h.environments} envs · ${size(h.total,unit)} ${unit})`}))}
+            />
+          </div>
+        )}
         {d.warnings.map(w=><p key={w} role="status" className="banner warn">{w}</p>)}
         <div className="tiles cards">
           {([["Reported "+unit,d.totals.total,false],...metrics.map(m=>[m.label,d.totals[m.key],m.key==="records"] as const)] as const).map(([label,n,records])=>

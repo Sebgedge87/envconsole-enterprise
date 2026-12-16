@@ -242,5 +242,46 @@ it("flags non-production environments unused for over 6 months and suggests stor
   assert.ok(ms.sent.every((r) => r.method === "GET"));
 });
 
+it("persists tenant capacity snapshots per client for 30 days and prunes older snapshots", async (t) => {
+  const ms = fakeMicrosoft([]);
+  const s = await moduleServer([{ manifest: CAPACITY_MANIFEST, handlers: CAPACITY_HANDLERS }], ms);
+  t.after(s.close);
+
+  const recentDay = new Date(Date.now() - 5 * 86_400_000).toISOString().slice(0, 10);
+  const oldDay = new Date(Date.now() - 45 * 86_400_000).toISOString().slice(0, 10);
+  const makeSnap = (day: string, db: number) => ({
+    at: `${day}T10:00:00.000Z`,
+    client: "Example Manufacturing",
+    tenant: "11111111-1111-1111-1111-111111111111",
+    warnings: [],
+    environments: [{ id: "acme", name: "PROD", kind: "Production", database: db, file: 10, log: 5, total: db + 15, records: 100, coverage: "Read", updated: day, lastSignIn: null, signInSource: "unavailable", inactiveDays: null }],
+    tables: [],
+    totals: { database: db, file: 10, log: 5, total: db + 15, records: 100 },
+    recommendations: []
+  });
+
+  await s.store.putRecord("client/acme/capacity-tenant", recentDay, makeSnap(recentDay, 500));
+  await s.store.putRecord("client/acme/capacity-tenant", oldDay, makeSnap(oldDay, 400));
+
+  // Starting without refresh restores the latest saved snapshot immediately without calling Microsoft.
+  const restored = await s.call("/api/capacity/tenant?job=start", "vic", { method: "POST", body: { refresh: false } });
+  assert.equal(restored.status, 200);
+  assert.equal(restored.json.status, "done");
+  assert.equal(restored.json.report.totals.database, 500);
+  assert.equal(restored.json.report.history.length, 1);
+  assert.equal(restored.json.report.history[0].date, recentDay);
+  assert.equal(ms.sent.length, 0);
+
+  // Snapshot older than 30 days was pruned automatically.
+  assert.equal(await s.store.getRecord("client/acme/capacity-tenant", oldDay), undefined);
+  assert.equal((await s.call(`/api/capacity/tenant?saved=${oldDay}`, "vic")).status, 404);
+
+  // Saved snapshot within 30 days can be loaded directly by date.
+  const loaded = await s.call(`/api/capacity/tenant?saved=${recentDay}`, "vic");
+  assert.equal(loaded.status, 200);
+  assert.equal(loaded.json.totals.database, 500);
+});
+
+
 
 
