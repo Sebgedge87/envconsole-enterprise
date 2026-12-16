@@ -341,6 +341,9 @@ it("reads tenant capacity allowance (used, total, remaining / over by) and raise
   // HTML BI report is self-contained offline HTML with valid JS, pre-rendered SVGs, and interactive controls.
   const htmlRes = await s.call(snap + "html", "vic");
   assert.equal(htmlRes.status, 200);
+  const htmlDisp = htmlRes.headers.get("content-disposition") ?? "";
+  assert.match(htmlDisp, /filename="Example-Manufacturing-\d{4}-\d{2}-\d{2}-tenant-capacity\.html"/);
+  assert.doesNotMatch(htmlDisp, /T\d{2}|\d{2}:\d{2}|_\d{6}/);
   const htmlText = htmlRes.bytes ? htmlRes.bytes.toString("utf8") : String(htmlRes.json ?? "");
   assert.match(htmlText, /<!doctype html>/i);
   assert.match(htmlText, /Tenant capacity report/);

@@ -159,7 +159,8 @@ function buildCapacityWord(d:Snapshot):Buffer {
 
 /** Build a downloadable tenant capacity file in Word, Excel, Power BI, HTML BI or CSV template format. */
 export function capacityFile(d:Snapshot,format:string){
-  const base="tenant-capacity-"+d.at.slice(0,10);
+  const clientSlug=(d.client||"client").replace(/[^A-Za-z0-9]+/g,"-").replace(/^-+|-+$/g,"")||"client";
+  const base=`${clientSlug}-${d.at.slice(0,10)}-tenant-capacity`;
   const e=d.environments,t=d.totals;
   if(format==="template"){
     const rows=d.tables.map(r=>[r.id,r.table,"","","",""].join(","));

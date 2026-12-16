@@ -326,7 +326,12 @@ export function createApiServer(o: ServerOptions): Server {
     }
     if (answer && typeof answer === "object" && "file" in answer && "type" in answer) {
       const f = answer as { file: string | Buffer; type: string; name?: string; status?: number };
-      return send(res, f.status ?? 200, f.file, f.type, f.name ? { "content-disposition": `attachment; filename="${f.name.replace(/[^A-Za-z0-9._ -]/g, "_")}"` } : {});
+      let outName = f.name;
+      if (outName && clientId) {
+        const clientName = (await dir0.clients()).find((cl) => cl.id === clientId)?.name ?? clientId;
+        outName = formatClientFilename(outName, clientName, new Date().toISOString().slice(0, 10));
+      }
+      return send(res, f.status ?? 200, f.file, f.type, outName ? { "content-disposition": `attachment; filename="${outName.replace(/[^A-Za-z0-9._ -]/g, "_")}"` } : {});
     }
     return send(res, 200, answer);
   };
@@ -363,4 +368,24 @@ export function createApiServer(o: ServerOptions): Server {
       send(res, 500, { error: `Something went wrong. Reference ${ref}.` });
     });
   });
+}
+
+/** Standardise a client-scoped download filename to `<Client>-<YYYY-MM-DD>-<stem><ext>`, stripping timestamps. */
+export function formatClientFilename(rawName: string, clientName: string, fallbackDate: string): string {
+  const ext = extname(rawName);
+  const rawStem = ext ? rawName.slice(0, -ext.length) : rawName;
+  const clientSlug = clientName.replace(/[^A-Za-z0-9]+/g, "-").replace(/^-+|-+$/g, "") || "Client";
+  // Extract YYYY-MM-DD date if present, and strip full timestamps (e.g. 2026-12-16T21-01-02Z or 2026-12-16_210102) or bare dates from the stem.
+  const dateMatch = /(\d{4}-\d{2}-\d{2})/.exec(rawStem);
+  const date = dateMatch ? dateMatch[1]! : fallbackDate;
+  let stem = rawStem
+    .replace(/\d{4}-\d{2}-\d{2}[T_ -]?\d{2}[:._-]?\d{2}(?:[:._-]?\d{2})?Z?/gi, "")
+    .replace(/\d{4}-\d{2}-\d{2}/g, "")
+    .replace(/[^A-Za-z0-9._-]+/g, "-")
+    .replace(/-+/g, "-")
+    .replace(/^-+|-+$/g, "");
+  // Avoid duplicating the client prefix if the module already included it.
+  if (stem.toLowerCase() === clientSlug.toLowerCase()) stem = "";
+  else if (stem.toLowerCase().startsWith(clientSlug.toLowerCase() + "-")) stem = stem.slice(clientSlug.length + 1);
+  return stem ? `${clientSlug}-${date}-${stem}${ext}` : `${clientSlug}-${date}${ext}`;
 }
