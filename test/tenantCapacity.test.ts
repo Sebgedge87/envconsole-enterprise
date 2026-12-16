@@ -231,6 +231,14 @@ it("flags non-production environments unused for over 6 months and suggests stor
   assert.ok(recs.some((r) => r.id === "nonprod-share"));
   assert.ok(recs.some((r) => r.category === "System jobs & logs"));
   assert.ok(recs.some((r) => r.category === "Attachments & files"));
+
+  // Offline Power BI project includes Recommendations table/page and embeds all data with no live connections.
+  const pbiFiles = zipFiles((await s.call(`/api/capacity/tenant?snapshot=${report.snapshot}&format=powerbi`, "vic")).bytes, () => true);
+  const bimText = pbiFiles.find((f) => f.name.endsWith("model.bim"))!.data.toString();
+  const bim = JSON.parse(bimText);
+  assert.ok(bim.model.tables.some((x: { name: string }) => x.name === "Recommendations"));
+  assert.ok(!bimText.includes("Web.Contents"));
+  assert.ok(pbiFiles.some((f) => f.name.includes("pages/Recommendations/page.json")));
   assert.ok(ms.sent.every((r) => r.method === "GET"));
 });
 

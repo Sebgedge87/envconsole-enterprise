@@ -20,7 +20,13 @@ interface Project {
 export function staticProject(o:Project):Buffer {
   const {title,data,pages,measures}=o;
   const model=title+".SemanticModel", report=title+".Report";
-  const mText=(s:string)=>'"'+s.replace(/#/g,"#(#)").replace(/"/g,'""')+'"';
+  const mChunk=(s:string)=>'"'+s.replace(/#/g,"#(#)").replace(/"/g,'""')+'"';
+  const mText=(s:string)=>{
+    if(s.length<=16000)return mChunk(s);
+    const parts:string[]=[];
+    for(let i=0;i<s.length;i+=16000)parts.push(mChunk(s.slice(i,i+16000)));
+    return parts.join(" & ");
+  };
   const files: [string, string][] = [];
   const json = (path: string, data: object) => files.push([path, JSON.stringify(data, null, 2)]);
   json(title+".pbip", { $schema: schema + "pbip/pbipProperties/1.0.0/schema.json", version: "1.0",

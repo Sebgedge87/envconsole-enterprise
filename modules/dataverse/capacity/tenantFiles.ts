@@ -8,22 +8,31 @@ const display=(v:number|null)=>v===null?"—":v.toLocaleString("en-GB",{maximumF
 const note="Environment storage comes from Power Platform. Counts are Dataverse daily readings. Table sizes are supplied measurements in MB. Blank values are unknown. Counts do not measure storage.";
 function project(d:Snapshot){
   const Environments=d.environments.map(e=>({EnvironmentId:e.id,Environment:e.name,Kind:e.kind,DatabaseMB:e.database,FileMB:e.file,LogMB:e.log,
-    TotalMB:e.total,ReportedRecords:e.records,Coverage:e.coverage,Updated:e.updated,Tenant:d.tenant,Collected:d.at}));
+    TotalMB:e.total,ReportedRecords:e.records,LastSignIn:e.lastSignIn?e.lastSignIn.slice(0,10):"",InactiveDays:e.inactiveDays??null,Coverage:e.coverage,Updated:e.updated,Tenant:d.tenant,Collected:d.at}));
   const Tables=d.tables.map(t=>({EnvironmentId:t.id,LogicalName:t.table,DisplayName:t.name,Records:t.records,
     DatabaseMB:t.database,FileMB:t.file,LogMB:t.log,MeasuredOn:t.measured}));
+  const Recommendations=(d.recommendations??[]).map(r=>({Priority:r.priority,Area:r.category,Environment:r.environment,PotentialMB:r.reclaimableMb,Finding:r.title,Detail:r.detail,Action:r.action}));
   const measures={"Reported MB":"SUM(Environments[TotalMB])","Database MB":"SUM(Environments[DatabaseMB])",
     "File MB":"SUM(Environments[FileMB])","Log MB":"SUM(Environments[LogMB])","Record count":"SUM(Environments[ReportedRecords])"};
-  return staticProject({title:"Capacity",overview:"Tenant storage",pages:Tables.length?["Storage","Tables"]:["Storage"],
-    data:Tables.length?{Environments,Tables}:{Environments},measureTable:"Environments",measures,
-    numeric:["DatabaseMB","FileMB","LogMB","Records","TotalMB","ReportedRecords"],
+  const pages=["Storage",...(Tables.length?["Tables"]:[]),...(Recommendations.length?["Recommendations"]:[])];
+  const data={Environments,...(Tables.length?{Tables}:{}),...(Recommendations.length?{Recommendations}:{})};
+  return staticProject({title:"Capacity",overview:"Tenant storage",pages,
+    data,measureTable:"Environments",measures,
+    numeric:["DatabaseMB","FileMB","LogMB","Records","TotalMB","ReportedRecords","InactiveDays","PotentialMB"],
     relationships:Tables.length?[{name:"TablesByEnvironment",fromTable:"Tables",fromColumn:"EnvironmentId",toTable:"Environments",toColumn:"EnvironmentId"}]:[],
-    readme:[d.client,d.at,"Extract this folder and open Capacity.pbip in Power BI Desktop. This snapshot has no live connection.",note,...d.warnings].join("\n"),
-    draw(_page,first,visual){
+    readme:[d.client,d.at,"Extract this folder and open Capacity.pbip in Power BI Desktop. All data is embedded inside the project — it works fully offline with no live connection.",note,...d.warnings].join("\n"),
+    draw(page,first,visual){
+      if(page==="Recommendations"){
+        visual("slicer",16,16,310,115,{Values:["Recommendations.Priority"]});
+        visual("slicer",340,16,310,115,{Values:["Recommendations.Area"]});
+        visual("tableEx",16,145,1248,550,{Values:["Recommendations.Priority","Recommendations.Area","Recommendations.Environment","Recommendations.PotentialMB","Recommendations.Finding","Recommendations.Detail","Recommendations.Action"]});
+        return;
+      }
       visual("slicer",16,16,310,115,{Values:["Environments.Environment"]});
       if(first){
         ["Database MB","File MB","Log MB","Record count"].forEach((m,i)=>visual("card",340+232*i,16,222,115,{Values:["Environments."+m]}));
         visual("stackedBarChart",16,145,1248,260,{Category:["Environments.Environment"],Y:["Environments.Database MB","Environments.File MB","Environments.Log MB"]});
-        visual("tableEx",16,420,1248,280,{Values:["Environment","EnvironmentId","TotalMB","ReportedRecords","Coverage","Updated"].map(k=>"Environments."+k)});
+        visual("tableEx",16,420,1248,280,{Values:["Environment","Kind","TotalMB","ReportedRecords","LastSignIn","Coverage","Updated"].map(k=>"Environments."+k)});
       }else{
         visual("slicer",350,16,500,115,{Values:["Tables.LogicalName"]});
         visual("tableEx",16,145,1248,550,{Values:["Environments.Environment","Tables.EnvironmentId","Tables.LogicalName","Tables.DisplayName","Tables.Records","Tables.DatabaseMB","Tables.FileMB","Tables.LogMB","Tables.MeasuredOn"]});
