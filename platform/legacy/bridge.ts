@@ -60,7 +60,7 @@ function seg(s: string): string {
  */
 export function legacyStore(store: OrgStore, ctx: TenantContext): Store {
   const client = requireClient(ctx);
-  const col = (c: string) => `legacy/${client}/${seg(c)}`;
+  const col = (c: string) => legacyCollection(client,c);
   const state = (k: string) => `legacy/${client}/${seg(k)}`;
   const log = async <T>(kind: string, e: T) => store.putRecord(col(kind), `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`, e);
   const read = async <T>(kind: string, limit: number) => (await store.listRecords<T>(col(kind))).map((r) => r.data).reverse().slice(0, limit);
@@ -91,3 +91,11 @@ export function legacyStore(store: OrgStore, ctx: TenantContext): Store {
 
 /** Use the original Windows current-user protector for the local sign-in key. */
 export { defaultProtector as localKeyProtector } from "../../legacy/src/core/secure.js";
+
+/** Use the bridge's exact collection encoding when migrating scoped original records. */
+export function legacyCollection(clientId:string, collection:string):string {
+  return `legacy/${clientId}/${seg(collection)}`;
+}
+
+/** Access Azure Tables using managed identity or the signed-in Azure CLI account. */
+export { azureToken } from "../../legacy/src/core/azureidentity.js";

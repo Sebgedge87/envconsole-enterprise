@@ -52,3 +52,11 @@ To move a current Env Console install in, export a bundle from it, then import t
 ```bash
 node dist/apps/cli/migrate.js pcx-export.json --data .data --dry-run
 ```
+
+For an existing Azure Table, use the storage account name, table name and organisation ID. The importer uses the managed identity on App Service or the current Azure CLI identity. Grant table data read access for previews and contributor access for imports.
+
+```bash
+node dist/apps/cli/migrate.js pcx-export.json --account examplestorage --table EnvConsole --org example --dry-run
+```
+
+Review client assignments, counts and skipped records. Back up the target, stop any local writer, then omit `--dry-run` to import. Existing records keep their values. The import is resumable but changes are written incrementally. Run the same preview again to check what remains. Treat the bundle as confidential. See the [migration notes](docs/USER-GUIDE.md#moving-an-existing-installation).

@@ -417,3 +417,9 @@ Guest activity uses the last successful sign-in returned by Microsoft Graph. An 
 ## Local sign-in key
 
 On Windows, start the console under the same Windows account each time. The first start protects an existing sign-in key with Windows DPAPI after verifying it can be recovered. A copied key file alone cannot restore sign-in on a different machine or account. Older console versions cannot read the protected file. On Linux and macOS the key remains a user-only file. Protect the data folder and its backups.
+
+## Moving an existing installation
+
+Use a version 1 pcx-export JSON bundle and the commands in the README. The importer groups environments by project and places unassigned environments under **Not in a project**. If two project names would merge into a single client ID, rename one in a working copy of the bundle. Review notices for environments in more than one project. The first assignment wins.
+
+The preview checks existing records and does not write client data. Supported monthly, daily change, flow and page-load histories go to the matching client’s storage. Other records remain archived or are listed as skipped. Old archive copies are retained when a new import populates the active collections. Check historical reports, permissions and connections before switching. Keep the previous installation available.

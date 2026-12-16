@@ -1,3 +1,5 @@
+import { migrateCommand } from "../apps/cli/migrate.js";
+import { legacyStore } from "../platform/legacy/bridge.js";
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { verifyAudit } from "../platform/audit/audit.js";
@@ -72,4 +74,40 @@ describe("importing a current install", () => {
     assert.throws(() => checkBundle({ ...bundle, version: 2 }), /version 2/);
     assert.equal(slug("Example Manufacturing Ltd."), "example-manufacturing-ltd");
   });
+});
+
+it("keeps migrated histories usable inside their own client and previews repeat imports",async()=>{
+  const {store,ctx}=setup();
+  const host="ex-dev.crm11.dynamics.example.com";
+  const data={month:"2026-10",avgMs:500};
+  const records=["perf|"+host,"process|"+host,"changes|"+host+"|2026-10"].map(collection=>({collection,id:"2026-10",data}));
+  const b={...bundle,records:[...records,records[0]!]};
+  const preview=await importLegacy(store,ctx,b,{dryRun:true});
+  assert.deepEqual(preview.records,{copied:3,alreadyThere:1});
+  const result=await importLegacy(store,ctx,b);
+  assert.deepEqual(result.records,preview.records);
+  const env=result.environments.find(e=>e.name==="Example Dev")!;
+  assert.deepEqual(await store.getRecord("client/"+env.clientId+"/usage-perf/"+env.id,"2026-10"),data);
+  for(const r of records.slice(1)){
+    assert.deepEqual(await legacyStore(store,{...ctx,clientId:env.clientId}).getRecord(r.collection,r.id),data);
+    assert.equal(await legacyStore(store,{...ctx,clientId:"second-project"}).getRecord(r.collection,r.id),undefined);
+  }
+  assert.deepEqual((await importLegacy(store,ctx,b,{dryRun:true})).records,{copied:0,alreadyThere:4});
+});
+
+it("rejects ambiguous clients up front and disambiguates long environment IDs",async()=>{
+  const {store,ctx,dir}=setup();
+  const config={...bundle.config,projects:[{name:"Team A",environments:[]},{name:"Team-A",environments:[]}]};
+  await assert.rejects(importLegacy(store,ctx,{...bundle,config}),/would merge/);
+  assert.equal((await dir.clients()).length,0);
+  const projects=[{name:"x".repeat(70),environments:bundle.config.environments.map(x=>x.url)}];
+  const result=await importLegacy(store,ctx,{...bundle,config:{...bundle.config,projects}});
+  assert.equal(new Set(result.environments.map(e=>e.id)).size,3);
+  await assert.rejects(importLegacy(store,ctx,{...bundle,config:{...bundle.config,projects,tenantId:"other"}}),/Tenant mismatch/);
+});
+
+it("does not fall back to a local import for incomplete or mistyped Azure options",async()=>{
+  await assert.rejects(migrateCommand(["file.json","--account","abc"]),/Azure migration/);
+  await assert.rejects(migrateCommand(["file.json","--account","bad.host","--org","a","--table","Example"]),/Azure migration/);
+  await assert.rejects(migrateCommand(["file.json","--dryrun"]),/Unknown/);
 });

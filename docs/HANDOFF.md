@@ -202,6 +202,7 @@ Function numbers are from the list of 54 in `06-function-review.md`. Sources are
     - 5.7: a link to the handover page.
 13. **Design packs 4–8 only where an area needs new design.** A straight carry-over works from the original page and the function review. New functions (49–54, the vulnerability scanner) are designed and agreed with the owner before they're built.
 14. **Moving a current install (phase 7):** finish `pcx migrate`. A file store or Azure tables install becomes one organisation, with its environments grouped into clients by project (pack 1, part 8).
+    - The bundle importer targets local files or an existing Azure Table and previews duplicate records. Monthly, change, process and performance records now follow the client. Remaining work includes source export verification, archive reconciliation and a live Azure rehearsal.
 15. **Enterprise operations (phase 8):**
     - Bicep for UK South, with UK West as the pair;
     - backups and a tested restore;

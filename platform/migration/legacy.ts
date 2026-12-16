@@ -5,10 +5,11 @@
  *
  * - each project becomes a client, and its environments, Business Central environments and SharePoint
  *   sites become that client's environments; environments in no project go to a "Not in a project" client;
- * - kept records ("<feature>|<host>" collections) are copied under `legacy/<feature>/<environment id>`.
+ * - supported histories use client-scoped collections, with other records archived under legacy paths.
  *
  * It never overwrites: running it twice adds nothing the second time. Everything it does is audited.
  */
+import { legacyCollection } from "../legacy/bridge.js";
 import { writeAudit } from "../audit/audit.js";
 import { Directory, type Environment } from "../directory/directory.js";
 import type { OrgStore } from "../storage/store.js";
@@ -66,6 +67,16 @@ export function checkBundle(b: unknown): LegacyBundle {
   if (x.version !== 1) throw new Error(`This bundle is version ${String(x.version)}; only version 1 can be read.`);
   if (!x.config || !Array.isArray(x.config.environments)) throw new Error("The bundle has no environments.");
   if (!Array.isArray(x.records)) throw new Error("The bundle has no records list.");
+  const names = (items:unknown) => Array.isArray(items) && items.every(s=>typeof s==="string" && s.trim());
+  if (x.config.projects !== undefined && (!Array.isArray(x.config.projects) || x.config.projects.some(p=>
+    !p || typeof p.name!=="string" || !p.name.trim() || !names(p.environments) ||
+    !names(p.bcEnvironments??[]) || !names(p.spSites??[])))) throw new Error("Invalid project in bundle.");
+  if (x.config.environments.some(e=>!e || typeof e.name!=="string" || typeof e.url!=="string" ||
+    !e.url.trim() || typeof e.managed!=="boolean" || (e.label!==undefined && typeof e.label!=="string")))
+    throw new Error("Invalid environment in bundle.");
+  if (x.records.some(r=>!r || typeof r.id!=="string" || typeof r.collection!=="string" || r.data===undefined))
+    throw new Error("Invalid record in bundle.");
+  if (x.config.tenantId!==undefined && typeof x.config.tenantId!=="string") throw new Error("Invalid tenant in bundle.");
   return x as LegacyBundle;
 }
 
@@ -74,7 +85,24 @@ export async function importLegacy(store: OrgStore, ctx: TenantContext, bundle: 
   const b = checkBundle(bundle);
   const dir = new Directory(store, ctx);
   const report: ImportReport = { clients: [], environments: [], records: { copied: 0, alreadyThere: 0 }, notes: [] };
-  const usedEnvIds = new Set((await dir.allEnvironments()).map((e) => e.id));
+  const current=await dir.allEnvironments();
+  const usedEnvIds = new Set(current.map((e) => e.id));
+  const clientsByHost=new Map<string,string>();
+  // Reject ambiguous projects before creating any directory entries.
+  const projects=b.config.projects??[];
+  const assigned=new Set(projects.flatMap(p=>p.environments.map(hostOf)));
+  const projectNames=projects.map(p=>p.name);
+  if (b.config.environments.some(e=>!assigned.has(hostOf(e.url)))) projectNames.push("Not in a project");
+  const ids=new Set<string>();
+  for (const name of projectNames) {
+    const id=slug(name,"client");
+    const existing=await dir.client(id);
+    if (ids.has(id) || (existing && existing.name!==name.trim().slice(0,120)))
+      throw new Error("Project names would merge into client "+id+". Give each project a unique name.");
+    if (existing?.tenantId && b.config.tenantId && existing.tenantId.toLowerCase()!==b.config.tenantId.toLowerCase())
+      throw new Error("Tenant mismatch for client "+id+".");
+    ids.add(id);
+  }
   const envByHost = new Map<string, string>();
   const placed = new Set<string>();
 
@@ -86,13 +114,15 @@ export async function importLegacy(store: OrgStore, ctx: TenantContext, bundle: 
     return id;
   };
   const environment = async (clientId: string, e: Omit<Environment, "id" | "clientId">) => {
-    let id = slug(`${clientId}-${e.name}`, "env");
+    if (e.kind==="dataverse") clientsByHost.set(hostOf(e.address),clientId);
+    const base=slug(`${clientId}-${e.name}`, "env");
+    let id = base;
     const existing = (await dir.environments(clientId)).find((x) => x.address === e.address && x.kind === e.kind);
     if (existing) {
       report.environments.push({ id: existing.id, clientId, name: e.name, created: false });
       return existing.id;
     }
-    for (let n = 2; usedEnvIds.has(id); n++) id = slug(`${clientId}-${e.name}-${n}`, "env");
+    for (let n = 2; usedEnvIds.has(id); n++) id = base+"-"+n;
     usedEnvIds.add(id);
     report.environments.push({ id, clientId, name: e.name, created: true });
     if (!o.dryRun) await dir.addEnvironment({ ...e, id, clientId });
@@ -131,16 +161,25 @@ export async function importLegacy(store: OrgStore, ctx: TenantContext, bundle: 
     for (const e of loose) envByHost.set(hostOf(e.url), await environment(clientId, dataverse(e.url)));
   }
 
+  const planned=new Set<string>();
   for (const r of b.records) {
     const [feature = "", host] = r.collection.split("|");
     const f = slug(feature, "misc");
-    const target = host === undefined ? `legacy/${f}` : envByHost.has(host.toLowerCase()) ? `legacy/${f}/${envByHost.get(host.toLowerCase())}` : SEGMENT.test(host) ? `legacy/${f}/${host.toLowerCase()}` : undefined;
+    let target = host === undefined ? `legacy/${f}` : envByHost.has(host.toLowerCase()) ? `legacy/${f}/${envByHost.get(host.toLowerCase())}` : SEGMENT.test(host) ? `legacy/${f}/${host.toLowerCase()}` : undefined;
+    const clientId=host && clientsByHost.get(host.toLowerCase());
+    if (clientId && host && /^(monthly|process)\|[^|]+$|^changes\|[^|]+\|[0-9]{4}-[0-9]{2}$/.test(r.collection))
+      target=legacyCollection(clientId,r.collection.replace(host,host.toLowerCase()));
+    if (clientId && host && /^perf\|[^|]+$/.test(r.collection))
+      target="client/"+clientId+"/usage-perf/"+envByHost.get(host.toLowerCase());
     if (!target || !SEGMENT.test(r.id)) {
       report.notes.push(`Record ${r.collection} / ${r.id} was left out: its name can't be stored.`);
       continue;
     }
     if (o.dryRun) {
-      report.records.copied++;
+      const key=target+"/"+r.id;
+      if (planned.has(key) || await store.getRecord(target,r.id)!==undefined) report.records.alreadyThere++;
+      else report.records.copied++;
+      planned.add(key);
       continue;
     }
     if (await store.createRecord(target, r.id, r.data)) report.records.copied++;
