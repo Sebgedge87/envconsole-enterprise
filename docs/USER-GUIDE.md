@@ -478,3 +478,10 @@ Choose **What changed** and **Save snapshot** before an update. Repeat after the
 ## SharePoint access changes
 
 In **SharePoint → Sites**, choose **Review site → Who gained access**. Save two snapshots at different times. Check additions and changed roles for visible site grants, group memberships, uniquely secured items and sharing links. A grant alone cannot establish effective access through nested groups. The console omits link URLs and refuses sampled or incomplete reviews. Users with read access can compare saved snapshots. Saving requires run permission.
+
+## Security advisories (MSRC)
+
+Open **Shared → Security advisories (MSRC)** to review public Microsoft Security Update Guide (CVRF v3.0) advisories matched to the client's configured platforms (Dataverse, Business Central, SharePoint, Azure and Tenant / Microsoft 365). Reads use public GET requests to `api.msrc.microsoft.com` with no client credentials. Critical or actively exploited advisories matching the client's platforms also appear in **Alerts**.
+
+Switch to **Authorised disclosures** to track private, embargoed or client-specific security disclosures and remediation progress inside the console. Record who authorised holding the disclosure (for example, Sam Example) and never paste secrets or exploit payloads. Saving or removing disclosures is audited and never changes any client system.
+

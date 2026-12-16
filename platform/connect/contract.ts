@@ -6,7 +6,7 @@
  */
 
 /** The connectors. */
-export type ConnectorId = "dataverse" | "business-central" | "sharepoint" | "graph" | "azure" | "app-insights" | "power-automate";
+export type ConnectorId = "dataverse" | "business-central" | "sharepoint" | "graph" | "azure" | "app-insights" | "power-automate" | "msrc";
 
 /** What a connector declares about itself. */
 export interface ConnectorManifest {
@@ -133,7 +133,8 @@ export function createReader(m: ConnectorManifest, o: ReaderOptions): Reader {
       let r: Response;
       let body: string;
       try {
-        r = await f(url, { method: "GET", headers: { authorization: `Bearer ${await o.tokens.token(resource)}`, accept, ...o.headers }, signal: c.signal });
+        const tok = await o.tokens.token(resource);
+        r = await f(url, { method: "GET", headers: { ...(tok ? { authorization: `Bearer ${tok}` } : {}), accept, ...o.headers }, signal: c.signal });
         body = await r.text();
       } catch (e) {
         if (e instanceof ConnectorError) throw e;

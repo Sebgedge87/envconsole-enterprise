@@ -255,6 +255,7 @@ It would become a new function on the list of 54, probably shared across platfor
 - **Plan split:** the split between Essentials and Professional (pack 1, part 11) is still a proposal to agree.
 - **SLA targets:** to be set before phase 8.
 - **Synapse Link and data export status (gap H):** implemented (`modules/dataverse/health/synapse.ts`, `GET /api/health/synapse`, `integrations.synapse-link-and-data-export` health check, Health › Synapse Link tab, and shared Alerts centre entries for failed, paused or stale syncs).
+- **MSRC security advisories and authorised disclosures:** implemented (`connectors/msrc/index.ts`, `modules/shared/vulnerabilities/index.ts`, `apps/web/src/vulnerabilities.tsx` at `#/vulnerabilities`, `test/vulnerabilities.test.ts`; public GET-only CVRF v3.0 matched to client platforms with Alerts centre entries, plus console-only audited disclosure tracking).
 
 ## Done 15 December 2026 (later)
 - Monthly service module (`modules/dataverse/monthly`): audit per Dataverse environment (live health, sign-ins, storage, page load) through legacy `monthlyAudit`; client service report (docx) and audit workbook (xlsx); monthly job. Page `#/monthly`.

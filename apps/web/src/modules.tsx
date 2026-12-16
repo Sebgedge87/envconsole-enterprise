@@ -1,4 +1,5 @@
 import { ServiceHealth } from "./serviceHealth.js";
+import { VulnerabilitiesPage } from "./vulnerabilities.js";
 import { TenantCapacity } from "./tenantCapacity.js";
 import { Digest, Wave } from "./updates.js";
 import { Value } from "./value.js";
@@ -756,6 +757,7 @@ export const MODULE_PAGES: Record<string, { component: (p: PageProps) => ReactNo
   "#/expiring": { component: ExpiringPage },
   "#/admin/schedules": { component: SchedulesPage },
   "#/servicehealth": { component: ServiceHealth },
+  "#/vulnerabilities": { component: VulnerabilitiesPage },
   "#/governance": { component: Governance },
   "#/registrations": { component: Registrations },
   "#/licences": { component: Licences },

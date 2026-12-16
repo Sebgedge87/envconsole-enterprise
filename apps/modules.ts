@@ -7,6 +7,7 @@ import { GOVERNANCE_HANDLERS, GOVERNANCE_MANIFEST } from "../modules/tenant/gove
 import { BC_MANIFEST, BC_HANDLERS } from "../modules/business-central/index.js";
 import { SP_MANIFEST, SP_HANDLERS, SP_RUNNER } from "../modules/sharepoint/index.js";
 import { ASSISTANT_MANIFEST, ASSISTANT_HANDLERS } from "../modules/shared/assistant/index.js";
+import { VULNERABILITIES_MANIFEST, VULNERABILITIES_HANDLERS } from "../modules/shared/vulnerabilities/index.js";
 /**
  * The modules every server loads (beyond the admin module), in menu order. Modules sit under their
  * platform folder (modules/dataverse, modules/tenant, later business-central, sharepoint, azure and
@@ -78,6 +79,7 @@ export const CORE_MODULES: LoadedModule[] = [
   { manifest: AZURE_MANIFEST, handlers: AZURE_HANDLERS },
   { manifest: SP_MANIFEST, handlers: SP_HANDLERS, runners: { "sharepoint.": SP_RUNNER } },
   { manifest: ASSISTANT_MANIFEST, handlers: ASSISTANT_HANDLERS(point) },
+  { manifest: VULNERABILITIES_MANIFEST, handlers: VULNERABILITIES_HANDLERS },
   // Dataverse & Power Platform
   { manifest: HEALTH_MANIFEST, handlers: HEALTH_HANDLERS, tiles: HEALTH_TILES, runners: { "health.": HEALTH_RUNNER } },
   { manifest: COMPONENTS_MANIFEST, handlers: COMPONENTS_HANDLERS, tiles: COMPONENTS_TILES, runners: { "components.": COMPONENTS_RUNNER } },

@@ -43,6 +43,7 @@ const topics: Record<string, string> = {
   "#/reports": "reports",
   "#/roles": "role-builder",
   "#/servicehealth": "microsoft-service-health",
+  "#/vulnerabilities": "security-advisories-msrc",
   "#/governance": "environments-and-dlp",
   "#/registrations": "app-registrations-and-guests",
   "#/licences": "licences",
