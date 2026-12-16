@@ -1,5 +1,6 @@
+import { ProgressDialog } from "./progress.js";
 import { Button, Field } from "@fluentui/react-components";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { api, download } from "./api.js";
 import { DataTable, Section } from "./kit.js";
 import { State, useAction, useData } from "./pages.js";
@@ -15,8 +16,34 @@ const metrics=(["database","file","log","records"] as const).map((key,i)=>({
   key,label:["Database MB","File MB","Log MB","Records"][i]!,numeric:true,
   value:(r:Volume)=>r[key]??undefined,render:(r:Volume)=>num(r[key])
 }));
+function CollectionProgress({url}:{url:string}){
+  const [started]=useState(Date.now);
+  const [visible,show]=useState(false);
+  const [hidden,hide]=useState(false);
+  const [status,set]=useState<{detail:string;done?:number;total?:number}>();
+  useEffect(()=>{
+    if(hidden)return;
+    let live=true;
+    let timer=setTimeout(()=>{show(true);void poll();},1200);
+    async function poll(){
+      try{
+        const response=await api<{progress:typeof status}>(url+"&progress=1");
+        if(live)set(response.progress??undefined);
+      }catch{if(live)set(undefined);}
+      if(live)timer=setTimeout(poll,1500);
+    }
+    return ()=>{live=false;clearTimeout(timer);};
+  },[hidden,url]);
+  if(hidden)return <Button onClick={()=>hide(false)}>Show progress</Button>;
+  return visible?<ProgressDialog title="Collecting tenant capacity" started={started}
+    done={status?.done} total={status?.total} hide={()=>hide(true)}
+    detail={status?.total?status.done+" of "+status.total+" environments checked · "+status.detail:
+      status?.detail??"Collecting environment storage and table record counts"}/>:null;
+}
+const requestUrl=()=>path+"?request="+Array.from(crypto.getRandomValues(new Uint32Array(4))).join("-");
 export function TenantCapacity() {
-  const {data,loading,error,again}=useData<Report>(path);
+  const [url,refresh]=useState(requestUrl);
+  const {data,loading,error}=useData<Report>(url);
   const [imported,set]=useState<Report>();
   const [filter,select]=useState("");
   const action=useAction();
@@ -24,7 +51,8 @@ export function TenantCapacity() {
   const source=path+"?snapshot="+d?.snapshot;
   const save=(format:string)=>action.run(()=>download(source+"&format="+format,"tenant-capacity."+format),"Downloaded.");
   return <Section title="Tenant capacity report" sub="Environment totals are measured separately from Dataverse daily record counts. A dash means the measurement is unavailable."
-    actions={<Button disabled={loading||action.busy} onClick={()=>{set(undefined);select("");action.clear();again();}}>Refresh tenant</Button>}>
+    actions={<Button disabled={loading||action.busy} onClick={()=>{set(undefined);select("");action.clear();refresh(requestUrl());}}>Refresh tenant</Button>}>
+    {loading && <CollectionProgress key={url} url={url}/>}
     <State loading={loading} error={error}>
       {d && <>
         <p>{d.client} · {d.environments.length} environments · {new Date(d.at).toLocaleString()}</p>

@@ -33,7 +33,9 @@ function storage(meters:Meter[]) {
 }
 const validId=(id:string)=>/^[a-z0-9-]{1,80}$/i.test(id);
 const host=(url?:string)=>url && URL.canParse(url)?new URL(url).hostname:"";
-async function collect(c:RouteCall,clientId:string):Promise<Snapshot> {
+interface Progress {detail:string;done?:number;total?:number}
+const running=new Map<string,Progress>();
+async function collect(c:RouteCall,clientId:string,progress:Progress):Promise<Snapshot> {
   const hub=await c.systems();
   const admin=adminReader(hub.use(POWER_AUTOMATE));
   const warnings:string[]=[];
@@ -57,6 +59,7 @@ async function collect(c:RouteCall,clientId:string):Promise<Snapshot> {
   // For newly discovered Dataverse endpoints verify both the connector host and Power Platform ID.
   for(const [key,r] of resources){
     const id=r.name,name=r.properties?.displayName||id;
+    Object.assign(progress,{done:environments.length,total:resources.size,detail:name});
     let meters=r.properties?.capacity;
     if(!meters?.length && validId(id)){
       const detail=await admin.get<Resource>("environments/"+encodeURIComponent(id)+"?api-version=2021-04-01&$expand=properties.capacity").catch(()=>undefined);
@@ -133,7 +136,19 @@ export async function tenantCapacity(c:RouteCall) {
   for(const [id,copy] of copies)if(copy.until<=now)copies.delete(id);
   const saved=token?copies.get(token):undefined;
   if(token && saved?.scope!==scope)throw new HttpError(404,"Refresh the tenant report before downloading.");
-  let data=saved?.data??await collect(c,client);
+  const request=c.query.get("request");
+  const key=JSON.stringify([scope,request]);
+  if(c.query.has("progress"))return {progress:running.get(key)??null};
+  let data=saved?.data;
+  if(!data){
+    const progress={detail:"Discovering environments"};
+    if(request){
+      if(running.has(key))throw new HttpError(409,"This collection is already running.");
+      running.set(key,progress);
+    }
+    try{data=await collect(c,client,progress);}
+    finally{if(request)running.delete(key);}
+  }
   const csv=(c.body as {csv?:unknown}|undefined)?.csv;
   if(csv!==undefined){
     if(typeof csv!=="string")throw new HttpError(400,"Choose a CSV file.");

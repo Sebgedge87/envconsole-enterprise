@@ -1,3 +1,4 @@
+import { ProgressDialog } from "./progress.js";
 import { Advisor, Checker, Auditing, UnmanagedLayers, BuildChecklist } from "./health-details.js";
 import { HealthDownload } from "./health-download.js";
 import { ActionDialog, useReview } from "./dialog.js";
@@ -199,36 +200,6 @@ function Findings({ result, available, envId, me, onInspect }: { me: PageProps["
 }
 
 interface ReviewRow { env: Env; result?: Result; error?: string }
-interface Progress { env: Env; token: string; index: number; total: number }
-
-function ProgressDialog({ progress, cancel }: { progress: Progress; cancel: () => void }) {
-  const { env, token, index, total } = progress;
-  const query = "?environment=" + encodeURIComponent(env.id);
-  const { data, again, error } = useData<Pick<History, "active" | "steps">>("/api/health/history" + query + "&progress=1");
-  const [confirm, ask] = useState(false);
-  const stop = useAction();
-  const job = data?.active?.token === token ? data.active : undefined;
-  useEffect(() => {
-    const timer = setInterval(again, 1000);
-    return () => clearInterval(timer);
-  }, [again]);
-  return <ActionDialog title={confirm ? "Stop health check" : "Checking environments"} close={() => ask(false)} busy={!confirm || stop.busy}
-    actions={confirm ? <Button disabled={stop.busy || job?.stop} onClick={() => {
-      cancel();
-      if (!job) { ask(false); return; }
-      void stop.run(async () => {
-        await api("/api/health/stop" + query + "&id=" + job.id, { method: "POST", body: {} });
-        again();
-      }, "Stop requested.");
-    }}>{job ? "Stop now" : "Skip remaining"}</Button> : <Button disabled={job?.stop} onClick={() => ask(true)}>Stop</Button>}>
-    <p aria-live="polite">{env.name} · Environment {index} of {total}</p>
-    {job && <p>{job.stop ? "Stopping" : "Running"} · {job.done} of {data?.steps} sources read</p>}
-    {error && <p role="alert">{error}</p>}
-    {confirm && <p>{job ? "Save this review as incomplete and skip any remaining environments?" : "Let the current review finish and skip the remaining environments?"}</p>}
-    {stop.note}
-  </ActionDialog>;
-}
-
 function Comparison({ reviews }: { reviews: ReviewRow[] }) {
   const [onlyDifferences, filter] = useState(false);
   const complete = reviews.filter((r) => r.result && !r.result.incomplete);
@@ -269,13 +240,17 @@ function Results({ id, name, envs, me, onInspect }: { me: PageProps["me"]; id: s
   const batchData = useData<{ batch: HealthBatch | null }>("/api/health/batch");
   const [selected, select] = useState("");
   const [picking, showPicker] = useState(false);
-  const start = useAction();
+  const start = useAction("");
+  const [started,begin]=useState(Date.now);
+  const [hidden,hide]=useState(false);
   const review = useReview();
   const stop = useAction();
   const batch = batchData.data?.batch ?? null;
   const batchRunning = batch?.status === "running";
   const job = data?.active;
   const running = start.busy || !!job || batchRunning;
+  const finished=batch?.items.filter(i=>!["running","queued"].includes(i.status)).length??0;
+  const current=batch?.items.find(i=>i.status==="running");
   const prevBatchRunning = useRef(false);
   useEffect(() => {
     if (!running) return;
@@ -295,6 +270,8 @@ function Results({ id, name, envs, me, onInspect }: { me: PageProps["me"]; id: s
         {data?.canRun && <Button appearance="primary" disabled={running} onClick={() => showPicker(true)}>Run health check</Button>}
         {data?.canRun && picking && <CheckPicker available={data.available} current={id} envs={envs} close={() => showPicker(false)} run={(checks, targets) => {
           showPicker(false);
+          begin(Date.now());
+          hide(false);
           if (targets.length > 1 || targets[0]?.id !== id) {
             void start.run(async () => {
               stop.clear();
@@ -320,6 +297,15 @@ function Results({ id, name, envs, me, onInspect }: { me: PageProps["me"]; id: s
         }, "Stop requested.") })}>Stop</Button>}
         <Button onClick={() => { again(); batchData.again(); }}>Refresh</Button>
       </div>
+      {running && hidden && <Button onClick={()=>hide(false)}>Show progress</Button>}
+      {running && !hidden && <ProgressDialog
+        title={batchRunning?"Checking environments":"Running health check"}
+        started={batchRunning?Date.parse(batch.startedAt):started}
+        done={batchRunning?finished:job?.done} total={batchRunning?batch.items.length:data?.steps}
+        detail={batchData.error || error || (batchRunning?
+          (batch.stop?"Stopping · ":"")+finished+" of "+batch.items.length+" environments finished"+(current?" · "+current.envName:""):
+          name+" · "+(job?(job.stop?"Stopping · ":"")+job.done+" of "+data?.steps+" sources read":"Starting checks…"))}
+        hide={()=>hide(true)}/>}
       {batch && (
         <Section title={`Multi-environment run queue (${batch.status})`}
           sub={`Started ${date(batch.startedAt)}. Runs sequentially on the server so closing this tab does not interrupt remaining environments.`}
