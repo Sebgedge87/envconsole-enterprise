@@ -338,13 +338,17 @@ it("reads tenant capacity allowance (used, total, remaining / over by) and raise
   assert.match(pbiBim, /Database GB/);
   assert.ok(!pbiBim.includes("Web.Contents"));
 
-  // HTML BI report is self-contained offline HTML with MB/GB toggle and embedded snapshot.
+  // HTML BI report is self-contained offline HTML with valid JS, pre-rendered SVGs, and interactive controls.
   const htmlRes = await s.call(snap + "html", "vic");
   assert.equal(htmlRes.status, 200);
   const htmlText = htmlRes.bytes ? htmlRes.bytes.toString("utf8") : String(htmlRes.json ?? "");
   assert.match(htmlText, /<!doctype html>/i);
   assert.match(htmlText, /Tenant capacity report/);
-  assert.match(htmlText, /setUnit\('GB'\)/);
+  assert.match(htmlText, /data-unit="GB"/);
+  assert.match(htmlText, /<svg /);
+  const scriptMatch = /<script>([\s\S]*?)<\/script>/.exec(htmlText);
+  assert.ok(scriptMatch?.[1], "expected inline script in HTML BI report");
+  assert.doesNotThrow(() => new Function(scriptMatch[1]), "inline script in HTML BI report must parse without syntax errors");
   assert.ok(ms.sent.every((r) => r.method === "GET"));
 });
 

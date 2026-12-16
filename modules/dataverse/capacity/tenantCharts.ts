@@ -97,9 +97,168 @@ export function allowanceSvg(d: Snapshot): string {
 </svg>`;
 }
 
-/** Self-contained offline interactive HTML BI report mirroring the Power BI Capacity project. */
+/** Self-contained offline interactive HTML BI report mirroring the Power BI Capacity project.
+ *  Pre-renders the full dashboard statically (so it still displays if opened in a script-restricted viewer),
+ *  and enhances with live MB/GB switching, tabs, search, sorting and drill-down in any browser. */
 export function capacityHtml(d: Snapshot): string {
-  const safeJson = JSON.stringify(d).replace(/</g, "\\u003c").replace(/>/g, "\\u003e");
+  const safeJson = JSON.stringify(d)
+    .replace(/</g, "\\u003c")
+    .replace(/>/g, "\\u003e")
+    .replace(/\u2028/g, "\\u2028")
+    .replace(/\u2029/g, "\\u2029");
+
+  const fmtInit = (n: number | null | undefined) =>
+    n === null || n === undefined ? "—" : (n / 1024).toLocaleString("en-GB", { minimumFractionDigits: 2, maximumFractionDigits: 3 });
+  const cntInit = (n: number | null | undefined) =>
+    n === null || n === undefined ? "—" : Number(n).toLocaleString("en-GB", { maximumFractionDigits: 0 });
+
+  const a = d.allowance;
+  const tileItems = [
+    ["Reported GB", d.totals.total, false, a?.total],
+    ["Database GB", d.totals.database, false, a?.database],
+    ["File GB", d.totals.file, false, a?.file],
+    ["Log GB", d.totals.log, false, a?.log],
+    ["Records", d.totals.records, true, undefined]
+  ] as const;
+
+  const staticTiles = tileItems.map(([label, v, isCount, meter]) => {
+    const hasCap = !isCount && meter && meter.total !== null;
+    const val = isCount ? cntInit(v) : hasCap ? `${fmtInit(meter.used ?? v)} of ${fmtInit(meter.total)}` : fmtInit(v);
+    const badge = hasCap && meter.remaining !== null
+      ? (meter.remaining < 0
+        ? `<span class="chip bad">Over by ${esc(fmtInit(Math.abs(meter.remaining)))} GB</span>`
+        : `<span class="chip ok">${esc(fmtInit(meter.remaining))} GB remaining</span>`)
+      : "";
+    return `<div class="card" style="margin:0"><div class="muted">${esc(label)}</div><div class="tile-val">${esc(val)}</div><div>${badge}</div></div>`;
+  }).join("");
+
+  const staticWarnings = (d.warnings ?? []).map((w) => `<div class="banner">${esc(w)}</div>`).join("");
+
+  const staticEnvRows = d.environments.map((e) => {
+    const stale = e.signInSource && e.signInSource !== "unavailable" && (e.kind || "").toLowerCase() !== "production" && (e.lastSignIn === null || (e.inactiveDays ?? 0) >= 180);
+    const si = !e.signInSource || e.signInSource === "unavailable"
+      ? "—"
+      : `${esc(e.lastSignIn ? e.lastSignIn.slice(0, 10) : "None recorded")}${stale ? ' <span class="chip warn">Inactive &gt; 6m</span>' : ""}`;
+    return `<tr><td><button type="button" class="link-btn" data-env="${esc(e.id)}">${esc(e.name)}</button></td><td>${esc(e.kind || "")}</td><td class="num">${esc(fmtInit(e.total))}</td><td class="num">${esc(fmtInit(e.database))}</td><td class="num">${esc(fmtInit(e.file))}</td><td class="num">${esc(fmtInit(e.log))}</td><td class="num">${esc(cntInit(e.records))}</td><td>${si}</td><td>${esc(e.coverage || "")}</td></tr>`;
+  }).join("");
+
+  const recs = d.recommendations ?? [];
+  const staticRecRows = recs.length
+    ? recs.map((r) => `<tr><td><span class="chip ${r.priority === "high" ? "bad" : r.priority === "medium" ? "warn" : ""}">${esc(r.priority)}</span></td><td>${esc(r.category)}</td><td>${esc(r.environment)}</td><td class="num">${esc(fmtInit(r.reclaimableMb))}</td><td><strong>${esc(r.title)}</strong><div class="muted">${esc(r.detail)}</div></td><td>${esc(r.action)}</td></tr>`).join("")
+    : '<tr><td colspan="6" class="muted">No storage reduction recommendations.</td></tr>';
+
+  const staticTableRows = d.tables.slice(0, 100).map((t) =>
+    `<tr><td>${esc(t.environment)}</td><td>${esc(t.name)}</td><td class="mono">${esc(t.table)}</td><td class="num">${esc(fmtInit(t.database))}</td><td class="num">${esc(fmtInit(t.file))}</td><td class="num">${esc(fmtInit(t.log))}</td><td class="num">${esc(cntInit(t.records))}</td><td>${esc(t.measured || "—")}</td></tr>`
+  ).join("");
+
+  const envOptions = '<option value="">All environments</option>' +
+    d.environments.map((e) => `<option value="${esc(e.id)}">${esc(e.name)}</option>`).join("");
+
+  const scriptLines = [
+    `const D = ${safeJson};`,
+    `let unit = "GB", tab = "overview", recFilter = "all";`,
+    `const $ = (id) => document.getElementById(id);`,
+    `const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));`,
+    `const fmt = (n) => n === null || n === undefined ? "—" : (unit === "GB" ? n / 1024 : n).toLocaleString("en-GB", unit === "GB" ? { minimumFractionDigits: 2, maximumFractionDigits: 3 } : { maximumFractionDigits: 2 });`,
+    `const cnt = (n) => n === null || n === undefined ? "—" : Number(n).toLocaleString("en-GB", { maximumFractionDigits: 0 });`,
+    `function setUnit(u) {`,
+    `  unit = u;`,
+    `  $("uMB").className = u === "MB" ? "on" : "";`,
+    `  $("uGB").className = u === "GB" ? "on" : "";`,
+    `  renderAll();`,
+    `}`,
+    `function setTab(t) {`,
+    `  tab = t;`,
+    `  ["overview", "tables", "recs"].forEach((k) => {`,
+    `    const cap = k[0].toUpperCase() + k.slice(1);`,
+    `    $("p" + cap).className = k === t ? "" : "hide";`,
+    `    $("t" + cap).className = k === t ? "on" : "";`,
+    `  });`,
+    `}`,
+    `function pickEnv(id) {`,
+    `  $("tblEnv").value = id;`,
+    `  setTab("tables");`,
+    `  renderTables();`,
+    `}`,
+    `function renderTiles() {`,
+    `  const a = D.allowance;`,
+    `  const items = [`,
+    `    ["Reported " + unit, D.totals.total, false, a && a.total],`,
+    `    ["Database " + unit, D.totals.database, false, a && a.database],`,
+    `    ["File " + unit, D.totals.file, false, a && a.file],`,
+    `    ["Log " + unit, D.totals.log, false, a && a.log],`,
+    `    ["Records", D.totals.records, true, null]`,
+    `  ];`,
+    `  $("tiles").innerHTML = items.map(([l, v, isC, m]) => {`,
+    `    const cap = !isC && m && m.total !== null;`,
+    `    const val = isC ? cnt(v) : cap ? fmt(m.used ?? v) + " of " + fmt(m.total) : fmt(v);`,
+    `    const badge = cap && m.remaining !== null`,
+    `      ? (m.remaining < 0 ? '<span class="chip bad">Over by ' + fmt(Math.abs(m.remaining)) + " " + unit + "</span>" : '<span class="chip ok">' + fmt(m.remaining) + " " + unit + " remaining</span>")`,
+    `      : "";`,
+    `    return '<div class="card" style="margin:0"><div class="muted">' + esc(l) + '</div><div class="tile-val">' + esc(val) + "</div><div>" + badge + "</div></div>";`,
+    `  }).join("");`,
+    `}`,
+    `function renderCharts() {`,
+    `  const envs = [...D.environments].filter((e) => (e.total || 0) > 0).sort((x, y) => (y.total || 0) - (x.total || 0)).slice(0, 12);`,
+    `  const maxE = Math.max(1, ...envs.map((e) => e.total || 0));`,
+    `  $("envChart").innerHTML = envs.length ? envs.map((e) => {`,
+    `    const db = (Math.max(0, e.database || 0) / maxE * 100).toFixed(2);`,
+    `    const fi = (Math.max(0, e.file || 0) / maxE * 100).toFixed(2);`,
+    `    const lo = (Math.max(0, e.log || 0) / maxE * 100).toFixed(2);`,
+    `    return '<div class="bar-row"><button type="button" class="link-btn bar-lbl" data-env="' + esc(e.id) + '" title="' + esc(e.name) + '">' + esc(e.name) + '</button><div class="bar-track"><div class="bar-db" style="width:' + db + '%"></div><div class="bar-file" style="width:' + fi + '%"></div><div class="bar-log" style="width:' + lo + '%"></div></div><div style="text-align:right;font-weight:600">' + fmt(e.total) + " " + unit + "</div></div>";`,
+    `  }).join("") : '<div class="muted">No reported storage values.</div>';`,
+    `  const a = D.allowance;`,
+    `  $("capTitle").textContent = a ? "Tenant storage vs allowance" : "Tenant storage breakdown";`,
+    `  const ms = [`,
+    `    ["Database", a ? a.database.used : D.totals.database, a ? a.database.total : null, "bar-db"],`,
+    `    ["File", a ? a.file.used : D.totals.file, a ? a.file.total : null, "bar-file"],`,
+    `    ["Log", a ? a.log.used : D.totals.log, a ? a.log.total : null, "bar-log"]`,
+    `  ];`,
+    `  const maxM = Math.max(1, ...ms.flatMap((m) => [m[1] || 0, m[2] || 0]));`,
+    `  $("capChart").innerHTML = ms.map(([lbl, u, c, cls]) => {`,
+    `    const over = c !== null && (u || 0) > c;`,
+    `    const pct = (Math.max(0, u || 0) / maxM * 100).toFixed(2);`,
+    `    const note = c !== null ? (over ? fmt(u) + " / " + fmt(c) + " " + unit + " (Over " + fmt(u - c) + ")" : fmt(u) + " / " + fmt(c) + " " + unit) : fmt(u) + " " + unit;`,
+    `    return '<div class="bar-row" style="grid-template-columns:80px 1fr 165px"><div><strong>' + lbl + '</strong></div><div class="bar-track"><div class="' + (over ? "bar-bad" : cls) + '" style="width:' + pct + '%"></div></div><div style="text-align:right;font-size:12px;' + (over ? "color:var(--bad);font-weight:700" : "") + '">' + esc(note) + "</div></div>";`,
+    `  }).join("");`,
+    `}`,
+    `function renderEnvs() {`,
+    `  const q = ($("envSearch").value || "").toLowerCase();`,
+    `  const rows = D.environments.filter((e) => !q || e.name.toLowerCase().includes(q) || (e.kind || "").toLowerCase().includes(q));`,
+    `  $("envTable").innerHTML = '<thead><tr><th>Environment</th><th>Type</th><th class="num">Reported ' + unit + '</th><th class="num">Database ' + unit + '</th><th class="num">File ' + unit + '</th><th class="num">Log ' + unit + '</th><th class="num">Records</th><th>Last sign-in</th><th>Coverage</th></tr></thead><tbody>' + rows.map((e) => {`,
+    `    const stale = e.signInSource && e.signInSource !== "unavailable" && (e.kind || "").toLowerCase() !== "production" && (e.lastSignIn === null || (e.inactiveDays || 0) >= 180);`,
+    `    const si = !e.signInSource || e.signInSource === "unavailable" ? "—" : (e.lastSignIn ? e.lastSignIn.slice(0, 10) : "None recorded") + (stale ? ' <span class="chip warn">Inactive &gt; 6m</span>' : "");`,
+    `    return '<tr><td><button type="button" class="link-btn" data-env="' + esc(e.id) + '">' + esc(e.name) + "</button></td><td>" + esc(e.kind || "") + '</td><td class="num">' + fmt(e.total) + '</td><td class="num">' + fmt(e.database) + '</td><td class="num">' + fmt(e.file) + '</td><td class="num">' + fmt(e.log) + '</td><td class="num">' + cnt(e.records) + "</td><td>" + si + "</td><td>" + esc(e.coverage || "") + "</td></tr>";`,
+    `  }).join("") + "</tbody>";`,
+    `}`,
+    `function renderTables() {`,
+    `  const env = $("tblEnv").value, q = ($("tblSearch").value || "").toLowerCase();`,
+    `  const rows = D.tables.filter((t) => (!env || t.id === env) && (!q || t.table.toLowerCase().includes(q) || t.name.toLowerCase().includes(q))).slice(0, 500);`,
+    `  $("tblTable").innerHTML = '<thead><tr><th>Environment</th><th>Table</th><th>Logical name</th><th class="num">Database ' + unit + '</th><th class="num">File ' + unit + '</th><th class="num">Log ' + unit + '</th><th class="num">Records</th><th>Measured</th></tr></thead><tbody>' + rows.map((t) => "<tr><td>" + esc(t.environment) + "</td><td>" + esc(t.name) + '</td><td class="mono">' + esc(t.table) + '</td><td class="num">' + fmt(t.database) + '</td><td class="num">' + fmt(t.file) + '</td><td class="num">' + fmt(t.log) + '</td><td class="num">' + cnt(t.records) + "</td><td>" + esc(t.measured || "—") + "</td></tr>").join("") + "</tbody>";`,
+    `}`,
+    `function renderRecs() {`,
+    `  const all = D.recommendations || [];`,
+    `  $("tRecs").textContent = "Recommendations (" + all.length + ")";`,
+    `  $("recPills").innerHTML = ["all", "high", "medium", "low"].map((p) => '<button type="button" data-rec="' + p + '" class="' + (recFilter === p ? "on" : "") + '">' + p[0].toUpperCase() + p.slice(1) + "</button>").join("");`,
+    `  const rows = recFilter === "all" ? all : all.filter((r) => r.priority === recFilter);`,
+    `  $("recTable").innerHTML = rows.length ? '<thead><tr><th>Priority</th><th>Area</th><th>Environment</th><th class="num">Potential ' + unit + '</th><th>Finding</th><th>Recommended action</th></tr></thead><tbody>' + rows.map((r) => '<tr><td><span class="chip ' + (r.priority === "high" ? "bad" : r.priority === "medium" ? "warn" : "") + '">' + esc(r.priority) + "</span></td><td>" + esc(r.category) + "</td><td>" + esc(r.environment) + '</td><td class="num">' + fmt(r.reclaimableMb) + "</td><td><strong>" + esc(r.title) + '</strong><div class="muted">' + esc(r.detail) + "</div></td><td>" + esc(r.action) + "</td></tr>").join("") + "</tbody>" : '<tbody><tr><td class="muted">No storage reduction recommendations.</td></tr></tbody>';`,
+    `}`,
+    `function renderAll() { renderTiles(); renderCharts(); renderEnvs(); renderTables(); renderRecs(); }`,
+    `document.addEventListener("click", (ev) => {`,
+    `  const btn = ev.target && ev.target.closest ? ev.target.closest("button") : null;`,
+    `  if (!btn) return;`,
+    `  if (btn.dataset.env) { pickEnv(btn.dataset.env); return; }`,
+    `  if (btn.dataset.rec) { recFilter = btn.dataset.rec; renderRecs(); return; }`,
+    `  if (btn.dataset.unit) { setUnit(btn.dataset.unit); return; }`,
+    `  if (btn.dataset.tab) { setTab(btn.dataset.tab); return; }`,
+    `  if (btn.id === "btnPrint") { window.print(); }`,
+    `});`,
+    `$("envSearch").addEventListener("input", renderEnvs);`,
+    `$("tblEnv").addEventListener("change", renderTables);`,
+    `$("tblSearch").addEventListener("input", renderTables);`,
+    `renderAll();`
+  ].join("\n");
+
   return `<!doctype html>
 <html lang="en-GB">
 <head>
@@ -116,6 +275,9 @@ h1{margin:0;font-size:22px}h2{margin:0 0 8px;font-size:16px}.muted{color:var(--m
 .pills{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
 button{font:inherit;font-size:13px;padding:6px 12px;border-radius:6px;border:1px solid var(--line);background:var(--card);color:var(--text);cursor:pointer}
 button.on{background:var(--brand);color:#fff;border-color:var(--brand)}
+button.link-btn{background:transparent;border:none;padding:0;color:var(--brand);font-weight:600;text-align:left}
+button.link-btn:hover{text-decoration:underline}
+.bar-lbl{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:160px}
 .tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px;margin-bottom:16px}
 .card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:14px;margin-bottom:16px}
 .tile-val{font-size:22px;font-weight:700;margin:4px 0}
@@ -129,11 +291,12 @@ button.on{background:var(--brand);color:#fff;border-color:var(--brand)}
 input,select{font:inherit;font-size:13px;padding:6px 10px;border-radius:6px;border:1px solid var(--line);background:var(--card);color:var(--text)}
 .scroll{overflow-x:auto}table{width:100%;border-collapse:collapse;font-size:13px}
 th,td{padding:8px 10px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
-th{font-weight:600;cursor:pointer;white-space:nowrap}td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
+th{font-weight:600;white-space:nowrap}td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
 .mono{font-family:ui-monospace,Consolas,monospace;font-size:12px}
 .banner{padding:8px 12px;border-radius:8px;background:var(--chip);margin-bottom:10px;font-size:13px}
 .hide{display:none}
-@media print{button,.toolbar{display:none}.card{break-inside:avoid}}
+svg{max-width:100%;height:auto}
+@media print{button,.toolbar{display:none}.hide{display:block !important}.card{break-inside:avoid}}
 </style>
 </head>
 <body>
@@ -144,30 +307,30 @@ th{font-weight:600;cursor:pointer;white-space:nowrap}td.num,th.num{text-align:ri
       <div class="muted">${esc(d.environments.length + " environments · " + new Date(d.at).toLocaleString("en-GB"))} · Offline interactive BI snapshot</div>
     </div>
     <div class="pills">
-      <button id="uMB" onclick="setUnit('MB')">MB</button>
-      <button id="uGB" class="on" onclick="setUnit('GB')">GB</button>
-      <button onclick="window.print()">Print / PDF</button>
+      <button type="button" id="uMB" data-unit="MB">MB</button>
+      <button type="button" id="uGB" data-unit="GB" class="on">GB</button>
+      <button type="button" id="btnPrint">Print / PDF</button>
     </div>
   </header>
-  <div id="warnings"></div>
-  <div class="tiles" id="tiles"></div>
+  <div id="warnings">${staticWarnings}</div>
+  <div class="tiles" id="tiles">${staticTiles}</div>
   <div class="pills" style="margin-bottom:14px">
-    <button id="tOverview" class="on" onclick="setTab('overview')">Overview</button>
-    <button id="tTables" onclick="setTab('tables')">Tables</button>
-    <button id="tRecs" onclick="setTab('recs')">Recommendations</button>
+    <button type="button" id="tOverview" data-tab="overview" class="on">Overview</button>
+    <button type="button" id="tTables" data-tab="tables">Tables (${d.tables.length})</button>
+    <button type="button" id="tRecs" data-tab="recs">Recommendations (${recs.length})</button>
   </div>
 
   <div id="pOverview">
     <div class="grid2">
-      <div class="card"><h2>Storage by environment (top 12)</h2><div id="envChart"></div>
+      <div class="card"><h2>Storage by environment (top 12)</h2><div id="envChart">${envStorageSvg(d)}</div>
         <div class="muted" style="margin-top:8px"><span class="chip" style="color:var(--db)">■ Database</span> <span class="chip" style="color:var(--file)">■ File</span> <span class="chip" style="color:var(--log)">■ Log</span></div>
       </div>
-      <div class="card"><h2 id="capTitle">Tenant storage breakdown</h2><div id="capChart"></div></div>
+      <div class="card"><h2 id="capTitle">${a ? "Tenant storage vs allowance" : "Tenant storage breakdown"}</h2><div id="capChart">${allowanceSvg(d)}</div></div>
     </div>
     <div class="card">
       <h2>Environments</h2>
-      <div class="toolbar"><input id="envSearch" placeholder="Filter environments…" oninput="renderEnvs()"/></div>
-      <div class="scroll"><table id="envTable"></table></div>
+      <div class="toolbar"><input id="envSearch" placeholder="Filter environments…"/></div>
+      <div class="scroll"><table id="envTable"><thead><tr><th>Environment</th><th>Type</th><th class="num">Reported GB</th><th class="num">Database GB</th><th class="num">File GB</th><th class="num">Log GB</th><th class="num">Records</th><th>Last sign-in</th><th>Coverage</th></tr></thead><tbody>${staticEnvRows}</tbody></table></div>
     </div>
   </div>
 
@@ -175,10 +338,10 @@ th{font-weight:600;cursor:pointer;white-space:nowrap}td.num,th.num{text-align:ri
     <div class="card">
       <h2>Tables</h2>
       <div class="toolbar">
-        <select id="tblEnv" onchange="renderTables()"></select>
-        <input id="tblSearch" placeholder="Search table or logical name…" oninput="renderTables()"/>
+        <select id="tblEnv">${envOptions}</select>
+        <input id="tblSearch" placeholder="Search table or logical name…"/>
       </div>
-      <div class="scroll"><table id="tblTable"></table></div>
+      <div class="scroll"><table id="tblTable"><thead><tr><th>Environment</th><th>Table</th><th>Logical name</th><th class="num">Database GB</th><th class="num">File GB</th><th class="num">Log GB</th><th class="num">Records</th><th>Measured</th></tr></thead><tbody>${staticTableRows}</tbody></table></div>
     </div>
   </div>
 
@@ -186,73 +349,12 @@ th{font-weight:600;cursor:pointer;white-space:nowrap}td.num,th.num{text-align:ri
     <div class="card">
       <h2>Suggested storage reductions</h2>
       <div class="pills" style="margin-bottom:10px" id="recPills"></div>
-      <div class="scroll"><table id="recTable"></table></div>
+      <div class="scroll"><table id="recTable"><thead><tr><th>Priority</th><th>Area</th><th>Environment</th><th class="num">Potential GB</th><th>Finding</th><th>Recommended action</th></tr></thead><tbody>${staticRecRows}</tbody></table></div>
     </div>
   </div>
 </div>
 <script>
-const D=${safeJson};
-let unit="GB",tab="overview",recFilter="all";
-const $=id=>document.getElementById(id);
-const esc=s=>String(s??"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
-const fmt=(n)=>n===null||n===undefined?"—":(unit==="GB"?n/1024:n).toLocaleString("en-GB",unit==="GB"?{minimumFractionDigits:2,maximumFractionDigits:3}:{maximumFractionDigits:2});
-const cnt=(n)=>n===null||n===undefined?"—":Number(n).toLocaleString("en-GB",{maximumFractionDigits:0});
-function setUnit(u){unit=u;$("uMB").className=u==="MB"?"on":"";$("uGB").className=u==="GB"?"on":"";renderAll();}
-function setTab(t){tab=t;["overview","tables","recs"].forEach(k=>{$("p"+k[0].toUpperCase()+k.slice(1)).className=k===t?"":"hide";$("t"+k[0].toUpperCase()+k.slice(1)).className=k===t?"on":"";});}
-function pickEnv(id){$("tblEnv").value=id;setTab("tables");renderTables();}
-function renderTiles(){
-  const a=D.allowance;
-  const items=[["Reported "+unit,D.totals.total,false,a&&a.total],["Database "+unit,D.totals.database,false,a&&a.database],["File "+unit,D.totals.file,false,a&&a.file],["Log "+unit,D.totals.log,false,a&&a.log],["Records",D.totals.records,true,null]];
-  $("tiles").innerHTML=items.map(([l,v,isC,m])=>{
-    const cap=!isC&&m&&m.total!==null;
-    const val=isC?cnt(v):cap?fmt(m.used??v)+" of "+fmt(m.total):fmt(v);
-    const badge=cap&&m.remaining!==null?(m.remaining<0?'<span class="chip bad">Over by '+fmt(Math.abs(m.remaining))+' '+unit+'</span>':'<span class="chip ok">'+fmt(m.remaining)+' '+unit+' remaining</span>'):"";
-    return '<div class="card" style="margin:0"><div class="muted">'+esc(l)+'</div><div class="tile-val">'+esc(val)+'</div><div>'+badge+'</div></div>';
-  }).join("");
-}
-function renderCharts(){
-  const envs=[...D.environments].filter(e=>(e.total||0)>0).sort((a,b)=>(b.total||0)-(a.total||0)).slice(0,12);
-  const maxE=Math.max(1,...envs.map(e=>e.total||0));
-  $("envChart").innerHTML=envs.length?envs.map(e=>{
-    const db=(Math.max(0,e.database||0)/maxE*100).toFixed(2),fi=(Math.max(0,e.file||0)/maxE*100).toFixed(2),lo=(Math.max(0,e.log||0)/maxE*100).toFixed(2);
-    return '<div class="bar-row"><div title="'+esc(e.name)+'" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">'+esc(e.name)+'</div><div class="bar-track"><div class="bar-db" style="width:'+db+'%"></div><div class="bar-file" style="width:'+fi+'%"></div><div class="bar-log" style="width:'+lo+'%"></div></div><div style="text-align:right;font-weight:600">'+fmt(e.total)+' '+unit+'</div></div>';
-  }).join(""):'<div class="muted">No reported storage values.</div>';
-  const a=D.allowance;
-  $("capTitle").textContent=a?"Tenant storage vs allowance":"Tenant storage breakdown";
-  const ms=[["Database",a?a.database.used:D.totals.database,a?a.database.total:null,"bar-db"],["File",a?a.file.used:D.totals.file,a?a.file.total:null,"bar-file"],["Log",a?a.log.used:D.totals.log,a?a.log.total:null,"bar-log"]];
-  const maxM=Math.max(1,...ms.flatMap(m=>[m[1]||0,m[2]||0]));
-  $("capChart").innerHTML=ms.map(([lbl,u,c,cls])=>{
-    const over=c!==null&&(u||0)>c;
-    const pct=(Math.max(0,u||0)/maxM*100).toFixed(2);
-    const note=c!==null?(over?fmt(u)+" / "+fmt(c)+" "+unit+" (Over "+fmt(u-c)+")":fmt(u)+" / "+fmt(c)+" "+unit):fmt(u)+" "+unit;
-    return '<div class="bar-row" style="grid-template-columns:80px 1fr 165px"><div><strong>'+lbl+'</strong></div><div class="bar-track"><div class="'+(over?"bar-bad":cls)+'" style="width:'+pct+'%"></div></div><div style="text-align:right;font-size:12px;'+(over?"color:var(--bad);font-weight:700":"")+'">'+esc(note)+'</div></div>';
-  }).join("");
-}
-function renderEnvs(){
-  const q=($("envSearch").value||"").toLowerCase();
-  const rows=D.environments.filter(e=>!q||e.name.toLowerCase().includes(q)||(e.kind||"").toLowerCase().includes(q));
-  $("envTable").innerHTML='<thead><tr><th>Environment</th><th>Type</th><th class="num">Reported '+unit+'</th><th class="num">Database '+unit+'</th><th class="num">File '+unit+'</th><th class="num">Log '+unit+'</th><th class="num">Records</th><th>Last sign-in</th><th>Coverage</th></tr></thead><tbody>'+rows.map(e=>{
-    const stale=e.signInSource&&e.signInSource!=="unavailable"&&(e.kind||"").toLowerCase()!=="production"&&(e.lastSignIn===null||(e.inactiveDays||0)>=180);
-    const si=!e.signInSource||e.signInSource==="unavailable"?"—":(e.lastSignIn?e.lastSignIn.slice(0,10):"None recorded")+(stale?' <span class="chip warn">Inactive &gt; 6m</span>':"");
-    return '<tr><td><button onclick="pickEnv(\''+esc(e.id)+'\')">'+esc(e.name)+'</button></td><td>'+esc(e.kind||"")+'</td><td class="num">'+fmt(e.total)+'</td><td class="num">'+fmt(e.database)+'</td><td class="num">'+fmt(e.file)+'</td><td class="num">'+fmt(e.log)+'</td><td class="num">'+cnt(e.records)+'</td><td>'+si+'</td><td>'+esc(e.coverage||"")+'</td></tr>';
-  }).join("")+'</tbody>';
-}
-function renderTables(){
-  const env=$("tblEnv").value,q=($("tblSearch").value||"").toLowerCase();
-  const rows=D.tables.filter(t=>(!env||t.id===env)&&(!q||t.table.toLowerCase().includes(q)||t.name.toLowerCase().includes(q))).slice(0,500);
-  $("tblTable").innerHTML='<thead><tr><th>Environment</th><th>Table</th><th>Logical name</th><th class="num">Database '+unit+'</th><th class="num">File '+unit+'</th><th class="num">Log '+unit+'</th><th class="num">Records</th><th>Measured</th></tr></thead><tbody>'+rows.map(t=>'<tr><td>'+esc(t.environment)+'</td><td>'+esc(t.name)+'</td><td class="mono">'+esc(t.table)+'</td><td class="num">'+fmt(t.database)+'</td><td class="num">'+fmt(t.file)+'</td><td class="num">'+fmt(t.log)+'</td><td class="num">'+cnt(t.records)+'</td><td>'+esc(t.measured||"—")+'</td></tr>').join("")+'</tbody>';
-}
-function renderRecs(){
-  const all=D.recommendations||[];
-  $("tRecs").textContent="Recommendations ("+all.length+")";
-  $("recPills").innerHTML=["all","high","medium","low"].map(p=>'<button class="'+(recFilter===p?"on":"")+'" onclick="recFilter=\''+p+'\';renderRecs()">'+p[0].toUpperCase()+p.slice(1)+'</button>').join("");
-  const rows=recFilter==="all"?all:all.filter(r=>r.priority===recFilter);
-  $("recTable").innerHTML=rows.length?'<thead><tr><th>Priority</th><th>Area</th><th>Environment</th><th class="num">Potential '+unit+'</th><th>Finding</th><th>Recommended action</th></tr></thead><tbody>'+rows.map(r=>'<tr><td><span class="chip '+(r.priority==="high"?"bad":r.priority==="medium"?"warn":"")+'">'+esc(r.priority)+'</span></td><td>'+esc(r.category)+'</td><td>'+esc(r.environment)+'</td><td class="num">'+fmt(r.reclaimableMb)+'</td><td><strong>'+esc(r.title)+'</strong><div class="muted">'+esc(r.detail)+'</div></td><td>'+esc(r.action)+'</td></tr>').join("")+'</tbody>':'<tbody><tr><td class="muted">No storage reduction recommendations.</td></tr></tbody>';
-}
-function renderAll(){renderTiles();renderCharts();renderEnvs();renderTables();renderRecs();}
-$("warnings").innerHTML=(D.warnings||[]).map(w=>'<div class="banner">'+esc(w)+'</div>').join("");
-$("tblEnv").innerHTML='<option value="">All environments</option>'+D.environments.map(e=>'<option value="'+esc(e.id)+'">'+esc(e.name)+'</option>').join("");
-renderAll();
+${scriptLines}
 </script>
 </body>
 </html>`;
