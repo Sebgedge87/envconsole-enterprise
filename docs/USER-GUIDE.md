@@ -291,7 +291,7 @@ Trials need the Power Platform administrator or Dynamics 365 administrator role;
 ## Sign-in and environments
 After a successful Microsoft sign-in the tab tries to close itself. If the browser keeps it open, close it manually. Errors stay visible.
 
-In **Clients**, search discovered environments by tenant, name or address. Click the count to collapse or expand a tenant’s list. While searching, ticking a tenant changes only the matching environments. Clear the search to review all selections before adding them. Saved environments also have a collapsible list and a row filter. On Capacity and Role builder, search the environment picker or collapse it to leave just the current name.
+In **Clients**, discovered tenants, saved clients and saved environments appear as responsive tiles with search filters. Click the count to collapse or expand a tenant’s or environment’s list. While searching discovered tenants, ticking a tenant changes only the matching environments. Clear the search to review all selections before adding them. On Capacity and Role builder, search the environment picker or collapse it to leave just the current name.
 
 ## Appearance
 Use **Light** or **Dark** directly in the header. Your name is at the top right. Click it to switch between **System**, **Light** and **Dark** from any page, open **Your settings** or **Help**, sign out of Microsoft, or see which version is running. Before you sign in to Microsoft it shows "Local user".
@@ -303,6 +303,10 @@ Under **Your settings**, choose a colour palette independently of System, Light 
 **Solution Checker** reads existing Microsoft jobs. Switch between the latest run per solution or rule set and all runs. Select a name for severity totals and individual findings. Where Microsoft provided a Learn or Docs link, the rule opens its guidance. No new job starts.
 
 **Auditing** reads the environment settings and retention period. Choose a table to see column settings. These views cannot change auditing.
+
+**Unmanaged layers** lists direct customisations sitting on top of managed solutions and exports the list to Excel. Select a component to view its layer stack (top layer first) and see which managed solution sits beneath the active unmanaged layer. You can also open this view directly from the unmanaged-layers finding. It is read-only.
+
+**Build checklist** runs the standard environment build checklist against the selected environment. Automatic checks read Dataverse without changing it. Anyone with health read access can review the results; people with health run access can record manual confirmations (**Done**, **Not applicable** or **To confirm**) with an optional note. Manual answers are stored in the console per client, environment and checklist version and never change Dataverse.
 
 For a focused health run, open **Run health check** and select only plug-ins and integrations, auditing or unmanaged layers. Each shortcut replaces the current selection. Review the checks before choosing **Run**.
 

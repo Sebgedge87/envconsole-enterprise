@@ -1,6 +1,10 @@
-import { legacyClient } from "../../../platform/legacy/bridge.js";
+import { join } from "node:path";
+import { legacyClient, legacyEnv, legacyStore } from "../../../platform/legacy/bridge.js";
 import { checkerRuns, checkerResults, CheckerNotInstalledError } from "../../../legacy/src/core/solutionchecker.js";
 import { getSystemAudit, listTableAudit, listColumnAudit } from "../../../legacy/src/core/audit.js";
+import { listUnmanagedLayers, componentLayers } from "../../../legacy/src/core/unmanagedlayers.js";
+import { layersWorkbook } from "../../../legacy/src/core/layersreport.js";
+import { TEMPLATE_DIR, readChecklistFile, runChecklist, saveAnswer, type Checklist, type ManualStatus } from "../../../legacy/src/core/checklist.js";
 import { settings, valueReport } from "./value.js";
 import { healthProject } from "./bi-project.js";
 import { schemaSources } from "./schema.js";
@@ -35,6 +39,8 @@ import { writeAudit } from "../../../platform/audit/audit.js";
 
 const sources = [...accessSources, ...operationSources, ...flowSources, ...configurationSources, ...storageSources, ...performanceSources, ...schemaSources];
 const feature = "health-check";
+let cachedStandardBuild: Checklist | undefined;
+const standardBuild = () => (cachedStandardBuild ??= readChecklistFile(join(TEMPLATE_DIR, "standard-build.json")));
 /** Dataverse health is available on both plans. Run and Stop only affect console jobs. */
 export const HEALTH_MANIFEST: ModuleManifest = {
   id: "health", name: "Dataverse health check", version: "1.0.0", dependsOn: [],
@@ -42,10 +48,13 @@ export const HEALTH_MANIFEST: ModuleManifest = {
     { id: "health.read", name: "Read health", description: "Read saved health checks." },
     { id: "health.run", name: "Run health", description: "Run or stop a health check." }
   ],
-  features: [{ id: feature, name: "Health check", plan: "essentials", useCases: ["health", "healthtrend", "value", "improvements", "checker", "plugins", "audit"] }],
+  features: [{ id: feature, name: "Health check", plan: "essentials", useCases: ["health", "healthtrend", "value", "improvements", "checker", "plugins", "audit", "layers", "checklist"] }],
   routes: [
     { method: "GET", path: "/api/health/checker", permission: "health.read", feature },
     { method: "GET", path: "/api/health/auditing", permission: "health.read", feature },
+    { method: "GET", path: "/api/health/layers", permission: "health.read", feature },
+    { method: "GET", path: "/api/health/checklist", permission: "health.read", feature },
+    { method: "PUT", path: "/api/health/checklist", permission: "health.run", changesClientSystem: false, feature },
     { method: "GET", path: "/api/health/value", permission: "health.read", feature },
     { method: "PUT", path: "/api/health/value-settings", permission: "org.manage", changesClientSystem: false, feature },
     { method: "GET", path: "/api/health/trend", permission: "health.read", feature },
@@ -72,7 +81,7 @@ export const HEALTH_MANIFEST: ModuleManifest = {
       description: "Every kept health check run for every Dataverse environment, as flat tables for a Power BI report.",
       page: "#/health", route: "/api/health/powerbi" }
   ],
-  mcpTools: [], useCases: ["health", "healthtrend", "value", "improvements", "checker", "plugins", "audit"]
+  mcpTools: [], useCases: ["health", "healthtrend", "value", "improvements", "checker", "plugins", "audit", "layers", "checklist"]
 };
 
 export interface Run {
@@ -187,6 +196,70 @@ export const HEALTH_HANDLERS: Record<string, RouteHandler> = {
     if (table) return listColumnAudit(client,table);
     const [system,tables]=await Promise.all([getSystemAudit(client),listTableAudit(client)]);
     return {system,tables};
+  },
+  "GET /api/health/layers": async (c) => {
+    const { env } = await scope(c);
+    const component = c.query.get("component");
+    const type = c.query.get("type");
+    if (component !== null || type !== null) {
+      if (!component || !/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(component))
+        throw new HttpError(400, "Choose a valid component.");
+      if (!type || !/^[A-Za-z0-9_]{1,100}$/.test(type))
+        throw new HttpError(400, "Choose a valid component type.");
+      const client = legacyClient(env, { hub: await c.systems(), connector: DATAVERSE });
+      return { layers: await componentLayers(client, component, type) };
+    }
+    const client = legacyClient(env, { hub: await c.systems(), connector: DATAVERSE });
+    const result = await listUnmanagedLayers(client);
+    if (c.query.get("format") === "xlsx") {
+      const base = `unmanaged-layers-${env.name.replace(/[^A-Za-z0-9_-]/g, "-")}`;
+      return { file: layersWorkbook({ [env.name]: result }), type: XLSX, name: `${base}.xlsx` };
+    }
+    return result;
+  },
+  "GET /api/health/checklist": async (c) => {
+    const { env } = await scope(c);
+    const list = standardBuild();
+    const client = legacyClient(env, { hub: await c.systems(), connector: DATAVERSE });
+    const run = await runChecklist(client, legacyEnv(env), list, { store: legacyStore(c.store, c.ctx) });
+    return {
+      ...run,
+      version: list.version ?? "1",
+      description: list.description,
+      canEdit: can(c.ctx, c.access, "health.run"),
+      items: run.items.map(({ fix: _fix, ...item }) => item)
+    };
+  },
+  "PUT /api/health/checklist": async (c) => {
+    const { env } = await scope(c);
+    const list = standardBuild();
+    const envCfg = legacyEnv(env);
+    const body = (c.body ?? {}) as { item?: unknown; status?: unknown; note?: unknown };
+    const item = typeof body.item === "string" ? body.item.trim() : "";
+    const target = list.sections.flatMap((s) => s.items).find((i) => i.id === item);
+    if (!target || target.check.type !== "manual")
+      throw new HttpError(400, "Choose a manual checklist item.");
+    if (target.only && !target.only.some((o) => o.toUpperCase() === envCfg.name.toUpperCase()))
+      throw new HttpError(400, "That checklist item does not apply to this environment.");
+    const status = body.status as ManualStatus;
+    if (status !== "done" && status !== "na" && status !== "pending")
+      throw new HttpError(400, "Choose Done, Not applicable or To confirm.");
+    if (body.note !== undefined && typeof body.note !== "string")
+      throw new HttpError(400, "Enter a plain text note.");
+    const note = typeof body.note === "string" ? body.note.trim().slice(0, 1000) || undefined : undefined;
+    const answer = await saveAnswer(legacyStore(c.store, c.ctx), list, envCfg, item, {
+      status,
+      ...(note ? { note } : {}),
+      by: c.ctx.principal.name || c.ctx.principal.id
+    });
+    await writeAudit(c.store, c.ctx, {
+      what: "health.checklist",
+      clientId: c.ctx.clientId,
+      environment: env.id,
+      result: "ok",
+      detail: { checklist: list.id, version: list.version ?? "1", item, status }
+    });
+    return { item, answer };
   },
   "GET /api/health/value": c=>valueReport(c,can(c.ctx,c.access,"org.manage")),
   "PUT /api/health/value-settings": settings,

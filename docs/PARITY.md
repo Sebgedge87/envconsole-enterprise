@@ -1,6 +1,6 @@
 # Original console comparison
 
-Compared 69 original use cases with enterprise module manifests. 7 have no declared owner. A manifest match alone does not prove functional parity.
+Compared 69 original use cases with enterprise module manifests. 5 have no declared owner. A manifest match alone does not prove functional parity.
 
 Original logic and core tests are in `legacy/`. A missing owner means the Enterprise wiring remains to be reviewed. See [HANDOFF](HANDOFF.md).
 
@@ -13,8 +13,6 @@ Do not retire the original console until all gaps are closed and the owner signs
 | Area | Original feature | ID | Agreed destination | Module or review note |
 |---|---|---|---|---|
 | Overview | Area overviews | `area` | Drop page · Page descriptions | Unmapped |
-| Reviews | Build checklist | `checklist` | Folded · #12 Dataverse health check (Dataverse & Power Platform) | Unmapped |
-| Solutions | Unmanaged layers | `layers` | Merged · #12 Dataverse health check (Dataverse & Power Platform) | Unmapped |
 | Console | CLI | `cli` | Drop page · Local CLI only | Unmapped |
 | Console | Settings | `settings` | Elsewhere · Your settings and Admin, schedules and scoring still needed | Unmapped |
 | Reviews | Tech debt register (old address) | `register` | Drop page · Retire old address | Unmapped |
@@ -39,6 +37,7 @@ Do not retire the original console until all gaps are closed and the owner signs
 | Monitoring | Azure | `azure` | Merged · #30 Azure health check (with resource inventory) (Azure) | azure · Live subscription checks and resource counts. Client Word summary available. Full inventory, history and score remain. |
 | Reviews | Health check | `health` | Keep · #12 Dataverse health check (Dataverse & Power Platform) | health · All 67 checks run: 35 rewritten, 32 through the original code (read-only bridge). Multi-environment runs, comparisons, score model editor, Word, Excel and Power BI exports. |
 | Reviews | Risk & tech debt register | `risks` | Keep · #41 Risk & tech debt register (Shared) | risks |
+| Reviews | Build checklist | `checklist` | Folded · #12 Dataverse health check (Dataverse & Power Platform) | health · Standard build checklist with automatic Dataverse reads and scoped manual answers. Custom templates and approved fixes still to wire. |
 | Reviews | Monthly audits | `monthly` | Keep · #40 Monthly record (behind the reports, not a page) (Shared) | monthly |
 | Reviews | Service report (client) | `service` | Keep · #38 Client report and technical report (Shared) | monthly |
 | Reviews | Weekly digest | `digest` | Keep · #42 Weekly digest (with Message Center) (Shared) | supportview · Manual collection and audience exports. Custom feed settings remain. |
@@ -52,6 +51,7 @@ Do not retire the original console until all gaps are closed and the owner signs
 | Solutions | Dependency impact | `dependencies` | Keep · #9 Dependency impact (Dataverse & Power Platform) | dependencies |
 | Solutions | Deployment readiness | `readiness` | Merged · #8 Environment compare (Dataverse & Power Platform) | readiness |
 | Solutions | Environment snapshots | `baselines` | Merged · #10 What changed (Dataverse & Power Platform) | whatchanged |
+| Solutions | Unmanaged layers | `layers` | Merged · #12 Dataverse health check (Dataverse & Power Platform) | health · Live unmanaged layers, component solution stack and Excel export. Approved layer removal still to wire. |
 | Solutions | Configuration discovery | `discovery` | Merged · #11 Support view (Dataverse & Power Platform) | supportview |
 | Solutions | What changed | `changes` | Keep · #10 What changed (Dataverse & Power Platform) | whatchanged |
 | Solutions | Connections & variables | `config` | Keep · #2 Connections & variables (Dataverse & Power Platform) | variables |

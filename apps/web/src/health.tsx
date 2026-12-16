@@ -1,4 +1,4 @@
-import { Checker, Auditing } from "./health-details.js";
+import { Checker, Auditing, UnmanagedLayers, BuildChecklist } from "./health-details.js";
 import { HealthDownload } from "./health-download.js";
 import { ActionDialog, useReview } from "./dialog.js";
 import { Button, Checkbox, Input } from "@fluentui/react-components";
@@ -127,7 +127,14 @@ function CheckPicker({ available, envs, current, close, run }: {
   </ActionDialog>;
 }
 
-function Findings({ result, available, envId, me }: { me: PageProps["me"]; result: Result; available: Check[]; envId: string }) {
+type HealthTab = "checks" | "trend" | "checker" | "audit" | "layers" | "checklist";
+const DRILLDOWN: Record<string, { tab: HealthTab; label: string }> = {
+  "configuration.unmanaged-layers-in-a-managed-environment": { tab: "layers", label: "Inspect layers" },
+  "security.auditing": { tab: "audit", label: "Inspect auditing" },
+  "microsoft.microsoft-health-rule-sets": { tab: "checker", label: "Inspect Solution Checker" }
+};
+
+function Findings({ result, available, envId, me, onInspect }: { me: PageProps["me"]; result: Result; available: Check[]; envId: string; onInspect: (tab: HealthTab) => void }) {
   const dl = useAction();
   const [format, get] = useState("");
   const [rating, selectRating] = useState("");
@@ -182,7 +189,10 @@ function Findings({ result, available, envId, me }: { me: PageProps["me"]; resul
       { key: "rating", label: "Rating", value: (f) => ratings[f.rating], render: (f) =>
         <span className="health-rating"><span className={`dot ${f.rating === "green" ? "good" : f.rating === "not-run" ? "grey" : f.rating}`} />{ratings[f.rating]}</span> },
       { key: "change", label: "Change", value: (f) => result.incomplete ? "—" : f.change ?? "—" },
-      { key: "detail", label: "What to do", value: (f) => f.detail }
+      { key: "detail", label: "What to do", value: (f) => f.detail, render: (f) => {
+        const drill = DRILLDOWN[f.id];
+        return drill ? <div className="finding-detail"><span>{f.detail}</span> <Button size="small" onClick={() => onInspect(drill.tab)}>{drill.label}</Button></div> : f.detail;
+      } }
     ]} />
   </Section>;
 }
@@ -243,7 +253,7 @@ function Comparison({ reviews }: { reviews: ReviewRow[] }) {
   </Section>;
 }
 
-function Results({ id, name, envs, client, me }: { me: PageProps["me"]; id: string; name: string; envs: Env[]; client: string }) {
+function Results({ id, name, envs, client, me, onInspect }: { me: PageProps["me"]; id: string; name: string; envs: Env[]; client: string; onInspect: (tab: HealthTab) => void }) {
   const [progress, update] = useState<Progress>();
   const [reviews, show] = useState<ReviewRow[]>([]);
   const cancelled = useRef(false);
@@ -318,7 +328,7 @@ function Results({ id, name, envs, client, me }: { me: PageProps["me"]; id: stri
       {start.note}
       {stop.note}
       <State loading={loading && !data} error={error} empty={!result && "No saved checks for this environment."}>
-        {result && <Findings me={me} key={result.id} result={result} available={data?.available ?? []} envId={id} />}
+        {result && <Findings me={me} key={result.id} result={result} available={data?.available ?? []} envId={id} onInspect={onInspect} />}
         <Section title="Recent runs" sub="The last 30 runs for this environment.">
           <DataTable label="Recent runs" rows={data?.runs ?? []} rowKey={(r) => r.id} columns={[
             { key: "date", label: "Date", head: true, value: (r) => r.at, render: (r) => date(r.at) },
@@ -444,7 +454,7 @@ export function ScoreModel() {
 /** Read-only Dataverse health findings and previous runs for the selected client. */
 export function Health({ me, client }: PageProps) {
   const power = useAction();
-  const [tab, setTab] = useState<"checks" | "trend" | "checker" | "audit">("checks");
+  const [tab, setTab] = useState<HealthTab>("checks");
   const { env, list, picker, loading, error } = useEnvironment(client);
   if (!client) return <NeedClient me={me} />;
   return (
@@ -454,7 +464,14 @@ export function Health({ me, client }: PageProps) {
       <State loading={loading} error={error} empty={!env && "No Dataverse environments yet."}>
         {picker}
         <div className="row-form">
-          {([["checks", "Checks"], ["trend", "Trend"], ["checker","Solution Checker"], ["audit","Auditing"]] as const).map(([k, l]) =>
+          {([
+            ["checks", "Checks"],
+            ["trend", "Trend"],
+            ["checker", "Solution Checker"],
+            ["audit", "Auditing"],
+            ["layers", "Unmanaged layers"],
+            ["checklist", "Build checklist"]
+          ] as const).map(([k, l]) =>
             <Button key={k} appearance={tab === k ? "primary" : "secondary"} aria-pressed={tab === k} onClick={() => setTab(k)}>{l}</Button>)}
           <Button appearance="subtle" disabled={power.busy} onClick={() => power.run(() => download("/api/health/powerbi", "health-powerbi.xlsx"), "Downloaded.")}>Power BI Excel</Button>
           {me.selfApprove && <Button disabled={power.busy}
@@ -462,8 +479,14 @@ export function Health({ me, client }: PageProps) {
               "Extract the ZIP, open Health.pbip in Power BI Desktop and select Refresh while the local console is running.")}>Power BI project</Button>}
         </div>
         {power.note}
-        {env && (tab === "checker" ? <Checker key={env.id} id={env.id}/> :
-          tab === "audit" ? <Auditing key={env.id} id={env.id}/> : tab === "trend" ? <Trends key={env.id} id={env.id} /> : <Results me={me} key={JSON.stringify([client, env.id])} id={env.id} name={env.name} envs={list} client={client} />)}
+        {env && (
+          tab === "checker" ? <Checker key={env.id} id={env.id} /> :
+          tab === "audit" ? <Auditing key={env.id} id={env.id} /> :
+          tab === "layers" ? <UnmanagedLayers key={env.id} id={env.id} /> :
+          tab === "checklist" ? <BuildChecklist key={env.id} id={env.id} /> :
+          tab === "trend" ? <Trends key={env.id} id={env.id} /> :
+          <Results me={me} key={JSON.stringify([client, env.id])} id={env.id} name={env.name} envs={list} client={client} onInspect={setTab} />
+        )}
       </State>
     </section>
   );

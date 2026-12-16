@@ -83,6 +83,8 @@ const partial = new Map([
   ["overview", "Module tiles available. Verify coverage for each workspace."],
   ["checker","Existing jobs grouped by solution, severity counts and rule guidance. Read only."],
   ["audit","Live environment, table and column settings. Approved changes still to wire."],
+  ["layers","Live unmanaged layers, component solution stack and Excel export. Approved layer removal still to wire."],
+  ["checklist","Standard build checklist with automatic Dataverse reads and scoped manual answers. Custom templates and approved fixes still to wire."],
   ["plugins","All seven review checks selectable together in the Health check picker."],
   ["health", "All 67 checks run: 35 rewritten, 32 through the original code (read-only bridge). Multi-environment runs, comparisons, score model editor, Word, Excel and Power BI exports."],
   ["licences", "Counts, planning, activity and reclaim review available. Validate real audit coverage."]
