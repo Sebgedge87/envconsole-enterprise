@@ -1,6 +1,6 @@
 # Original console comparison
 
-Compared 69 original use cases with enterprise module manifests. 22 have no declared owner. A manifest match alone does not prove functional parity.
+Compared 69 original use cases with enterprise module manifests. 20 have no declared owner. A manifest match alone does not prove functional parity.
 
 Original logic and core tests are in `legacy/`. A missing owner means the Enterprise wiring remains to be reviewed. See [HANDOFF](HANDOFF.md).
 
@@ -24,8 +24,6 @@ Do not retire the original console until all gaps are closed and the owner signs
 | Solutions | Unmanaged layers | `layers` | Merged · #12 Dataverse health check (Dataverse & Power Platform) | Unmapped |
 | Data & automation | Plugin & integration checks | `plugins` | Folded · #12 Dataverse health check (Dataverse & Power Platform) | Unmapped |
 | Security & users | Audit | `audit` | Folded · #12 Dataverse health check (Dataverse & Power Platform) | Unmapped |
-| SharePoint | SharePoint access & sharing | `spaccess` | Keep · #28 Access & sharing (SharePoint) | Unmapped |
-| SharePoint | SharePoint health check | `sphealth` | Keep · #29 SharePoint health check (SharePoint) | Unmapped |
 | Console | Reports | `reports` | Keep · #37 Reports (Shared) | Unmapped |
 | Console | Console access | `access` | Elsewhere · Audit log, sign-ins filter still needed | Unmapped |
 | Console | CLI | `cli` | Drop page · Local CLI only | Unmapped |
@@ -81,7 +79,9 @@ Do not retire the original console until all gaps are closed and the owner signs
 | Business Central | BC health check | `bchealth` | Keep · #23 Business Central health check (Business Central) | business-central · Live score, evidence, monthly progress and internal workbook. Client report outstanding. |
 | Business Central | BC users & permissions | `bcusers` | Keep · #24 BC users & permissions (Business Central) | business-central · Permissions by company, Entra status and tenant sign-in. Per-user BC usage remains. |
 | Business Central | Compare BC environments | `bccompare` | Keep · #25 Compare BC environments (Business Central) | business-central · Differences by area. Confirm deployment blockers separately. |
-| SharePoint | SharePoint sites & storage | `sp` | Keep · #27 Sites & storage (SharePoint) | sharepoint |
+| SharePoint | SharePoint sites & storage | `sp` | Keep · #27 Sites & storage (SharePoint) | sharepoint · Site and library storage, growth and top-level folders. Deeper folder navigation outstanding. |
+| SharePoint | SharePoint access & sharing | `spaccess` | Keep · #28 Access & sharing (SharePoint) | sharepoint · Sampled links, guests and permission reads. Creator attribution and guarded removals outstanding. |
+| SharePoint | SharePoint health check | `sphealth` | Keep · #29 SharePoint health check (SharePoint) | sharepoint · Live checks and internal workbook. Health history and client reports remain. |
 | Console | Console activity | `activity` | Elsewhere · Admin → Audit log | admin |
 | Console | Approvals | `approvals` | Keep · #44 Approvals (Shared) | admin |
 | Console | Help | `help` | Keep · #45 Help (Shared) | admin |

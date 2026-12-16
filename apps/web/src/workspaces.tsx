@@ -1,3 +1,4 @@
+import { SiteReview } from "./sitereview.js";
 import { Button, Input } from "@fluentui/react-components";
 import { useState } from "react";
 import { api } from "./api.js";
@@ -6,7 +7,7 @@ import { BcReview } from "./bcreview.js";
 import { DataTable, Section } from "./kit.js";
 
 interface Environment { name: string; type: string; country: string; status: string; version: string }
-interface Site { id: string; name: string; url: string; modified?: string; created?: string }
+interface Site { owner?:string;used?:string;lastActivity?:string;inactive?:boolean; id: string; name: string; url: string; modified?: string; created?: string }
 
 /** Business Central workspace, using the client's admin centre connection. */
 export function BusinessCentral() {
@@ -30,6 +31,7 @@ export function BusinessCentral() {
 
 /** SharePoint workspace, limited to sites the client connection can see. */
 export function SharePoint() {
+  const [selected,pick] = useState("");
   const { data, loading, error, again } = useData<Site[]>("/api/sharepoint/sites");
   return <>
     <Head crumb="SharePoint" title="Sites" lede="Find sites visible to the client connection and review when they last changed." />
@@ -37,12 +39,17 @@ export function SharePoint() {
       <State loading={loading} error={error}>
         <DataTable rows={data ?? []} rowKey={r => r.url} label="SharePoint sites" columns={[
           { key: "name", label: "Site", head: true, value: r => r.name },
+          { key:"inspect",label:"Details",value:r=>r.id,render:r=><Button disabled={!r.id} onClick={()=>pick(r.id)}>Review site</Button> },
+          { key:"owner",label:"Owner",value:r=>r.owner || "Unknown" },
+          { key:"storage",label:"Storage",value:r=>r.used ?? "Unknown" },
+          { key:"activity",label:"Last activity",value:r=>r.lastActivity ?? "Unknown",render:r=>r.inactive?r.lastActivity+" · Over six months":r.lastActivity ?? "Unknown" },
           { key: "url", label: "Address", value: r => r.url, render: r => /^https:\/\//i.test(r.url) ? <a target="_blank" rel="noreferrer" href={r.url}>{r.url}</a> : r.url },
           { key: "created", label: "Created", value: r => r.created?.slice(0, 10) ?? "—" },
           { key: "modified", label: "Last changed", value: r => r.modified?.slice(0, 10) ?? "—" }
         ]} />
       </State>
     </Section>
+    {selected && data?.some(r=>r.id===selected) && <SiteReview key={selected} id={selected}/>}
   </>;
 }
 

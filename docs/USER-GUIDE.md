@@ -41,6 +41,9 @@ Choose a source environment below the table. **Apps and updates** shows publishe
 **Usage** reads monthly telemetry. A client manager can enter the Application ID from Application Insights. It needs read access to the resource. Page load times are in milliseconds. A missing sign-in count means telemetry was unavailable.
 
 ## SharePoint
+Select **Review site** to read storage, access and health. The inventory shows the owner and activity date when the Graph usage report identifies the site. Unknown activity is distinct from inactivity. Storage readings are kept once per UTC day for each reviewed site. A projection needs at least seven days of history, a known limit and positive growth.
+
+**Access and sharing** shows site groups, guests, sharing links and items with unique permissions. Expand **View access** for the assigned roles. Check sample limits and errors before interpreting gaps. **Health** includes the tenant sharing context separately from the site score. **Export to Excel** rereads the site and includes personal data. Keep the workbook internal.
 Choose **SharePoint → Sites** to search visible sites by name or address, check dates and open a site. This uses Microsoft Graph site search and requires site read access. Personal OneDrive sites are excluded.
 
 ## Assistant

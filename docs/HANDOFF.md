@@ -8,7 +8,7 @@ Health report downloads accept client and author details by POST. Word, supporti
 
 ## Workspace update
 
-The client workspace picker uses authorised menu entries. Tenant contains Capacity and Licences. Business Central lists admin centre environments. SharePoint lists Graph sites. Assistant filters saved overview figures locally. MCP offers client_overview over stateless HTTP. Other BC and SharePoint features and model-backed chat remain outstanding. The administration menu uses organisation or client management permission and filters each destination separately.
+The client workspace picker uses authorised menu entries. Tenant includes governance, licensing, activity, application expiry and guests. Business Central and SharePoint have environment and site reviews. Assistant filters saved overview figures locally. MCP offers client_overview over stateless HTTP. Other BC and SharePoint features and model-backed chat remain outstanding. The administration menu uses organisation or client management permission and filters each destination separately.
 
 Seven-day Run history and Background jobs reads now save daily counts per environment for Overview, each behind its source permission. No raw failures are copied. Health check selection uses expandable sections with independent group selection.
 
@@ -179,6 +179,7 @@ Function numbers are from the list of 54 in `06-function-review.md`. Sources are
    - Functions 22–26 are on the Business Central workspace. Live reports, internal workbooks, monthly snapshots, comparison, Graph account matching and Application Insights need live verification. Per-user BC sign-ins and deployment blocker evidence remain outstanding.
    - **Sources:** `businesscentral.ts`, `bcread.ts`, `bcmonthly.ts`; pages `bc.js`, `bcenvs.js`, `bcoverview.js`.
 7. **SharePoint (27–29, 54).** Function 54 is new (agree first).
+   - Site reports, library and folder sizes, sampled sharing and item permissions, storage growth, health and internal Excel are available. Link and guest removal, creator attribution, deeper folder navigation, health history and client wording remain.
    - **Sources:** `sharepoint.ts`; pages `sp.js`, `spoverview.js`, `spsites.js`.
 8. **Azure (30, 31, 51).** Function 51 is new (agree first).
    - **Sources:** `azure.ts`, `keyvault.ts`; page `azure.js`.
