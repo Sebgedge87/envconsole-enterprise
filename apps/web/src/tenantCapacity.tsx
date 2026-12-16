@@ -169,7 +169,7 @@ export function TenantCapacity() {
           })}
         </div>
         <div className="pills">
-          {Object.entries({docx:"Word",xlsx:"Excel",powerbi:"Power BI"}).map(([fmt,label])=>
+          {Object.entries({docx:"Word (with charts)",xlsx:"Excel (with chart)",powerbi:"Power BI (offline)",html:"HTML BI report (offline)"}).map(([fmt,label])=>
             <Button key={fmt} disabled={action.busy} onClick={()=>save(fmt)}>Download {label}</Button>)}
         </div>
         {action.note}

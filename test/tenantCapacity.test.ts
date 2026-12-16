@@ -320,6 +320,31 @@ it("reads tenant capacity allowance (used, total, remaining / over by) and raise
   assert.ok(report.recommendations.some((r: { id: string; priority: string; reclaimableMb: number }) =>
     r.id === "overage:log" && r.priority === "high" && r.reclaimableMb === 861
   ));
+
+  const snap = `/api/capacity/tenant?snapshot=${report.snapshot}&format=`;
+  // Word report embeds PNG chart images.
+  const docxEntries = zipFiles((await s.call(snap + "docx", "vic")).bytes, () => true);
+  assert.ok(docxEntries.some((f) => f.name.startsWith("word/media/") && f.name.endsWith(".png")));
+
+  // Excel workbook embeds a native OOXML bar chart on the Environments sheet.
+  const xlsxEntries = zipFiles((await s.call(snap + "xlsx", "vic")).bytes, () => true);
+  assert.ok(xlsxEntries.some((f) => f.name === "xl/charts/chart1.xml"));
+  assert.ok(xlsxEntries.some((f) => f.name === "xl/drawings/drawing1.xml"));
+
+  // Power BI project embeds Allowances table, GB measures and Recommendations offline.
+  const pbiEntries = zipFiles((await s.call(snap + "powerbi", "vic")).bytes, () => true);
+  const pbiBim = pbiEntries.find((f) => f.name.endsWith("model.bim"))!.data.toString();
+  assert.match(pbiBim, /Allowances/);
+  assert.match(pbiBim, /Database GB/);
+  assert.ok(!pbiBim.includes("Web.Contents"));
+
+  // HTML BI report is self-contained offline HTML with MB/GB toggle and embedded snapshot.
+  const htmlRes = await s.call(snap + "html", "vic");
+  assert.equal(htmlRes.status, 200);
+  const htmlText = htmlRes.bytes ? htmlRes.bytes.toString("utf8") : String(htmlRes.json ?? "");
+  assert.match(htmlText, /<!doctype html>/i);
+  assert.match(htmlText, /Tenant capacity report/);
+  assert.match(htmlText, /setUnit\('GB'\)/);
   assert.ok(ms.sent.every((r) => r.method === "GET"));
 });
 
