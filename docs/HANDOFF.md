@@ -254,7 +254,7 @@ It would become a new function on the list of 54, probably shared across platfor
 ## Open questions for the owner
 - **Plan split:** the split between Essentials and Professional (pack 1, part 11) is still a proposal to agree.
 - **SLA targets:** to be set before phase 8.
-- **Synapse Link and data export status (gap H):** marked "later".
+- **Synapse Link and data export status (gap H):** implemented (`modules/dataverse/health/synapse.ts`, `GET /api/health/synapse`, `integrations.synapse-link-and-data-export` health check, Health › Synapse Link tab, and shared Alerts centre entries for failed, paused or stale syncs).
 
 ## Done 15 December 2026 (later)
 - Monthly service module (`modules/dataverse/monthly`): audit per Dataverse environment (live health, sign-ins, storage, page load) through legacy `monthlyAudit`; client service report (docx) and audit workbook (xlsx); monthly job. Page `#/monthly`.

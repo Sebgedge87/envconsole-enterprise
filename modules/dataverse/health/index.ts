@@ -31,6 +31,7 @@ import { storageSources } from "./storage.js";
 import { operationSources } from "./operations.js";
 import { flowSources } from "./flows.js";
 import { advisorSources, readAdvisorSnapshot } from "./advisor.js";
+import { publishSynapseAlerts, readSynapseSnapshot, synapseSources } from "./synapse.js";
 import { legacyChecks, legacyFindings, liveFullCheck } from "./legacy.js";
 import { renderHealthDocx } from "../../../legacy/src/core/healthdoc.js";
 import { renderHealthHtml } from "../../../legacy/src/core/healthreport.js";
@@ -40,7 +41,7 @@ import { zipStore } from "../../../platform/documents/zip.js";
 import { healthHtml, healthDocx, healthWorkbook, loadModel, parseModel, powerBiTables, powerBiWorkbook, saveModel, type SavedRun } from "./reports.js";
 import { writeAudit } from "../../../platform/audit/audit.js";
 
-const sources = [...accessSources, ...operationSources, ...flowSources, ...configurationSources, ...storageSources, ...performanceSources, ...schemaSources, ...advisorSources];
+const sources = [...accessSources, ...operationSources, ...flowSources, ...configurationSources, ...storageSources, ...performanceSources, ...schemaSources, ...advisorSources, ...synapseSources];
 const feature = "health-check";
 let cachedStandardBuild: Checklist | undefined;
 const standardBuild = () => (cachedStandardBuild ??= readChecklistFile(join(TEMPLATE_DIR, "standard-build.json")));
@@ -55,6 +56,7 @@ export const HEALTH_MANIFEST: ModuleManifest = {
   features: [{ id: feature, name: "Health check", plan: "essentials", useCases: ["health", "healthtrend", "value", "improvements", "checker", "plugins", "audit", "layers", "checklist"] }],
   routes: [
     { method: "GET", path: "/api/health/advisor", permission: "health.read", feature },
+    { method: "GET", path: "/api/health/synapse", permission: "health.read", feature },
     { method: "GET", path: "/api/health/batch", permission: "health.read", feature },
     { method: "POST", path: "/api/health/batch", permission: "health.run", changesClientSystem: false, feature },
     { method: "POST", path: "/api/health/batch/stop", permission: "health.run", changesClientSystem: false, feature },
@@ -527,6 +529,14 @@ export const HEALTH_HANDLERS: Record<string, RouteHandler> = {
     const reader = dataverseReader(env.address, hub.use(DATAVERSE));
     return readAdvisorSnapshot(hub, env, reader);
   },
+  "GET /api/health/synapse": async (c) => {
+    const { env } = await scope(c);
+    const hub = await c.systems();
+    const reader = dataverseReader(env.address, hub.use(DATAVERSE));
+    const snap = await readSynapseSnapshot(reader, env.name);
+    await publishSynapseAlerts(c.store, c.ctx.clientId, env.id, env.name, snap);
+    return snap;
+  },
   "GET /api/health/batch": async (c) => {
     if (!c.ctx.clientId) throw new HttpError(400, "Choose a client first.");
     const live = activeBatches.get(batchKey(c));
@@ -660,7 +670,8 @@ async function executeHealthRun(p: {
     const previous = (await store.listRecords<Run>(collection, 30)).map((r) => r.data).filter((r) => !r.incomplete);
     const reader = dataverseReader(env.address, hub.use(DATAVERSE));
     const findings: Finding[] = [];
-    const context = { stopped: () => job.stop, hub, env };
+    const clientId = collection.startsWith("client/") ? collection.split("/")[1] : undefined;
+    const context = { stopped: () => job.stop, hub, env, store, clientId };
     const steps = [
       ...retired.map((probe) => async () => [await inspect(reader, probe)]),
       ...(workflows ? [() => workflowFindings(reader)] : []),

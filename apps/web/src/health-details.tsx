@@ -488,4 +488,80 @@ export function Advisor({ id }: { id: string }) {
   </Section>;
 }
 
+interface SynapseSnap {
+  environment: string;
+  checkedAt: string;
+  profiles: { id: string; name: string; uniqueName: string; type: string; state: string; destinationSync: string; active: boolean; health: "healthy" | "warning" | "failed" | "inactive"; updatedAt: string | null }[];
+  tables: { id: string; table: string; profile: string; source: "synapse" | "external"; syncState: string; metadataState: string; lastSyncedAt: string | null; crmRecords: number | null; lakeRecords: number | null; health: "healthy" | "warning" | "failed" | "inactive"; issue: string }[];
+  summary: { profiles: number; activeProfiles: number; failedProfiles: number; suspendedProfiles: number; tables: number; failedTables: number; staleTables: number; pausedTables: number; lastSyncAt: string | null };
+  sources: { profiles: boolean; entityStates: boolean; externalTables: boolean };
+  notes: string[];
+}
+
+const synapseChip = (h: "healthy" | "warning" | "failed" | "inactive") =>
+  h === "failed" ? "bad" : h === "warning" ? "warn" : h === "healthy" ? "ok" : "";
+
+/** Read-only Azure Synapse Link and Fabric data export status, failures and last synchronisation. */
+export function SynapseLink({ id }: { id: string }) {
+  const { data, loading, error, again } = useData<SynapseSnap>(`/api/health/synapse?environment=${encodeURIComponent(id)}`);
+  return <Section title="Synapse Link and data export" sub="Read-only status of Azure Synapse Link and Fabric export profiles, table synchronisation, failures and last sync time. Failures and stale tables also raise alerts in the Alerts centre."
+    actions={<Button disabled={loading} onClick={again}>Refresh</Button>}>
+    <State loading={loading && !data} error={error}>
+      {data && <>
+        <div className="tiles">
+          <div className="tile">
+            <div className="tile-name">Profiles</div>
+            <div className="tile-value">{data.summary.activeProfiles} / {data.summary.profiles}</div>
+            <div className="tile-sub">Active of total</div>
+          </div>
+          <div className="tile">
+            <div className="tile-name">Tables</div>
+            <div className="tile-value">{data.summary.tables}</div>
+            <div className="tile-sub">Tracked export tables</div>
+          </div>
+          <div className="tile">
+            <div className="tile-name">Failures</div>
+            <div className="tile-value">{data.summary.failedProfiles + data.summary.failedTables}</div>
+            <div className="tile-sub">{data.summary.failedProfiles} profiles · {data.summary.failedTables} tables</div>
+          </div>
+          <div className="tile">
+            <div className="tile-name">Stale or paused</div>
+            <div className="tile-value">{data.summary.staleTables + data.summary.pausedTables + data.summary.suspendedProfiles}</div>
+            <div className="tile-sub">{data.summary.staleTables} stale (&gt;24h) · {data.summary.pausedTables} paused</div>
+          </div>
+          <div className="tile">
+            <div className="tile-name">Last synchronisation</div>
+            <div className="tile-value">{data.summary.lastSyncAt ? data.summary.lastSyncAt.slice(0, 16).replace("T", " ") : "—"}</div>
+            <div className="tile-sub">UTC across tracked tables</div>
+          </div>
+        </div>
+        {data.notes.map((n, i) => <p key={i} className="muted small">{n}</p>)}
+        <DataTable label="Synapse Link profiles" rows={data.profiles} rowKey={(r) => r.id}
+          empty="No Azure Synapse Link profiles found in this environment."
+          columns={[
+            { key: "name", label: "Profile", head: true, value: (r) => r.name },
+            { key: "uniqueName", label: "Unique name", mono: true, value: (r) => r.uniqueName },
+            { key: "type", label: "Type", value: (r) => r.type },
+            { key: "state", label: "State", value: (r) => r.state, render: (r) => <span className={`chip ${synapseChip(r.health)}`}>{r.state}</span> },
+            { key: "destinationSync", label: "Destination sync", value: (r) => r.destinationSync },
+            { key: "updatedAt", label: "Updated", value: (r) => r.updatedAt ? r.updatedAt.slice(0, 19).replace("T", " ") : "—" }
+          ]} />
+        <DataTable label="Synapse Link table synchronisation" rows={data.tables} rowKey={(r) => r.id}
+          empty="No Synapse Link table sync states found in this environment."
+          columns={[
+            { key: "table", label: "Table", head: true, mono: true, value: (r) => r.table },
+            { key: "profile", label: "Profile / Workspace", value: (r) => r.profile },
+            { key: "syncState", label: "Sync state", value: (r) => r.syncState, render: (r) => <span className={`chip ${synapseChip(r.health)}`}>{r.syncState}</span> },
+            { key: "metadataState", label: "Metadata / Table", value: (r) => r.metadataState },
+            { key: "crmRecords", label: "Source records", numeric: true, value: (r) => r.crmRecords ?? undefined, render: (r) => r.crmRecords === null ? "—" : r.crmRecords.toLocaleString("en-GB") },
+            { key: "lakeRecords", label: "Lake records", numeric: true, value: (r) => r.lakeRecords ?? undefined, render: (r) => r.lakeRecords === null ? "—" : r.lakeRecords.toLocaleString("en-GB") },
+            { key: "lastSyncedAt", label: "Last synchronised", value: (r) => r.lastSyncedAt ? r.lastSyncedAt.slice(0, 19).replace("T", " ") : "—" },
+            { key: "issue", label: "Issue", value: (r) => r.issue || "—" }
+          ]} />
+      </>}
+    </State>
+  </Section>;
+}
+
+
 

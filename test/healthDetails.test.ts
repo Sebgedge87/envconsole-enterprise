@@ -427,5 +427,71 @@ it("runs multi-environment health checks on a server-side queue", async () => {
   }
 });
 
+it("reads Synapse Link profiles and table sync status (gap H), publishes alerts, and stays GET-only", async () => {
+  const oldSync = new Date(Date.now() - 48 * 60 * 60 * 1000).toISOString();
+  const recentSync = new Date(Date.now() - 10 * 60 * 1000).toISOString();
+  const ms = fakeMicrosoft([
+    ["GET", /synapselinkprofiles\?/, 200, {
+      value: [
+        { synapselinkprofileid: "prof-1", name: "Finance Lakehouse", uniquename: "fin_lake", profilestate: 1, profiletype: 0, destinationsyncstate: 2, profileupdatedtime: recentSync, statecode: 0 },
+        { synapselinkprofileid: "prof-2", name: "Legacy Analytics", uniquename: "leg_an", profilestate: 2, profiletype: 0, destinationsyncstate: 1, profileupdatedtime: oldSync, statecode: 0 }
+      ]
+    }],
+    ["GET", /synapselinkprofileentitystates\?/, 200, {
+      value: [
+        { synapselinkprofileentitystateid: "ent-1", entityname: "account", _profile_value: "prof-1", syncstate: 4, metadatastate: 8, lastsynceddatatime: recentSync, crmrecordcount: 1200, lakerecordcount: 1200, statecode: 0 },
+        { synapselinkprofileentitystateid: "ent-2", entityname: "contact", _profile_value: "prof-1", syncstate: 8, metadatastate: 8, lastsynceddatatime: recentSync, crmrecordcount: 5000, lakerecordcount: 4950, statecode: 0 },
+        { synapselinkprofileentitystateid: "ent-3", entityname: "incident", _profile_value: "prof-1", syncstate: 4, metadatastate: 8, lastsynceddatatime: oldSync, crmrecordcount: 300, lakerecordcount: 300, statecode: 0 }
+      ]
+    }],
+    ["GET", /synapselinkexternaltablestates\?/, 404, { error: "not enabled" }]
+  ]);
+  const s = await moduleServer([{ manifest: HEALTH_MANIFEST, handlers: HEALTH_HANDLERS }], ms);
+  try {
+    const view = await s.call("/api/health/synapse?environment=dev", "vic");
+    assert.equal(view.status, 200);
+    assert.equal(view.json.summary.profiles, 2);
+    assert.equal(view.json.summary.failedProfiles, 1);
+    assert.equal(view.json.summary.tables, 3);
+    assert.equal(view.json.summary.failedTables, 1);
+    assert.equal(view.json.summary.staleTables, 1);
+    assert.equal(view.json.summary.lastSyncAt, recentSync);
+
+    const savedAlerts = await s.store.getRecord<{ severity: string; title: string }[]>("client/acme/alerts/external", "synapse-link-dev");
+    assert.ok(savedAlerts && savedAlerts.length === 3);
+    assert.equal(savedAlerts.filter((a) => a.severity === "critical").length, 2);
+    assert.equal(savedAlerts.filter((a) => a.severity === "warning").length, 1);
+
+    const run = await s.call("/api/health/run?environment=dev", "con", {
+      method: "POST",
+      body: { checks: ["integrations.synapse-link-and-data-export"] }
+    });
+    assert.equal(run.status, 200);
+    assert.equal(run.json.findings[0].rating, "red");
+    assert.ok(ms.sent.every((r) => r.method === "GET"));
+  } finally {
+    s.close();
+  }
+});
+
+it("marks Synapse Link check as not-run when Synapse Link tables are unavailable", async () => {
+  const ms = fakeMicrosoft([
+    ["GET", /synapselink/, 404, { error: "missing" }]
+  ]);
+  const s = await moduleServer([{ manifest: HEALTH_MANIFEST, handlers: HEALTH_HANDLERS }], ms);
+  try {
+    const run = await s.call("/api/health/run?environment=dev", "con", {
+      method: "POST",
+      body: { checks: ["integrations.synapse-link-and-data-export"] }
+    });
+    assert.equal(run.status, 200);
+    assert.equal(run.json.findings[0].rating, "not-run");
+    assert.ok(ms.sent.every((r) => r.method === "GET"));
+  } finally {
+    s.close();
+  }
+});
+
+
 
 

@@ -92,6 +92,8 @@ The **Word** and **HTML** health reports are the original console's full report.
 
 **Advisor** shows Managed Environments governance settings and Power Platform Advisor recommendations (read-only). When you select more than one environment in **Run health check**, the console queues them sequentially on the server so closing the browser tab does not stop remaining environments; use **Stop queue** to cancel pending environments.
 
+**Synapse Link** shows Azure Synapse Link and Fabric data export profiles, per-table synchronisation state, failures, stale tables (no sync for over 24 hours) and the last synchronisation time (read-only). Failed profiles or tables and stale or paused tables also raise alerts in the **Alerts** centre.
+
 ## Reports
 Use the client Word summaries for Business Central, Azure or SharePoint to share priorities and recommended actions. Check coverage first. Partial results omit the overall score.
 Search by name, module or format and choose an audience. Tenant workbooks download here. Business Central and SharePoint link to the workspace so you can select an environment or site. Review personal information before sharing.

@@ -1,13 +1,14 @@
 import type { Reader } from "../../../platform/connect/contract.js";
 import type { ConnectorHub } from "../../../platform/connect/hub.js";
 import type { Environment } from "../../../platform/directory/directory.js";
+import type { OrgStore } from "../../../platform/storage/store.js";
 import { catalogue } from "./catalogue.js";
 import type { Finding } from "./deprecated.js";
 
 class IncompleteList extends Error {}
 
 type Outcome = Pick<Finding, "rating" | "detail" | "support">;
-export interface RunContext { stopped(): boolean; tables?: string[]; hub?: ConnectorHub; env?: Environment }
+export interface RunContext { stopped(): boolean; tables?: string[]; hub?: ConnectorHub; env?: Environment; store?: OrgStore; clientId?: string }
 export interface Source {
   ids: string[];
   read(reader: Reader, selected: Set<string>, context: RunContext): Promise<Finding[]>;

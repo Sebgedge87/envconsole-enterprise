@@ -1,5 +1,5 @@
 import { ProgressDialog } from "./progress.js";
-import { Advisor, Checker, Auditing, UnmanagedLayers, BuildChecklist } from "./health-details.js";
+import { Advisor, Checker, Auditing, UnmanagedLayers, BuildChecklist, SynapseLink } from "./health-details.js";
 import { HealthDownload } from "./health-download.js";
 import { ActionDialog, useReview } from "./dialog.js";
 import { Button, Checkbox, Input } from "@fluentui/react-components";
@@ -128,12 +128,13 @@ function CheckPicker({ available, envs, current, close, run }: {
   </ActionDialog>;
 }
 
-type HealthTab = "checks" | "trend" | "advisor" | "checker" | "audit" | "layers" | "checklist";
+type HealthTab = "checks" | "trend" | "advisor" | "synapse" | "checker" | "audit" | "layers" | "checklist";
 const DRILLDOWN: Record<string, { tab: HealthTab; label: string }> = {
   "configuration.unmanaged-layers-in-a-managed-environment": { tab: "layers", label: "Inspect layers" },
   "security.auditing": { tab: "audit", label: "Inspect auditing" },
   "microsoft.microsoft-health-rule-sets": { tab: "checker", label: "Inspect Solution Checker" },
-  "microsoft.advisor-and-managed-environments": { tab: "advisor", label: "Inspect Advisor" }
+  "microsoft.advisor-and-managed-environments": { tab: "advisor", label: "Inspect Advisor" },
+  "integrations.synapse-link-and-data-export": { tab: "synapse", label: "Inspect Synapse Link" }
 };
 
 function Findings({ result, available, envId, me, onInspect }: { me: PageProps["me"]; result: Result; available: Check[]; envId: string; onInspect: (tab: HealthTab) => void }) {
@@ -467,6 +468,7 @@ export function Health({ me, client }: PageProps) {
             ["checks", "Checks"],
             ["trend", "Trend"],
             ["advisor", "Advisor"],
+            ["synapse", "Synapse Link"],
             ["checker", "Solution Checker"],
             ["audit", "Auditing"],
             ["layers", "Unmanaged layers"],
@@ -481,6 +483,7 @@ export function Health({ me, client }: PageProps) {
         {power.note}
         {env && (
           tab === "advisor" ? <Advisor key={env.id} id={env.id} /> :
+          tab === "synapse" ? <SynapseLink key={env.id} id={env.id} /> :
           tab === "checker" ? <Checker key={env.id} id={env.id} /> :
           tab === "audit" ? <Auditing key={env.id} id={env.id} /> :
           tab === "layers" ? <UnmanagedLayers key={env.id} id={env.id} /> :
