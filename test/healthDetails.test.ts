@@ -355,5 +355,77 @@ it("exports checklist HTML/CSV and applies automatic checklist fixes only after 
   }
 });
 
+it("reads Power Platform Advisor and Managed Environments governance (gap G) with GET only", async () => {
+  const ms = fakeMicrosoft([
+    ["GET", /api\.bap\.microsoft\.com.*\/environments\?/, 200, {
+      value: [{
+        name: "bap-dev-1",
+        properties: {
+          linkedEnvironmentMetadata: { instanceUrl: "https://acme-dev.crm11.dynamics.com" },
+          governanceConfiguration: { protectionLevel: "Standard", settings: { extendedSettings: { solutionCheckerMode: "Warn", isWeeklyDigestEnabled: true } } }
+        }
+      }]
+    }],
+    ["GET", /api\.bap\.microsoft\.com.*\/environments\/bap-dev-1\/recommendations/, 200, {
+      value: [{
+        id: "rec-1",
+        properties: { title: "Review high-risk flows", category: "Reliability", severity: "High", status: "Active", description: "Two flows failed repeatedly." }
+      }]
+    }]
+  ]);
+  const s = await moduleServer([{ manifest: HEALTH_MANIFEST, handlers: HEALTH_HANDLERS }], ms);
+  try {
+    const view = await s.call("/api/health/advisor?environment=dev", "vic");
+    assert.equal(view.status, 200);
+    assert.equal(view.json.governance.managed, true);
+    assert.equal(view.json.governance.solutionCheckerMode, "Warn");
+    assert.equal(view.json.recommendations.length, 1);
+    assert.equal(view.json.recommendations[0].severity, "high");
+
+    const run = await s.call("/api/health/run?environment=dev", "con", {
+      method: "POST",
+      body: { checks: ["microsoft.advisor-and-managed-environments"] }
+    });
+    assert.equal(run.status, 200);
+    assert.equal(run.json.findings[0].rating, "red");
+    assert.ok(ms.sent.every((r) => r.method === "GET"));
+  } finally {
+    s.close();
+  }
+});
+
+it("runs multi-environment health checks on a server-side queue", async () => {
+  const ms = fakeMicrosoft([
+    ["GET", /\/organizations/, 200, { value: [{ name: "Org" }] }],
+    ["GET", /\/workflows/, 200, { value: [] }],
+    ["GET", /./, 200, { value: [] }]
+  ]);
+  const s = await moduleServer([{ manifest: HEALTH_MANIFEST, handlers: HEALTH_HANDLERS }], ms);
+  try {
+    assert.equal((await s.call("/api/health/batch", "vic", { method: "POST", body: { environments: ["dev", "prod"] } })).status, 403);
+    const queued = await s.call("/api/health/batch", "con", {
+      method: "POST",
+      body: { environments: ["dev", "prod"], checks: ["design.classic-workflows"] }
+    });
+    assert.equal(queued.status, 200);
+    assert.equal(queued.json.batch.items.length, 2);
+
+    // Poll until server-side queue completes.
+    let batch = queued.json.batch;
+    for (let i = 0; i < 40 && batch.status === "running"; i++) {
+      await new Promise((r) => setTimeout(r, 25));
+      batch = (await s.call("/api/health/batch", "vic")).json.batch;
+    }
+    assert.equal(batch.status, "completed");
+    assert.equal(batch.items[0].status, "done");
+    assert.equal(batch.items[1].status, "done");
+    assert.ok(batch.items[0].runId);
+    assert.ok(batch.items[1].runId);
+    assert.ok(ms.sent.every((r) => r.method === "GET"));
+  } finally {
+    s.close();
+  }
+});
+
 
 

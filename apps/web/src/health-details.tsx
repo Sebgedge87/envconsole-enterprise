@@ -440,4 +440,52 @@ export function BuildChecklist({ id }: { id: string }) {
   </>;
 }
 
+interface AdvisorSnap {
+  environment: string;
+  governance?: { managed: boolean; protectionLevel: string; weeklyDigest?: boolean; solutionCheckerMode?: string; sharingLimits?: string };
+  recommendations: { id: string; title: string; category: string; severity: "high" | "medium" | "low"; status: string; detail: string }[];
+  sources: { bap: boolean; dataverse: boolean };
+  notes: string[];
+}
+
+/** Read-only Power Platform Advisor recommendations and Managed Environments governance settings. */
+export function Advisor({ id }: { id: string }) {
+  const { data, loading, error, again } = useData<AdvisorSnap>(`/api/health/advisor?environment=${encodeURIComponent(id)}`);
+  return <Section title="Advisor and Managed Environments" sub="Read-only view of Managed Environments governance settings and Power Platform Advisor recommendations."
+    actions={<Button disabled={loading} onClick={again}>Refresh</Button>}>
+    <State loading={loading && !data} error={error}>
+      {data && <>
+        {data.governance && <div className="tiles">
+          <div className="tile">
+            <div className="tile-name">Managed Environment</div>
+            <div className="tile-value">{data.governance.managed ? "Enabled" : "Not enabled"}</div>
+            <div className="tile-sub">Protection level: {data.governance.protectionLevel}</div>
+          </div>
+          {data.governance.solutionCheckerMode && <div className="tile">
+            <div className="tile-name">Solution Checker</div>
+            <div className="tile-value">{data.governance.solutionCheckerMode}</div>
+            <div className="tile-sub">Managed governance mode</div>
+          </div>}
+          {data.governance.sharingLimits && <div className="tile">
+            <div className="tile-name">Sharing limits</div>
+            <div className="tile-value">{data.governance.sharingLimits}</div>
+            <div className="tile-sub">App sharing governance</div>
+          </div>}
+        </div>}
+        {data.notes.map((n, i) => <p key={i} className="muted small">{n}</p>)}
+        <DataTable label="Advisor recommendations" rows={data.recommendations} rowKey={(r) => r.id}
+          empty="No active Power Platform Advisor recommendations returned for this environment."
+          columns={[
+            { key: "title", label: "Recommendation", head: true, value: (r) => r.title },
+            { key: "category", label: "Category", value: (r) => r.category },
+            { key: "severity", label: "Severity", value: (r) => r.severity, render: (r) =>
+              <span className={`chip ${r.severity === "high" ? "bad" : r.severity === "medium" ? "warn" : "ok"}`}>{r.severity}</span> },
+            { key: "status", label: "Status", value: (r) => r.status },
+            { key: "detail", label: "Detail", value: (r) => r.detail }
+          ]} />
+      </>}
+    </State>
+  </Section>;
+}
+
 

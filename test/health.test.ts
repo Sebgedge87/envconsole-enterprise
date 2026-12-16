@@ -46,7 +46,7 @@ it("runs only for authorised clients, stores no raw evidence and never calls a d
   const run = async () => (await s.call(path, "con", post)).json;
   const first = await run();
   assert.equal(first.checks[0].id, "process-design.deprecated-microsoft-products");
-  assert.equal(first.coverage.total, 67);
+  assert.equal(first.coverage.total, 68);
   assert.equal(first.coverage.ran, first.checks.filter((c: CheckResult) => c.rating !== "not-run").length);
   assert.equal(first.findings[0].change, "New");
   const savedHealth = (await overview()).find((e: { id: string }) => e.id === "dev").health;
@@ -152,12 +152,12 @@ it("recognises all six retired product families and excludes Microsoft dialogs a
 });
 
 it("keeps every legacy selection mapped to its permanent ID and gates nine Power Pages checks", () => {
-  assert.equal(catalogue.length, 67);
-  assert.equal(new Set(catalogue.map((c) => c.id)).size, 67);
+  assert.equal(catalogue.length, 68);
+  assert.equal(new Set(catalogue.map((c) => c.id)).size, 68);
   assert.equal(legacyIds.size, 69);
   for (let i = 0; i < 69; i++) assert.ok(legacyIds.has("c" + i));
   for (const key of ["c8", "c28", "c38"]) assert.equal(legacyIds.get(key), "process-design.deprecated-microsoft-products");
-  assert.equal(catalogue.filter((c) => c.plan === "essentials").length, 58);
+  assert.equal(catalogue.filter((c) => c.plan === "essentials").length, 59);
   assert.ok(catalogue.every((c) => (c.area === "portals") === (c.plan === "professional")));
   // Freeze the original c0–c68 mapping independently of display names and ordering.
   assert.equal(createHash("sha256").update(JSON.stringify([...legacyIds].sort())).digest("hex"),
@@ -266,8 +266,8 @@ it("rates every check (35 rewritten, the rest through the original code), exclud
   const s = await moduleServer([health], ms);
   t.after(s.close);
   const run = (await s.call(path, "con", post)).json;
-  assert.equal(run.coverage.ran, 66);
-  assert.equal(run.coverage.total, 67);
+  assert.equal(run.coverage.ran, 67);
+  assert.equal(run.coverage.total, 68);
   assert.equal(typeof run.coverage.score, "number");
   const ratings = new Map(run.checks.map((c: CheckResult) => [c.id, c.rating]));
   for (const [rating, keys] of Object.entries({
@@ -283,15 +283,15 @@ it("rates every check (35 rewritten, the rest through the original code), exclud
   assert.equal((await select(33)).coverage.score, null);
   assert.equal(typeof (await select(34)).coverage.score, "number");
   await s.store.putState("plan", JSON.stringify({ plan: "essentials" }));
-  assert.deepEqual((await select(28)).coverage, { ran: 28, total: 58, score: null });
-  const scored = await select(29);
-  assert.equal(scored.coverage.ran, 29);
+  assert.deepEqual((await select(29)).coverage, { ran: 29, total: 59, score: null });
+  const scored = await select(30);
+  assert.equal(scored.coverage.ran, 30);
   assert.equal(typeof scored.coverage.score, "number");
   assert.ok(scored.coverage.score <= 69);
   const points = (await s.call("/api/health/trend?environment=dev", "vic")).json.points;
   assert.equal(points.length, 1);
   assert.equal(points[0].score, run.coverage.score);
-  assert.equal(points[0].total, 67);
+  assert.equal(points[0].total, 68);
 });
 
 it("keeps unavailable telemetry separate from clean results", async (t) => {
@@ -316,7 +316,7 @@ it("runs only selected sources and prevents partial reviews from replacing overv
   const s = await moduleServer([health], ms);
   t.after(s.close);
   const choose = (checks: string[]) => s.call(path, "con", { method: "POST", body: { checks } });
-  assert.equal((await s.call(history, "con")).json.available.length, 67);
+  assert.equal((await s.call(history, "con")).json.available.length, 68);
   assert.equal((await choose([])).status, 400);
   assert.equal((await choose(["unknown"])).status, 400);
   assert.equal(ms.sent.length, 0);

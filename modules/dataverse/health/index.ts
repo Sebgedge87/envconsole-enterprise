@@ -30,6 +30,7 @@ import { configurationSources } from "./configuration.js";
 import { storageSources } from "./storage.js";
 import { operationSources } from "./operations.js";
 import { flowSources } from "./flows.js";
+import { advisorSources, readAdvisorSnapshot } from "./advisor.js";
 import { legacyChecks, legacyFindings, liveFullCheck } from "./legacy.js";
 import { renderHealthDocx } from "../../../legacy/src/core/healthdoc.js";
 import { renderHealthHtml } from "../../../legacy/src/core/healthreport.js";
@@ -39,7 +40,7 @@ import { zipStore } from "../../../platform/documents/zip.js";
 import { healthHtml, healthDocx, healthWorkbook, loadModel, parseModel, powerBiTables, powerBiWorkbook, saveModel, type SavedRun } from "./reports.js";
 import { writeAudit } from "../../../platform/audit/audit.js";
 
-const sources = [...accessSources, ...operationSources, ...flowSources, ...configurationSources, ...storageSources, ...performanceSources, ...schemaSources];
+const sources = [...accessSources, ...operationSources, ...flowSources, ...configurationSources, ...storageSources, ...performanceSources, ...schemaSources, ...advisorSources];
 const feature = "health-check";
 let cachedStandardBuild: Checklist | undefined;
 const standardBuild = () => (cachedStandardBuild ??= readChecklistFile(join(TEMPLATE_DIR, "standard-build.json")));
@@ -53,6 +54,10 @@ export const HEALTH_MANIFEST: ModuleManifest = {
   ],
   features: [{ id: feature, name: "Health check", plan: "essentials", useCases: ["health", "healthtrend", "value", "improvements", "checker", "plugins", "audit", "layers", "checklist"] }],
   routes: [
+    { method: "GET", path: "/api/health/advisor", permission: "health.read", feature },
+    { method: "GET", path: "/api/health/batch", permission: "health.read", feature },
+    { method: "POST", path: "/api/health/batch", permission: "health.run", changesClientSystem: false, feature },
+    { method: "POST", path: "/api/health/batch/stop", permission: "health.run", changesClientSystem: false, feature },
     { method: "GET", path: "/api/health/checker", permission: "health.read", feature },
     { method: "GET", path: "/api/health/auditing", permission: "health.read", feature },
     { method: "POST", path: "/api/health/auditing/system", permission: "health.change", changesClientSystem: true, feature },
@@ -107,8 +112,33 @@ export interface Run {
   coverage: ReturnType<typeof scoreChecks>;
 }
 
+export interface HealthBatchItem {
+  envId: string;
+  envName: string;
+  status: "queued" | "running" | "done" | "error" | "stopped";
+  runId?: string;
+  score?: number | null;
+  red?: number;
+  amber?: number;
+  error?: string;
+}
+
+export interface HealthBatch {
+  id: string;
+  startedAt: string;
+  finishedAt?: string;
+  status: "running" | "completed" | "stopped";
+  stop: boolean;
+  checks: string[];
+  items: HealthBatchItem[];
+}
+
 const limiter = new RunLimiter();
-const active = new Map<string, { id: string; stop: boolean; done: number; steps: number }>();
+const active = new Map<string, { id: string; token?: string; stop: boolean; done: number; steps: number }>();
+const activeBatches = new Map<string, HealthBatch>();
+
+const batchKey = (c: RouteCall) => JSON.stringify([c.ctx.orgId, c.ctx.clientId]);
+const batchCollection = (clientId: string) => `client/${clientId}/health/batch`;
 
 async function scope(c: RouteCall) {
   const env = await c.environment(c.query.get("environment"));
@@ -491,69 +521,183 @@ export const HEALTH_HANDLERS: Record<string, RouteHandler> = {
     job.stop = true;
     return { stopping: true };
   },
+  "GET /api/health/advisor": async (c) => {
+    const { env } = await scope(c);
+    const hub = await c.systems();
+    const reader = dataverseReader(env.address, hub.use(DATAVERSE));
+    return readAdvisorSnapshot(hub, env, reader);
+  },
+  "GET /api/health/batch": async (c) => {
+    if (!c.ctx.clientId) throw new HttpError(400, "Choose a client first.");
+    const live = activeBatches.get(batchKey(c));
+    if (live) return { batch: live };
+    const saved = await c.store.getRecord<HealthBatch>(batchCollection(c.ctx.clientId), "latest");
+    return { batch: saved ?? null };
+  },
+  "POST /api/health/batch/stop": async (c) => {
+    if (!c.ctx.clientId) throw new HttpError(400, "Choose a client first.");
+    const live = activeBatches.get(batchKey(c));
+    if (!live || live.status !== "running") throw new HttpError(409, "No multi-environment health run is active.");
+    live.stop = true;
+    for (const item of live.items) {
+      if (item.status === "running") {
+        const envKey = JSON.stringify([c.ctx.orgId, `client/${c.ctx.clientId}/health/dataverse/${item.envId}`]);
+        const job = active.get(envKey);
+        if (job) job.stop = true;
+      }
+    }
+    return { stopping: true, batch: live };
+  },
+  "POST /api/health/batch": async (c) => {
+    if (!c.ctx.clientId) throw new HttpError(400, "Choose a client first.");
+    const bKey = batchKey(c);
+    if (activeBatches.get(bKey)?.status === "running") throw new HttpError(409, "A multi-environment health run is already in progress for this client.");
+    const body = (c.body ?? {}) as { environments?: unknown; checks?: unknown };
+    const allEnvs = (await c.directory.environments(c.ctx.clientId)).filter((e) => e.kind === "dataverse");
+    const reqEnvs = body.environments === undefined ? allEnvs.map((e) => e.id) : body.environments;
+    if (!Array.isArray(reqEnvs) || !reqEnvs.length) throw new HttpError(400, "Choose at least one Dataverse environment.");
+    const targets = reqEnvs.map((id) => {
+      const found = typeof id === "string" ? allEnvs.find((e) => e.id === id) : undefined;
+      if (!found) throw new HttpError(400, "Choose valid Dataverse environments for this client.");
+      return found;
+    });
+    const { eligible, available } = options(c);
+    const ids = body.checks === undefined ? available.map((check) => check.id) : body.checks;
+    if (!Array.isArray(ids) || !ids.length || ids.some((id) => !available.some((check) => check.id === id)))
+      throw new HttpError(400, "Choose at least one available check.");
+    limiter.take(c.ctx.orgId, c.ctx.principal.id, false);
+    const batch: HealthBatch = {
+      id: randomUUID(),
+      startedAt: new Date().toISOString(),
+      status: "running",
+      stop: false,
+      checks: ids as string[],
+      items: targets.map((e) => ({ envId: e.id, envName: e.name, status: "queued" }))
+    };
+    activeBatches.set(bKey, batch);
+    const hub = await c.systems();
+    const clientId = c.ctx.clientId;
+    const orgId = c.ctx.orgId;
+    const store = c.store;
+    // Execute sequentially on the server so closing the browser tab does not interrupt remaining environments.
+    void (async () => {
+      try {
+        for (let i = 0; i < targets.length; i++) {
+          const item = batch.items[i]!;
+          if (batch.stop) {
+            item.status = "stopped";
+            continue;
+          }
+          const env = targets[i]!;
+          const collection = `client/${clientId}/health/dataverse/${env.id}`;
+          const envKey = JSON.stringify([orgId, collection]);
+          if (active.has(envKey)) {
+            item.status = "error";
+            item.error = "This environment is already being checked.";
+            continue;
+          }
+          item.status = "running";
+          try {
+            const run = await executeHealthRun({ env, key: envKey, collection, store, hub, eligible, available, ids: batch.checks });
+            item.runId = run.id;
+            item.score = run.coverage.score;
+            item.red = run.findings.filter((f) => f.rating === "red").length;
+            item.amber = run.findings.filter((f) => f.rating === "amber").length;
+            item.status = run.incomplete ? "stopped" : "done";
+            if (run.incomplete) batch.stop = true;
+          } catch (e) {
+            item.status = "error";
+            item.error = (e as Error).message || "Check failed.";
+          }
+        }
+        batch.status = batch.stop ? "stopped" : "completed";
+        batch.finishedAt = new Date().toISOString();
+        await store.putRecord(batchCollection(clientId), "latest", batch);
+      } finally {
+        if (activeBatches.get(bKey)?.id === batch.id) activeBatches.delete(bKey);
+      }
+    })();
+    return { batch };
+  },
   "POST /api/health/run": async (c) => {
-    const { env, key, history, collection } = await scope(c);
+    const { env, key, collection } = await scope(c);
     if (active.has(key)) throw new HttpError(409, "This environment is already being checked.");
     const { eligible, available } = options(c);
     const requested = (c.body as { checks?: unknown } | undefined)?.checks;
     const ids = requested === undefined ? available.map((check) => check.id) : requested;
     if (!Array.isArray(ids) || !ids.length || ids.some((id) => !available.some((check) => check.id === id)))
       throw new HttpError(400, "Choose at least one available check.");
-    const selected = new Set<string>(ids);
-    const retired = selected.has(deprecated.id) ? deprecated.probes : [];
-    const workflows = workflowChecks.some((check) => selected.has(check.id));
-    const reads = sources.filter((s) => s.ids.some((id) => selected.has(id)));
-    const original = fromOriginal.filter((id) => selected.has(id));
     limiter.take(c.ctx.orgId, c.ctx.principal.id, false);
-    // Match browser progress to this request without letting callers choose the saved ID.
     const token = (c.body as { token?: unknown } | undefined)?.token;
-    const job = { id: randomUUID(), token: typeof token === "string" && /^[a-f0-9-]{36}$/i.test(token) ? token : undefined, stop: false, done: 0, steps: retired.length + Number(workflows) + reads.length + Number(original.length > 0) };
-    active.set(key, job);
-    try {
-      const previous = (await history()).filter((r) => !r.incomplete);
-      const hub = await c.systems();
-      const reader = dataverseReader(env.address, hub.use(DATAVERSE));
-      const findings: Finding[] = [];
-      const context = { stopped: () => job.stop };
-      const steps = [
-        ...retired.map((probe) => async () => [await inspect(reader, probe)]),
-        ...(workflows ? [() => workflowFindings(reader)] : []),
-        ...reads.map((source) => () => source.read(reader, selected, context)),
-        ...(original.length ? [() => legacyFindings(hub, env, original)] : [])
-      ];
-      for (const read of steps) {
-        if (job.stop) break;
-        findings.push(...(await read()).filter((f) => selected.has(f.id) || retired.some((p) => p.id === f.id)));
-        job.done++;
-      }
-      const historyRows = previous.flatMap((r) => r.findings);
-      for (const f of findings) {
-        const old = historyRows.find((x) => x.id === f.id && x.rating !== "not-run");
-        const open = old?.rating === "amber" || old?.rating === "red";
-        if (f.rating === "amber" || f.rating === "red") f.change = open ? "Still open" : "New";
-        if (f.rating === "green" && open) f.change = "Fixed";
-      }
-      const model = await loadModel(c.store);
-      const results = groups.filter((g) => selected.has(g.id)).map(({ id, sources }) => {
-        const check = eligible.find((item) => item.id === id)!;
-        const ratings = sources.map((key) => findings.find((f) => f.id === key)?.rating);
-        const rating = job.stop || ratings.some((r) => !r || r === "not-run") ? "not-run"
-          : ratings.includes("red") ? "red" : ratings.includes("amber") ? "amber" : "green";
-        return { id, area: check.area, version: check.version, rating } as const;
-      });
-      const run: Run = {
-        id: job.id, at: new Date().toISOString(), product: "dataverse", checks: results,
-        version: 7, subset: selected.size < available.length, incomplete: job.stop, model, findings,
-        coverage: scoreChecks(results, eligible.length, model)
-      };
-      // Reverse time keys keep the most recent records first on every storage backend.
-      await c.store.putRecord(collection, `${9999999999999 - Date.parse(run.at)}-${run.id}`, run);
-      return run;
-    } finally {
-      active.delete(key);
-    }
+    const hub = await c.systems();
+    return executeHealthRun({
+      env, key, collection, store: c.store, hub, eligible, available, ids: ids as string[],
+      ...(typeof token === "string" && /^[a-f0-9-]{36}$/i.test(token) ? { token } : {})
+    });
   }
 };
+
+async function executeHealthRun(p: {
+  env: Awaited<ReturnType<RouteCall["environment"]>>;
+  key: string;
+  collection: string;
+  store: RouteCall["store"];
+  hub: Awaited<ReturnType<RouteCall["systems"]>>;
+  eligible: typeof catalogue[number][];
+  available: typeof catalogue[number][];
+  ids: string[];
+  token?: string;
+}): Promise<Run> {
+  const { env, key, collection, store, hub, eligible, available, ids, token } = p;
+  const selected = new Set<string>(ids);
+  const retired = selected.has(deprecated.id) ? deprecated.probes : [];
+  const workflows = workflowChecks.some((check) => selected.has(check.id));
+  const reads = sources.filter((s) => s.ids.some((id) => selected.has(id)));
+  const original = fromOriginal.filter((id) => selected.has(id));
+  const job = { id: randomUUID(), ...(token ? { token } : {}), stop: false, done: 0, steps: retired.length + Number(workflows) + reads.length + Number(original.length > 0) };
+  active.set(key, job);
+  try {
+    const previous = (await store.listRecords<Run>(collection, 30)).map((r) => r.data).filter((r) => !r.incomplete);
+    const reader = dataverseReader(env.address, hub.use(DATAVERSE));
+    const findings: Finding[] = [];
+    const context = { stopped: () => job.stop, hub, env };
+    const steps = [
+      ...retired.map((probe) => async () => [await inspect(reader, probe)]),
+      ...(workflows ? [() => workflowFindings(reader)] : []),
+      ...reads.map((source) => () => source.read(reader, selected, context)),
+      ...(original.length ? [() => legacyFindings(hub, env, original)] : [])
+    ];
+    for (const read of steps) {
+      if (job.stop) break;
+      findings.push(...(await read()).filter((f) => selected.has(f.id) || retired.some((p) => p.id === f.id)));
+      job.done++;
+    }
+    const historyRows = previous.flatMap((r) => r.findings);
+    for (const f of findings) {
+      const old = historyRows.find((x) => x.id === f.id && x.rating !== "not-run");
+      const open = old?.rating === "amber" || old?.rating === "red";
+      if (f.rating === "amber" || f.rating === "red") f.change = open ? "Still open" : "New";
+      if (f.rating === "green" && open) f.change = "Fixed";
+    }
+    const model = await loadModel(store);
+    const results = groups.filter((g) => selected.has(g.id)).map(({ id, sources }) => {
+      const check = eligible.find((item) => item.id === id)!;
+      const ratings = sources.map((k) => findings.find((f) => f.id === k)?.rating);
+      const rating = job.stop || ratings.some((r) => !r || r === "not-run") ? "not-run"
+        : ratings.includes("red") ? "red" : ratings.includes("amber") ? "amber" : "green";
+      return { id, area: check.area, version: check.version, rating } as const;
+    });
+    const run: Run = {
+      id: job.id, at: new Date().toISOString(), product: "dataverse", checks: results,
+      version: 7, subset: selected.size < available.length, incomplete: job.stop, model, findings,
+      coverage: scoreChecks(results, eligible.length, model)
+    };
+    await store.putRecord(collection, `${9999999999999 - Date.parse(run.at)}-${run.id}`, run);
+    return run;
+  } finally {
+    active.delete(key);
+  }
+}
 
 /** The overview tile: the lowest latest health score across the client's Dataverse environments, from kept runs. */
 export const HEALTH_TILES: Record<string, TileWork> = {
