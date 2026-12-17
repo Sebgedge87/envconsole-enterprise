@@ -19,8 +19,16 @@ export function AllPages({ me, groups, icons }: Readonly<{ me: Me; groups: strin
   const find = q.trim().toLowerCase();
   const fixed: MenuPage[] = [{ route: "#/overview", title: "Overview" } as MenuPage, { route: "#/me", title: "Your settings" } as MenuPage];
   const all = [...fixed, ...me.menu.filter((p) => !isSettings(p) || me.isAdmin)];
-  const where = (p: MenuPage) => (isSettings(p) ? "Settings" : groups.includes(p.group ?? "") ? p.group! : "Power Platform");
-  const section = (p: MenuPage) => (isSettings(p) ? "Settings" : groups.includes(p.group ?? "") ? "" : p.group ?? "General");
+  const where = (p: MenuPage) => {
+    if (isSettings(p)) return "Settings";
+    if (groups.includes(p.group ?? "")) return p.group!;
+    return "Power Platform";
+  };
+  const section = (p: MenuPage) => {
+    if (isSettings(p)) return "Settings";
+    if (groups.includes(p.group ?? "")) return "";
+    return p.group ?? "General";
+  };
   const rows = all.map((p) => ({ p, help: helpSummary(p.route), ws: where(p), sec: section(p) }))
     .filter((r) => !find || [r.p.title, r.ws, r.sec, r.help?.summary ?? ""].join(" ").toLowerCase().includes(find));
   const spaces = [...new Set(rows.map((r) => r.ws))];

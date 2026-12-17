@@ -131,10 +131,15 @@ export const ALERTS_TILES: Record<string, TileWork> = {
     const open = c.alerts.filter((a) => !ack.has(a.id));
     const crit = open.filter((a) => a.severity === "critical").length, warn = open.filter((a) => a.severity === "warning").length;
     const envs = [...new Set(open.map((a) => a.env))];
+    const toneValue = () => {
+      if (crit) return "bad";
+      if (warn) return "warn";
+      return "good";
+    };
     return {
       value: open.length,
       sub: open.length ? [crit && `${crit} critical`, warn && `${warn} warning`].filter(Boolean).join(", ") || "Information only" : "Nothing needs attention",
-      tone: crit ? "bad" : warn ? "warn" : "good",
+      tone: toneValue(),
       parts: envs.flatMap((env) => [{ name: env, group: "Critical", v: open.filter((a) => a.env === env && a.severity === "critical").length, tone: "bad" as const }, { name: env, group: "Warning", v: open.filter((a) => a.env === env && a.severity === "warning").length, tone: "warn" as const }]),
       partsLabel: "Open alerts by environment"
     };

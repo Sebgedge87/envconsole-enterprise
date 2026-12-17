@@ -122,15 +122,22 @@ export async function listConnectionRefs(dv: Reader): Promise<ConnectionRef[]> {
     "connectionreferences?$select=connectionreferenceid,connectionreferencelogicalname,connectionreferencedisplayname,connectorid,connectionid" +
       "&$expand=owninguser($select=fullname,isdisabled),owningteam($select=name)&$orderby=connectionreferencelogicalname"
   );
-  return rows.map((r) => ({
+  return rows.map((r) => {
+    const valueFor = () => {
+      if (r.owninguser?.fullname) return { owner: r.owninguser.fullname };
+      if (r.owningteam?.name) return { owner: `${r.owningteam.name} (team)` };
+      return {};
+    };
+    return ({
     id: r.connectionreferenceid,
     logicalName: r.connectionreferencelogicalname,
     displayName: r.connectionreferencedisplayname || r.connectionreferencelogicalname,
     connector: (r.connectorid ?? "").split("/").pop()?.replace(/^shared_/, "") ?? "",
     connected: !!r.connectionid,
-    ...(r.owninguser?.fullname ? { owner: r.owninguser.fullname } : r.owningteam?.name ? { owner: `${r.owningteam.name} (team)` } : {}),
+    ...valueFor(),
     ...(r.owninguser?.isdisabled ? { ownerDisabled: true } : {})
-  }));
+  });
+  });
 }
 
 /** One connection a flow's definition names. */
@@ -215,7 +222,11 @@ export const SET_VARIABLE: ChangeKind<SetItem> = {
   describe: (i) => `${i.schemaName} = ${i.value.length > 60 ? (String(i.value.slice(0, 57)) + "...") : i.value}`
 };
 
-const short = (v: string | undefined) => (v === undefined ? null : v.length > 500 ? `${v.slice(0, 497)}...` : v);
+const short = (v: string | undefined) => {
+  if (v === undefined) return null;
+  if (v.length > 500) return `${v.slice(0, 497)}...`;
+  return v;
+};
 
 const dataverseEnv = async (c: RouteCall, id: string | null | undefined, what = "Environment variables") => {
   const env = await c.environment(id);

@@ -209,7 +209,11 @@ function Findings({ result, runs, available, envId, me, onInspect }: Readonly<{ 
     <DataTable label="Findings" rows={rows.filter(f => (!rating || rating === f.rating) && (!area || group(f.id) === area))} rowKey={(f) => f.id} columns={[
       { key: "title", label: "Feature", head: true, value: (f) => f.title, render: (f) => <Button appearance="transparent" size="small" className="link-button" title="See this finding in earlier runs" onClick={() => showHistory(f)}>{f.title}</Button> },
       { key: "rating", label: "Rating", value: (f) => ratings[f.rating], render: (f) =>
-        <span className="health-rating"><span className={`dot ${f.rating === "green" ? "good" : f.rating === "not-run" ? "grey" : f.rating}`} />{ratings[f.rating]}</span> },
+        <span className="health-rating"><span className={`dot ${(() => {
+          if (f.rating === "green") return "good";
+          if (f.rating === "not-run") return "grey";
+          return f.rating;
+        })()}`} />{ratings[f.rating]}</span> },
       { key: "change", label: "Change", value: (f) => result.incomplete ? "—" : f.change ?? "—" },
       { key: "detail", label: "What to do", value: (f) => f.detail, render: (f) => {
         const drill = DRILLDOWN[f.id];
@@ -286,6 +290,14 @@ function Results({ id, name, envs, me, onInspect }: Readonly<{ me: PageProps["me
     prevBatchRunning.current = batchRunning;
   }, [batchRunning, again]);
   const result = data?.runs.find((r) => r.id === selected) ?? data?.runs[0];
+  const valueFor = () => {
+    if (batchRunning) return (batch.stop?"Stopping · ":"")+finished+" of "+batch.items.length+" environments finished"+(current?" · "+current.envName:"");
+    const valueFor2 = () => {
+      if (job) return (job.stop?"Stopping · ":"")+job.done+" of "+data?.steps+" sources read";
+      return "Starting checks…";
+    };
+    return name+" · "+valueFor2();
+  };
   return (
     <>
       {review.dialog}
@@ -336,9 +348,7 @@ function Results({ id, name, envs, me, onInspect }: Readonly<{ me: PageProps["me
         title={batchRunning?"Checking environments":"Running health check"}
         started={batchRunning?Date.parse(batch.startedAt):started}
         done={batchRunning?finished:job?.done} total={batchRunning?batch.items.length:data?.steps}
-        detail={batchData.error || error || (batchRunning?
-          (batch.stop?"Stopping · ":"")+finished+" of "+batch.items.length+" environments finished"+(current?" · "+current.envName:""):
-          name+" · "+(job?(job.stop?"Stopping · ":"")+job.done+" of "+data?.steps+" sources read":"Starting checks…"))}
+        detail={batchData.error || error || valueFor()}
         hide={()=>hide(true)}/>}
       {batch && (
         <Section title={`Multi-environment run queue (${batch.status})`}
@@ -350,7 +360,12 @@ function Results({ id, name, envs, me, onInspect }: Readonly<{ me: PageProps["me
           <DataTable label="Multi-environment health queue" rows={batch.items} rowKey={(i) => i.envId} columns={[
             { key: "env", label: "Environment", head: true, value: (i) => i.envName },
             { key: "status", label: "Status", value: (i) => i.status, render: (i) =>
-              <span className={`chip ${i.status === "done" ? "ok" : i.status === "error" ? "bad" : i.status === "running" ? "info" : "warn"}`}>{i.status}</span> },
+              <span className={`chip ${(() => {
+                if (i.status === "done") return "ok";
+                if (i.status === "error") return "bad";
+                if (i.status === "running") return "info";
+                return "warn";
+              })()}`}>{i.status}</span> },
             { key: "score", label: "Score", numeric: true, value: (i) => i.score ?? "" },
             { key: "red", label: "Red", numeric: true, value: (i) => i.red ?? "" },
             { key: "amber", label: "Amber", numeric: true, value: (i) => i.amber ?? "" },
@@ -365,7 +380,10 @@ function Results({ id, name, envs, me, onInspect }: Readonly<{ me: PageProps["me
         <Section title="Recent runs" sub="The last 30 runs for this environment.">
           <DataTable label="Recent runs" rows={data?.runs ?? []} rowKey={(r) => r.id} columns={[
             { key: "date", label: "Date", head: true, value: (r) => r.at, render: (r) => date(r.at) },
-            { key: "coverage", label: "Checks run", value: (r) => r.incomplete ? "Stopped" : `${r.coverage.ran} of ${r.checks?.length ?? 1}${r.subset ? " selected" : ""}` },
+            { key: "coverage", label: "Checks run", value: (r) => {
+              if (r.incomplete) return "Stopped";
+              return `${r.coverage.ran} of ${r.checks?.length ?? 1}${r.subset ? " selected" : ""}`;
+            } },
             { key: "red", label: "Red findings", numeric: true, value: (r) => r.findings.filter((f) => f.rating === "red").length },
             { key: "amber", label: "Amber findings", numeric: true, value: (r) => r.findings.filter((f) => f.rating === "amber").length },
             { key: "show", label: "Findings", value: () => "", render: (r) =>
@@ -436,7 +454,12 @@ function Rules({ id }: Readonly<{ id: string }>) {
   useEffect(() => { if (data) setRules(data.rules); }, [data]);
   const name = (check: string) => data?.catalogue.find((c) => c.id === check)?.name ?? check;
   const set = (i: number, r: Rule) => { setRules(rules!.map((x, j) => (j === i ? r : x))); setPreview(null); };
-  const make = (check: string, kind: string): Rule => kind === "off" ? { check, kind } : kind === "points" ? { check, kind, red: 15, amber: 5 } : kind === "count-over" ? { check, kind, over: 10, rating: "amber" } : { check, kind: "at-least", rating: "amber" };
+  const make = (check: string, kind: string): Rule => {
+    if (kind === "off") return { check, kind };
+    if (kind === "points") return { check, kind, red: 15, amber: 5 };
+    if (kind === "count-over") return { check, kind, over: 10, rating: "amber" };
+    return { check, kind: "at-least", rating: "amber" };
+  };
   const n = (v: string) => Math.max(0, Math.round(Number(v) || 0));
   return <State loading={loading} error={error}>
     {rules && data && <Section title="Rules for this client" sub="Rules change how this client's checks are rated and scored from the next run: turn a check off, never rate it better than amber or red, change the points it costs, or raise it when the count it finds goes over a number. They never change what is read. Changed findings say which rule changed them.">
@@ -575,17 +598,17 @@ export function Health({ me, client }: Readonly<PageProps>) {
               "Extract the ZIP and open Health.pbip in Power BI Desktop. All data is embedded inside the project — no live connection is needed.")}>Power BI project (offline)</Button>
         </div>
         {power.note}
-        {env && (
-          tab === "advisor" ? <Advisor key={env.id} id={env.id} /> :
-          tab === "synapse" ? <SynapseLink key={env.id} id={env.id} /> :
-          tab === "checker" ? <Checker key={env.id} id={env.id} /> :
-          tab === "audit" ? <Auditing key={env.id} id={env.id} /> :
-          tab === "layers" ? <UnmanagedLayers key={env.id} id={env.id} /> :
-          tab === "checklist" ? <BuildChecklist key={env.id} id={env.id} /> :
-          tab === "trend" ? <Trends key={env.id} id={env.id} /> :
-          tab === "rules" ? <Rules key={JSON.stringify([client, env.id])} id={env.id} /> :
-          <Results me={me} key={JSON.stringify([client, env.id])} id={env.id} name={env.name} envs={list} client={client} onInspect={setTab} />
-        )}
+        {env && (() => {
+            if (tab === "advisor") return <Advisor key={env.id} id={env.id} />;
+            if (tab === "synapse") return <SynapseLink key={env.id} id={env.id} />;
+            if (tab === "checker") return <Checker key={env.id} id={env.id} />;
+            if (tab === "audit") return <Auditing key={env.id} id={env.id} />;
+            if (tab === "layers") return <UnmanagedLayers key={env.id} id={env.id} />;
+            if (tab === "checklist") return <BuildChecklist key={env.id} id={env.id} />;
+            if (tab === "trend") return <Trends key={env.id} id={env.id} />;
+            if (tab === "rules") return <Rules key={JSON.stringify([client, env.id])} id={env.id} />;
+            return <Results me={me} key={JSON.stringify([client, env.id])} id={env.id} name={env.name} envs={list} client={client} onInspect={setTab} />;
+          })()}
       </State>
     </section>
   );

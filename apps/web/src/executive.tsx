@@ -11,7 +11,12 @@ import { Head, State, useAction, useData, type PageProps } from "./pages.js";
 interface Tile { id: string; name: string; route: string; value?: number | string; sub?: string; tone?: "bad" | "warn" | "good" | "neutral"; trend?: { at: string; v: number }[]; empty?: boolean }
 interface Row { id: string; name: string; isTest: boolean; tiles: Tile[] }
 
-const toneOf = (t?: Tile["tone"]): Tone => (t === "bad" ? "bad" : t === "warn" ? "warn" : t === "good" ? "good" : "accent");
+const toneOf = (t?: Tile["tone"]): Tone => {
+  if (t === "bad") return "bad";
+  if (t === "warn") return "warn";
+  if (t === "good") return "good";
+  return "accent";
+};
 const num = (v: unknown) => (typeof v === "number" && Number.isFinite(v) ? v : undefined);
 
 /** The Executive dashboard page. */
@@ -55,8 +60,14 @@ export function ExecutivePage({ pick }: PageProps & { pick?: (id: string) => voi
               const t = r.tiles.find((x) => x.id === id);
               if (!t) return <span className="tile-sub">Not on</span>;
               if (t.empty || t.value === undefined) return <span className="tile-sub">Not run yet</span>;
+              const textPart = () => {
+                if (t.tone === "bad") return "red";
+                if (t.tone === "warn") return "amber";
+                if (t.tone === "good") return "good";
+                return "grey";
+              };
               return <button type="button" className="exec-cell" title={t.sub} onClick={() => open(r.id, t.route)}>
-                <span className={`dot ${t.tone === "bad" ? "red" : t.tone === "warn" ? "amber" : t.tone === "good" ? "good" : "grey"}`} />
+                <span className={`dot ${textPart()}`} />
                 <strong>{t.value}</strong>
                 {t.trend && t.trend.length > 1 && <Sparkline points={t.trend} label={`${name} for ${r.name}`} tone={toneOf(t.tone)} height={24} />}
               </button>;

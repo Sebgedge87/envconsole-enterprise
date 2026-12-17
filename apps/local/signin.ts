@@ -216,7 +216,11 @@ export function localSignIn(o: { backend: Backend; orgId: string; principal: Pri
         }
         out.push(view);
       }
-      out.sort((a, b) => (a.tenantId === acc.home ? -1 : b.tenantId === acc.home ? 1 : a.name.localeCompare(b.name)));
+      out.sort((a, b) => {
+        if (a.tenantId === acc.home) return -1;
+        if (b.tenantId === acc.home) return 1;
+        return a.name.localeCompare(b.name);
+      });
       return { signedIn: true, account: acc.account ?? null, home: acc.home, tenants: out, ...(note ? { note } : {}), ...(tenants.length > MAX_TENANTS ? { more: tenants.length - MAX_TENANTS } : {}) };
     },
     "POST /api/signin/tenant": async ({ store, body }) => {

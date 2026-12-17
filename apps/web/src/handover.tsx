@@ -45,7 +45,17 @@ const FLOW_COLUMNS: Column<Plan["flows"][number]>[] = [
   { key: "connectors", label: "Connections it names", value: (f) => f.swaps.map((s) => short(s.connector)).join(", ") },
   { key: "to", label: "Moves", value: (f) => `${f.swaps.filter((s) => s.to).length}/${f.swaps.length}`, render: (f) => {
     const n = f.swaps.filter((s) => s.to).length;
-    return <span className={`chip ${n === f.swaps.length ? "ok" : n ? "warn" : "bad"}`}>{n === f.swaps.length ? "Moves" : n ? `${n} of ${f.swaps.length}` : "Skipped"}</span>;
+    const content2 = () => {
+      if (n === f.swaps.length) return "Moves";
+      if (n) return `${n} of ${f.swaps.length}`;
+      return "Skipped";
+    };
+    const textPart = () => {
+      if (n === f.swaps.length) return "ok";
+      if (n) return "warn";
+      return "bad";
+    };
+    return <span className={`chip ${textPart()}`}>{content2()}</span>;
   } }
 ];
 
@@ -116,15 +126,20 @@ export function ConnectionHandover({ me, client }: Readonly<PageProps>) {
               {p.connectors.length === 0 ? <p className="empty pad">{p.from.name} hasn't made any connections in {p.environment.name}.</p> : (
                 <div className="scroll"><table className="tree-table">
                   <thead><tr><th>Connector</th><th>{p.from.name}'s</th><th>Use {p.to.name}'s</th></tr></thead>
-                  <tbody>{p.connectors.map((c) => (
+                  <tbody>{p.connectors.map((c) => {
+                    const content = () => {
+                      if (c.choices.filter((x) => x.connected).length > 1) return <Choice label={`Connection for ${short(c.connectorName)}`} value={c.to?.name ?? ""} onChange={(v) => { const u = { ...use, [c.connector]: v }; setUse(u); look(u); }} options={c.choices.filter((x) => x.connected).map((x) => ({ value: x.name, label: `${x.displayName}${x.createdAt ? (" (" + x.createdAt.slice(0, 10) + ")") : ""}` }))} />;
+                      if (c.to) return c.to.displayName;
+                      return <span className="chip warn">None: skipped</span>;
+                    };
+                    return (
                     <tr key={c.connector}>
                       <td className="mono">{short(c.connectorName)}</td>
                       <td>{c.from.map((x) => x.displayName).join(", ")}</td>
-                      <td>{c.choices.filter((x) => x.connected).length > 1
-                        ? <Choice label={`Connection for ${short(c.connectorName)}`} value={c.to?.name ?? ""} onChange={(v) => { const u = { ...use, [c.connector]: v }; setUse(u); look(u); }} options={c.choices.filter((x) => x.connected).map((x) => ({ value: x.name, label: `${x.displayName}${x.createdAt ? (" (" + x.createdAt.slice(0, 10) + ")") : ""}` }))} />
-                        : c.to ? c.to.displayName : <span className="chip warn">None: skipped</span>}</td>
+                      <td>{content()}</td>
                     </tr>
-                  ))}</tbody>
+                  );
+                  })}</tbody>
                 </table></div>
               )}
             </Section>

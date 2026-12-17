@@ -107,7 +107,12 @@ export function fakeValue(seed: string, table: string, id: string, field: string
     switch (kind) {
       case "email": return fit(`${first}.${last}.${h.slice(0, 4)}@example.invalid`.toLowerCase());
       case "phone": return fit(`+44 7700 900${digits.slice(-3)}`);
-      case "name": return fit(/^(firstname|middlename|nickname|yomifirstname|yomimiddlename)$/.test(f) ? first : /^(lastname|yomilastname)$/.test(f) ? last : `${first} ${last}`);
+      case "name": const valueFor = () => {
+        if (/^(firstname|middlename|nickname|yomifirstname|yomimiddlename)$/.test(f)) return first;
+        if (/^(lastname|yomilastname)$/.test(f)) return last;
+        return `${first} ${last}`;
+      };
+      return fit(valueFor());
       case "text":
         if (/line\d$/.test(f)) return fit(`${(p[2]! % 98) + 1} Example Road`);
         if (/city$/.test(f)) return fit(TOWNS[p[3]! % TOWNS.length]!);
@@ -228,7 +233,10 @@ function styleOf(v: unknown): Style {
 
 function parseRequest(body: unknown, env: Environment): Request {
   const b = (body ?? {}) as Record<string, unknown>;
-  const mode = b.mode === "tables" ? "tables" : b.mode === "person" ? "person" : undefined;
+  let mode: "tables" | "person" | undefined;
+  if (b.mode === "tables") mode = "tables";
+  else if (b.mode === "person") mode = "person";
+  else mode = undefined;
   if (!mode) throw new HttpError(400, 'Choose "person" or "tables".');
   const seed = seedOf(b.seed);
   const style = styleOf(b.style);

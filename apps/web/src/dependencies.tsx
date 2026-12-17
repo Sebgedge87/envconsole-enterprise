@@ -149,7 +149,11 @@ export function DependencyImpact({ me, client }: Readonly<PageProps>) {
                     {msft.map((g) => <NeedGroupView key={g.solution} me={me} g={g} open={false} />)}
                   </Section>
                 )}
-                <Section title={r.removalError ? "The removal check couldn't run" : r.blocksRemoval.length ? `${plural(r.blocksRemoval.length, "component")} outside it would stop it being removed` : "Nothing outside it stops it being removed"}
+                <Section title={(() => {
+                  if (r.removalError) return "The removal check couldn't run";
+                  if (r.blocksRemoval.length) return `${plural(r.blocksRemoval.length, "component")} outside it would stop it being removed`;
+                  return "Nothing outside it stops it being removed";
+                })()}
                   sub={r.removalError ?? (r.blocksRemoval.length ? "Change or remove these first, or remove the solutions they're in, before deleting this solution." : undefined)} flush={r.blocksRemoval.length > 0}>
                   {r.blocksRemoval.length > 0 && <DataTable rows={r.blocksRemoval} columns={linkColumns("Outside component", "Uses this, in the solution", "dependent")} viewOwner={me} label="Stops removal" rowKey={linkKey} />}
                 </Section>

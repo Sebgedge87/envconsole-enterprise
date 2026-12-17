@@ -25,7 +25,10 @@ interface JobStatus {
 }
 const count=(n:Measure)=>n===null?"—":n.toLocaleString("en-GB",{maximumFractionDigits:0});
 /** Sizes arrive in MB; GB divides by 1024. */
-const size=(n:Measure,unit:Unit)=>n===null?"—":(unit==="GB"?n/1024:n).toLocaleString("en-GB",unit==="GB"?{minimumFractionDigits:2,maximumFractionDigits:3}:{maximumFractionDigits:3});
+const size=(n:Measure,unit:Unit)=>{
+  if (n===null) return "—";
+  return (unit==="GB"?n/1024:n).toLocaleString("en-GB",unit==="GB"?{minimumFractionDigits:2,maximumFractionDigits:3}:{maximumFractionDigits:3});
+};
 const path="/api/capacity/tenant";
 const unitKey="tenant-capacity-unit";
 const metricsFor=(unit:Unit)=>(["database","file","log","records"] as const).map((key,i)=>({
@@ -109,6 +112,14 @@ export function TenantCapacity() {
   const [unit,setUnit]=useState<Unit>(()=>remembered(unitKey)==="GB"?"GB":"MB");
   const pickUnit=(u:Unit)=>{setUnit(u);remember(unitKey,u);};
   const metrics=metricsFor(unit);
+  const valueFor = () => {
+    if (hidden) return <Button onClick={()=>hide(false)}>Show progress</Button>;
+    if (visible) return <ProgressDialog title="Collecting tenant capacity" started={startedAt}
+      done={progress?.done} total={progress?.total} hide={()=>hide(true)}
+      detail={progress?.total?progress.done+" of "+progress.total+" environments checked · "+progress.detail:
+        progress?.detail??"Collecting environment storage and table record counts"}/>;
+    return null;
+  };
   return <Section title="Tenant capacity report" sub="Environment totals are measured separately from Dataverse daily record counts. A dash means the measurement is unavailable. Collection continues on the server if you hide progress or move to another area."
     actions={<>
       <div className="pills" role="group" aria-label="Size unit">
@@ -116,10 +127,7 @@ export function TenantCapacity() {
       </div>
       <Button disabled={loading||action.busy} onClick={()=>{set(undefined);setData(undefined);select("");action.clear();setForceRefresh(true);setRunNonce(n=>n+1);}}>Refresh tenant</Button>
     </>}>
-    {loading && (hidden ? <Button onClick={()=>hide(false)}>Show progress</Button> : visible ? <ProgressDialog title="Collecting tenant capacity" started={startedAt}
-      done={progress?.done} total={progress?.total} hide={()=>hide(true)}
-      detail={progress?.total?progress.done+" of "+progress.total+" environments checked · "+progress.detail:
-        progress?.detail??"Collecting environment storage and table record counts"}/> : null)}
+    {loading && valueFor()}
     <State loading={loading} error={error}>
       {d && <>
         <p>{d.client} · {d.environments.length} environments · {new Date(d.at).toLocaleString()} · Kept for 30 days per client</p>
@@ -151,17 +159,27 @@ export function TenantCapacity() {
             const hasCap = !records && meter && meter.total !== null;
             const usedVal = hasCap ? (meter.used ?? n) : n;
             const rem = hasCap ? meter.remaining : null;
+            const content = () => {
+              if (records) return count(n);
+              if (hasCap) return `${size(usedVal, unit)} ${unit} used`;
+              return size(n, unit);
+            };
             return (
               <div key={label} className="tile">
                 <div className="tile-sub">{label}</div>
                 <strong className="tile-value">
-                  {records ? count(n) : hasCap ? `${size(usedVal, unit)} ${unit} used` : size(n, unit)}
+                  {content()}
                 </strong>
                 {hasCap && rem !== null && meter.total ? (() => {
                   const pct = Math.round((Math.abs(rem) / meter.total) * 100);
                   const usedPct = Math.min(100, Math.round(((usedVal ?? 0) / meter.total) * 100));
+                  const textPart2 = () => {
+                    if (rem < 0) return " over";
+                    if (usedPct >= 80) return " near";
+                    return "";
+                  };
                   return <>
-                    <div className={`cap-meter${rem < 0 ? " over" : usedPct >= 80 ? " near" : ""}`} role="meter" aria-valuemin={0} aria-valuemax={100} aria-valuenow={usedPct} aria-label={`${label}: ${usedPct}% used`}><span style={{ width: `${usedPct}%` }} /></div>
+                    <div className={`cap-meter${textPart2()}`} role="meter" aria-valuemin={0} aria-valuemax={100} aria-valuenow={usedPct} aria-label={`${label}: ${usedPct}% used`}><span style={{ width: `${usedPct}%` }} /></div>
                     <div className="tile-sub">
                       {rem < 0
                         ? <><span className="chip bad">{size(Math.abs(rem), unit)} {unit} over · {pct}% over</span></>
@@ -183,7 +201,14 @@ export function TenantCapacity() {
           <h3>Suggested storage reductions ({d.recommendations.length})</h3>
           <p>Read-only suggestions based on measured storage, table record counts and environment sign-in recency. Non-production environments with no sign-in for more than 6 months are flagged to review for backup and removal.</p>
           <DataTable<Recommendation> rows={d.recommendations} rowKey={r=>r.id} label="Suggested storage reductions" columns={[
-            {key:"priority",label:"Priority",value:r=>r.priority,render:r=><span className={`chip ${r.priority==="high"?"bad":r.priority==="medium"?"warn":"info"}`}>{r.priority}</span>},
+            {key:"priority",label:"Priority",value:r=>r.priority,render:r=>{
+              const textPart = () => {
+                if (r.priority==="high") return "bad";
+                if (r.priority==="medium") return "warn";
+                return "info";
+              };
+              return <span className={`chip ${textPart()}`}>{r.priority}</span>;
+            }},
             {key:"category",label:"Area",value:r=>r.category},
             {key:"environment",label:"Environment",value:r=>r.environment},
             {key:"saving",label:"Potential "+unit,numeric:true,value:r=>r.reclaimableMb??undefined,render:r=>size(r.reclaimableMb,unit)},

@@ -124,7 +124,11 @@ export async function checkConnection(store: OrgStore, ctx: TenantContext, clien
       out.push({ ...base, state: "connected" });
     } catch (e) {
       const ce = e instanceof ConnectorError ? e : undefined;
-      const state: ConnectorState["state"] = ce?.kind === "consent" ? "needs-consent" : ce?.kind === "permission" ? "missing-permission" : ce?.kind === "sign-in" || !ce ? "sign-in-failed" : "unavailable";
+      let state: ConnectorState["state"];
+      if (ce?.kind === "consent") state = "needs-consent";
+      else if (ce?.kind === "permission") state = "missing-permission";
+      else if (ce?.kind === "sign-in" || !ce) state = "sign-in-failed";
+      else state = "unavailable";
       out.push({ ...base, state, message: (e as Error).message, ...(ce?.fix ? { fix: ce.fix } : {}) });
     }
   }

@@ -93,8 +93,15 @@ export function cascadeWorkbook(r: CascadeReport): Buffer {
   const walk = (n: CascadeNode, level: number) => {
     for (const c of Array.isArray(n?.children) ? n.children : []) {
       if (++rows > 5000 || level > 6) return;
-      const count = typeof c.count === "number" ? `${c.countAtLeast ? "50,000+" : c.count}` : "";
-      chain.push([level, str(c.displayName), str(c.table), str(c.relationship), str(c.lookup), { v: EFFECT_WORDS[str(c.effect)] ?? str(c.effect), s: c.effect === "deleted" || c.effect === "blocks" ? "red" : c.effect === "cleared" ? "amber" : "text" }, count]);
+      let count;
+      if (typeof c.count === "number") count = `${c.countAtLeast ? "50,000+" : c.count}`;
+      else count = "";
+      const sValue = () => {
+        if (c.effect === "deleted" || c.effect === "blocks") return "red";
+        if (c.effect === "cleared") return "amber";
+        return "text";
+      };
+      chain.push([level, str(c.displayName), str(c.table), str(c.relationship), str(c.lookup), { v: EFFECT_WORDS[str(c.effect)] ?? str(c.effect), s: sValue() }, count]);
       walk(c, level + 1);
     }
   };

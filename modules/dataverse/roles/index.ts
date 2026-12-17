@@ -120,7 +120,14 @@ export function applyKind(risk: Risk): ChangeKind<RolePlan> {
     risk,
     permission: "roles.change",
     alwaysReason: true,
-    describe: (p) => `${p.managed ? "Break-glass: change" : p.create ? "Create" : "Change"} ${p.role}: ${p.changes.length} privilege(s)`
+    describe: (p) => {
+      const textPart = () => {
+        if (p.managed) return "Break-glass: change";
+        if (p.create) return "Create";
+        return "Change";
+      };
+      return `${textPart()} ${p.role}: ${p.changes.length} privilege(s)`;
+    }
   };
 }
 

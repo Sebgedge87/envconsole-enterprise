@@ -49,7 +49,12 @@ export function createWriter(ticket: ChangeTicket, m: ConnectorManifest, o: { ba
             return text.slice(0, 200);
           }
         })();
-        throw new ConnectorError(r.status === 403 ? "permission" : r.status === 401 ? "sign-in" : "bad-request", `${m.name} refused the change (${r.status})${said ? (": " + said) : "."}`, m.id, r.status);
+        const valueFor = () => {
+          if (r.status === 403) return "permission";
+          if (r.status === 401) return "sign-in";
+          return "bad-request";
+        };
+        throw new ConnectorError(valueFor(), `${m.name} refused the change (${r.status})${said ? (": " + said) : "."}`, m.id, r.status);
       }
       return (text ? JSON.parse(text) : undefined) as T;
     }

@@ -132,6 +132,21 @@ function Apply({ me, client, options }: Pick<PageProps, "me" | "client"> & { opt
     </div> }
   ];
   if (!options) return <State loading error=""><span /></State>;
+  const placeholderValue = () => {
+    if (scope === "role") return "Salesperson";
+    if (scope === "team") return "Service desk";
+    return "Example UK";
+  };
+  const labelValue = () => {
+    if (scope === "role") return "Role name";
+    if (scope === "team") return "Team name";
+    return "Business unit name";
+  };
+  const content = () => {
+    if (target.issendasallowed === undefined) return "unchanged";
+    if (target.issendasallowed) return "on";
+    return "off";
+  };
   return <>
     <div className="split">
       <Section title="Formats and language" sub="Leave a setting as Don't change to keep what people have.">
@@ -153,14 +168,14 @@ function Apply({ me, client, options }: Pick<PageProps, "me" | "client"> & { opt
           <dt>Currency</dt><dd className="mono">{pv.money}</dd>
           <dt>Negative</dt><dd className="mono">{pv.neg}</dd>
           <dt>Records per page</dt><dd>{target.paginglimit ?? "unchanged"}</dd>
-          <dt>Send on behalf</dt><dd>{target.issendasallowed === undefined ? "unchanged" : target.issendasallowed ? "on" : "off"}</dd>
+          <dt>Send on behalf</dt><dd>{content()}</dd>
         </dl>
       </Section>
     </div>
     <Section title="Who gets these settings" sub="Nothing changes until you apply it in an environment. Changing other people's settings needs the System Administrator role there.">
       <div className="row-form wrap">
         <Choice label="People" value={scope} onChange={(v) => { setScope(v); setPlans(undefined); }} options={[{ value: "all", label: "Everyone" }, { value: "role", label: "With a role" }, { value: "team", label: "In a team" }, { value: "businessunit", label: "In a business unit" }]} />
-        {scope !== "all" && <Field label={scope === "role" ? "Role name" : scope === "team" ? "Team name" : "Business unit name"}><Input id="us-scope" value={scopeName} onChange={(_, x) => { setScopeName(x.value); setPlans(undefined); }} placeholder={scope === "role" ? "Salesperson" : scope === "team" ? "Service desk" : "Example UK"} /></Field>}
+        {scope !== "all" && <Field label={labelValue()}><Input id="us-scope" value={scopeName} onChange={(_, x) => { setScopeName(x.value); setPlans(undefined); }} placeholder={placeholderValue()} /></Field>}
       </div>
       <div className="pills" role="group" aria-label="Environments">
         {envs.map((e) => <Checkbox key={e.id} label={e.name} checked={chosen.includes(e.id)} onChange={(_, x) => { setPicked(x.checked ? [...new Set([...chosen, e.id])] : chosen.filter((y) => y !== e.id)); setPlans(undefined); }} />)}

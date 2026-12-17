@@ -26,7 +26,12 @@ export function callsWorkbook(o: { client?: string; period: string; days: { date
     let r = rows.get(module);
     if (!r) {
       const f = o.functions.find((x) => x.module === module);
-      r = { title: f ? f.pages.map((p) => p.title).join(" · ") || f.name : module === "changes" ? "Approved changes" : module, changes: !!f?.routes.some((x) => x.changes), runs: 0, calls: 0, max: 0, hosts: new Map() };
+      const titleValue = () => {
+        if (f) return f.pages.map((p) => p.title).join(" · ") || f.name;
+        if (module === "changes") return "Approved changes";
+        return module;
+      };
+      r = { title: titleValue(), changes: !!f?.routes.some((x) => x.changes), runs: 0, calls: 0, max: 0, hosts: new Map() };
       rows.set(module, r);
     }
     return r;

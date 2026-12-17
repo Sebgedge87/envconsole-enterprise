@@ -83,7 +83,11 @@ function Users({query}: Readonly<{query:string}>) {
       <DataTable label="Business Central users" rows={data?.users ?? []} rowKey={u=>u.id || u.userName} columns={[
         {key:"name",label:"Person",head:true,value:u=>u.displayName},{key:"login",label:"Sign-in",mono:true,value:u=>u.userName},
         {key:"bc",label:"BC",value:u=>u.enabled?"Enabled":"Disabled"},
-        {key:"entra",label:"Entra",value:u=>u.entraEnabled===undefined?"Unknown":u.entraEnabled?"Enabled":"Disabled"},
+        {key:"entra",label:"Entra",value:u=>{
+          if (u.entraEnabled===undefined) return "Unknown";
+          if (u.entraEnabled) return "Enabled";
+          return "Disabled";
+        }},
         {key:"bcLast",label:"Last BC sign-in",value:u=>u.lastBcSignIn?.slice(0,10)},
         {key:"last",label:"Last Entra sign-in",value:u=>u.last?.slice(0,10)},
         ...[{name:"",id:"all"},...(data?.companies ?? [])].map(company=>({key:company.id,label:company.name || "All companies",
@@ -160,12 +164,19 @@ export function BcReview({names}: Readonly<{names:string[]}>) {
   const [view,choose] = useState("Apps and updates");
   const current = names.includes(name)?name:names[0]!;
   const query = "environment="+encodeURIComponent(current);
+  const content = () => {
+    if (view==="Job queues") return <Queues query={query}/>;
+    if (view==="What changed") return <Snapshots path={"/api/business-central/snapshots?"+query}/>;
+    if (view==="Compare") return <Comparison query={query} names={names.filter(n=>n!==current)}/>;
+    if (view==="Users") return <Users query={query}/>;
+    if (view==="Usage") return <Performance query={query}/>;
+    return <Inventory query={query} health={view==="Health"}/>;
+  };
   return <Section title={"Review · "+current}>
     <Choice label="Business Central environment" value={current} onChange={pick} options={options(names)}/>
     <Choice label="Review" value={view} onChange={choose} options={options(["Apps and updates","Health","Users","Compare","Usage","Job queues","What changed"])}/>
     <div key={current}>
-      {view==="Job queues"?<Queues query={query}/>:view==="What changed"?<Snapshots path={"/api/business-central/snapshots?"+query}/>:view==="Compare"?<Comparison query={query} names={names.filter(n=>n!==current)}/>:
-        view==="Users"?<Users query={query}/>:view==="Usage"?<Performance query={query}/>:<Inventory query={query} health={view==="Health"}/>}
+      {content()}
     </div>
   </Section>;
 }

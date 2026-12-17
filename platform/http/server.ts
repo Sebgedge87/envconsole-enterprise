@@ -212,7 +212,10 @@ export function createApiServer(o: ServerOptions): Server {
   const accessSeen = new Map<string, number>();
 
   const send = (res: ServerResponse, status: number, body: unknown, type = "application/json; charset=utf-8", extraHeaders: Record<string, string> = {}) => {
-    const data = Buffer.isBuffer(body) ? body : typeof body === "string" && !type.startsWith("application/json") ? body : JSON.stringify(body ?? null);
+    let data;
+    if (Buffer.isBuffer(body)) data = body;
+    else if (typeof body === "string" && !type.startsWith("application/json")) data = body;
+    else data = JSON.stringify(body ?? null);
     res.writeHead(status, { ...headers, "content-type": type, "cache-control": "no-store", ...extraHeaders });
     res.end(data);
   };
@@ -440,14 +443,19 @@ export function createApiServer(o: ServerOptions): Server {
     const url = new URL(req.url ?? "/", "http://localhost");
     const work = url.pathname.startsWith("/api/") ? api(req, res, url) : (async () => ((await o.outside?.(req, res, url)) ? undefined : files(res, url)))();
     work.catch((e: unknown) => {
-      const known =
-        e instanceof HttpError ? e.status
-        : e instanceof ChangeRefused ? e.status
-        : e instanceof DirectoryError || e instanceof TenancyError || e instanceof ApprovalError ? 400
-        : e instanceof EnvironmentBusyError ? 409
-        : e instanceof RunLimitError ? 429
-        : e instanceof ConnectorError ? (e.kind === "refused" || e.kind === "bad-request" ? 400 : e.kind === "not-found" ? 404 : e.kind === "busy" ? 429 : 502)
-        : 0;
+      let known;
+      if (e instanceof HttpError) known = e.status;
+      else if (e instanceof ChangeRefused) known = e.status;
+      else if (e instanceof DirectoryError || e instanceof TenancyError || e instanceof ApprovalError) known = 400;
+      else if (e instanceof EnvironmentBusyError) known = 409;
+      else if (e instanceof RunLimitError) known = 429;
+      else if (e instanceof ConnectorError) {
+        if (e.kind === "refused" || e.kind === "bad-request") known = 400;
+        else if (e.kind === "not-found") known = 404;
+        else if (e.kind === "busy") known = 429;
+        else known = 502;
+      }
+      else known = 0;
       if (known) return send(res, known, { error: (e as Error).message, ...(e instanceof ConnectorError && e.fix ? { fix: e.fix } : {}) });
       const plain = readableFailure(e);
       if (plain) return send(res, plain.status, { error: plain.error, ...(plain.fix ? { fix: plain.fix } : {}) });

@@ -21,7 +21,11 @@ type Report = {history:{at:string;v:number}[];site:{name:string};storage?:string
   score?:{value:number|null;label:string};checks:Check[];tenantChecks:Check[];libraries:Library[];
   environmentId?:string;canChange?:boolean};
 type ItemAccessData = {access:{person:Person;roles:string[]}[];createdBy?:{name:string;email?:string};createdAt?:string;modifiedBy?:{name:string;email?:string};modifiedAt?:string};
-const yes = (v?:boolean)=>v===undefined?"Unknown":v?"Yes":"No";
+const yes = (v?:boolean)=>{
+  if (v===undefined) return "Unknown";
+  if (v) return "Yes";
+  return "No";
+};
 
 function ItemRoles({path}: Readonly<{path:string}>) {
   const [open,set] = useState(false);
@@ -141,7 +145,9 @@ export function SiteReview({id}: Readonly<{id:string}>) {
         <Button disabled={action.busy} onClick={()=>action.run(()=>download("/api/sharepoint/client?"+query,"review.docx"),"Downloaded.")}>Client Word summary</Button>
       </div>{action.note}
       {r.errors.map((e,i)=><p key={i} role="alert">{e}</p>)}
-      {view==="Who gained access"?<Snapshots key={id} path={"/api/sharepoint/snapshots?"+query}/>:view==="Storage"?<>
+      {(() => {
+        if (view==="Who gained access") return <Snapshots key={id} path={"/api/sharepoint/snapshots?"+query}/>;
+        if (view==="Storage") return <>
         <p>Owners · {r.owners.map(p=>p.name).join(", ") || "None returned"}</p>
         <p>Used · {r.storage ?? "Unknown"} · Limit · {r.limit ?? "Unknown"}</p>
         <p>{r.perMonthMb===undefined?"Growth needs at least two readings a week apart.":r.perMonthMb.toFixed(1)+" MB per 30 days."}
@@ -151,7 +157,9 @@ export function SiteReview({id}: Readonly<{id:string}>) {
           {key:"files",label:"Root files",value:l=>l.files,numeric:true}
         ]}/>
         <FolderBrowser libraries={r.libraries} query={query}/>
-      </>:view==="Access and sharing"?<Access r={r} query={query} again={again}/>:<>
+      </>;
+        if (view==="Access and sharing") return <Access r={r} query={query} again={again}/>;
+        return <>
         <h3>Site score · {r.score?.value==null?"Unavailable":r.score.value+" / 100 · "+r.score.label}</h3>
         {r.history.length>1 && <ReadingChart label="Site health score" points={r.history} format={n=>n+" / 100"}/>}
         <p>Tenant findings provide context and are excluded from the site score.</p>
@@ -160,7 +168,8 @@ export function SiteReview({id}: Readonly<{id:string}>) {
           {key:"summary",label:"Summary",value:f=>f.summary,render:f=><details><summary>{f.summary}</summary>{f.criteria}</details>},
           {key:"effort",label:"Effort",value:f=>f.effort},{key:"fix",label:"Recommendation",value:f=>f.recommendation}
         ]}/>
-      </>}
+      </>;
+      })()}
     </>}</State>
   </Section>;
 }

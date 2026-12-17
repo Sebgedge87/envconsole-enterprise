@@ -143,7 +143,12 @@ function supportingRows(run: SavedRun) {
 /** One run as an Excel workbook: a summary by area and every finding. Pure. */
 export function healthWorkbook(run: SavedRun, envName: string, brand = "", details?: ReportDetails): Buffer {
   const H = (t: string): XCell => ({ v: t, s: "head" });
-  const style = (r: string) => (r === "red" ? "red" : r === "amber" ? "amber" : r === "green" ? "green" : "muted");
+  const style = (r: string) => {
+    if (r === "red") return "red";
+    if (r === "amber") return "amber";
+    if (r === "green") return "green";
+    return "muted";
+  };
   const summary: XCell[][] = [
     [{ v: "Dataverse health check", s: "title" }],
     [{ v: `${envName}, ${when(run.at)} UTC. ${run.coverage.ran} of ${run.coverage.total} checks ran.`, s: "muted" }],

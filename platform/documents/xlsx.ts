@@ -133,7 +133,10 @@ function sheetXml(s: XSheet, names: Map<string, string>, sheetIndex: number): st
           const o = typeof c === "object" ? c : { v: c };
           const at = ref(ci, r);
           if (o.name) names.set(o.name, `'${s.name.replace(/'/g, "''")}'!$${col(ci)}$${r + 1}`);
-          const st = o.s ? ` s="${STYLE_INDEX[o.s]}"` : typeof o.v === "number" ? ` s="${STYLE_INDEX.num}"` : ` s="${STYLE_INDEX.text}"`;
+          let st;
+          if (o.s) st = ` s="${STYLE_INDEX[o.s]}"`;
+          else if (typeof o.v === "number") st = ` s="${STYLE_INDEX.num}"`;
+          else st = ` s="${STYLE_INDEX.text}"`;
           // A formula with a known text result keeps it, so previews that don't calculate still show it.
           if (o.f && typeof o.v === "string") return `<c r="${at}"${st} t="str"><f>${x(o.f.replace(/^=/, ""))}</f><v>${x(o.v)}</v></c>`;
           if (o.f) return `<c r="${at}"${st}><f>${x(o.f.replace(/^=/, ""))}</f></c>`;
@@ -146,7 +149,9 @@ function sheetXml(s: XSheet, names: Map<string, string>, sheetIndex: number): st
     })
     .join("");
   const cols = s.widths?.length ? `<cols>${s.widths.map((w, i) => "<col min=\"" + (i + 1) + "\" max=\"" + (i + 1) + "\" width=\"" + w + "\" customWidth=\"1\"/>").join("")}</cols>` : "";
-  const pane = s.freezeRow ? `<sheetViews><sheetView workbookViewId="0"${sheetIndex === 0 ? ' tabSelected="1"' : ""}><pane ySplit="${s.freezeRow - 1}" topLeftCell="A${s.freezeRow}" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews>` : `<sheetViews><sheetView workbookViewId="0"${sheetIndex === 0 ? ' tabSelected="1"' : ""}/></sheetViews>`;
+  let pane;
+  if (s.freezeRow) pane = `<sheetViews><sheetView workbookViewId="0"${sheetIndex === 0 ? ' tabSelected="1"' : ""}><pane ySplit="${s.freezeRow - 1}" topLeftCell="A${s.freezeRow}" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews>`;
+  else pane = `<sheetViews><sheetView workbookViewId="0"${sheetIndex === 0 ? ' tabSelected="1"' : ""}/></sheetViews>`;
   const tab = s.tab ? `<sheetPr><tabColor rgb="FF${s.tab}"/></sheetPr>` : "";
   const filter = s.filter ? `<autoFilter ref="${s.filter}"/>` : "";
   const lists = s.lists?.length

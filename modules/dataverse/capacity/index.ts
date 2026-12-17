@@ -280,9 +280,13 @@ export const CAPACITY_TILES: Record<string, TileWork> = {
     if (!parts.length) return undefined;
     const total = parts.reduce((n, p) => n + p.v, 0);
     const gb = (mb: number) => `${(mb / 1024).toFixed(mb >= 10240 ? 0 : 1)} GB`;
+    const subValue = () => {
+      if (growth) return `${growth > 0 ? "+" : ""}${gb(growth)} a month`;
+      return "Growth needs a week of readings";
+    };
     return {
       value: gb(total),
-      sub: growth ? `${growth > 0 ? "+" : ""}${gb(growth)} a month` : "Growth needs a week of readings",
+      sub: subValue(),
       tone: "neutral",
       trend: [...byDate].sort(([a], [b]) => a.localeCompare(b)).map(([at, v]) => ({ at, v: Math.round(v) })),
       parts, partsLabel: "Database storage by environment (MB)",

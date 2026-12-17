@@ -95,7 +95,11 @@ export function applyRules(findings: RuledFinding[], rules: HealthRule[], model:
 export function checkResults(findings: RuledFinding[], checks: { id: string; area: CheckResult["area"] }[], sources: (check: string) => string[], stopped = false): CheckResult[] {
   return checks.map(({ id, area }) => {
     const ratings = sources(id).map((k) => findings.find((f) => f.id === k)?.rating);
-    const rating = stopped || ratings.some((x) => !x || x === "not-run") ? "not-run" : ratings.includes("red") ? "red" : ratings.includes("amber") ? "amber" : "green";
+    let rating: CheckResult["rating"];
+    if (stopped || ratings.some((x) => !x || x === "not-run")) rating = "not-run";
+    else if (ratings.includes("red")) rating = "red";
+    else if (ratings.includes("amber")) rating = "amber";
+    else rating = "green";
     return { id, area, rating };
   });
 }

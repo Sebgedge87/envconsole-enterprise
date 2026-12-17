@@ -46,5 +46,10 @@ export function unavailable(detail: string): Outcome {
 
 /** Apply the check thresholds to an aggregate without storing any tenant records. */
 export function result(detail: string, advice: string, amber: boolean, red = false, rule?: string): Outcome {
-  return { support: [{ observation: detail, ...(rule ? { rule } : {}), ...(amber || red ? { advice } : {}) }], rating: red ? "red" : amber ? "amber" : "green", detail: amber || red ? detail + " " + advice : detail };
+  const ratingValue = () => {
+    if (red) return "red";
+    if (amber) return "amber";
+    return "green";
+  };
+  return { support: [{ observation: detail, ...(rule ? { rule } : {}), ...(amber || red ? { advice } : {}) }], rating: ratingValue(), detail: amber || red ? detail + " " + advice : detail };
 }

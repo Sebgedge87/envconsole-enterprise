@@ -80,8 +80,17 @@ const PLATFORM_LABELS: Record<Platform | "other", string> = {
   other: "Other"
 };
 
-const sevChip = (s: Severity) => (s === "Critical" ? "bad" : s === "Important" ? "warn" : s === "Moderate" ? "info" : "");
-const statusChip = (s: DisclosureStatus) => (s === "investigating" ? "warn" : s === "patched" || s === "closed" ? "ok" : "info");
+const sevChip = (s: Severity) => {
+  if (s === "Critical") return "bad";
+  if (s === "Important") return "warn";
+  if (s === "Moderate") return "info";
+  return "";
+};
+const statusChip = (s: DisclosureStatus) => {
+  if (s === "investigating") return "warn";
+  if (s === "patched" || s === "closed") return "ok";
+  return "info";
+};
 
 const EMPTY_FORM = {
   id: "",
@@ -235,8 +244,16 @@ export function VulnerabilitiesPage({ me, client }: Readonly<PageProps>) {
                   { key: "cve", label: "CVE", head: true, mono: true, value: (r) => r.cve },
                   { key: "severity", label: "Severity", value: (r) => r.severity, render: (r) => <span className={`chip ${sevChip(r.severity)}`}>{r.severity}</span> },
                   { key: "cvss", label: "CVSS", numeric: true, value: (r) => r.cvss ?? undefined, render: (r) => r.cvss === null ? "—" : r.cvss.toFixed(1) },
-                  { key: "exploited", label: "Exploit status", value: (r) => r.exploited ? "Exploited" : r.publiclyDisclosed ? "Public" : "None", render: (r) =>
-                    r.exploited ? <span className="chip bad">Exploited</span> : r.publiclyDisclosed ? <span className="chip warn">Public</span> : "—" },
+                  { key: "exploited", label: "Exploit status", value: (r) => {
+                    if (r.exploited) return "Exploited";
+                    if (r.publiclyDisclosed) return "Public";
+                    return "None";
+                  }, render: (r) =>
+                    {
+                    if (r.exploited) return <span className="chip bad">Exploited</span>;
+                    if (r.publiclyDisclosed) return <span className="chip warn">Public</span>;
+                    return "—";
+                  } },
                   { key: "platforms", label: "Platforms", value: (r) => r.platforms.map((p) => PLATFORM_LABELS[p]).join(", ") || "Other" },
                   { key: "title", label: "Advisory", value: (r) => r.title },
                   { key: "impact", label: "Impact", value: (r) => r.impact },

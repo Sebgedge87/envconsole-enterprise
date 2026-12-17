@@ -53,7 +53,14 @@ function toCheck(d: Draft) {
   const n = (v?: string) => (v === undefined || v.trim() === "" ? undefined : Number(v));
   return {
     id: d.id, name: d.name, description: d.description,
-    sets: d.sets.map((s) => ({ id: s.id, table: s.table, ...(s.mode === "fetchXml" ? { fetchXml: s.fetchXml } : s.mode === "filter" ? { odataFilter: s.odataFilter } : {}), ...(s.process ? { process: s.process } : {}) })),
+    sets: d.sets.map((s) => {
+      const valueFor = () => {
+        if (s.mode === "fetchXml") return { fetchXml: s.fetchXml };
+        if (s.mode === "filter") return { odataFilter: s.odataFilter };
+        return {};
+      };
+      return ({ id: s.id, table: s.table, ...valueFor(), ...(s.process ? { process: s.process } : {}) });
+    }),
     relations: d.relations,
     rules: d.rules.map((r) => ({ ...r, min: n(r.min), max: n(r.max), from: n(r.from), to: n(r.to), values: r.values?.split("\n"), columns: r.columns?.split(",").map((c) => c.trim()).filter(Boolean) })),
     derived: d.derived.map((x) => ({ name: x.name, formula: x.formula, ...(x.check ? { check: x.check, severity: x.severity } : {}), ...(x.expectIn ? { expectIn: x.expectIn } : {}) }))
@@ -64,7 +71,14 @@ function fromCheck(c: Saved): Draft {
   const s = (v: unknown) => (v === undefined || v === null ? undefined : String(v));
   return {
     id: c.id, name: c.name, description: c.description ?? "",
-    sets: c.sets.map((x) => ({ ...x, mode: (x as { fetchXml?: string }).fetchXml ? "fetchXml" : (x as { odataFilter?: string }).odataFilter ? "filter" : "all", fetchXml: (x as { fetchXml?: string }).fetchXml ?? "", odataFilter: (x as { odataFilter?: string }).odataFilter ?? "" })),
+    sets: c.sets.map((x) => {
+      const modeValue3 = () => {
+        if ((x as { fetchXml?: string }).fetchXml) return "fetchXml";
+        if ((x as { odataFilter?: string }).odataFilter) return "filter";
+        return "all";
+      };
+      return ({ ...x, mode: modeValue3(), fetchXml: (x as { fetchXml?: string }).fetchXml ?? "", odataFilter: (x as { odataFilter?: string }).odataFilter ?? "" });
+    }),
     relations: c.relations,
     rules: (c.rules as unknown as Record<string, unknown>[]).map((r) => ({ ...(r as unknown as RuleDraft), min: s(r.min), max: s(r.max), from: s(r.from), to: s(r.to), values: Array.isArray(r.values) ? r.values.join("\n") : undefined, columns: Array.isArray(r.columns) ? r.columns.join(", ") : undefined })),
     derived: (c.derived as unknown as Record<string, string>[]).map((x) => ({ name: x.name ?? "", formula: x.formula ?? "", check: x.check ?? "", severity: (x.severity as Sev) ?? "error", expectIn: x.expectIn ?? "" }))
@@ -118,10 +132,21 @@ export function DataCheckPage({ me, client }: Readonly<PageProps>) {
     const p = procs.data?.processes.find((x) => `${x.kind}:${x.id}` === pid);
     if (!p) return;
     const q = p.queries.find((x) => x.fetchXml || x.odataFilter) ?? p.queries[0];
-    set((x) => ({ ...x, name: x.name || p.name, sets: [...x.sets, { id: nid("s"), table: q?.table ?? p.table ?? "", mode: q?.fetchXml ? "fetchXml" : q?.odataFilter ? "filter" : "fetchXml", fetchXml: q?.fetchXml ?? (p.table ? `<fetch><entity name="${p.table}"><filter><condition attribute="statecode" operator="eq" value="0"/></filter></entity></fetch>` : ""), odataFilter: q?.odataFilter ?? "", process: { kind: p.kind, id: p.id, name: p.name, ...(q ? { step: q.step } : {}) } }] }));
+    set((x) => {
+      const modeValue2 = () => {
+        if (q?.fetchXml) return "fetchXml";
+        if (q?.odataFilter) return "filter";
+        return "fetchXml";
+      };
+      return ({ ...x, name: x.name || p.name, sets: [...x.sets, { id: nid("s"), table: q?.table ?? p.table ?? "", mode: modeValue2(), fetchXml: q?.fetchXml ?? (p.table ? `<fetch><entity name="${p.table}"><filter><condition attribute="statecode" operator="eq" value="0"/></filter></entity></fetch>` : ""), odataFilter: q?.odataFilter ?? "", process: { kind: p.kind, id: p.id, name: p.name, ...(q ? { step: q.step } : {}) } }] });
+    });
   };
   const procOptions = (procs.data?.processes ?? []).map((p) => ({ value: `${p.kind}:${p.id}`, label: `${KIND_LABEL[p.kind]} · ${p.name}${p.table ? (" · " + p.table) : ""}${p.on ? "" : " (off)"}` }));
 
+  const titleValue = () => {
+    if (d.id) return `Check: ${d.name}${dirty ? " (changed)" : ""}`;
+    return "New check";
+  };
   return <section>
     <Head crumb={CRUMB} title="Data checks" lede="Before a process runs, such as a membership renewal, check the records it will use: fields, related records and what it should produce. See the counts and exceptions here, or download an interactive HTML report or Excel. It only reads." />
     <State loading={loading} error={error} empty={!env && "This client has no Dataverse environments yet."}>
@@ -132,14 +157,17 @@ export function DataCheckPage({ me, client }: Readonly<PageProps>) {
             columns={[
               { key: "name", label: "Check", value: (c) => c.name, render: (c) => <Button appearance="transparent" size="small" className="link-button" onClick={() => { setD(fromCheck(c)); setDirty(false); setResult(undefined); setCompare(undefined); }}>{c.name}</Button> },
               { key: "sets", label: "Processes", value: (c) => c.sets.map((s) => s.process?.name ?? s.table).join(", ") },
-              { key: "last", label: "Last run", value: (c) => c.last?.at ?? "", render: (c) => c.last ? <span>{when(c.last.at)} · {c.last.environment} · {c.last.records.toLocaleString()} records, <b className={c.last.withErrors ? "tone-bad" : "tone-good"}>{c.last.withErrors.toLocaleString()} with errors</b></span> : <span className="tile-sub">Not run</span> },
+              { key: "last", label: "Last run", value: (c) => c.last?.at ?? "", render: (c) => {
+                if (c.last) return <span>{when(c.last.at)} · {c.last.environment} · {c.last.records.toLocaleString()} records, <b className={c.last.withErrors ? "tone-bad" : "tone-good"}>{c.last.withErrors.toLocaleString()} with errors</b></span>;
+                return <span className="tile-sub">Not run</span>;
+              } },
               { key: "before", label: "Before kept", value: (c) => c.before?.at ?? "", render: (c) => c.before ? `${when(c.before.at)} (${c.before.records.toLocaleString()})` : "" },
               ...(canManage ? [{ key: "del", label: "", value: () => "", render: (c: Saved) => <Button size="small" icon={<Delete20Regular />} onClick={() => act.run(async () => { await api("/api/datacheck/checks/delete", { method: "POST", body: { id: c.id } }); if (d.id === c.id) { setD(empty()); } saved.again(); }, "Deleted.")}>Delete</Button> }] : [])
             ] as Column<Saved>[]} />
         </State>
       </Section>
 
-      <Section title={d.id ? `Check: ${d.name}${dirty ? " (changed)" : ""}` : "New check"} sub="1. Choose the process and its records. 2. Add rules. 3. Check now." actions={d.id || d.sets.length ? <Button size="small" onClick={() => { setD(empty()); setDirty(false); setResult(undefined); setCompare(undefined); }}>Start again</Button> : undefined}>
+      <Section title={titleValue()} sub="1. Choose the process and its records. 2. Add rules. 3. Check now." actions={d.id || d.sets.length ? <Button size="small" onClick={() => { setD(empty()); setDirty(false); setResult(undefined); setCompare(undefined); }}>Start again</Button> : undefined}>
         <div className="row-form wrap">
           <Field label="Name" className="grow"><Input value={d.name} onChange={(_, v) => set((x) => ({ ...x, name: v.value }))} placeholder="Membership renewal" /></Field>
           <Field label="What it's for" className="grow"><Input value={d.description} onChange={(_, v) => set((x) => ({ ...x, description: v.value }))} placeholder="Run before the monthly renewal flow" /></Field>
@@ -157,7 +185,14 @@ export function DataCheckPage({ me, client }: Readonly<PageProps>) {
           return <div key={s.id} className="dc-card">
             <div className="dc-card-head"><b>{s.process ? `${KIND_LABEL[s.process.kind as Proc["kind"]] ?? s.process.kind}: ${s.process.name}` : `Records ${i + 1}`}</b>{p?.trigger && <span className="tile-sub"> · {p.trigger}</span>}
               <Button size="small" appearance="subtle" icon={<Delete20Regular />} aria-label="Remove" onClick={() => set((x) => ({ ...x, sets: x.sets.filter((y) => y.id !== s.id) }))} /></div>
-            {p && p.queries.length > 1 && <Choice label="Query" value={s.process?.step ?? ""} onChange={(v) => { const q = p.queries.find((x) => x.step === v)!; up((y) => ({ ...y, table: q.table, mode: q.fetchXml ? "fetchXml" : q.odataFilter ? "filter" : y.mode, fetchXml: q.fetchXml ?? y.fetchXml, odataFilter: q.odataFilter ?? "", process: { ...y.process!, step: q.step } })); }} options={p.queries.map((q) => ({ value: q.step, label: q.step }))} />}
+            {p && p.queries.length > 1 && <Choice label="Query" value={s.process?.step ?? ""} onChange={(v) => { const q = p.queries.find((x) => x.step === v)!; up((y) => {
+              const modeValue = () => {
+                if (q.fetchXml) return "fetchXml";
+                if (q.odataFilter) return "filter";
+                return y.mode;
+              };
+              return ({ ...y, table: q.table, mode: modeValue(), fetchXml: q.fetchXml ?? y.fetchXml, odataFilter: q.odataFilter ?? "", process: { ...y.process!, step: q.step } });
+            }); }} options={p.queries.map((q) => ({ value: q.step, label: q.step }))} />}
             {p && !p.queries.some((q) => q.fetchXml || q.odataFilter) && <p className="tile-sub">{p.kind === "flow" ? "This flow has no List rows query the console can read." : `A ${KIND_LABEL[p.kind].toLowerCase()} has no query to read.`} Give the FetchXML for the records it will work on.{p.queries[0]?.columns ? ` It watches ${p.queries[0].columns.join(", ")}.` : ""}</p>}
             {p?.queries.find((q) => q.step === s.process?.step)?.dynamic && <p className="tile-sub tone-warn">The flow fills parts of this query in as it runs (@{"{"}…{"}"}). Replace them with real values before checking.</p>}
             <div className="row-form wrap">
@@ -308,7 +343,11 @@ function CompareView({ c, id }: Readonly<{ c: Compare; id: string }>) {
     <Choice label="Show" value={only} onChange={setOnly} options={[{ value: "", label: "Every record" }, { value: "missed", label: "Expected output missed" }, { value: "unchanged", label: "Not changed" }, { value: "changed", label: "Changed" }, { value: "gone", label: "Gone" }]} />
     <DataTable rows={rows} label="Before and after" rowKey={(x) => x.id} pageSize={50} columns={[
       { key: "name", label: "Record", value: (x) => x.name, render: (x) => <span>{x.name || "—"} <span className="tile-sub mono">{x.id}</span></span> },
-      { key: "status", label: "Status", value: (x) => x.status === "changed" ? "Changed" : x.status === "unchanged" ? "Not changed" : "Gone" },
+      { key: "status", label: "Status", value: (x) => {
+        if (x.status === "changed") return "Changed";
+        if (x.status === "unchanged") return "Not changed";
+        return "Gone";
+      } },
       { key: "missed", label: "Not as expected", value: (x) => x.missed.join("; ") }
     ]} />
   </Section>;

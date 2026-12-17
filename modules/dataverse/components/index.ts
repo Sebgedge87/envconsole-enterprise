@@ -135,6 +135,11 @@ export async function listComponents(dv: Reader, kind: ComponentKind, includeSys
     );
     items = rows.map((r) => {
       const o = owner(r.solutionid);
+      const valueFor = () => {
+        if (r.owninguser?.fullname) return { owner: r.owninguser.fullname };
+        if (r.owningteam?.name) return { owner: `${r.owningteam.name} (team)` };
+        return {};
+      };
       return {
         id: r.workflowid,
         kind,
@@ -143,7 +148,7 @@ export async function listComponents(dv: Reader, kind: ComponentKind, includeSys
         target: r.primaryentity && r.primaryentity !== "none" ? r.primaryentity : "—",
         ...(r.modifiedon ? { modifiedOn: r.modifiedon } : {}),
         ...(r.modifiedby?.fullname ? { modifiedBy: r.modifiedby.fullname } : {}),
-        ...(r.owninguser?.fullname ? { owner: r.owninguser.fullname } : r.owningteam?.name ? { owner: `${r.owningteam.name} (team)` } : {}),
+        ...valueFor(),
         ...(r.owninguser?.isdisabled ? { ownerDisabled: true } : {}),
         custom: !o?.microsoft,
         ...(o?.name ? { solution: o.name } : {}),
@@ -275,9 +280,14 @@ export async function lastSwitchOff(store: OrgStore, env: Pick<Environment, "cli
 
 /** A whole-environment change: always needs approval (answers C and D), with its own item limit. */
 export function bulkChange(mode: BulkMode): ChangeKind<BulkItem> {
+  const nameValue = () => {
+    if (mode === "off") return "Turn everything off";
+    if (mode === "on") return "Turn everything on";
+    return "Turn back on what was turned off";
+  };
   return {
     id: `components.bulk.${mode}`,
-    name: mode === "off" ? "Turn everything off" : mode === "on" ? "Turn everything on" : "Turn back on what was turned off",
+    name: nameValue(),
     risk: "medium",
     alwaysApproval: true,
     alwaysReason: true,

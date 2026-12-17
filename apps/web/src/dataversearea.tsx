@@ -37,7 +37,11 @@ interface RunReport {
 const TRACE: Record<string, string> = { off: "Off", exceptions: "Exceptions", all: "All" };
 const TRACE_SUB: Record<string, string> = { off: "Plug-in errors aren't logged", exceptions: "Only failures are logged", all: "Everything is logged" };
 const n = (k: number, one: string, many = `${one}s`) => `${k} ${k === 1 ? one : many}`;
-const secs = (ms?: number) => (ms === undefined ? "" : ms < 1000 ? `${ms} ms` : `${(ms / 1000).toFixed(1)} s`);
+const secs = (ms?: number) => {
+  if (ms === undefined) return "";
+  if (ms < 1000) return `${ms} ms`;
+  return `${(ms / 1000).toFixed(1)} s`;
+};
 
 const TOP_COLUMNS: Column<FailureGroup>[] = [
   { key: "name", label: "Component", value: (g) => g.name, render: (g) => <>{g.name}<div className="tile-sub">{g.kind === "flow" ? "Cloud flow" : "Plug-in"}</div></> },
@@ -84,11 +88,13 @@ function RunDashboard({ report: r, slot, onSlot, source, select }: Readonly<{ so
   if (source !== "plugin") r.flows.runs.filter(x => x.status === "failed").forEach(x => add(x.start));
   if (source !== "flow") r.plugins.logs.filter(x => x.failed).forEach(x => add(x.at));
   const peak = Math.max(...buckets);
-  const series = metric === "volume" ? [
+  let series;
+  if (metric === "volume") series = [
     { name: "Succeeded", tone: "good" as const, values: r.daily.map(d => d.flowSucceeded) },
     { name: "Other", tone: "muted" as const, values: r.daily.map(d => d.flowOther) },
     { name: "Failed", tone: "bad" as const, values: r.daily.map(d => d.flowFailed) }
-  ] : [
+  ];
+  else series = [
     ...(flow ? [{ name: "Failed flows", tone: "bad" as const, values: r.daily.map(d => d.flowFailed) }] : []),
     ...(plugin ? [{ name: "Plug-in errors", tone: "warn" as const, values: r.daily.map(d => d.pluginFailed) }] : [])
   ];
@@ -112,9 +118,14 @@ function RunDashboard({ report: r, slot, onSlot, source, select }: Readonly<{ so
     <div className="monitor-grid">
       <Section title="Daily activity" sub="UTC · first and last days can be partial.">
         <Choice label="Chart" value={metric} onChange={pick} options={[{ value: "volume", label: "Runs" }, { value: "errors", label: "Failures" }, { value: "latency", label: "Duration" }]} />
-        {metric === "latency" ? dailyLatency.length ? <LineChart points={dailyLatency} label="Flow duration · p95" format={secs} /> : <p>No durations recorded.</p> :
-          (metric === "volume" && !flow) || !series.length ? <p>No readings available.</p> :
-          <StackedColumns categories={r.daily.map(d => d.day.slice(5).split("-").reverse().join("/"))} label="Daily activity" height={230} series={series} />}
+        {(() => {
+          if (metric === "latency") {
+            if (dailyLatency.length) return <LineChart points={dailyLatency} label="Flow duration · p95" format={secs} />;
+            return <p>No durations recorded.</p>;
+          }
+          if ((metric === "volume" && !flow) || !series.length) return <p>No readings available.</p>;
+          return <StackedColumns categories={r.daily.map(d => d.day.slice(5).split("-").reverse().join("/"))} label="Daily activity" height={230} series={series} />;
+        })()}
       </Section>
       <Section title="Top failing components" sub="Up to six flows and plug-ins, ranked by failure count.">
         {r.top.length ? <BarChart rows={[...r.top].sort((a,b) => b.failures - a.failures).slice(0,6).map(x => ({ name: x.name, v: x.failures, tone: x.kind === "flow" ? "bad" : "warn" }))} height={230} label="Failures by component" /> : <p>No failures recorded.</p>}
@@ -150,7 +161,9 @@ export function Runs({ me, client }: Readonly<PageProps>) {
   const [from,start]=useState(""),[to,end]=useState("");
   const valid=from && to && from<=to && Number.isFinite(Date.parse(from)) && Number.isFinite(Date.parse(to)) && Date.parse(to)<8640000000000000;
   const range=valid?from+".."+new Date(Date.parse(to)+86400000).toISOString():"";
-  const q=env && (days!=="custom"||range)?"environment="+env.id+"&"+(days==="custom"?"range="+encodeURIComponent(range):"days="+days):"";
+  let q;
+  if (env && (days!=="custom"||range)) q = "environment="+env.id+"&"+(days==="custom"?"range="+encodeURIComponent(range):"days="+days);
+  else q = "";
   const answer=useData<RunReport>(q?"/api/runs/report?"+q:null);
   const change=useActivity(answer.again);
   const r=q?answer.data:undefined;
@@ -243,6 +256,10 @@ export function Solutions({ me, client }: Readonly<PageProps>) {
   if (!client) return <NeedClient me={me} />;
   const hiddenMs = ms ? 0 : (d?.rows ?? []).filter((r) => r.isMicrosoft && !pubs.has(key(r.publisher))).length;
   const shownPubs = (d?.publishers ?? []).filter((p) => ms || !p.isMicrosoft || pubs.has(key(p.publisher)));
+  const subValue = () => {
+    if (hiddenMs) return `${hiddenMs} Microsoft ${hiddenMs === 1 ? "solution" : "solutions"} hidden. M = managed, U = unmanaged, — = not installed.`;
+    return "M = managed, U = unmanaged, — = not installed.";
+  };
   return (
     <section>
       <Head crumb={CRUMB} title="Solutions" lede="Every solution in every environment, with its version, whether it's managed there, and when it was installed or last updated. Rows marked Differs aren't the same everywhere." />
@@ -261,7 +278,7 @@ export function Solutions({ me, client }: Readonly<PageProps>) {
             {pubs.size > 0 && <Button size="small" appearance="subtle" onClick={() => setPubs(new Set())}>Clear</Button>}
           </div>
         )}
-        <Section title={rows.length === 1 ? "1 solution" : `${rows.length} solutions`} sub={hiddenMs ? `${hiddenMs} Microsoft ${hiddenMs === 1 ? "solution" : "solutions"} hidden. M = managed, U = unmanaged, — = not installed.` : "M = managed, U = unmanaged, — = not installed."} flush
+        <Section title={rows.length === 1 ? "1 solution" : `${rows.length} solutions`} sub={subValue()} flush
           actions={<Button icon={<ArrowDownload20Regular />} disabled={csv.busy || !envs.length} onClick={() => csv.run(() => download("/api/solutions/csv", "solutions.csv"), "Downloaded.")}>Download CSV</Button>}>
           {csv.note}
           <EnvMatrix
@@ -305,7 +322,12 @@ interface AppsFeatures { products: { name: string; version: string; solution: st
 interface AllApps { environments: MatrixEnv[]; results: Record<string, AppsFeatures>; errors: Record<string, string> }
 interface Line { key: string; name: string; sub?: string; cells: Record<string, string | undefined>; on: Record<string, boolean | undefined> }
 
-const show = (v: Feature["value"] | undefined) => (v === undefined || v === null ? "" : v === true ? "On" : v === false ? "Off" : String(v));
+const show = (v: Feature["value"] | undefined) => {
+  if (v === undefined || v === null) return "";
+  if (v === true) return "On";
+  if (v === false) return "Off";
+  return String(v);
+};
 
 function lines(d: AllApps | undefined, part: "products" | "apps" | string): Line[] {
   if (!d) return [];
@@ -315,7 +337,9 @@ function lines(d: AllApps | undefined, part: "products" | "apps" | string): Line
     const r = d.results[e.id]!;
     if (part === "products") for (const p of r.products) { const l = out.get(p.name) ?? { key: p.name, name: p.name, sub: p.solution, cells: {}, on: {} }; l.cells[e.id] = p.version; l.on[e.id] = true; out.set(p.name, l); }
     else if (part === "apps") for (const a of r.apps) { const l = out.get(a.uniqueName) ?? { key: a.uniqueName, name: a.name, sub: a.uniqueName, cells: {}, on: {} }; l.cells[e.id] = a.publishedOn ? `Published ${day(a.publishedOn)}` : "Yes"; l.on[e.id] = true; out.set(a.uniqueName, l); }
-    else for (const f of r.features.filter((x) => x.group === part)) { const l = out.get(f.key) ?? { key: f.key, name: f.label, ...(f.description ? { sub: f.description } : {}), cells: {}, on: {} }; l.cells[e.id] = show(f.value); l.on[e.id] = f.value === true ? true : f.value === false ? false : undefined; out.set(f.key, l); }
+    else for (const f of r.features.filter((x) => x.group === part)) { const l = out.get(f.key) ?? { key: f.key, name: f.label, ...(f.description ? { sub: f.description } : {}), cells: {}, on: {} }; l.cells[e.id] = show(f.value); if (f.value === true) l.on[e.id] = true;
+    else if (f.value === false) l.on[e.id] = false;
+    else l.on[e.id] = undefined; out.set(f.key, l); }
   }
   return [...out.values()];
 }
@@ -342,7 +366,11 @@ export function AppsFeaturesPage({ me, client }: Readonly<PageProps>) {
       <State loading={data.loading} error={data.error} empty={d && !envs.length && "This client has no Dataverse environments yet."}>
         <EnvNotices envs={envs} errors={d?.errors} notes={notes} />
         <Choice label="Show" value={part} onChange={setPart} options={PARTS} />
-        <Section title={PARTS.find((p) => p.value === part)?.label ?? "Apps"} sub={part === "products" ? "Version installed in each environment; — means not installed." : part === "apps" ? "— means the app isn't in that environment." : "On or off, or the value set, in each environment."} flush
+        <Section title={PARTS.find((p) => p.value === part)?.label ?? "Apps"} sub={(() => {
+          if (part === "products") return "Version installed in each environment; — means not installed.";
+          if (part === "apps") return "— means the app isn't in that environment.";
+          return "On or off, or the value set, in each environment.";
+        })()} flush
           actions={<Button icon={<ArrowDownload20Regular />} disabled={csv.busy || !readable.length} onClick={() => csv.run(() => download("/api/appsfeatures/csv", "apps-and-features.csv"), "Downloaded.")}>Download CSV</Button>}>
           {csv.note}
           <EnvMatrix
@@ -351,7 +379,11 @@ export function AppsFeaturesPage({ me, client }: Readonly<PageProps>) {
             label="Apps and features"
             rowKey={(l) => l.key}
             differs={differs}
-            headSub={(e) => (d?.errors[e.id] ? "Couldn't read" : part === "products" ? `${d?.results[e.id]?.products.length ?? 0} installed` : "")}
+            headSub={(e) => {
+              if (d?.errors[e.id]) return "Couldn't read";
+              if (part === "products") return `${d?.results[e.id]?.products.length ?? 0} installed`;
+              return "";
+            }}
             empty="Nothing to show here."
             toolbar={<Checkbox label="Only where environments differ" checked={diff} onChange={(_, x) => setDiff(!!x.checked)} />}
             columns={[{ key: "name", label: "Name", value: (l) => `${l.name} ${l.sub ?? ""}`, render: (l) => <>{l.name}{l.sub && <div className="tile-sub">{l.sub}</div>}</> }]}
@@ -442,16 +474,28 @@ export function EnvCompare({ me, client }: Readonly<PageProps>) {
                     <a key={s.id} className="tile" href={`#ec-${s.id}`} onClick={(e) => { e.preventDefault(); document.getElementById(`ec-${s.id}`)?.scrollIntoView({ behavior: "smooth" }); }}>
                       <div className="tile-label">{s.name}</div>
                       <div className="tile-value">{s.error ? "—" : s.differences.length}</div>
-                      <div className="tile-sub">{s.error ? "Couldn't be read" : s.differences.length ? "different" : "the same"}</div>
+                      <div className="tile-sub">{(() => {
+                        if (s.error) return "Couldn't be read";
+                        if (s.differences.length) return "different";
+                        return "the same";
+                      })()}</div>
                     </a>
                   ))}
                 </div>
                 <Labelled label="Show" value={show} onChange={setShow} options={[{ value: "all", label: "Every difference" }, { value: "onlyA", label: `Only in ${r.a}` }, { value: "onlyB", label: `Only in ${r.b}` }, { value: "different", label: "Different" }]} />
                 {r.sections.map((s) => {
                   const rows = s.differences.filter((d) => show === "all" || d.kind === show);
+                  const valueFor = () => {
+                    if (s.counts) return `${r.a}: ${s.counts.a} · ${r.b}: ${s.counts.b}${s.same != null ? (" · " + s.same + " the same") : ""}`;
+                    return "";
+                  };
                   return (
                     <div id={`ec-${s.id}`} key={s.id}>
-                      <Section title={s.name} sub={[s.error ? `Couldn't be read: ${s.error}` : s.differences.length ? n(s.differences.length, "difference") : "The same in both", s.counts ? `${r.a}: ${s.counts.a} · ${r.b}: ${s.counts.b}${s.same != null ? (" · " + s.same + " the same") : ""}` : "", s.note ?? ""].filter(Boolean).join(". ")} flush>
+                      <Section title={s.name} sub={[(() => {
+                        if (s.error) return `Couldn't be read: ${s.error}`;
+                        if (s.differences.length) return n(s.differences.length, "difference");
+                        return "The same in both";
+                      })(), valueFor(), s.note ?? ""].filter(Boolean).join(". ")} flush>
                         {!s.error && s.differences.length > 0 && <DataTable rows={rows} columns={columns} viewOwner={me} label={s.name} rowKey={(d) => `${d.kind}:${d.group}:${d.name}`} empty="None of this kind." />}
                       </Section>
                     </div>
@@ -499,7 +543,11 @@ export function SolutionCompare({ me, client }: Readonly<PageProps>) {
   const r = ask ? result.data : undefined;
   const reset = () => { setAsk(null); setSel(null); };
   const nameOf = (id: string) => envs.find((e) => e.id === id)?.name ?? id;
-  const label = (s: CmpStatus) => (s === "onlyA" ? `Only in ${r?.a.env}` : s === "onlyB" ? `Only in ${r?.b.env}` : { layer: "Unmanaged change", different: "Different", present: "In both", same: "Same" }[s]);
+  const label = (s: CmpStatus) => {
+    if (s === "onlyA") return `Only in ${r?.a.env}`;
+    if (s === "onlyB") return `Only in ${r?.b.env}`;
+    return { layer: "Unmanaged change", different: "Different", present: "In both", same: "Same" }[s];
+  };
   const opts = envs.map((e) => ({ value: e.id, label: e.name }));
   const solOpts = (sols.data?.solutions ?? []).filter((s) => ms || !s.microsoft || s.uniqueName === solution).map((s) => ({ value: s.uniqueName, label: `${s.friendlyName} (${s.uniqueName})` }));
   const rows = r ? r.rows.filter((x) => show === "all" || (show === "changes" ? ["layer", "different", "onlyA", "onlyB"].includes(x.status) : x.status === show)) : [];
@@ -554,9 +602,16 @@ export function SolutionCompare({ me, client }: Readonly<PageProps>) {
                     <Section title={sel.name} sub={`${sel.typeName}${sel.parent ? (" · " + sel.parent) : ""}. Red lines are only in ${r.a.env}, green only in ${r.b.env}.`} actions={<Button size="small" onClick={() => setSel(null)}>Close</Button>}>
                       {(sel.layerA || sel.layerB) && <p className="tile-sub">Someone changed this directly in {sel.layerA ? r.a.env : r.b.env}, which is managed. That hides what the next import brings. Removing the change will be offered through Approvals.</p>}
                       <State loading={diff.loading} error={diff.error}>
-                        {diff.data && (diff.data.tooLarge ? <p>These definitions are too large to show line by line, but they are different.</p>
-                          : !diff.data.changed ? <p>The definitions are identical.</p>
-                          : <div className="code diff" role="region" aria-label="Line differences">{diff.data.lines.map((l, i) => <div key={i} className={l.t === "ctx" ? "" : l.t}>{(l.t === "add" ? "+ " : l.t === "del" ? "- " : l.t === "skip" ? "" : "  ") + l.text}</div>)}</div>)}
+                        {diff.data && (() => {
+                          if (diff.data.tooLarge) return <p>These definitions are too large to show line by line, but they are different.</p>;
+                          if (!diff.data.changed) return <p>The definitions are identical.</p>;
+                          return <div className="code diff" role="region" aria-label="Line differences">{diff.data.lines.map((l, i) => <div key={i} className={l.t === "ctx" ? "" : l.t}>{(() => {
+                            if (l.t === "add") return "+ ";
+                            if (l.t === "del") return "- ";
+                            if (l.t === "skip") return "";
+                            return "  ";
+                          })() + l.text}</div>)}</div>;
+                        })()}
                       </State>
                     </Section>
                   </div>

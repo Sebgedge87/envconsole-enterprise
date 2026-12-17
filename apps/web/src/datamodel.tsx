@@ -100,9 +100,10 @@ function ModelDiagram({ tables, rels, focus, onFocus }: Readonly<{ tables: Model
           const x1 = forward || same ? a.x + W : a.x, y1 = a.y + H / 2;
           const x2 = forward ? b.x : b.x + W, y2 = b.y + H / 2;
           const bow = Math.min(GX - 20, 30 + Math.abs(y2 - y1) / 4);
-          const d = forward ? `M${x1},${y1} C${x1 + GX / 2},${y1} ${x2 - GX / 2},${y2} ${x2},${y2}`
-            : same ? `M${x1},${y1} C${x1 + bow},${y1} ${x2 + bow},${y2} ${x2},${y2}`
-              : `M${x1},${y1} C${x1 - GX / 2},${y1} ${x2 + GX / 2},${y2} ${x2},${y2}`;
+          let d;
+          if (forward) d = `M${x1},${y1} C${x1 + GX / 2},${y1} ${x2 - GX / 2},${y2} ${x2},${y2}`;
+          else if (same) d = `M${x1},${y1} C${x1 + bow},${y1} ${x2 + bow},${y2} ${x2},${y2}`;
+          else d = `M${x1},${y1} C${x1 - GX / 2},${y1} ${x2 + GX / 2},${y2} ${x2},${y2}`;
           const lx = same ? x1 + bow * 0.75 : (x1 + x2) / 2;
           const on = !focus || r.from === focus || r.to === focus;
           return (
@@ -173,7 +174,13 @@ export function DataModel({ me, client }: Readonly<PageProps>) {
     { key: "requested", label: "In your list", value: (t) => t.requested, render: (t) => <span className="mono">{t.requested}</span> },
     { key: "table", label: "Table", value: (t) => t.displayName ?? "", render: (t) => (t.found ? nm(t.logicalName!) : <><span className="chip bad">Not found</span>{t.suggestions?.length ? <div className="tile-sub">Did you mean {t.suggestions.join(", ")}?</div> : null}</>) },
     { key: "plural", label: "Plural (Web API)", value: (t) => t.collectionName ?? "", render: (t) => <span className="mono">{t.collectionName ?? ""}</span> },
-    { key: "type", label: "Type", value: (t) => (t.found ? (t.custom ? "Custom" : "Standard") : ""), render: (t) => (t.found ? <><span className={`chip${t.custom ? " info" : ""}`}>{t.custom ? "Custom" : "Standard"}</span>{t.isActivity && <span className="chip">Activity</span>}{t.managed === false && <span className="chip warn" title="Not from a managed solution">Unmanaged</span>}</> : null) },
+    { key: "type", label: "Type", value: (t) => {
+      if (t.found) {
+        if (t.custom) return "Custom";
+        return "Standard";
+      }
+      return "";
+    }, render: (t) => (t.found ? <><span className={`chip${t.custom ? " info" : ""}`}>{t.custom ? "Custom" : "Standard"}</span>{t.isActivity && <span className="chip">Activity</span>}{t.managed === false && <span className="chip warn" title="Not from a managed solution">Unmanaged</span>}</> : null) },
     { key: "ownership", label: "Ownership", value: (t) => t.ownership ?? "" },
     { key: "rels", label: "Relationships", value: (t) => (data?.relationships ?? []).filter((r) => r.from === t.logicalName || r.to === t.logicalName).length,
       render: (t) => (t.found ? `${(data?.relationships ?? []).filter((r) => r.from === t.logicalName || r.to === t.logicalName).length} (${between.filter((r) => r.from === t.logicalName || r.to === t.logicalName).length} with your tables)` : "") }
@@ -184,7 +191,12 @@ export function DataModel({ me, client }: Readonly<PageProps>) {
     { key: "to", label: "Many (child)", value: (r) => label.get(r.to) ?? r.to, render: (r) => nm(r.to) },
     { key: "via", label: "Lookup column", value: (r) => r.via, render: (r) => <span className="mono" title={r.type === "N:N" ? "Intersect table" : undefined}>{r.via}</span> },
     { key: "schema", label: "Relationship", value: (r) => r.schemaName, render: (r) => <><span className="mono">{r.schemaName}</span>{r.custom && <div className="tile-sub">custom</div>}</> },
-    { key: "delete", label: "Delete", value: (r) => r.cascade?.delete ?? "", render: (r) => (!r.cascade ? "" : r.cascade.delete === "Restrict" ? <span className="chip warn" title="A parent with children can't be deleted">Blocked</span> : r.cascade.delete === "Cascade" ? <span className="chip bad" title="Deleting the parent deletes its children">Deletes children</span> : cw(r.cascade.delete)) },
+    { key: "delete", label: "Delete", value: (r) => r.cascade?.delete ?? "", render: (r) => {
+      if (!r.cascade) return "";
+      if (r.cascade.delete === "Restrict") return <span className="chip warn" title="A parent with children can't be deleted">Blocked</span>;
+      if (r.cascade.delete === "Cascade") return <span className="chip bad" title="Deleting the parent deletes its children">Deletes children</span>;
+      return cw(r.cascade.delete);
+    } },
     { key: "other", label: "Assign · Share · Reparent", value: (r) => [r.cascade?.assign, r.cascade?.share, r.cascade?.reparent].join(" "), render: (r) => (r.cascade ? <span className="tile-sub">{[r.cascade.assign, r.cascade.share, r.cascade.reparent].map(cw).join(" · ")}</span> : "") }
   ];
   const diagramRels = between.filter((r) => r.from !== r.to);

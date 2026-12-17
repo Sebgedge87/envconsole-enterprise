@@ -59,12 +59,12 @@ export function useEnvironment(client: string): { env: Env | undefined; list: En
     addEventListener("ece-env", on);
     return () => removeEventListener("ece-env", on);
   }, [key]);
-  const options = !matching.length ? <p>No matching environments.</p> : matching.length > 8 ? (
-    <Field label="Environment" className="env-select">
+  let options;
+  if (!matching.length) options = <p>No matching environments.</p>;
+  else if (matching.length > 8) options = <Field label="Environment" className="env-select">
       <Choice list label="Environment" value={env?.id ?? ""} onChange={choose} options={matching.map((e) => ({ value: e.id, label: `${e.name}${e.production ? " (production)" : ""}` }))} />
-    </Field>
-  ) : (
-    <div className="env-buttons" role="group" aria-label="Environment">
+    </Field>;
+  else options = <div className="env-buttons" role="group" aria-label="Environment">
       {matching.map((e) => (
         <Button key={e.id} appearance={e.id === env?.id ? "primary" : "secondary"} aria-pressed={e.id === env?.id} onClick={() => choose(e.id)}>
           <span className="env-dot" style={{ background: `var(${envTint(e.id)})` }} aria-hidden="true" />
@@ -72,16 +72,18 @@ export function useEnvironment(client: string): { env: Env | undefined; list: En
           {e.production && <span className="prod-dot" title="Production" aria-label="(production)" />}
         </Button>
       ))}
-    </div>
-  );
-  const picker = list.length <= 1 ? (list.length ? options : null) : (
-    <details open className="env-picker">
+    </div>;
+  let picker;
+  if (list.length <= 1) {
+    if (list.length) picker = options;
+    else picker = null;
+  }
+  else picker = <details open className="env-picker">
       <summary>Environment · {env && <EnvBadge env={env} />}</summary>
       <Input type="search" size="small" aria-label="Search environments" placeholder="Search environments"
         value={filter} onChange={(_, d) => setFilter(d.value)} />
       {options}
-    </details>
-  );
+    </details>;
   return { env, list, picker, loading, error };
 }
 
@@ -143,11 +145,15 @@ export function DataTable<T>({ pageSize, rows, columns: source, viewOwner, label
   const current=Math.max(0,Math.min(page,pages-1));
   useEffect(()=>setPage(0),[filter,sort]);
   const click = (key: string, numeric?: boolean) => setSort((s) => (s?.key === key ? { key, desc: !s.desc } : { key, desc: !!numeric }));
+  const content4 = () => {
+    if (shown.length === rows.length) return `${rows.length} ${rows.length === 1 ? "row" : "rows"}`;
+    return `${shown.length} of ${rows.length} rows`;
+  };
   return (
     <div className="dt">
       <div className="dt-bar">
         <Input className="dt-filter" size="small" value={filter} onChange={(_, d) => setFilter(d.value)} placeholder="Filter rows" aria-label={`Filter ${label}`} />
-        <span className="dt-count">{shown.length === rows.length ? `${rows.length} ${rows.length === 1 ? "row" : "rows"}` : `${shown.length} of ${rows.length} rows`}</span>
+        <span className="dt-count">{content4()}</span>
         {controls}
         {toolbar}
       </div>
@@ -155,21 +161,40 @@ export function DataTable<T>({ pageSize, rows, columns: source, viewOwner, label
         <table className="dt-table" style={size ? { minWidth: size, tableLayout: "fixed" } : undefined} aria-label={label}>
           <thead>
             <tr>
-              {columns.map((c) => (
-                <th key={c.key} scope="col" className={c.numeric ? "num" : undefined} style={c.width ? { width: c.width } : undefined} aria-sort={sort?.key === c.key ? (sort.desc ? "descending" : "ascending") : "none"}>
+              {columns.map((c) => {
+                const content2 = () => {
+                  if (sort?.key === c.key) {
+                    if (sort.desc) return <ArrowSortDown16Regular aria-hidden="true" />;
+                    return <ArrowSortUp16Regular aria-hidden="true" />;
+                  }
+                  return null;
+                };
+                const ariasortValue = () => {
+                  if (sort?.key === c.key) {
+                    if (sort.desc) return "descending";
+                    return "ascending";
+                  }
+                  return "none";
+                };
+                return (
+                <th key={c.key} scope="col" className={c.numeric ? "num" : undefined} style={c.width ? { width: c.width } : undefined} aria-sort={ariasortValue()}>
                   <button type="button" className="dt-sort" onClick={() => click(c.key, c.numeric)}>
                     {c.label}
-                    {sort?.key === c.key ? sort.desc ? <ArrowSortDown16Regular aria-hidden="true" /> : <ArrowSortUp16Regular aria-hidden="true" /> : null}
+                    {content2()}
                   </button>
                 </th>
-              ))}
+              );
+              })}
             </tr>
           </thead>
           <tbody>
             {(pageSize?shown.slice(current*pageSize,(current+1)*pageSize):shown).map((r) => (
               <tr key={rowKey(r)}>
                 {columns.map((c) => {
-                  const content = c.render ? c.render(r) : typeof c.value(r) === "number" ? (c.value(r) as number).toLocaleString() : String(c.value(r) ?? "");
+                  let content;
+                  if (c.render) content = c.render(r);
+                  else if (typeof c.value(r) === "number") content = (c.value(r) as number).toLocaleString();
+                  else content = String(c.value(r) ?? "");
                   const cls = [c.numeric ? "num" : "", c.mono ? "mono" : ""].filter(Boolean).join(" ") || undefined;
                   return c.head ? (
                     <th key={c.key} scope="row" className={cls}>
@@ -217,25 +242,20 @@ export function useChange(path: string, done: () => void) {
       if (a.status === "approval-needed") dispatchEvent(new Event("ece-approvals"));
       if (a.status === "applied") done();
     }, "Sent.");
-  const outcome =
-    answer?.status === "applied" ? (
-      <MessageBar intent={answer.results.every((r) => r.ok) ? "success" : "warning"} className="note">
+  let outcome;
+  if (answer?.status === "applied") outcome = <MessageBar intent={answer.results.every((r) => r.ok) ? "success" : "warning"} className="note">
         <MessageBarBody>
           {answer.results.every((r) => r.ok) ? `Done: ${answer.results.length} change(s) made and logged.` : `Some didn't work: ${answer.results.filter((r) => !r.ok).map((r) => String(r.item) + ": " + r.error).join("; ")}`}
         </MessageBarBody>
-      </MessageBar>
-    ) : answer?.status === "approval-needed" ? (
-      <MessageBar intent="info" className="note">
+      </MessageBar>;
+  else if (answer?.status === "approval-needed") outcome = <MessageBar intent="info" className="note">
         <MessageBarBody>
           Waiting for approval. Nothing has changed yet. Once someone else approves it on <a href="#/admin/approvals">Approvals</a>, it is carried out straight away.
           {answer.why?.length ? " " + answer.why.join(" ") : ""}
         </MessageBarBody>
-      </MessageBar>
-    ) : answer?.status === "nothing-to-change" ? (
-      <p className="empty">Nothing to change: the environment already matches.</p>
-    ) : (
-      note
-    );
+      </MessageBar>;
+  else if (answer?.status === "nothing-to-change") outcome = <p className="empty">Nothing to change: the environment already matches.</p>;
+  else outcome = note;
   return { send, outcome: answer ? outcome : note, busy };
 }
 
@@ -299,11 +319,15 @@ export function EnvMatrix<R>({ rows, envs, rowKey, label, columns, cell, differs
     else n.delete(k);
     onPick?.(n);
   };
+  const content3 = () => {
+    if (shown.length === rows.length) return `${rows.length} ${rows.length === 1 ? "row" : "rows"}`;
+    return `${shown.length} of ${rows.length} rows`;
+  };
   return (
     <div className="dt">
       <div className="dt-bar">
         <Input className="dt-filter" size="small" value={filter} onChange={(_, d) => setFilter(d.value)} placeholder="Search" aria-label={`Search ${label}`} />
-        <span className="dt-count">{shown.length === rows.length ? `${rows.length} ${rows.length === 1 ? "row" : "rows"}` : `${shown.length} of ${rows.length} rows`}</span>
+        <span className="dt-count">{content3()}</span>
         {toolbar}
       </div>
       <div className="scroll matrix-scroll">
@@ -343,16 +367,13 @@ export function EnvMatrix<R>({ rows, envs, rowKey, label, columns, cell, differs
                   )}
                   {columns.map((c, i) => {
                     const content = c.render ? c.render(r) : c.value(r);
-                    return i === 0 ? (
-                      <th key={c.key} scope="row" className="sticky">
+                    if (i === 0) return <th key={c.key} scope="row" className="sticky">
                         {content}
                         {diff && <span className="chip warn">Differs</span>}
-                      </th>
-                    ) : (
-                      <td key={c.key} className={c.mono ? "mono" : undefined}>
+                      </th>;
+                    return <td key={c.key} className={c.mono ? "mono" : undefined}>
                         {content}
-                      </td>
-                    );
+                      </td>;
                   })}
                   {envs.map((e) => (
                     <td key={e.id} className="envcol">

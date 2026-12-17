@@ -88,16 +88,9 @@ function Capacity({ me, client }: Readonly<PageProps>) {
   const r = report.data;
   const g = r?.growth;
   const last = r?.current ?? r?.history.at(-1);
-  return (
-    <section>
-      <Head crumb="Tenant" title="Capacity" lede="How much database, file and log storage each environment uses, how fast it's growing, and where it would be at that rate. A reading is kept each day the page is opened (and on each daily run), so growth builds up over time. Read only: nothing is changed." />
-      <div className="pills" role="group" aria-label="Capacity scope">
-        {([["environment", "Environment history"], ["tenant", "Tenant capacity report"]] as const).map(([v, l]) => (
-          <Button key={v} appearance={mode === v ? "primary" : "secondary"} aria-pressed={mode === v} onClick={() => pickMode(v)}>{l}</Button>
-        ))}
-      </div>
-      {mode==="tenant"?<TenantCapacity key={client}/>:(
-      <State loading={loading} error={error} empty={!env && "This client has no Dataverse environments yet."}>
+  const content5 = () => {
+    if (mode==="tenant") return <TenantCapacity key={client}/>;
+    return <State loading={loading} error={error} empty={!env && "This client has no Dataverse environments yet."}>
         <ScheduleNote client={client} jobKey="capacity/capacity.daily" what="A reading is taken" />
         {picker}
         <div className="pills">
@@ -234,7 +227,17 @@ function Capacity({ me, client }: Readonly<PageProps>) {
             </Section>
           )}
         </State>
-      </State>)}
+      </State>;
+  };
+  return (
+    <section>
+      <Head crumb="Tenant" title="Capacity" lede="How much database, file and log storage each environment uses, how fast it's growing, and where it would be at that rate. A reading is kept each day the page is opened (and on each daily run), so growth builds up over time. Read only: nothing is changed." />
+      <div className="pills" role="group" aria-label="Capacity scope">
+        {([["environment", "Environment history"], ["tenant", "Tenant capacity report"]] as const).map(([v, l]) => (
+          <Button key={v} appearance={mode === v ? "primary" : "secondary"} aria-pressed={mode === v} onClick={() => pickMode(v)}>{l}</Button>
+        ))}
+      </div>
+      {content5()}
     </section>
   );
 }
@@ -267,11 +270,9 @@ function ClientLicences({ me, client }: Readonly<PageProps>) {
   const [sku, setSku] = useState("");
   const holders = useData<{ holders: { name: string; login: string; enabled: boolean }[] }>(sku ? `/api/licences/holders?sku=${sku}` : null);
   if (!client) return <NeedClient me={me} />;
-  return (
-    <section>
-      <Head crumb="Tenant" title="Licences & activity" lede="What the tenant has bought, assigned and has spare, from Microsoft Graph. Dynamics 365 and Power Platform first." />
-      <Choice label="View" value={tab} onChange={choose} options={[{value:"subscriptions",label:"Subscriptions"},{value:"activity",label:"Activity and reclaim"}]}/>
-      {tab==="activity" ? <LicenceActivity/> : <>
+  const content4 = () => {
+    if (tab==="activity") return <LicenceActivity/>;
+    return <>
       <Button onClick={() => { again(); usage.again(); holders.again(); }}>Refresh</Button>
       <State loading={loading} error={error} empty={data && !data.licences.length && "The tenant has no user licences."}>
         <div className="tiles cards">
@@ -346,7 +347,13 @@ function ClientLicences({ me, client }: Readonly<PageProps>) {
             }} />
         </State>
       </Section>
-      </>}
+      </>;
+  };
+  return (
+    <section>
+      <Head crumb="Tenant" title="Licences & activity" lede="What the tenant has bought, assigned and has spare, from Microsoft Graph. Dynamics 365 and Power Platform first." />
+      <Choice label="View" value={tab} onChange={choose} options={[{value:"subscriptions",label:"Subscriptions"},{value:"activity",label:"Activity and reclaim"}]}/>
+      {content4()}
     </section>
   );
 }
@@ -492,10 +499,15 @@ function RoleEditor({ me, client, env, picker, loading, error }: Pick<PageProps,
               </div>
             </div>
           )}
-          {plans?.map((p) => (
+          {plans?.map((p) => {
+            const content3 = () => {
+              if (p.changes.length) return `${p.create ? "Create" : "Change"} ${p.role}: ${p.changes.length} privilege(s)`;
+              return `${p.role}: nothing to change`;
+            };
+            return (
             <div key={p.role} className="stack-form">
               <h2 className="h2">
-                {p.changes.length ? `${p.create ? "Create" : "Change"} ${p.role}: ${p.changes.length} privilege(s)` : `${p.role}: nothing to change`}
+                {content3()}
               </h2>
               {p.managed && p.changes.length > 0 && (
                 <Field label={`Break-glass only. Type ${p.role} exactly to allow this change once.`}>
@@ -520,7 +532,8 @@ function RoleEditor({ me, client, env, picker, loading, error }: Pick<PageProps,
                 ))}
               </ul>
             </div>
-          ))}
+          );
+          })}
           {problems.length > 0 && (
             <MessageBar intent="error">
               <MessageBarBody>
@@ -633,6 +646,11 @@ function Parts({ a }: Readonly<{ a: ApprovalRow }>) {
     <ul className="plain-list parts">
       {a.parts.map((p) => {
         const failed = p.results?.filter((r) => !r.ok) ?? [];
+        const content = () => {
+          if (p.error) return `: ${p.error}`;
+          if (failed.length) return `: ${failed.slice(0, 3).map((r) => String(r.item) + ": " + r.error).join("; ")}${failed.length > 3 ? (" and " + (failed.length - 3) + " more") : ""}`;
+          return "";
+        };
         return (
           <li key={p.environmentId}>
             <strong>{p.environmentName ?? p.environmentId}</strong>: {p.items.length} item{p.items.length === 1 ? "" : "s"}
@@ -641,7 +659,7 @@ function Parts({ a }: Readonly<{ a: ApprovalRow }>) {
                 {" "}
                 <span className={`dot ${p.status === "applied" ? "good" : "red"}`} aria-hidden="true" />
                 {p.status === "applied" ? "Applied" : "Failed"}
-                {p.error ? `: ${p.error}` : failed.length ? `: ${failed.slice(0, 3).map((r) => String(r.item) + ": " + r.error).join("; ")}${failed.length > 3 ? (" and " + (failed.length - 3) + " more") : ""}` : ""}
+                {content()}
               </>
             )}
           </li>
@@ -695,34 +713,40 @@ function Approvals({ me, client }: Readonly<PageProps>) {
             },
             { key: "by", label: "Asked by", value: (a) => a.requester?.name ?? a.requestedBy },
             { key: "asked", label: "Asked", width: "170px", value: (a) => a.requestedAt, render: (a) => when(a.requestedAt) },
-            { key: "status", label: "Status", value: (a) => STATUS_WORDS[a.status] ?? a.status, render: (a) => (<><span className={`dot ${STATUS_DOT[a.status] ?? "grey"}`} aria-hidden="true" />{STATUS_WORDS[a.status] ?? a.status}{a.decidedBy ? <div className="tile-sub">{a.selfApproved ? "self-approved" : `by ${a.decidedBy}`}{a.decidedAt ? `, ${when(a.decidedAt)}` : ""}</div> : null}</>) },
+            { key: "status", label: "Status", value: (a) => STATUS_WORDS[a.status] ?? a.status, render: (a) => {
+              const content2 = () => {
+                if (a.decidedBy) return <div className="tile-sub">{a.selfApproved ? "self-approved" : `by ${a.decidedBy}`}{a.decidedAt ? `, ${when(a.decidedAt)}` : ""}</div>;
+                return null;
+              };
+              return (<><span className={`dot ${STATUS_DOT[a.status] ?? "grey"}`} aria-hidden="true" />{STATUS_WORDS[a.status] ?? a.status}{content2()}</>);
+            } },
             {
               key: "decide",
               label: "Decide",
               value: () => "",
               render: (a) =>
-                a.status !== "pending" ? null : a.requestedBy === me.principal.id && me.selfApprove && data?.canDecide ? (
-                  <div className="decide">
+                {
+                if (a.status !== "pending") return null;
+                if (a.requestedBy === me.principal.id && me.selfApprove && data?.canDecide) return <div className="decide">
                     <Button size="small" appearance="primary" disabled={busy}
                       onClick={() => review.open({ title: "Approve and apply", action: "Approve and apply", field: "Note",
                         detail: <><p>{a.summary}</p><p>{a.reason}</p><p>Only you use this console, so you approve your own changes. It's kept in the audit log as self-approved.</p><strong>This change is carried out immediately.</strong></>,
                         submit: (text) => decide(a.id, true, text) })}>Approve and apply</Button>
                     <Button size="small" disabled={busy} onClick={() => review.open({ title: "Cancel my request", action: "Withdraw request", detail: a.summary, submit: () => cancel(a.id) })}>Cancel</Button>
-                  </div>
-                ) : a.requestedBy === me.principal.id ? (
-                  <Button size="small" disabled={busy} onClick={() => review.open({ title: "Cancel my request", action: "Withdraw request", detail: a.summary, submit: () => cancel(a.id) })}>
+                  </div>;
+                if (a.requestedBy === me.principal.id) return <Button size="small" disabled={busy} onClick={() => review.open({ title: "Cancel my request", action: "Withdraw request", detail: a.summary, submit: () => cancel(a.id) })}>
                     Cancel my request
-                  </Button>
-                ) : data?.canDecide ? (
-                  <div className="decide">
+                  </Button>;
+                if (data?.canDecide) return <div className="decide">
                     {["Approve", "Turn down"].map((label) => (
                       <Button key={label} size="small" appearance={label === "Approve" ? "primary" : "secondary"} disabled={busy}
                         onClick={() => review.open({ title: label + " request", action: label, field: "Note",
                           detail: <><p>{a.summary}</p><p>{a.reason}</p>{label === "Approve" && <strong>Approval carries out this change immediately.</strong>}</>,
                           submit: (text) => decide(a.id, label === "Approve", text) })}>{label}</Button>
                     ))}
-                  </div>
-                ) : null
+                  </div>;
+                return null;
+              }
             }
           ]}
         />

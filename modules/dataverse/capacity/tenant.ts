@@ -189,11 +189,20 @@ const parseMb = (raw: string, unitScale = 1): number | null => {
   const num = Number(m[1]);
   if (!Number.isFinite(num) || !Number.isSafeInteger(Math.trunc(num))) return Number.NaN;
   const suffix = m[2]?.toLowerCase();
-  const scale = suffix === "gb" ? 1024 : suffix === "kb" ? 1 / 1024 : suffix === "bytes" ? 1 / 1048576 : suffix === "mb" ? 1 : unitScale;
+  let scale;
+  if (suffix === "gb") scale = 1024;
+  else if (suffix === "kb") scale = 1 / 1024;
+  else if (suffix === "bytes") scale = 1 / 1048576;
+  else if (suffix === "mb") scale = 1;
+  else scale = unitScale;
   return num * scale;
 };
 
-const headerScale = (h: string) => (/\(gb\)|\bgb\b/i.test(h) ? 1024 : /\(kb\)|\bkb\b/i.test(h) ? 1 / 1024 : 1);
+const headerScale = (h: string) => {
+  if (/\(gb\)|\bgb\b/i.test(h)) return 1024;
+  if (/\(kb\)|\bkb\b/i.test(h)) return 1 / 1024;
+  return 1;
+};
 
 /** Merge measured per-table storage sizes from the console CSV template or a Power Platform Admin Center table storage CSV. */
 export function withSizes(data:Snapshot,csv:string,environmentId?:string):Snapshot {
@@ -229,7 +238,10 @@ export function withSizes(data:Snapshot,csv:string,environmentId?:string):Snapsh
     }
   } else {
     // Power Platform Admin Center "Download all tables" CSV for a chosen environment (or single-env snapshot).
-    const targetEnv=environmentId?envs.get(environmentId.toLowerCase()):(data.environments.length===1?data.environments[0]:undefined);
+    let targetEnv;
+    if (environmentId) targetEnv = envs.get(environmentId.toLowerCase());
+    else if (data.environments.length===1) targetEnv = data.environments[0];
+    else targetEnv = undefined;
     const tableIdx=cols.findIndex(c=>/^(table|table name|entity|entity name|logical name)$/.test(c));
     const dbIdx=cols.findIndex(c=>/database|^(size|storage)(\s*\((mb|gb|kb)\))?$/.test(c));
     const fileIdx=cols.findIndex(c=>/\bfile\b/.test(c));

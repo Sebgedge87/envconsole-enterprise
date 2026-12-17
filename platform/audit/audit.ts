@@ -36,7 +36,11 @@ export function canonical(v: unknown): string {
   if (v && typeof v === "object") {
     return `{${Object.keys(v)
       .filter((k) => (v as Record<string, unknown>)[k] !== undefined)
-      .sort((a, b) => (a < b ? -1 : a > b ? 1 : 0))
+      .sort((a, b) => {
+        if (a < b) return -1;
+        if (a > b) return 1;
+        return 0;
+      })
       .map((k) => `${JSON.stringify(k)}:${canonical((v as Record<string, unknown>)[k])}`)
       .join(",")}}`;
   }
@@ -79,7 +83,11 @@ export interface AuditCheck {
 /** Reads every entry for the given months (oldest first) and checks each hash and link. */
 export async function verifyAudit(store: OrgStore, months: string[]): Promise<AuditCheck> {
   const entries: AuditEntry[] = [];
-  for (const m of [...months].sort((a, b) => (a < b ? -1 : a > b ? 1 : 0))) entries.push(...(await store.listRecords<AuditEntry>(`audit/${m}`, 1_000_000)).map((r) => r.data));
+  for (const m of [...months].sort((a, b) => {
+    if (a < b) return -1;
+    if (a > b) return 1;
+    return 0;
+  })) entries.push(...(await store.listRecords<AuditEntry>(`audit/${m}`, 1_000_000)).map((r) => r.data));
   let prev = GENESIS;
   let expect = entries[0]?.seq ?? 1;
   for (const e of entries) {

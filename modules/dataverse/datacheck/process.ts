@@ -68,7 +68,10 @@ export function flowQueries(clientdata: string): { queries: FoundQuery[]; trigge
       if (table) queries.push({ step: `Trigger (${name.replace(/_/g, " ")})`, table, ...(filter ? { odataFilter: filter } : {}), ...(cols ? { columns: cols.split(",").map((c) => c.trim()).filter(Boolean) } : {}), ...(/@\{|@[a-z]+\(/i.test(filter ?? "") ? { dynamic: true } : {}) });
     } else {
       const type = String(t.type ?? "").toLowerCase();
-      trigger = type === "recurrence" ? "On a schedule" : type === "request" ? "When called (HTTP or another flow)" : type ? `Trigger: ${t.type}` : undefined;
+      if (type === "recurrence") trigger = "On a schedule";
+      else if (type === "request") trigger = "When called (HTTP or another flow)";
+      else if (type) trigger = `Trigger: ${t.type}`;
+      else trigger = undefined;
     }
   }
   const walk = (actions: unknown) => {
@@ -80,7 +83,12 @@ export function flowQueries(clientdata: string): { queries: FoundQuery[]; trigge
         const table = text(p.entityName) ?? "";
         const fetchXml = text(p.fetchXml), filter = text(p.$filter), select = text(p.$select);
         const all = `${fetchXml ?? ""}${filter ?? ""}`;
-        queries.push({ step: name.replace(/_/g, " "), table, ...(fetchXml ? { fetchXml } : filter ? { odataFilter: filter } : {}), ...(select ? { columns: select.split(",").map((c) => c.trim()).filter(Boolean) } : {}), ...(/@\{|@[a-z]+\(/i.test(all) ? { dynamic: true } : {}) });
+        const valueFor2 = () => {
+          if (fetchXml) return { fetchXml };
+          if (filter) return { odataFilter: filter };
+          return {};
+        };
+        queries.push({ step: name.replace(/_/g, " "), table, ...valueFor2(), ...(select ? { columns: select.split(",").map((c) => c.trim()).filter(Boolean) } : {}), ...(/@\{|@[a-z]+\(/i.test(all) ? { dynamic: true } : {}) });
       }
       walk(a.actions);
       if (isObj(a.else)) walk((a.else as Obj).actions);
@@ -109,7 +117,12 @@ export async function listProcesses(dv: DvReader): Promise<{ processes: Process[
   for (const f of flows) {
     const found = flowQueries(String(f.clientdata ?? ""));
     const queries = found.queries.map((q) => ({ ...q, table: q.step.startsWith("Trigger") ? q.table.toLowerCase() : logical(q.table) }));
-    out.push({ kind: "flow", id: String(f.workflowid), name: String(f.name), on: f.statecode === 1, ...(found.triggerTable ? { table: found.triggerTable.toLowerCase() } : queries[0] ? { table: queries[0].table } : {}), ...(found.trigger ? { trigger: found.trigger } : {}), queries });
+    const valueFor = () => {
+      if (found.triggerTable) return { table: found.triggerTable.toLowerCase() };
+      if (queries[0]) return { table: queries[0].table };
+      return {};
+    };
+    out.push({ kind: "flow", id: String(f.workflowid), name: String(f.name), on: f.statecode === 1, ...valueFor(), ...(found.trigger ? { trigger: found.trigger } : {}), queries });
   }
   for (const w of workflows) {
     const when = [w.ondemand && "on demand", w.triggeroncreate && "when created", w.triggeronupdateattributelist && `when ${String(w.triggeronupdateattributelist).split(",").slice(0, 4).join(", ")} change`, w.triggerondelete && "when deleted"].filter(Boolean).join(", ");

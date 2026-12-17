@@ -17,7 +17,9 @@ export type JobHandler = (ctx: TenantContext, signal: AbortSignal) => Promise<vo
 /** The period a time falls in, for a schedule: `2026-12-14T10`, `2026-12-14` or `2026-12`. */
 export function periodOf(schedule: Schedule, now: Date): string {
   const iso = now.toISOString();
-  return schedule === "hourly" ? iso.slice(0, 13) : schedule === "daily" ? iso.slice(0, 10) : iso.slice(0, 7);
+  if (schedule === "hourly") return iso.slice(0, 13);
+  if (schedule === "daily") return iso.slice(0, 10);
+  return iso.slice(0, 7);
 }
 
 /** What happened to one job for one client. */

@@ -166,14 +166,15 @@ const advisor = source(["microsoft.advisor-and-managed-environments"], "Power Pl
   const med = active.filter((r) => r.severity === "medium").length;
   const notManaged = snap.governance && !snap.governance.managed;
   const prodNotManaged = Boolean(notManaged && context.env?.production);
-  const govSummary = snap.governance
-    ? (snap.governance.managed
-      ? `Managed Environment enabled (${snap.governance.protectionLevel}${snap.governance.solutionCheckerMode ? (", Solution Checker: " + snap.governance.solutionCheckerMode) : ""}).`
-      : `Managed Environment is not enabled (${snap.governance.protectionLevel}).`)
-    : "Managed Environment status was not returned.";
-  const recSummary = active.length
-    ? `${active.length} active Advisor recommendation${active.length === 1 ? "" : "s"} (${high} high, ${med} medium).`
-    : "No active Advisor recommendations.";
+  let govSummary;
+  if (snap.governance) {
+    if (snap.governance.managed) govSummary = `Managed Environment enabled (${snap.governance.protectionLevel}${snap.governance.solutionCheckerMode ? (", Solution Checker: " + snap.governance.solutionCheckerMode) : ""}).`;
+    else govSummary = `Managed Environment is not enabled (${snap.governance.protectionLevel}).`;
+  }
+  else govSummary = "Managed Environment status was not returned.";
+  let recSummary;
+  if (active.length) recSummary = `${active.length} active Advisor recommendation${active.length === 1 ? "" : "s"} (${high} high, ${med} medium).`;
+  else recSummary = "No active Advisor recommendations.";
   return [result(
     `${govSummary} ${recSummary}`,
     "Review open recommendations in the Advisor tab and enable Managed Environments governance for production environments.",

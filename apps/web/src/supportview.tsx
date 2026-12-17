@@ -177,10 +177,22 @@ export function SupportView({ me, client }: Readonly<PageProps>) {
               </div>
               <p className="tile-sub">Last snapshot {when(l.capturedAt)}, with failures since {when(l.since)}. Solution membership shows which solution a component came in; it isn't a technical dependency.</p>
               {errors.length > 0 && <p className="tile-sub matrix-note" role="status">Some parts couldn't be read: {errors.map(([k, v]) => `${k}: ${v}`).join("; ")}</p>}
-              <Section title={tab === "attention" ? "Needs attention" : tab === "changes" ? "Changes" : "Incident patterns"} flush
-                sub={tab === "attention" ? (noRules ? "Nothing is flagged until there is an approved list or an expected configuration. Set them under Approved list." : `Checked against the approved list${l.expectedAt ? (" and the expected configuration of " + when(l.expectedAt)) : ""}.`)
-                  : tab === "changes" ? (l.previousAt ? `Since ${when(l.previousAt)}. Who is shown where Dataverse records it; tables and columns don't record who changed them.` : "This is the first snapshot. Changes show from the next one.")
-                    : "Failures per component over the last month: flows, plug-ins and background jobs. Recurring failures point at a component that needs a fix rather than a retry."}
+              <Section title={(() => {
+                if (tab === "attention") return "Needs attention";
+                if (tab === "changes") return "Changes";
+                return "Incident patterns";
+              })()} flush
+                sub={(() => {
+                  if (tab === "attention") {
+                    if (noRules) return "Nothing is flagged until there is an approved list or an expected configuration. Set them under Approved list.";
+                    return `Checked against the approved list${l.expectedAt ? (" and the expected configuration of " + when(l.expectedAt)) : ""}.`;
+                  }
+                  if (tab === "changes") {
+                    if (l.previousAt) return `Since ${when(l.previousAt)}. Who is shown where Dataverse records it; tables and columns don't record who changed them.`;
+                    return "This is the first snapshot. Changes show from the next one.";
+                  }
+                  return "Failures per component over the last month: flows, plug-ins and background jobs. Recurring failures point at a component that needs a fix rather than a retry.";
+                })()}
                 actions={<div className="pills" role="tablist" aria-label="View">
                   {([["attention", `Needs attention (${l.flags.length})`], ["changes", `Changes (${l.changes.length})`], ["incidents", "Incident patterns"]] as const).map(([v, t]) =>
                     <Button key={v} size="small" role="tab" aria-selected={tab === v} appearance={tab === v ? "primary" : "secondary"} onClick={() => setTab(v)}>{t}</Button>)}

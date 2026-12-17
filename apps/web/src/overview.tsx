@@ -37,8 +37,10 @@ const reds = (c: ClientSummary) => total(c.environments.map((e) => e.health?.red
 const findings = (c: ClientSummary) => total(c.environments.map((e) => e.health && e.health.red + e.health.amber));
 const failures = (c: ClientSummary) => total(c.environments.map((e) => e.newFailures));
 const priority = (c: ClientSummary) => (c.waiting ?? 0) + (findings(c) ?? 0) + (failures(c) ?? 0);
-const healthLabel = (e: Environment) => !e.health ? "Not run" :
-  `${e.health.red} red · ${e.health.amber} amber${e.health.missed ? " · incomplete reads" : ""}`;
+const healthLabel = (e: Environment) => {
+  if (!e.health) return "Not run";
+  return `${e.health.red} red · ${e.health.amber} amber${e.health.missed ? " · incomplete reads" : ""}`;
+};
 
 interface Tile {
   /** The layout key: a module tile's id, or the route of a built-in tile. */
@@ -71,12 +73,23 @@ interface ModuleTile {
   error?: string;
 }
 
-const fromModule = (t: ModuleTile): Tile => ({
+const fromModule = (t: ModuleTile): Tile => {
+  const countValue = () => {
+    if (t.error) return "Couldn't read";
+    if (t.empty) return "Not run yet";
+    return t.value ?? "—";
+  };
+  return ({
   key: t.id, label: t.name, route: t.route, tone: t.tone, trend: t.trend,
-  count: t.error ? "Couldn't read" : t.empty ? "Not run yet" : t.value ?? "—",
+  count: countValue(),
   sub: t.error ?? (t.empty ? "Nothing kept yet. Open the page to run it." : t.sub ?? "")
 });
-const sparkTone = (t?: Tile["tone"]): Tone => t === "bad" ? "bad" : t === "warn" ? "warn" : "accent";
+};
+const sparkTone = (t?: Tile["tone"]): Tone => {
+  if (t === "bad") return "bad";
+  if (t === "warn") return "warn";
+  return "accent";
+};
 
 function OverviewTiles({ selected, rows, me, filter, extra }: Readonly<{
   selected?: ClientSummary; rows: ClientSummary[]; me: Me; filter: (route: string) => void; extra: ModuleTile[];
@@ -188,7 +201,10 @@ function FailureCharts({ rows }: Readonly<{ rows: FailureSeries[] }>) {
   const [choice, choose] = useState("All");
   const [cycling, cycle] = useState(() => !matchMedia("(prefers-reduced-motion: reduce)").matches);
   const plot = useRef<HTMLDivElement>(null);
-  const active = kinds.length === 1 ? kinds[0]! : choices.includes(choice) ? choice : "All";
+  let active;
+  if (kinds.length === 1) active = kinds[0]!;
+  else if (choices.includes(choice)) active = choice;
+  else active = "All";
   const key = choices.join("|");
   useEffect(() => {
     if (!cycling || kinds.length < 2) return;
@@ -235,7 +251,11 @@ function FailureHistory({ tiles }: Readonly<{ tiles: ModuleTile[] }>) {
   const sources = tiles.filter(t => t.id === "runs/failures" || t.id === "jobs/failures");
   if (!sources.length) return null;
   const rows = sources.flatMap(t => t.failures ?? []);
-  const dates = [...new Set(rows.map(r => r.at.slice(0,10)))].sort((a, b) => (a < b ? 1 : a > b ? -1 : 0));
+  const dates = [...new Set(rows.map(r => r.at.slice(0,10)))].sort((a, b) => {
+    if (a < b) return 1;
+    if (a > b) return -1;
+    return 0;
+  });
   return <>
     {dates.map(date => <FailureCharts key={date} rows={rows.filter(r => r.at.startsWith(date))} />)}
     <p className="muted">For daily charts, open the seven-day view in {sources.map((t,i) =>
@@ -283,8 +303,12 @@ export function Home({ me, client, pick, detail }: Readonly<{ me: Me; client: st
   const [filter, setFilter] = useState("all");
   const selected = detail ? data?.find((c) => c.id === client) : undefined;
   const rows = [...(data ?? [])].sort((a, b) => priority(b) - priority(a) || a.name.localeCompare(b.name));
-  const shown = rows.filter((c) => filter === "#/admin/approvals" ? !!c.waiting : filter === "#/components" ? !!failures(c)
-    : filter === "#/health" ? !!reds(c) : true);
+  const shown = rows.filter((c) => {
+    if (filter === "#/admin/approvals") return !!c.waiting;
+    if (filter === "#/components") return !!failures(c);
+    if (filter === "#/health") return !!reds(c);
+    return true;
+  });
   const open = (id: string, route: string, env?: string) => {
     if (env) remember("ece.env." + id, env);
     pick(id);
@@ -294,15 +318,8 @@ export function Home({ me, client, pick, detail }: Readonly<{ me: Me; client: st
   const refresh = <Button size="small" onClick={() => { again(); moduleTiles.again(); }}>Refresh</Button>;
   const caption = selected ? "Saved results for this client. Open a tile to review its source."
     : "See what needs attention today. Open a client for its environments or choose a count to review the details.";
-  return <section>
-    <Head crumb={detail ? "Overview" : "Home"} title={selected?.name ?? "All clients"} lede={caption} />
-    <State error={error} loading={loading}>
-      {!rows.length && <div className="callout">
-        <strong>No clients available.</strong>
-        {me.menu.some((p) => p.route === "#/admin/clients") && <a className="callout-link" href="#/admin/clients">Find your clients</a>}
-      </div>}
-      {!!rows.length && <OverviewTiles key={(selected?.id ?? "all") + (moduleTiles.data ? "+" : "")} selected={selected} me={me} rows={rows} filter={setFilter} extra={selected ? moduleTiles.data ?? [] : []} />}
-      {selected ? <>
+  const content2 = () => {
+    if (selected) return <>
         <div className="row-form"><Button onClick={() => open("", "#/")}>← All clients</Button>{refresh}</div>
         <FailureHistory key={selected.id} tiles={moduleTiles.data ?? []} />
         <TileCharts tiles={moduleTiles.data ?? []} />
@@ -325,7 +342,8 @@ export function Home({ me, client, pick, detail }: Readonly<{ me: Me; client: st
                   ? <a href="#/components">{e.failures ?? "Read flows"}</a> : "—" }
             ]} />
         </Section>
-      </> : !!rows.length && <Section title="Client overview" actions={refresh}
+      </>;
+    return !!rows.length && <Section title="Client overview" actions={refresh}
         sub="Saved data only. Open Flows & plug-ins to refresh failed runs. New failures are cloud flows started since midnight UTC.">
         <Choice label="Clients to show" value={filter} onChange={setFilter} options={[
           { value: "all", label: "All clients" }, { value: "#/admin/approvals", label: "Waiting approvals" },
@@ -342,7 +360,17 @@ export function Home({ me, client, pick, detail }: Readonly<{ me: Me; client: st
             c.routes.includes("#/components") ? <><Button appearance="subtle" onClick={() => open(c.id, "#/components")}>{failures(c) ?? "Not read"}</Button>
               {c.flowReadAt && <div className="tile-sub">{stamp(c.flowReadAt)}</div>}</> : "—" }
         ]} />
-      </Section>}
+      </Section>;
+  };
+  return <section>
+    <Head crumb={detail ? "Overview" : "Home"} title={selected?.name ?? "All clients"} lede={caption} />
+    <State error={error} loading={loading}>
+      {!rows.length && <div className="callout">
+        <strong>No clients available.</strong>
+        {me.menu.some((p) => p.route === "#/admin/clients") && <a className="callout-link" href="#/admin/clients">Find your clients</a>}
+      </div>}
+      {!!rows.length && <OverviewTiles key={(selected?.id ?? "all") + (moduleTiles.data ? "+" : "")} selected={selected} me={me} rows={rows} filter={setFilter} extra={selected ? moduleTiles.data ?? [] : []} />}
+      {content2()}
       <Activity clients={selected ? [selected] : shown} />
     </State>
   </section>;

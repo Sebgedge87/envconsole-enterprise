@@ -76,9 +76,12 @@ export function allowanceSvg(d: Snapshot): string {
     const usedW = (m.used / maxVal) * barW;
     const capW = m.cap !== null ? (m.cap / maxVal) * barW : 0;
     const fill = over ? "#c50f1f" : m.color;
-    const status = m.cap !== null
-      ? (over ? `${fmtGb(m.used)} / ${fmtGb(m.cap)} (Over ${fmtGb(m.used - m.cap)})` : `${fmtGb(m.used)} / ${fmtGb(m.cap)} (${fmtGb(m.cap - m.used)} left)`)
-      : fmtGb(m.used);
+    let status;
+    if (m.cap !== null) {
+      if (over) status = `${fmtGb(m.used)} / ${fmtGb(m.cap)} (Over ${fmtGb(m.used - m.cap)})`;
+      else status = `${fmtGb(m.used)} / ${fmtGb(m.cap)} (${fmtGb(m.cap - m.used)} left)`;
+    }
+    else status = fmtGb(m.used);
     return [
       `<text x="${labelW - 10}" y="${y + 18}" text-anchor="end" font-size="12" font-weight="600" fill="#242424">${m.label}</text>`,
       `<rect x="${labelW}" y="${y + 4}" width="${barW}" height="20" rx="4" fill="#f0f2f5"/>`,
@@ -123,12 +126,16 @@ export function capacityHtml(d: Snapshot): string {
 
   const staticTiles = tileItems.map(([label, v, isCount, meter]) => {
     const hasCap = !isCount && meter && meter.total !== null;
-    const val = isCount ? cntInit(v) : hasCap ? `${fmtInit(meter.used ?? v)} of ${fmtInit(meter.total)}` : fmtInit(v);
-    const badge = hasCap && meter.remaining !== null
-      ? (meter.remaining < 0
-        ? `<span class="chip bad">Over by ${esc(fmtInit(Math.abs(meter.remaining)))} GB</span>`
-        : `<span class="chip ok">${esc(fmtInit(meter.remaining))} GB remaining</span>`)
-      : "";
+    let val;
+    if (isCount) val = cntInit(v);
+    else if (hasCap) val = `${fmtInit(meter.used ?? v)} of ${fmtInit(meter.total)}`;
+    else val = fmtInit(v);
+    let badge;
+    if (hasCap && meter.remaining !== null) {
+      if (meter.remaining < 0) badge = `<span class="chip bad">Over by ${esc(fmtInit(Math.abs(meter.remaining)))} GB</span>`;
+      else badge = `<span class="chip ok">${esc(fmtInit(meter.remaining))} GB remaining</span>`;
+    }
+    else badge = "";
     return `<div class="card" style="margin:0"><div class="muted">${esc(label)}</div><div class="tile-val">${esc(val)}</div><div>${badge}</div></div>`;
   }).join("");
 
@@ -136,15 +143,22 @@ export function capacityHtml(d: Snapshot): string {
 
   const staticEnvRows = d.environments.map((e) => {
     const stale = e.signInSource && e.signInSource !== "unavailable" && (e.kind || "").toLowerCase() !== "production" && (e.lastSignIn === null || (e.inactiveDays ?? 0) >= 180);
-    const si = !e.signInSource || e.signInSource === "unavailable"
-      ? "—"
-      : `${esc(e.lastSignIn ? e.lastSignIn.slice(0, 10) : "None recorded")}${stale ? ' <span class="chip warn">Inactive &gt; 6m</span>' : ""}`;
+    let si;
+    if (!e.signInSource || e.signInSource === "unavailable") si = "—";
+    else si = `${esc(e.lastSignIn ? e.lastSignIn.slice(0, 10) : "None recorded")}${stale ? ' <span class="chip warn">Inactive &gt; 6m</span>' : ""}`;
     return `<tr><td><button type="button" class="link-btn" data-env="${esc(e.id)}">${esc(e.name)}</button></td><td>${esc(e.kind || "")}</td><td class="num">${esc(fmtInit(e.total))}</td><td class="num">${esc(fmtInit(e.database))}</td><td class="num">${esc(fmtInit(e.file))}</td><td class="num">${esc(fmtInit(e.log))}</td><td class="num">${esc(cntInit(e.records))}</td><td>${si}</td><td>${esc(e.coverage || "")}</td></tr>`;
   }).join("");
 
   const recs = d.recommendations ?? [];
   const staticRecRows = recs.length
-    ? recs.map((r) => `<tr><td><span class="chip ${r.priority === "high" ? "bad" : r.priority === "medium" ? "warn" : ""}">${esc(r.priority)}</span></td><td>${esc(r.category)}</td><td>${esc(r.environment)}</td><td class="num">${esc(fmtInit(r.reclaimableMb))}</td><td><strong>${esc(r.title)}</strong><div class="muted">${esc(r.detail)}</div></td><td>${esc(r.action)}</td></tr>`).join("")
+    ? recs.map((r) => {
+      const textPart = () => {
+        if (r.priority === "high") return "bad";
+        if (r.priority === "medium") return "warn";
+        return "";
+      };
+      return `<tr><td><span class="chip ${textPart()}">${esc(r.priority)}</span></td><td>${esc(r.category)}</td><td>${esc(r.environment)}</td><td class="num">${esc(fmtInit(r.reclaimableMb))}</td><td><strong>${esc(r.title)}</strong><div class="muted">${esc(r.detail)}</div></td><td>${esc(r.action)}</td></tr>`;
+    }).join("")
     : '<tr><td colspan="6" class="muted">No storage reduction recommendations.</td></tr>';
 
   const staticTableRows = d.tables.slice(0, 100).map((t) =>

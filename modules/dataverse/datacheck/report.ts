@@ -74,7 +74,16 @@ export function runWorkbook(r: RunResult, check: Check): Buffer {
         [{ v: r.totals.records, s: "num" }, { v: r.totals.passed, s: "num" }, { v: r.totals.withWarnings, s: "num" }, { v: r.totals.withErrors, s: "num" }, { v: r.totals.exceptions, s: "num" }],
         [],
         ["Rule", "Severity", "Exceptions", "What it checks"].map(H),
-        ...r.rules.map((x): XCell[] => [x.name, x.severity === "error" ? "Error" : "Warning", { v: x.count, s: x.count ? (x.severity === "error" ? "red" : "amber") : "green" }, { v: x.describe, s: "wrap" }]),
+        ...r.rules.map((x): XCell[] => {
+          const sValue = () => {
+            if (x.count) {
+              if (x.severity === "error") return "red";
+              return "amber";
+            }
+            return "green";
+          };
+          return [x.name, x.severity === "error" ? "Error" : "Warning", { v: x.count, s: sValue() }, { v: x.describe, s: "wrap" }];
+        }),
         [],
         ["Data set", "Table", "Records", "Passed", "Warnings", "Errors", "Capped at 5,000"].map(H),
         ...r.sets.map((s): XCell[] => [s.label, s.display, { v: s.total, s: "num" }, { v: s.passed, s: "num" }, { v: s.withWarnings, s: "num" }, { v: s.withErrors, s: "num" }, s.capped ? "Yes" : "No"])
@@ -88,8 +97,25 @@ export function runWorkbook(r: RunResult, check: Check): Buffer {
       name: "Check",
       rows: [
         ["Part", "Detail"].map(H),
-        ...check.sets.map((s): XCell[] => ["Data set", { v: `${s.process ? (String(s.process.kind) + " " + s.process.name + (s.process.step ? (" (" + s.process.step + ")") : "") + ": ") : ""}${s.table}${s.fetchXml ? (" · FetchXML " + s.fetchXml) : s.odataFilter ? (" · filter " + s.odataFilter) : " · every record"}`, s: "wrap" }]),
-        ...check.relations.map((x): XCell[] => ["Related record", `${x.name}: ${x.kind === "parent" ? (String(x.lookup) + " → " + x.table) : (String(x.table) + " through " + x.lookup + (x.filter ? (" where " + x.filter) : ""))}`]),
+        ...check.sets.map((s): XCell[] => {
+          const textPart2 = () => {
+            if (s.fetchXml) return " · FetchXML " + s.fetchXml;
+            if (s.odataFilter) return " · filter " + s.odataFilter;
+            return " · every record";
+          };
+          const textPart4 = () => {
+            if (s.process) return String(s.process.kind) + " " + s.process.name + (s.process.step ? (" (" + s.process.step + ")") : "") + ": ";
+            return "";
+          };
+          return ["Data set", { v: `${textPart4()}${s.table}${textPart2()}`, s: "wrap" }];
+        }),
+        ...check.relations.map((x): XCell[] => {
+          const textPart3 = () => {
+            if (x.kind === "parent") return String(x.lookup) + " → " + x.table;
+            return String(x.table) + " through " + x.lookup + (x.filter ? (" where " + x.filter) : "");
+          };
+          return ["Related record", `${x.name}: ${textPart3()}`];
+        }),
         ...check.derived.map((d): XCell[] => ["Expected output", { v: `${d.name} = ${d.formula}${d.check ? ("; check " + d.check) : ""}${d.expectIn ? ("; after the run " + d.expectIn + " should equal it") : ""}`, s: "wrap" }])
       ],
       widths: [18, 120]
@@ -99,7 +125,14 @@ export function runWorkbook(r: RunResult, check: Check): Buffer {
 
 /** A before-and-after comparison as HTML. Pure. */
 export function compareHtml(r: CompareResult): string {
-  const rows = r.rows.map((x) => `<tr data-rule="${x.status}" data-sev="${x.missed.length ? "error" : ""}" data-set=""><td>${esc(x.name)}<div class="mono muted">${esc(x.id)}</div></td><td>${x.status === "changed" ? "Changed" : x.status === "unchanged" ? "Not changed" : "Gone"}</td><td>${esc(x.missed.join("; "))}</td></tr>`).join("");
+  const rows = r.rows.map((x) => {
+    const textPart = () => {
+      if (x.status === "changed") return "Changed";
+      if (x.status === "unchanged") return "Not changed";
+      return "Gone";
+    };
+    return `<tr data-rule="${x.status}" data-sev="${x.missed.length ? "error" : ""}" data-set=""><td>${esc(x.name)}<div class="mono muted">${esc(x.id)}</div></td><td>${textPart()}</td><td>${esc(x.missed.join("; "))}</td></tr>`;
+  }).join("");
   return page(`Before and after · ${r.check.name}`, `
 <h1>${esc(r.check.name)}: before and after</h1>
 <p class="muted">${esc(r.environment)} · before ${esc(when(r.before))} UTC · after ${esc(when(r.at))} UTC</p>
@@ -127,6 +160,13 @@ export function compareWorkbook(r: CompareResult): Buffer {
       ],
       widths: [24, 18, 14, 16, 26]
     },
-    { name: "Records", rows: [["Record", "Record id", "Status", "Not as expected"].map(H), ...r.rows.map((x): XCell[] => [x.name, x.id, x.status === "changed" ? "Changed" : x.status === "unchanged" ? "Not changed" : "Gone", { v: x.missed.join("; "), s: x.missed.length ? "red" : "text" }])], widths: [30, 38, 14, 60], freezeRow: 2, ...(r.rows.length ? { filter: `A1:D${r.rows.length + 1}` } : {}) }
+    { name: "Records", rows: [["Record", "Record id", "Status", "Not as expected"].map(H), ...r.rows.map((x): XCell[] => {
+      const valueFor = () => {
+        if (x.status === "changed") return "Changed";
+        if (x.status === "unchanged") return "Not changed";
+        return "Gone";
+      };
+      return [x.name, x.id, valueFor(), { v: x.missed.join("; "), s: x.missed.length ? "red" : "text" }];
+    })], widths: [30, 38, 14, 60], freezeRow: 2, ...(r.rows.length ? { filter: `A1:D${r.rows.length + 1}` } : {}) }
   ], { title: `Data check ${r.check.name} before and after` });
 }

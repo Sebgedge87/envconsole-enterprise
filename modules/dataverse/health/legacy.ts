@@ -25,7 +25,10 @@ export function fromLegacy(id: string, title: string, list: LegacyFinding[]): Fi
   const errors = list.filter((f) => f.error);
   if (!list.length || errors.length === list.length) return { id, title, rating: "not-run", detail: "This check couldn't run. Check read access and try again." };
   const ok = list.filter((f) => !f.error);
-  const rating = ok.some((f) => f.rag === "red") ? "red" : ok.some((f) => f.rag === "amber") ? "amber" : "green";
+  let rating: "red" | "amber" | "green";
+  if (ok.some((f) => f.rag === "red")) rating = "red";
+  else if (ok.some((f) => f.rag === "amber")) rating = "amber";
+  else rating = "green";
   const worst = ok.filter((f) => f.rag === rating);
   const lines = (rating === "green" ? ok : worst).map((f) => [f.summary, rating !== "green" ? f.recommendation : undefined,
     rating !== "green" && f.effort ? `Estimated effort: ${({ S: "small", M: "medium", L: "large" })[f.effort]}.` : undefined,

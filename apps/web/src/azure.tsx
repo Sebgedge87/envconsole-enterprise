@@ -16,9 +16,17 @@ type View = "Integrations" | "Health" | "Resources" | "Insights" | "Key Vault";
 function Review({id,view,dataverse}: Readonly<{id:string;view:View;dataverse:string}>) {
   const action=useAction();
   const q="env="+encodeURIComponent(id)+(dataverse?"&dataverse="+encodeURIComponent(dataverse):"");
-  const endpoint=view==="Health"?"health":view==="Resources"?"inventory":view==="Insights"?"insights":"expiry";
+  let endpoint;
+  if (view==="Health") endpoint = "health";
+  else if (view==="Resources") endpoint = "inventory";
+  else if (view==="Insights") endpoint = "insights";
+  else endpoint = "expiry";
   const {data,loading,error,again} = useData<AzureReport|Inventory|Insights|Expiry>(`/api/azure/${endpoint}?${q}`);
-  const title=view==="Health"?"Subscription health":view==="Resources"?"Resource inventory":view==="Insights"?"Application Insights (last 24 hours)":"Key Vault expiry";
+  let title;
+  if (view==="Health") title = "Subscription health";
+  else if (view==="Resources") title = "Resource inventory";
+  else if (view==="Insights") title = "Application Insights (last 24 hours)";
+  else title = "Key Vault expiry";
   return <Section title={title} actions={<>
     {view==="Health" && <>
       <Button disabled={action.busy} onClick={()=>action.run(()=>download("/api/azure/workbook?"+q,"azure-review.xlsx"),"Downloaded.")}>Export to Excel</Button>
@@ -30,7 +38,8 @@ function Review({id,view,dataverse}: Readonly<{id:string;view:View;dataverse:str
     <State loading={loading} error={error}>
       {data && "errors" in data && !!data.errors.length && <div role="alert">Some checks were unavailable. Results are incomplete.
         <ul>{data.errors.map((e,i)=><li key={i}>{e}</li>)}</ul></div>}
-      {data && ("counts" in data ? <>
+      {data && (() => {
+        if ("counts" in data) return <>
         <h3>Subscription score · {data.score?.value==null?"Unavailable":`${data.score.value} / 100 · ${data.score.label}`}</h3>
         {data.history && data.history.length>1 && <ReadingChart label="Azure health score" points={data.history} format={n=>n+" / 100"}/>}
         {!!data.dataverseHosts?.length && <p className="muted small">Dataverse endpoints matched: {data.dataverseHosts.join(", ")}</p>}
@@ -44,16 +53,15 @@ function Review({id,view,dataverse}: Readonly<{id:string;view:View;dataverse:str
           {key:"kind",label:"Type",value:x=>x.kind},{key:"where",label:"Location",value:x=>x.where},
           {key:"finding",label:"Finding",value:x=>x.title},{key:"action",label:"Recommendation",value:x=>x.recommendation}
         ]}/>
-      </> : "resources" in data ? (
-        <DataTable label="Azure resources" rows={data.resources} rowKey={r=>r.id} empty="No resources returned for this subscription." columns={[
+      </>;
+        if ("resources" in data) return <DataTable label="Azure resources" rows={data.resources} rowKey={r=>r.id} empty="No resources returned for this subscription." columns={[
           {key:"name",label:"Name",head:true,value:r=>r.name},
           {key:"group",label:"Resource group",value:r=>r.resourceGroup},
           {key:"type",label:"Type",mono:true,value:r=>r.type},
           {key:"location",label:"Location",value:r=>r.location},
           {key:"sku",label:"SKU",value:r=>r.sku??""}
-        ]}/>
-      ) : "components" in data ? (
-        <DataTable label="Application Insights components" rows={data.components} rowKey={r=>r.appId} empty="No Application Insights components found in this subscription." columns={[
+        ]}/>;
+        if ("components" in data) return <DataTable label="Application Insights components" rows={data.components} rowKey={r=>r.appId} empty="No Application Insights components found in this subscription." columns={[
           {key:"name",label:"Component",head:true,value:r=>r.name},
           {key:"group",label:"Resource group",value:r=>r.resourceGroup},
           {key:"exc",label:"Exceptions (24h)",numeric:true,value:r=>r.exceptions24h??""},
@@ -61,12 +69,13 @@ function Review({id,view,dataverse}: Readonly<{id:string;view:View;dataverse:str
           {key:"fail",label:"Failed (24h)",numeric:true,value:r=>r.failedRequests24h??""},
           {key:"p95",label:"P95 (ms)",numeric:true,value:r=>r.p95Ms??""},
           {key:"note",label:"Status",value:r=>r.error??"OK"}
-        ]}/>
-      ) : <DataTable label="Vault items" rows={data.items} rowKey={x=>x.key} columns={[
+        ]}/>;
+        return <DataTable label="Vault items" rows={data.items} rowKey={x=>x.key} columns={[
         {key:"status",label:"Status",value:x=>x.status},{key:"owner",label:"Vault",value:x=>x.owner??""},
         {key:"name",label:"Item",head:true,value:x=>x.name},{key:"kind",label:"Type",value:x=>x.kind},
         {key:"date",label:"Expires",value:x=>x.date?.slice(0,10)??"No expiry"},{key:"days",label:"Days left",numeric:true,value:x=>x.days??""}
-      ]}/>)}
+      ]}/>;
+      })()}
     </State>
   </Section>;
 }

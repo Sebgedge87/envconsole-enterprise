@@ -55,7 +55,11 @@ const rid = (id: string) => id.replace(/[^A-Za-z0-9-]/g, "_").slice(0, 120);
 const who = (c: RouteCall) => c.ctx.principal.name ?? c.ctx.principal.id;
 const need = (id: string | null | undefined) => { if (!id) { throw new HttpError(400, "Choose a client first."); } return id; };
 /** Red, amber or green from a 5 × 5 score, as the original's matrix rates it. */
-const rate = (i: number, l: number) => (i * l >= 15 ? "Red" : i * l >= 6 ? "Amber" : "Green");
+const rate = (i: number, l: number) => {
+  if (i * l >= 15) return "Red";
+  if (i * l >= 6) return "Amber";
+  return "Green";
+};
 
 /** Every kept item for a client. */
 export async function riskItems(store: OrgStore, clientId: string): Promise<RiskItem[]> {
@@ -77,7 +81,12 @@ export const RISKS_TILES: Record<string, TileWork> = {
     const open = (await riskItems(store, ctx.clientId)).filter((i) => !["Closed", "Mitigated"].includes(i.status));
     if (!open.length) return undefined;
     const n = (r: string) => open.filter((i) => i.rag === r).length;
-    return { value: open.length, sub: `${n("Red")} red, ${n("Amber")} amber open`, tone: n("Red") ? "bad" : n("Amber") ? "warn" : "good",
+    const toneValue = () => {
+      if (n("Red")) return "bad";
+      if (n("Amber")) return "warn";
+      return "good";
+    };
+    return { value: open.length, sub: `${n("Red")} red, ${n("Amber")} amber open`, tone: toneValue(),
       parts: [{ name: "Red", v: n("Red"), tone: "bad" as const }, { name: "Amber", v: n("Amber"), tone: "warn" as const }, { name: "Green", v: n("Green"), tone: "good" as const }].filter((p) => p.v), partsLabel: "Open items by rating" };
   }
 };

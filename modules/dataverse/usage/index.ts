@@ -190,7 +190,11 @@ export const USAGE_HANDLERS: Record<string, RouteHandler> = {
     const hub = await c.systems();
     const [ra, rb] = await Promise.all([ea, eb].map((e) => powerPagesReport(legacyClient(e, { hub, connector: DATAVERSE }), { name: e.name, url: e.address })));
     const want = (c.query.get("site") ?? "").toLowerCase();
-    const pick = (r: typeof ra) => (want ? r!.sites.find((s) => s.name.toLowerCase() === want) : r!.sites.length === 1 ? r!.sites[0] : undefined);
+    const pick = (r: typeof ra) => {
+      if (want) return r!.sites.find((s) => s.name.toLowerCase() === want);
+      if (r!.sites.length === 1) return r!.sites[0];
+      return undefined;
+    };
     const [sa, sb] = [pick(ra), pick(rb)];
     const sites = { a: ra!.sites.map((s) => s.name), b: rb!.sites.map((s) => s.name) };
     if (!sa || !sb) return { a: ea.name, b: eb.name, sites, differences: null, missing: !sa ? ea.name : eb.name };
@@ -210,9 +214,14 @@ export const USAGE_TILES: Record<string, TileWork> = {
     const worst = [...rows].sort((a, b) => b.m.at(-1)!.p95Ms - a.m.at(-1)!.p95Ms)[0]!;
     const last = worst.m.at(-1)!;
     const s = (ms: number) => `${(ms / 1000).toFixed(1)} s`;
+    const toneValue = () => {
+      if (last.p95Ms > 6000) return "bad";
+      if (last.p95Ms > 3000) return "warn";
+      return "good";
+    };
     return {
       value: s(last.p95Ms), sub: `95% of pages in ${worst.name}, ${last.month}. ${last.views.toLocaleString("en-GB")} page views.`,
-      tone: last.p95Ms > 6000 ? "bad" : last.p95Ms > 3000 ? "warn" : "good",
+      tone: toneValue(),
       ...(worst.m.length > 1 ? { trend: worst.m.slice(-12).map((x) => ({ at: x.month, v: Math.round(x.p95Ms) })) } : {}),
       parts: rows.map((r) => ({ name: r.name, v: Math.round(r.m.at(-1)!.p95Ms) })), partsLabel: "Page load, 95% of pages (ms)",
       series: rows.filter((r) => r.m.length > 1).map((r) => ({ name: r.name, points: r.m.slice(-12).map((x) => ({ at: x.month, v: Math.round(x.p95Ms / 100) / 10 })) })),

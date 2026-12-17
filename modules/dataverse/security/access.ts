@@ -144,8 +144,16 @@ export function accessHtml(r: AccessReport, opts: { client?: string; preparedBy?
       ? `<h3>Other privileges</h3><table class="other"><thead><tr><th>Privilege</th><th>Level</th><th>Note</th></tr></thead><tbody>${x.other.map((o) => "<tr><td>" + esc(o.name) + "<div class=\"muted mono\">" + esc(o.privilege) + "</div></td><td><span class=\"lv " + CLS[o.level] + "\">" + SHORT[o.level] + "</span></td><td>" + (o.note ? ("<span class=\"warn\">" + esc(o.note) + "</span>") : "") + "</td></tr>").join("")}</tbody></table>`
       : "";
     const hi = x.other.filter((o) => o.note).length;
+    const textPart = () => {
+      if (x.other.length) return " · " + x.other.length + " other privilege" + (x.other.length === 1 ? "" : "s");
+      return "";
+    };
+    const textPart2 = () => {
+      if (x.tables.length) return String(x.tables.length) + " table" + (x.tables.length === 1 ? "" : "s");
+      return "no tables";
+    };
     return `<details class="role" id="${slug(x.name, i)}"><summary><span class="name">${esc(x.name)}</span>${x.managed ? ' <span class="chip">Managed</span>' : ""}
-<span class="muted">${x.tables.length ? (String(x.tables.length) + " table" + (x.tables.length === 1 ? "" : "s")) : "no tables"}${x.other.length ? (" · " + x.other.length + " other privilege" + (x.other.length === 1 ? "" : "s")) : ""}${hi ? (" · <span class=\"warn\">" + hi + " high-risk</span>") : ""}</span></summary>
+<span class="muted">${textPart2()}${textPart()}${hi ? (" · <span class=\"warn\">" + hi + " high-risk</span>") : ""}</span></summary>
 <div class="body">
 ${x.tables.length ? ("<div class=\"scroll\"><table class=\"grid\"><thead><tr><th>Table</th>" + ACTIONS.map((a) => "<th>" + ACTION_LABEL[a] + "</th>").join("") + "<th>What it allows</th></tr></thead><tbody>" + rows + "</tbody></table></div>") : ""}
 ${other}</div></details>`;
@@ -178,7 +186,14 @@ ${roles}
 /** The report as a workbook: a summary, every role and table on one filterable sheet, and other privileges. Pure. */
 export function accessWorkbook(r: AccessReport): Buffer {
   const H = (t: string): XCell => ({ v: t, s: "head" });
-  const lvl = (l: Cell): XCell => ({ v: l, s: l === "Organisation" ? "amber" : l === "None" || l === NA ? "muted" : "text" });
+  const lvl = (l: Cell): XCell => {
+    const sValue = () => {
+      if (l === "Organisation") return "amber";
+      if (l === "None" || l === NA) return "muted";
+      return "text";
+    };
+    return ({ v: l, s: sValue() });
+  };
   const when = r.at.slice(0, 16).replace("T", " ");
   const tableRows = r.roles.flatMap((x) => x.tables.map((t): XCell[] => [x.name, t.name, t.table, t.custom ? "Yes" : "No", ...ACTIONS.map((a) => lvl(t.levels[a])), { v: t.allows, s: "wrap" }]));
   const otherRows = r.roles.flatMap((x) => x.other.map((o): XCell[] => [x.name, o.name, o.privilege, lvl(o.level), o.note ? { v: o.note, s: "red" } : ""]));

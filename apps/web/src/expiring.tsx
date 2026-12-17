@@ -27,7 +27,10 @@ const plural = (n: number, w: string) => `${n} ${w}${n === 1 ? "" : "s"}`;
 function when(i: Item): string {
   if (i.status === "broken") return "Now";
   if (i.days === undefined) return i.status === "expired" ? "Ended" : "No end date given";
-  const left = i.days < 0 ? `${plural(-i.days, "day")} ago` : i.days === 0 ? "today" : `in ${plural(i.days, "day")}`;
+  let left;
+  if (i.days < 0) left = `${plural(-i.days, "day")} ago`;
+  else if (i.days === 0) left = "today";
+  else left = `in ${plural(i.days, "day")}`;
   return `${day(i.date)} (${left})`;
 }
 

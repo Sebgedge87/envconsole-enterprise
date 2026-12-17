@@ -96,7 +96,10 @@ export async function readRuns(c: RouteCall, now = new Date()): Promise<RunRepor
   if(until){
     const read=client.getAll.bind(client);
     client.getAll=<T>(path:string,max?:number,onPage?:(count:number)=>void)=>{
-      const field=path.startsWith("flowruns?")?"starttime":path.startsWith("plugintracelogs?")?"createdon":null;
+      let field;
+      if (path.startsWith("flowruns?")) field = "starttime";
+      else if (path.startsWith("plugintracelogs?")) field = "createdon";
+      else field = null;
       return read<T>(field?path.replace("$filter=","$filter="+field+" lt "+until.toISOString()+" and "):path,max,onPage);
     };
   }

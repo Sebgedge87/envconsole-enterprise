@@ -151,7 +151,8 @@ export async function deliverDue(o: { store: OrgStore; clientId: string; clientN
     const r = await deliver({ ...o, delivery: d, ...(s.webhook ? { webhook: s.webhook } : {}), logId });
     if (r.ok) made++; else failed++;
   }
-  return made || failed ? `${made} report${made === 1 ? "" : "s"} delivered${failed ? (", " + failed + " failed") : ""}` : "Nothing due.";
+  if (made || failed) return `${made} report${made === 1 ? "" : "s"} delivered${failed ? (", " + failed + " failed") : ""}`;
+  return "Nothing due.";
 }
 
 const need = (id: string | null | undefined) => { if (!id) { throw new HttpError(400, "Choose a client first."); } return id; };
@@ -168,12 +169,16 @@ export function validDelivery(b: Record<string, unknown>, id: string): Delivery 
   if (typeof b.format !== "string" || !FORMATS.has(b.format)) throw new HttpError(400, "Choose a format.");
   const frequency = b.frequency === "daily" || b.frequency === "weekly" || b.frequency === "monthly" ? b.frequency : undefined;
   if (!frequency) throw new HttpError(400, "Choose daily, weekly or monthly.");
-  const day = frequency === "daily" ? 1 : int(b.day, 1, frequency === "weekly" ? 7 : 28, frequency === "weekly" ? "The weekday" : "The day of the month");
+  let day;
+  if (frequency === "daily") day = 1;
+  else day = int(b.day, 1, frequency === "weekly" ? 7 : 28, frequency === "weekly" ? "The weekday" : "The day of the month");
   const hour = int(b.hour, 0, 23, "The hour");
   const folder = typeof b.folder === "string" && b.folder.trim() ? b.folder.trim() : undefined;
   if (folder && (!isAbsolute(folder) || folder.length > 400)) throw new HttpError(400, "The folder must be a full path, like C:\\Reports\\Example.");
   const e = b.environment as { query?: unknown; id?: unknown; name?: unknown } | undefined;
-  const environment = e && typeof e.query === "string" && /^[a-zA-Z]+$/.test(e.query) && typeof e.id === "string" && e.id ? { query: e.query, id: e.id, name: typeof e.name === "string" ? e.name.slice(0, 120) : e.id } : undefined;
+  let environment;
+  if (e && typeof e.query === "string" && /^[a-zA-Z]+$/.test(e.query) && typeof e.id === "string" && e.id) environment = { query: e.query, id: e.id, name: typeof e.name === "string" ? e.name.slice(0, 120) : e.id };
+  else environment = undefined;
   const monthQuery = typeof b.monthQuery === "string" && /^[a-zA-Z]+$/.test(b.monthQuery) ? b.monthQuery : undefined;
   return { id, name, route: b.route, format: b.format, frequency, day, hour, teams: b.teams === true, on: b.on !== false, ...(folder ? { folder } : {}), ...(environment ? { environment } : {}), ...(monthQuery ? { monthQuery } : {}) };
 }

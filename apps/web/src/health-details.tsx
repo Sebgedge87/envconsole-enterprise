@@ -51,7 +51,11 @@ function Issues({path,run}: Readonly<{path:string;run:Run}>) {
 
 interface Entry {logicalName:string;displayName:string;auditEnabled:boolean;canChange:boolean;type?:string}
 interface System {auditEnabled:boolean;userAccessAudit:boolean;readAudit?:boolean;retentionDays?:number}
-const status=(value?:boolean)=>value===undefined?"Unknown":value?"On":"Off";
+const status=(value?:boolean)=>{
+  if (value===undefined) return "Unknown";
+  if (value) return "On";
+  return "Off";
+};
 /** Environment, table and column auditing settings, with guarded changes through the change route. */
 export function Auditing({id}: Readonly<{id:string}>) {
   const envQ="environment="+encodeURIComponent(id);
@@ -87,7 +91,11 @@ export function Auditing({id}: Readonly<{id:string}>) {
       {sysChange.outcome}
       {targetChange.outcome}
       <State loading={loading} error={error}>
-        {s && <p>Environment {status(s.auditEnabled)} · Sign-ins {status(s.userAccessAudit)} · Reads {status(s.readAudit)} · Retention {s.retentionDays===undefined?"unknown":s.retentionDays<0?"forever":s.retentionDays+" days"}</p>}
+        {s && <p>Environment {status(s.auditEnabled)} · Sign-ins {status(s.userAccessAudit)} · Reads {status(s.readAudit)} · Retention {(() => {
+          if (s.retentionDays===undefined) return "unknown";
+          if (s.retentionDays<0) return "forever";
+          return s.retentionDays+" days";
+        })()}</p>}
         <DataTable label="Table auditing" rows={data?.tables??[]} rowKey={r=>r.logicalName} columns={[
           {key:"name",label:"Table",head:true,value:r=>r.displayName,render:r=><Button onClick={()=>pick(r.logicalName)} aria-pressed={table===r.logicalName}>{r.displayName}</Button>},
           {key:"logical",label:"Logical name",mono:true,value:r=>r.logicalName},
@@ -396,10 +404,9 @@ export function BuildChecklist({ id }: Readonly<{ id: string }>) {
             <div>{r.detail}{r.answer?.by && <div className="tile-sub">{r.answer.by} · {new Date(r.answer.at).toLocaleDateString("en-GB")}</div>}</div> },
           ...((data?.canEdit || data?.canChange) ? [{
             key: "action", label: "Action", value: () => "", render: (r: ChecklistItemRow) =>
-              r.type === "manual" && data?.canEdit
-                ? <Button size="small" style={{ whiteSpace: "nowrap", minWidth: "max-content" }} onClick={() => openEdit(r)}>{r.answer ? "Edit" : "Confirm"}</Button>
-                : r.status === "fail" && r.fix && data?.canChange
-                  ? <Button size="small" style={{ whiteSpace: "nowrap", minWidth: "max-content" }} disabled={fixChange.busy}
+              {
+              if (r.type === "manual" && data?.canEdit) return <Button size="small" style={{ whiteSpace: "nowrap", minWidth: "max-content" }} onClick={() => openEdit(r)}>{r.answer ? "Edit" : "Confirm"}</Button>;
+              if (r.status === "fail" && r.fix && data?.canChange) return <Button size="small" style={{ whiteSpace: "nowrap", minWidth: "max-content" }} disabled={fixChange.busy}
                       onClick={() => review.open({
                         title: `Request fix: ${r.title}`,
                         detail: `${r.fix}. Checklist fixes always require approval before Dataverse is updated.`,
@@ -407,8 +414,9 @@ export function BuildChecklist({ id }: Readonly<{ id: string }>) {
                         field: "Reason",
                         required: true,
                         submit: (reason) => fixChange.send({ items: [r.id], reason })
-                      })}>Fix</Button>
-                  : null
+                      })}>Fix</Button>;
+              return null;
+            }
           }] : [])
         ]} />
       </State>
@@ -479,7 +487,11 @@ export function Advisor({ id }: Readonly<{ id: string }>) {
             { key: "title", label: "Recommendation", head: true, value: (r) => r.title },
             { key: "category", label: "Category", value: (r) => r.category },
             { key: "severity", label: "Severity", value: (r) => r.severity, render: (r) =>
-              <span className={`chip ${r.severity === "high" ? "bad" : r.severity === "medium" ? "warn" : "ok"}`}>{r.severity}</span> },
+              <span className={`chip ${(() => {
+                if (r.severity === "high") return "bad";
+                if (r.severity === "medium") return "warn";
+                return "ok";
+              })()}`}>{r.severity}</span> },
             { key: "status", label: "Status", value: (r) => r.status },
             { key: "detail", label: "Detail", value: (r) => r.detail }
           ]} />
@@ -502,7 +514,12 @@ interface SynapseSnap {
 }
 
 const synapseChip = (h: SyncHealth) =>
-  h === "failed" ? "bad" : h === "warning" ? "warn" : h === "healthy" ? "ok" : "";
+  {
+  if (h === "failed") return "bad";
+  if (h === "warning") return "warn";
+  if (h === "healthy") return "ok";
+  return "";
+};
 
 /** Read-only Azure Synapse Link and Fabric data export status, failures and last synchronisation. */
 export function SynapseLink({ id }: Readonly<{ id: string }>) {

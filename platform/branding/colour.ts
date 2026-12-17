@@ -58,7 +58,9 @@ export function brandRamp(hex: string): Ramp {
   const base = rgb(hex) ? toHex(rgb(hex)!) : "#1b3a5c";
   const ramp = {} as Ramp;
   for (const s of STEPS) {
-    ramp[s] = s === 80 ? base : s < 80 ? mix(base, "#000000", ((80 - s) / 70) * 0.82) : mix(base, "#ffffff", ((s - 80) / 80) * 0.9);
+    if (s === 80) ramp[s] = base;
+    else if (s < 80) ramp[s] = mix(base, "#000000", ((80 - s) / 70) * 0.82);
+    else ramp[s] = mix(base, "#ffffff", ((s - 80) / 80) * 0.9);
   }
   return ramp;
 }

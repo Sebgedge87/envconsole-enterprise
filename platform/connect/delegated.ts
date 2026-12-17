@@ -147,13 +147,13 @@ async function tokenCall(tenantId: string, form: Record<string, string>, post: P
   const j = (await r.json().catch(() => ({}))) as { access_token?: string; refresh_token?: string; id_token?: string; expires_in?: number; error?: string; error_description?: string };
   if (!r.ok) {
     const code = /AADSTS\d+/.exec(j.error_description ?? "")?.[0];
-    const hint =
-      code === "AADSTS65001" ? " The tenant's admin needs to consent to the sign-in app first."
-      : code === "AADSTS50076" || code === "AADSTS50079" ? " This tenant wants multi-factor sign-in: sign in to it on its own."
-      : code === "AADSTS7000218" ? " Turn on \"Allow public client flows\" on the app registration."
-      : code === "AADSTS50011" ? " Add http://localhost as a Mobile and desktop redirect address on the app registration."
-      : j.error === "invalid_grant" ? " Sign in again."
-      : "";
+    let hint;
+    if (code === "AADSTS65001") hint = " The tenant's admin needs to consent to the sign-in app first.";
+    else if (code === "AADSTS50076" || code === "AADSTS50079") hint = " This tenant wants multi-factor sign-in: sign in to it on its own.";
+    else if (code === "AADSTS7000218") hint = " Turn on \"Allow public client flows\" on the app registration.";
+    else if (code === "AADSTS50011") hint = " Add http://localhost as a Mobile and desktop redirect address on the app registration.";
+    else if (j.error === "invalid_grant") hint = " Sign in again.";
+    else hint = "";
     throw new SignInError(`Microsoft refused the sign-in${code ? (" (" + code + ")") : ""}.${hint}`, code ?? j.error);
   }
   return j;
@@ -175,9 +175,15 @@ export async function finishSignIn(store: OrgStore, ctx: TenantContext, p: Pendi
   const j = await tokenCall(p.tenant, { grant_type: "authorization_code", client_id: p.appClientId, code, redirect_uri: p.redirectUri, code_verifier: p.verifier, scope: SIGN_IN_SCOPE }, o.fetch ?? (globalThis.fetch as Post));
   if (!j.refresh_token) throw new SignInError("Microsoft didn't send a refresh token: the app needs the offline_access permission.");
   const c = claims(j.id_token);
-  const tid = typeof c.tid === "string" && GUID_RE.test(c.tid) ? c.tid.toLowerCase() : GUID_RE.test(p.tenant) ? p.tenant.toLowerCase() : undefined;
+  let tid;
+  if (typeof c.tid === "string" && GUID_RE.test(c.tid)) tid = c.tid.toLowerCase();
+  else if (GUID_RE.test(p.tenant)) tid = p.tenant.toLowerCase();
+  else tid = undefined;
   if (!tid) throw new SignInError("Microsoft didn't say which tenant you signed in to.");
-  const account = typeof c.preferred_username === "string" ? c.preferred_username : typeof c.upn === "string" ? c.upn : undefined;
+  let account;
+  if (typeof c.preferred_username === "string") account = c.preferred_username;
+  else if (typeof c.upn === "string") account = c.upn;
+  else account = undefined;
   const name = typeof c.name === "string" ? c.name : undefined;
   const saved: SavedSignIn = { sealed: protector.protect(j.refresh_token), appClientId: p.appClientId, tenantId: tid, at: new Date(o.now ?? Date.now()).toISOString(), ...(account ? { account } : {}), ...(name ? { name } : {}) };
   await store.putState(tenantKey(tid, p.principalId), JSON.stringify(saved));

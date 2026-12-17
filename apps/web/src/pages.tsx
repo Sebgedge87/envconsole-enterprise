@@ -70,11 +70,11 @@ export function useAction(label?:string): { run: (f: () => Promise<unknown>, don
       setBusy(false);
     }
   };
-  const note = msg ? (
-    <MessageBar intent={msg.ok ? "success" : "error"} className="note">
+  let note;
+  if (msg) note = <MessageBar intent={msg.ok ? "success" : "error"} className="note">
       <MessageBarBody>{msg.text}</MessageBarBody>
-    </MessageBar>
-  ) : null;
+    </MessageBar>;
+  else note = null;
   const clear = useCallback(() => setMsg(null), []);
   return { run, note, busy, clear };
 }
@@ -208,6 +208,51 @@ function Clients({ me, client, reload }: Readonly<PageProps>) {
   const visibleEnvs = [...(envs.data ?? [])]
     .sort((x, y) => x.name.localeCompare(y.name))
     .filter((e) => !eq || [e.name, KINDS[e.kind] ?? e.kind, e.address].some((v) => v.toLowerCase().includes(eq)));
+  const content3 = () => {
+    if (!client) return <NeedClient me={me} />;
+    return <>
+      {form === "addEnv" && <ActionDialog title="Add environment" busy={a.busy} close={() => setForm("")}>
+        {a.note}
+        <form className="stack-form" onSubmit={addEnv}>
+            <Field label="Name" required>
+              <Input value={env.name} onChange={(_, d) => setEnv({ ...env, name: d.value })} placeholder="PROD" />
+            </Field>
+            <Field label="Kind">
+              <Choice value={env.kind} onChange={(v) => setEnv({ ...env, kind: v })} options={Object.entries(KINDS).map(([value, label]) => ({ value, label }))} />
+            </Field>
+            <Field label="Address" required>
+              <Input value={env.address} onChange={(_, d) => setEnv({ ...env, address: d.value })} placeholder="https://example.crm11.dynamics.com" />
+            </Field>
+            <Switch label="Production" checked={env.production} onChange={(_, d) => setEnv({ ...env, production: d.checked })} />
+            <Button type="submit" icon={<Add20Regular />} disabled={!slug(env.name) || !env.address || a.busy}>
+              Add environment
+            </Button>
+          </form>
+      </ActionDialog>}
+          <State loading={envs.loading} error={envs.error} empty={envs.data?.length === 0 && "No environments yet."}>
+            <div className="dt-bar">
+              <Input type="search" className="dt-filter" placeholder="Filter environments" aria-label="Filter saved environments" value={envFilter} onChange={(_, d) => setEnvFilter(d.value)} />
+              <span className="dt-count">{visibleEnvs.length} of {envs.data?.length ?? 0} {(envs.data?.length ?? 0) === 1 ? "environment" : "environments"}</span>
+            </div>
+            {visibleEnvs.length === 0 ? <p className="empty">No environments match your filter.</p> : (
+              <div className="env-tiles">
+                {visibleEnvs.map((e) => (
+                  <div key={e.id} className={`env-tile${e.production ? " prod" : ""}`}>
+                    <div className="client-tile-head">
+                      <EnvName env={e} onSaved={envs.again} />
+                      <span className="chip">{KINDS[e.kind] ?? e.kind}</span>
+                    </div>
+                    <div className="mono wrap tile-sub">{e.address}</div>
+                    <div className="client-tile-foot">
+                      <Switch label="Production" aria-label={`${e.name} is production`} checked={e.production} onChange={(_, d) => review.open({ title: "Change production status", detail: `Mark ${e.name} as ${d.checked ? "production" : "non-production"}? This affects approval rules.`, action: "Save", submit: async () => { await api("/api/admin/environments", { method: "PATCH", body: { id: e.id, production: d.checked } }); envs.again(); } })} />
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </State>
+        </>;
+  };
   return (
     <section>
       <Head title="Clients" lede="The organisations you look after, and their environments." />
@@ -293,52 +338,7 @@ function Clients({ me, client, reload }: Readonly<PageProps>) {
       </Section>
       <Section title={`Environments${current ? (" of " + current.name) : ""}`} sub="Rename an environment or mark it as production here. This changes the console's record only; nothing at Microsoft changes."
         actions={client ? <Button icon={<Add20Regular />} onClick={() => { a.clear(); setForm("addEnv"); }}>Add environment</Button> : undefined}>
-      {!client ? (
-        <NeedClient me={me} />
-      ) : (
-        <>
-      {form === "addEnv" && <ActionDialog title="Add environment" busy={a.busy} close={() => setForm("")}>
-        {a.note}
-        <form className="stack-form" onSubmit={addEnv}>
-            <Field label="Name" required>
-              <Input value={env.name} onChange={(_, d) => setEnv({ ...env, name: d.value })} placeholder="PROD" />
-            </Field>
-            <Field label="Kind">
-              <Choice value={env.kind} onChange={(v) => setEnv({ ...env, kind: v })} options={Object.entries(KINDS).map(([value, label]) => ({ value, label }))} />
-            </Field>
-            <Field label="Address" required>
-              <Input value={env.address} onChange={(_, d) => setEnv({ ...env, address: d.value })} placeholder="https://example.crm11.dynamics.com" />
-            </Field>
-            <Switch label="Production" checked={env.production} onChange={(_, d) => setEnv({ ...env, production: d.checked })} />
-            <Button type="submit" icon={<Add20Regular />} disabled={!slug(env.name) || !env.address || a.busy}>
-              Add environment
-            </Button>
-          </form>
-      </ActionDialog>}
-          <State loading={envs.loading} error={envs.error} empty={envs.data?.length === 0 && "No environments yet."}>
-            <div className="dt-bar">
-              <Input type="search" className="dt-filter" placeholder="Filter environments" aria-label="Filter saved environments" value={envFilter} onChange={(_, d) => setEnvFilter(d.value)} />
-              <span className="dt-count">{visibleEnvs.length} of {envs.data?.length ?? 0} {(envs.data?.length ?? 0) === 1 ? "environment" : "environments"}</span>
-            </div>
-            {visibleEnvs.length === 0 ? <p className="empty">No environments match your filter.</p> : (
-              <div className="env-tiles">
-                {visibleEnvs.map((e) => (
-                  <div key={e.id} className={`env-tile${e.production ? " prod" : ""}`}>
-                    <div className="client-tile-head">
-                      <EnvName env={e} onSaved={envs.again} />
-                      <span className="chip">{KINDS[e.kind] ?? e.kind}</span>
-                    </div>
-                    <div className="mono wrap tile-sub">{e.address}</div>
-                    <div className="client-tile-foot">
-                      <Switch label="Production" aria-label={`${e.name} is production`} checked={e.production} onChange={(_, d) => review.open({ title: "Change production status", detail: `Mark ${e.name} as ${d.checked ? "production" : "non-production"}? This affects approval rules.`, action: "Save", submit: async () => { await api("/api/admin/environments", { method: "PATCH", body: { id: e.id, production: d.checked } }); envs.again(); } })} />
-                    </div>
-                  </div>
-                ))}
-              </div>
-            )}
-          </State>
-        </>
-      )}
+      {content3()}
       </Section>
       </div>
       <aside className="clients-side" aria-label="Signing in and connection">
@@ -531,7 +531,14 @@ function YourSignIn(_: Readonly<{ client: string }>) {
           <div className="stack-form">
             <p>
               <span className={`dot ${c.signedIn ? "good" : "grey"}`} aria-hidden="true" />
-              {c.signedIn ? (c.own ? `Signed in to this tenant${c.account ? (" as " + c.account) : ""}.` : `Read with your sign-in${c.account ? (" as " + c.account) : ""}. If this tenant asks for its own sign-in (for example multi-factor), sign in to it below.`) : tab.waiting ? "Waiting for the sign-in to finish in the other tab…" : "Not signed in. Sign in with Microsoft at the top of this page, or to this tenant on its own."}
+              {(() => {
+                if (c.signedIn) {
+                  if (c.own) return `Signed in to this tenant${c.account ? (" as " + c.account) : ""}.`;
+                  return `Read with your sign-in${c.account ? (" as " + c.account) : ""}. If this tenant asks for its own sign-in (for example multi-factor), sign in to it below.`;
+                }
+                if (tab.waiting) return "Waiting for the sign-in to finish in the other tab…";
+                return "Not signed in. Sign in with Microsoft at the top of this page, or to this tenant on its own.";
+              })()}
             </p>
             <div className="row-form">
               <Button appearance={c.signedIn ? "secondary" : "primary"} disabled={a.busy} onClick={() => a.run(() => tab.open({ forClient: true }), "A Microsoft sign-in has opened in a new tab. The tab will close after sign-in.")}>
@@ -644,6 +651,14 @@ function FindClients({ reload, onAdded }: Readonly<{ reload: () => void; onAdded
   const setTenant = (id: string, change: Partial<Pick>) => setPicks((x) => ({ ...x, [id]: { ...x[id]!, ...change } }));
   const setEnv = (id: string, url: string, change: Partial<Pick["envs"][string]>) => setPicks((x) => ({ ...x, [id]: { ...x[id]!, envs: { ...x[id]!.envs, [url]: { ...x[id]!.envs[url]!, ...change } } } }));
   const signIn = (body: { tenant?: string }) => (setOpened(body.tenant ?? "organizations"), a.run(() => tab.open(body), "A Microsoft sign-in has opened in a new tab. The tab will close after sign-in."));
+  const content = () => {
+    if (newEnvs) return ` and ${newEnvs} ${newEnvs === 1 ? "environment" : "environments"}`;
+    return "";
+  };
+  const content2 = () => {
+    if (newClients) return `Add ${newClients} ${newClients === 1 ? "client" : "clients"}`;
+    return "Add";
+  };
   return (
     <Section title="Sign in with Microsoft" sub="The quickest way to add clients: the console finds the tenants and environments your work account can reach.">
       <div className="find">
@@ -676,7 +691,11 @@ function FindClients({ reload, onAdded }: Readonly<{ reload: () => void; onAdded
           </div>
         )}
         <p className="lede small">
-          Signs in with {d?.appSource === "default" ? "Microsoft's Power Platform CLI app, so no app registration is needed" : d?.appSource === "organisation" ? `your organisation's app (${d.app})` : "this client's own app"}.{" "}
+          Signs in with {(() => {
+            if (d?.appSource === "default") return "Microsoft's Power Platform CLI app, so no app registration is needed";
+            if (d?.appSource === "organisation") return `your organisation's app (${d.app})`;
+            return "this client's own app";
+          })()}.{" "}
           {ownApp === null ? (
             <Button appearance="transparent" size="small" onClick={() => setOwnApp(d?.appSource === "organisation" ? d.app : "")}>
               Use your own app registration
@@ -710,11 +729,15 @@ function FindClients({ reload, onAdded }: Readonly<{ reload: () => void; onAdded
               if (query && !visible.length) return null;
               const fresh = visible.filter((e) => !e.added);
               const selected = fresh.filter((e) => p.envs[e.url]?.on).length;
+              const checkedValue = () => {
+                if (fresh.length) return selected === fresh.length || (selected ? "mixed" : false);
+                return p.on;
+              };
               return (
                 <div key={t.tenantId} className={t.environments.length > 4 ? "tenant wide" : "tenant"}>
                   <div className="tenant-head">
                     <Checkbox
-                      checked={fresh.length ? (selected === fresh.length || (selected ? "mixed" : false)) : p.on}
+                      checked={checkedValue()}
                       disabled={!fresh.length && !!t.clientId}
                       onChange={(_, v) => {
                         const on = !!v.checked;
@@ -736,19 +759,16 @@ function FindClients({ reload, onAdded }: Readonly<{ reload: () => void; onAdded
                       </span>
                     </div>
                   </div>
-                  {t.needsSignIn ? (
-                    <div className="row-form indent">
+                  {(() => {
+                    if (t.needsSignIn) return <div className="row-form indent">
                       <span className="lede inline">This tenant asks for its own sign-in (for example multi-factor).</span>
                       <Button size="small" disabled={a.busy} onClick={() => signIn({ tenant: t.tenantId })}>
                         Sign in to this tenant
                       </Button>
-                    </div>
-                  ) : t.error ? (
-                    <p className="lede indent">Couldn't list its environments: {t.error}</p>
-                  ) : !t.environments.length ? (
-                    <p className="lede indent">No Dataverse environments you can reach here.</p>
-                  ) : (
-                    <details key={query ? "search" : "all"} open>
+                    </div>;
+                    if (t.error) return <p className="lede indent">Couldn't list its environments: {t.error}</p>;
+                    if (!t.environments.length) return <p className="lede indent">No Dataverse environments you can reach here.</p>;
+                    return <details key={query ? "search" : "all"} open>
                       <summary>{visible.length} of {t.environments.length} environments · {Object.values(p.envs).filter((e) => e.on).length} selected</summary>
                     <ul className="envs">
                       {visible.map((e) => {
@@ -772,8 +792,8 @@ function FindClients({ reload, onAdded }: Readonly<{ reload: () => void; onAdded
                         );
                       })}
                     </ul>
-                    </details>
-                  )}
+                    </details>;
+                  })()}
                 </div>
               );
             })}
@@ -800,8 +820,8 @@ function FindClients({ reload, onAdded }: Readonly<{ reload: () => void; onAdded
           </ActionDialog>}
           <div className="row-form">
             <Button appearance="primary" disabled={a.busy || !chosen.length} onClick={() => review.open({ title: "Add selected clients and environments", detail: chosen.map(({ t, p }) => <p key={t.tenantId}>{p.name} · {Object.values(p.envs).filter((e) => e.on).map((e) => e.name).join(", ")}</p>), action: "Add", submit: add })}>
-              {newClients ? `Add ${newClients} ${newClients === 1 ? "client" : "clients"}` : "Add"}
-              {newEnvs ? ` and ${newEnvs} ${newEnvs === 1 ? "environment" : "environments"}` : ""}
+              {content2()}
+              {content()}
             </Button>
           </div>
         </State>
@@ -978,13 +998,29 @@ function Modules({ me, client, reload }: Readonly<PageProps>) {
               <div className="module-tiles">
                 {mods.map((m) => {
                   const isOn = !off.includes(m.id);
-                  const bits = [m.pages?.length ? `${m.pages.length} page${m.pages.length > 1 ? "s" : ""}` : "", m.jobs ? `${m.jobs} job${m.jobs > 1 ? "s" : ""}` : "", m.reports ? `${m.reports} report${m.reports > 1 ? "s" : ""}` : ""].filter(Boolean);
+                  const valueFor = () => {
+                    if (m.reports) return `${m.reports} report${m.reports > 1 ? "s" : ""}`;
+                    return "";
+                  };
+                  const valueFor2 = () => {
+                    if (m.jobs) return `${m.jobs} job${m.jobs > 1 ? "s" : ""}`;
+                    return "";
+                  };
+                  const valueFor3 = () => {
+                    if (m.pages?.length) return `${m.pages.length} page${m.pages.length > 1 ? "s" : ""}`;
+                    return "";
+                  };
+                  const bits = [valueFor3(), valueFor2(), valueFor()].filter(Boolean);
                   return <div key={m.id} className={`module-tile${isOn ? " on" : ""}`}>
                     <div className="module-tile-body">
                       <span className="module-tile-icon" aria-hidden>{m.name.slice(0, 1)}</span>
                       <div><strong>{m.name}</strong><div className="tile-sub">{bits.join(" · ") || "Runs behind the scenes"}</div></div>
                     </div>
-                    <Switch label={m.id === "admin" ? "Always on" : isOn ? "On" : "Off"} checked={isOn} disabled={m.id === "admin"} onChange={(_, d) => setOff(toggle(off, m.id, !d.checked))} aria-label={`${m.name} on`} />
+                    <Switch label={(() => {
+                      if (m.id === "admin") return "Always on";
+                      if (isOn) return "On";
+                      return "Off";
+                    })()} checked={isOn} disabled={m.id === "admin"} onChange={(_, d) => setOff(toggle(off, m.id, !d.checked))} aria-label={`${m.name} on`} />
                   </div>;
                 })}
               </div>
@@ -1020,6 +1056,10 @@ function BrandingPage({ me, reload }: Readonly<PageProps>) {
   const save = async () => {
     if (await a.run(() => api("/api/admin/branding", { method: "PUT", body: b }))) reload();
   };
+  const validationMessageValue = () => {
+    if (ok) return `Text on it: ${textOn === "#ffffff" ? "white" : "dark"} (${contrast(shown, textOn).toFixed(1)}:1).${buttons.toLowerCase() !== shown.toLowerCase() ? (" Buttons and links use the darker " + buttons + " so they read on white.") : ""}`;
+    return "A colour looks like #1b3a5c.";
+  };
   return (
     <section>
       <Head title="Branding" lede="How the console looks for everyone in your organisation. Any colour works: text on it is white or dark, whichever reads better, and buttons and links use a shade of it that reads on white. In dark mode a lighter shade is used for text and links." />
@@ -1048,7 +1088,7 @@ function BrandingPage({ me, reload }: Readonly<PageProps>) {
             ))}
           </fieldset>
           <Field label="Or your own colour" validationState={ok ? "none" : "error"}
-            validationMessage={ok ? `Text on it: ${textOn === "#ffffff" ? "white" : "dark"} (${contrast(shown, textOn).toFixed(1)}:1).${buttons.toLowerCase() !== shown.toLowerCase() ? (" Buttons and links use the darker " + buttons + " so they read on white.") : ""}` : "A colour looks like #1b3a5c."}>
+            validationMessage={validationMessageValue()}>
             <div className="colour-pick">
               <input type="color" aria-label="Pick a colour" value={shown} onChange={(e) => setB({ ...b, colour: e.target.value })} />
               <Input value={b.colour} onChange={(_, d) => setB({ ...b, colour: d.value })} />
@@ -1086,7 +1126,11 @@ function BrandingPage({ me, reload }: Readonly<PageProps>) {
               <b />
               <span />
               <span />
-              <FluentProvider theme={brandThemes(shown)[root === "slate" || root === "sepia" ? root : pageDark ? "dark" : "light"]} className="pv-sample" style={{ ["--link" as string]: accentColours(shown)[pageDark ? "dark" : "light"] }}>
+              <FluentProvider theme={brandThemes(shown)[(() => {
+                if (root === "slate" || root === "sepia") return root;
+                if (pageDark) return "dark";
+                return "light";
+              })()]} className="pv-sample" style={{ ["--link" as string]: accentColours(shown)[pageDark ? "dark" : "light"] }}>
                 <Button appearance="primary" size="small" tabIndex={-1}>Save</Button>
                 <a href="#/admin/branding" tabIndex={-1} onClick={(e) => e.preventDefault()}>A link</a>
               </FluentProvider>
@@ -1144,7 +1188,11 @@ function Audit(_: Readonly<PageProps>) {
           rowKey={(e) => String(e.seq)}
           initialSort={{ key: "when", desc: true }}
           columns={[
-            { key: "when", label: "When", width: "200px", value: (e) => e.at, render: (e) => (<><span className={`dot ${e.result === "ok" ? "good" : e.result === "refused" ? "amber" : "red"}`} title={e.result} /><span className="sr">{e.result} </span>{when(e.at)}</>) },
+            { key: "when", label: "When", width: "200px", value: (e) => e.at, render: (e) => (<><span className={`dot ${(() => {
+              if (e.result === "ok") return "good";
+              if (e.result === "refused") return "amber";
+              return "red";
+            })()}`} title={e.result} /><span className="sr">{e.result} </span>{when(e.at)}</>) },
             { key: "who", label: "Who", mono: true, value: (e) => e.who },
             { key: "what", label: "What", value: (e) => e.what },
             { key: "result", label: "Result", value: (e) => e.result, width: "100px" },

@@ -201,7 +201,11 @@ const LINE_COLOURS = ["#0f8a7e", "#b4561f", "#7a4fbf", "#c23b7a", "#5f6b7a"];
 
 /** Several readings over time on one axis, one line each, with a legend. Dates line up across lines. */
 export function MultiLineChart({ series, label, format = plain, height = 220 }: Readonly<{ series: { name: string; points: { at: string; v: number }[] }[]; label: string; format?: (v: number) => string; height?: number }>) {
-  const xs = [...new Set(series.flatMap((s) => s.points.map((p) => p.at)))].sort((a, b) => (a < b ? -1 : a > b ? 1 : 0));
+  const xs = [...new Set(series.flatMap((s) => s.points.map((p) => p.at)))].sort((a, b) => {
+    if (a < b) return -1;
+    if (a > b) return 1;
+    return 0;
+  });
   const host = useEChart((t) => ({
     grid: { top: 30, bottom: 4, left: 8, right: 12, containLabel: true },
     legend: { top: 0, left: 0, type: "scroll", itemWidth: 14, itemHeight: 2, textStyle: { color: t.text, fontSize: 12 } },

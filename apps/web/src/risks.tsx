@@ -16,7 +16,11 @@ interface Data { items: Item[]; refreshed: { refreshedAt: string; environments: 
 
 const TONE: Record<string, string> = { Red: "bad", Amber: "warn", Green: "good" };
 const LEVELS = ["1", "2", "3", "4", "5"].map((v) => ({ value: v, label: v }));
-const cellTone = (i: number, l: number) => (i * l >= 15 ? "bad" : i * l >= 6 ? "warn" : "good");
+const cellTone = (i: number, l: number) => {
+  if (i * l >= 15) return "bad";
+  if (i * l >= 6) return "warn";
+  return "good";
+};
 
 /** The Risk register page. */
 export function RisksPage(p: PageProps) {
@@ -32,7 +36,11 @@ function Risks({ me }: Readonly<PageProps>) {
   const items = d.data?.items ?? [];
   const isOpen = (i: Item) => !["Closed", "Mitigated"].includes(i.status);
   const open = items.filter(isOpen);
-  const rows = items.filter((i) => (show === "open" ? isOpen(i) : show === "closed" ? !isOpen(i) : true)).filter((i) => !cell || (i.impact === cell[0] && i.likelihood === cell[1]));
+  const rows = items.filter((i) => {
+    if (show === "open") return isOpen(i);
+    if (show === "closed") return !isOpen(i);
+    return true;
+  }).filter((i) => !cell || (i.impact === cell[0] && i.likelihood === cell[1]));
   const save = async (e: FormEvent) => {
     e.preventDefault();
     if (!edit) return;

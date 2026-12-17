@@ -33,7 +33,10 @@ function Alerts({ me }: Readonly<PageProps>) {
   const acks = new Map((d.data?.acks ?? []).map((x) => [x.id, x]));
   const all = d.data?.check?.alerts ?? [];
   const open = all.filter((x) => !acks.has(x.id));
-  const rows = show === "open" ? open : show === "seen" ? all.filter((x) => acks.has(x.id)) : all;
+  let rows;
+  if (show === "open") rows = open;
+  else if (show === "seen") rows = all.filter((x) => acks.has(x.id));
+  else rows = all;
   const count = (s: Alert["severity"]) => open.filter((x) => x.severity === s).length;
   const envs = d.data?.check?.environments ?? [];
   const ack = (x: Alert, undo = false) => a.run(async () => { await api("/api/alerts/ack", { method: "POST", body: { id: x.id, ...(undo ? { undo: true } : {}) } }); d.again(); }, undo ? "Back on the list." : "Acknowledged.");

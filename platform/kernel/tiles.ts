@@ -94,7 +94,11 @@ export function failureTile(collection: "job-failures" | "run-failures"): TileWo
         all.push({ environment: id, name: env.name, at: data.at, kind: kind as FailureSeries["kind"], days });
       }
     }
-    const day = all.map(r => r.at.slice(0, 10)).sort((a, b) => (a < b ? -1 : a > b ? 1 : 0)).at(-1);
+    const day = all.map(r => r.at.slice(0, 10)).sort((a, b) => {
+      if (a < b) return -1;
+      if (a > b) return 1;
+      return 0;
+    }).at(-1);
     if (!day) return undefined;
     const failures = all.filter(r => r.at.startsWith(day));
     const trend = failureTrend(failures)!;

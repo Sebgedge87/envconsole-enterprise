@@ -36,12 +36,17 @@ function Monthly({ me }: Readonly<{ me: PageProps["me"] }>) {
   const run = useAction();
   const dl = useAction();
   const done = data?.environments.filter((e) => e.audit).length ?? 0;
+  const content = () => {
+    if (run.busy) return "Auditing…";
+    if (done) return "Audit again";
+    return "Audit this month";
+  };
   return <section>
     <Head crumb="Shared" title="Monthly service" lede="Each month's technical audit of every Dataverse environment, and the client service report made from it. The audit runs by itself on the 1st for the month just finished; run it now for any month. Reads only." />
     <div className="row-form">
       <Field label="Month"><Input type="month" value={month} max={lastMonth()} onChange={(_, d) => d.value && setMonth(d.value)} /></Field>
       <Button appearance="primary" icon={<Play20Regular />} disabled={run.busy}
-        onClick={() => run.run(async () => { await api("/api/monthly/run", { method: "POST", body: { month } }); again(); }, "Audited.")}>{run.busy ? "Auditing…" : done ? "Audit again" : "Audit this month"}</Button>
+        onClick={() => run.run(async () => { await api("/api/monthly/run", { method: "POST", body: { month } }); again(); }, "Audited.")}>{content()}</Button>
       <Button icon={<ArrowDownload20Regular />} disabled={!done || dl.busy} onClick={() => dl.run(() => download(`/api/monthly/report?month=${month}`, `service-report-${month}.docx`), "Downloaded.")}>Client service report</Button>
       <Button icon={<ArrowDownload20Regular />} disabled={!done || dl.busy} onClick={() => dl.run(() => download(`/api/monthly/workbook?month=${month}`, `monthly-audit-${month}.xlsx`), "Downloaded.")}>Technical audit (Excel)</Button>
     </div>
@@ -59,7 +64,11 @@ function Monthly({ me }: Readonly<{ me: PageProps["me"] }>) {
           { key: "db", label: "Database (MB)", numeric: true, value: (r) => r.audit?.storage?.databaseMb ?? -1, render: (r) => n(r.audit?.storage?.databaseMb) },
           { key: "p95", label: "Page load (95%)", numeric: true, value: (r) => r.audit?.pageLoad?.p95Ms ?? -1, render: (r) => r.audit?.pageLoad ? `${(r.audit.pageLoad.p95Ms / 1000).toFixed(1)} s` : "—" },
           { key: "fixed", label: "Fixed", numeric: true, value: (r) => r.audit?.improvements?.fixed ?? -1, render: (r) => n(r.audit?.improvements?.fixed) },
-          { key: "notes", label: "Notes", value: (r) => r.audit?.errors.join(" ") ?? "", render: (r) => r.audit?.errors.length ? <details><summary>{r.audit.errors.length} missing</summary><ul>{r.audit.errors.map((e) => <li key={e}>{e}</li>)}</ul></details> : r.audit ? "Complete" : "—" }
+          { key: "notes", label: "Notes", value: (r) => r.audit?.errors.join(" ") ?? "", render: (r) => {
+            if (r.audit?.errors.length) return <details><summary>{r.audit.errors.length} missing</summary><ul>{r.audit.errors.map((e) => <li key={e}>{e}</li>)}</ul></details>;
+            if (r.audit) return "Complete";
+            return "—";
+          } }
         ]} />
       </Section>
     </State>

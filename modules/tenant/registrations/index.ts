@@ -51,8 +51,13 @@ export const REGISTRATIONS_HANDLERS:Record<string,RouteHandler> = {
     const cutoff = Date.now()-90*86400000;
     return {audit,capped:users.length>=20000,guests:users.map(g=>{
       const last = audit ? g.signInActivity?.lastSuccessfulSignInDateTime : undefined;
+      const usageValue = () => {
+        if (!last) return "Unknown";
+        if (Date.parse(last)<cutoff) return "Over 90 days";
+        return "Within 90 days";
+      };
       return {id:g.id,name:g.displayName,login:g.userPrincipalName,enabled:g.accountEnabled,invitation:g.externalUserState,
-        created:g.createdDateTime,last,usage:!last?"Unknown":Date.parse(last)<cutoff?"Over 90 days":"Within 90 days"};
+        created:g.createdDateTime,last,usage:usageValue()};
     })};
   }
 };

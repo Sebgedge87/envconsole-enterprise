@@ -78,8 +78,13 @@ function toRows(d: AllComponents | undefined): Row[] {
 /** The line under a component's name: owner (and whether their account is off), or runs as; who changed it last. */
 function about(r: Row): JSX.Element {
   const i = r.first;
-  const who = i.kind === "plugin" ? `Runs as ${i.runsAs ?? "the calling user"}` : i.owner ? `Owner ${i.owner}` : "";
-  const changed = i.modifiedBy || i.modifiedOn ? `changed${i.modifiedBy ? (" by " + i.modifiedBy) : ""}${i.modifiedOn ? (" " + day(i.modifiedOn)) : ""}` : "";
+  let who;
+  if (i.kind === "plugin") who = `Runs as ${i.runsAs ?? "the calling user"}`;
+  else if (i.owner) who = `Owner ${i.owner}`;
+  else who = "";
+  let changed;
+  if (i.modifiedBy || i.modifiedOn) changed = `changed${i.modifiedBy ? (" by " + i.modifiedBy) : ""}${i.modifiedOn ? (" " + day(i.modifiedOn)) : ""}`;
+  else changed = "";
   const off = Object.values(r.cells).some((c) => c.ownerDisabled);
   return (
     <div className="tile-sub">
@@ -95,7 +100,10 @@ export function Components({ me, client }: Readonly<PageProps>) {
   const [kind, setKind] = useState("flow");
   const [system, setSystem] = useState(false);
   const [onlyDiff, setOnlyDiff] = useState(false);
-  const data = useData<AllComponents>(client ? `/api/components/all?kind=${kind}${system ? "&system=1" : ""}` : null);
+  const data = useData<AllComponents>((() => {
+    if (client) return `/api/components/all?kind=${kind}${system ? "&system=1" : ""}`;
+    return null;
+  })());
   const [picked, setPicked] = useState<Set<string>>(new Set());
   const [targets, setTargets] = useState<Set<string>>(new Set());
   const review = useReview();
@@ -111,10 +119,15 @@ export function Components({ me, client }: Readonly<PageProps>) {
     const changes = envIds.map((id) => ({ environment: id, items: list.filter((r) => r.cells[id] && r.cells[id]!.on !== on).map((r) => ({ id: r.cells[id]!.id, name: r.name })) })).filter((c) => c.items.length);
     const affected = envs.filter((e) => changes.some((c) => c.environment === e.id));
     const verb = on ? "Turn on" : "Turn off";
+    const actionValue = () => {
+      if (!changes.length) return "Close";
+      if (changes.length > 1) return "Ask for approval";
+      return verb;
+    };
     review.open({
       title: `${verb} ${KIND_NAMES[kind]?.toLowerCase()}`,
       detail: changes.length ? changes.map((c) => <p key={c.environment}><strong>{envs.find((e) => e.id === c.environment)?.name}</strong> · {c.items.map((x) => x.name).join(", ")}</p>) : "All selected items already match.",
-      action: !changes.length ? "Close" : changes.length > 1 ? "Ask for approval" : verb,
+      action: actionValue(),
       field: changes.length ? "Reason" : undefined,
       required: affected.some((e) => e.reasonRequired),
       submit: async (reason) => { if (changes.length) await change.send({ kind, on, changes, reason }); }
@@ -201,7 +214,11 @@ function WholeEnvironment({ envs, done }: Readonly<{ envs: MatrixEnv[]; done: ()
   const last = useData<Record<string, SwitchOff | null>>("/api/components/switched-off");
   const [plan, setPlan] = useState<{ env: MatrixEnv; mode: "off" | "on" | "restore"; items: BulkItem[]; last?: SwitchOff; alreadyOn?: number; gone?: number } | null>(null);
   const { run, note, busy } = useAction();
-  const verb = (m: string) => (m === "off" ? "Turn everything off" : m === "on" ? "Turn everything on" : "Turn back on");
+  const verb = (m: string) => {
+    if (m === "off") return "Turn everything off";
+    if (m === "on") return "Turn everything on";
+    return "Turn back on";
+  };
   const look = (env: MatrixEnv, mode: "off" | "on" | "restore") =>
     run(async () => (setReason(""), setPlan({ env, mode, ...(await api<{ items: BulkItem[]; last?: SwitchOff; alreadyOn?: number; gone?: number }>(`/api/components/bulk/plan?environment=${env.id}&mode=${mode}`)) })), "Checked.");
   const ask = () =>
@@ -237,10 +254,12 @@ function WholeEnvironment({ envs, done }: Readonly<{ envs: MatrixEnv[]; done: ()
       </ul>
       {plan && (
         <ActionDialog title={`${verb(plan.mode)} in ${plan.env.name}`} busy={busy} close={() => setPlan(null)}>
-          {!plan.items.length ? (
-            <p>Nothing to change in {plan.env.name}{plan.mode === "restore" ? `: ${plan.alreadyOn ?? 0} already back on${plan.gone ? (", " + plan.gone + " no longer there") : ""}.` : `: everything is already ${plan.mode}.`}</p>
-          ) : (
-            <>
+          {(() => {
+            if (!plan.items.length) return <p>Nothing to change in {plan.env.name}{(() => {
+              if (plan.mode === "restore") return `: ${plan.alreadyOn ?? 0} already back on${plan.gone ? (", " + plan.gone + " no longer there") : ""}.`;
+              return `: everything is already ${plan.mode}.`;
+            })()}</p>;
+            return <>
               <h3 className="h3">
                 {verb(plan.mode)} in {plan.env.name}: {Object.entries(by).map(([k, n]) => `${n} ${(KIND_NAMES[k] ?? k).toLowerCase()}`).join(", ")}
               </h3>
@@ -263,8 +282,8 @@ function WholeEnvironment({ envs, done }: Readonly<{ envs: MatrixEnv[]; done: ()
                 </Button>
 
               </div>
-            </>
-          )}
+            </>;
+          })()}
           {note}
         </ActionDialog>
       )}
@@ -359,9 +378,16 @@ function VariableEditor({ row, envs, close, refresh }: Readonly<{
       {!sent && <>
         <strong>Choose where to set the value</strong>
         <EnvPills envs={available} chosen={targets} onChange={choose} />
-        {chosen.map((e) => <div key={e.id}><strong>{e.name}</strong> · {e.production && "Production · "}
-          {row.cells[e.id]!.missing ? "No value" : row.cells[e.id]!.currentValue === undefined ? "Default" : "Current value"}
-          <div className="mono">{row.cells[e.id]!.effective}</div></div>)}
+        {chosen.map((e) => {
+          const content = () => {
+            if (row.cells[e.id]!.missing) return "No value";
+            if (row.cells[e.id]!.currentValue === undefined) return "Default";
+            return "Current value";
+          };
+          return <div key={e.id}><strong>{e.name}</strong> · {e.production && "Production · "}
+          {content()}
+          <div className="mono">{row.cells[e.id]!.effective}</div></div>;
+        })}
         {!!chosen.length && <>
           <Field label={chosen.length > 1 ? "New value for all selected environments" : "New value"}>
             <Textarea rows={4} disabled={change.busy} maxLength={100000} value={value} onChange={(_, x) => setValue(x.value)} resize="vertical" />

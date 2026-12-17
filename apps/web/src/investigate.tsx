@@ -20,7 +20,12 @@ interface Answer { environment: string; recordId: string; days: number; flows: F
 interface Step { name: string; status: string; start?: string; end?: string; errorCode?: string; errorMessage?: string }
 
 const when = (s?: string) => (s ? new Date(s).toLocaleString("en-GB", { dateStyle: "short", timeStyle: "medium" }) : "");
-const tone = (s: string) => (/fail/i.test(s) ? "bad" : /succe/i.test(s) ? "good" : /run|wait/i.test(s) ? "warn" : "");
+const tone = (s: string) => {
+  if (/fail/i.test(s)) return "bad";
+  if (/succe/i.test(s)) return "good";
+  if (/run|wait/i.test(s)) return "warn";
+  return "";
+};
 const failed = <T,>(x: T | { error: string }): x is { error: string } => typeof x === "object" && !!x && "error" in x && typeof (x as { error: unknown }).error === "string" && !("runs" in x) && !("logs" in x);
 
 /** The Record investigation page. */

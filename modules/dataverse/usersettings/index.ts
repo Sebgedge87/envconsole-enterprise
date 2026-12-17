@@ -113,10 +113,16 @@ const REGION_PARTS = new Set<keyof FormatSettings>(["dateseparator", "timesepara
 /** A short, readable list of settings, for audit entries, plans and the record. Pure. */
 export function describeSettings(s: FormatSettings, short = false): string {
   const v = (k: keyof FormatSettings, x: unknown) =>
-    k === "localeid" ? Object.values(REGIONS).find((r) => r.localeid === x)?.label ?? String(x)
-      : k === "timezonecode" ? TIME_ZONES[Number(x)] ?? String(x)
-        : k === "uilanguageid" || k === "helplanguageid" ? LANGUAGES[Number(x)] ?? String(x)
-          : k === "issendasallowed" ? (x ? "on" : "off") : String(x);
+    {
+    if (k === "localeid") return Object.values(REGIONS).find((r) => r.localeid === x)?.label ?? String(x);
+    if (k === "timezonecode") return TIME_ZONES[Number(x)] ?? String(x);
+    if (k === "uilanguageid" || k === "helplanguageid") return LANGUAGES[Number(x)] ?? String(x);
+    if (k === "issendasallowed") {
+      if (x) return "on";
+      return "off";
+    }
+    return String(x);
+  };
   return SETTING_KEYS.filter((k) => s[k] !== undefined && k !== "helplanguageid" && !(short && s.localeid !== undefined && REGION_PARTS.has(k))).map((k) => `${LABELS[k]} ${v(k, s[k])}`).join(", ") || "nothing";
 }
 

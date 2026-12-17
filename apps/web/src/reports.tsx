@@ -147,13 +147,14 @@ function ReportCard({ r, environments, me }: Readonly<{ me: PageProps["me"]; r: 
       <p className="tile-sub">Made on its page, where you choose what goes in it. <span className="open-link">Open page →</span></p>
     </Section>
   </a>;
+  const valueFor = () => {
+    if (dataverse.length > 1) return <Field label="Environment"><Choice list label="Environment" value={env} onChange={setEnv} options={dataverse.map((e) => ({ value: e.id, label: e.name }))} /></Field>;
+    if (dataverse.length === 0) return <p className="tile-sub">Add a Dataverse environment first.</p>;
+    return null;
+  };
   return <Section title={r.name} sub={<><span className="chip">{AUDIENCE[r.audience]}</span> {r.description}</>}>
     {r.route ? <div className="report-form">
-      {ask.environment && (dataverse.length > 1
-        ? <Field label="Environment"><Choice list label="Environment" value={env} onChange={setEnv} options={dataverse.map((e) => ({ value: e.id, label: e.name }))} /></Field>
-        : dataverse.length === 0
-          ? <p className="tile-sub">Add a Dataverse environment first.</p>
-          : null)}
+      {ask.environment && valueFor()}
       {ask.month && <Field label="Month"><Input type="month" value={month} max={thisMonth()} onChange={(_, d) => setMonth(d.value)} /></Field>}
       {ask.period && <Field label="Period"><Choice label="Period" value={period} onChange={setPeriod} options={PERIODS} /></Field>}
       {r.formats.length > 1 && <Field label="Format"><Choice label="Format" value={format} onChange={setFormat} options={r.formats.map((f) => ({ value: f, label: FORMAT[f] ?? f }))} /></Field>}

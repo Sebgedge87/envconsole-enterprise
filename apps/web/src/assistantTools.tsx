@@ -35,7 +35,10 @@ function Query({tool}: Readonly<{tool:Tool}>) {
     const args:Record<string,unknown>={};
     for (const [key,f] of fields) {
       const v=String(values[key]??form.get(key)??"").trim();
-      if (v) args[key]=f.type==="number"?Number(v):f.type==="boolean"?v==="true":f.type==="array"?v.split(",").map(s=>s.trim()):v;
+      if (v) if (f.type==="number") args[key] = Number(v);
+      else if (f.type==="boolean") args[key] = v==="true";
+      else if (f.type==="array") args[key] = v.split(",").map(s=>s.trim());
+      else args[key] = v;
     }
     void action.run(async()=>show((await api<{text:string}>("/api/assistant/query",{method:"POST",body:{name:tool.name,arguments:args}})).text));
   }}>

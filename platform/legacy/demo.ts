@@ -55,7 +55,10 @@ export function demoTransport():FetchLike {
     ]});
     if(u.pathname.includes("/synapselinkexternaltablestates"))return Response.json({value:[]});
     if(u.pathname.endsWith("/audits") && u.searchParams.get("$filter")?.includes("operation eq 4")){
-      const daysAgo=u.hostname.includes("-uat.")?220:u.hostname.includes("-dev.")?5:0;
+      let daysAgo;
+      if (u.hostname.includes("-uat.")) daysAgo = 220;
+      else if (u.hostname.includes("-dev.")) daysAgo = 5;
+      else daysAgo = 0;
       return Response.json({value:[{createdon:new Date(Date.now()-daysAgo*86400000).toISOString()}]});
     }
     const dc=datacheckDemo(u);
@@ -175,7 +178,12 @@ function forgetDemo(u:URL):unknown {
     if(!m[2]){const [d,set,pk]=FORGET_TABLES[t]!;return {LogicalName:t,EntitySetName:set,PrimaryIdAttribute:pk,DisplayName:{UserLocalizedLabel:{Label:d}}};}
     if(m[2].endsWith("StringAttributeMetadata"))return {value:cols.filter(c=>c[1]==="String").map(([n,,max])=>({LogicalName:n,MaxLength:max,...(n.startsWith("email")?{FormatName:{Value:"Email"}}:{})}))};
     if(m[2]==="/Attributes")return {value:cols.map(([n,type])=>({LogicalName:n,AttributeType:type,IsValidForUpdate:true,DisplayName:{UserLocalizedLabel:{Label:n}}}))};
-    if(m[2]==="/OneToManyRelationships")return {value:t==="contact"?[{SchemaName:"contact_as_customer_incidents",ReferencingEntity:"incident",ReferencingAttribute:"customerid"},{SchemaName:"Contact_Annotation",ReferencingEntity:"annotation",ReferencingAttribute:"objectid"}]:t==="incident"?[{SchemaName:"Incident_Annotation",ReferencingEntity:"annotation",ReferencingAttribute:"objectid"}]:[]};
+    const valueValue = () => {
+      if (t==="contact") return [{SchemaName:"contact_as_customer_incidents",ReferencingEntity:"incident",ReferencingAttribute:"customerid"},{SchemaName:"Contact_Annotation",ReferencingEntity:"annotation",ReferencingAttribute:"objectid"}];
+      if (t==="incident") return [{SchemaName:"Incident_Annotation",ReferencingEntity:"annotation",ReferencingAttribute:"objectid"}];
+      return [];
+    };
+    if(m[2]==="/OneToManyRelationships")return {value:valueValue()};
   }
   if(p.endsWith("/contacts"))return {value:[{contactid:id(1),firstname:"Sam",lastname:"Example",emailaddress1:"sam@example.com",telephone1:"01632 960001",address1_city:"Exampleton",description:"Prefers email."}].concat(q.includes("$orderby")||q.includes("fetchXml")?[{contactid:id(2),firstname:"Alex",lastname:"Sample",emailaddress1:"alex@example.com",telephone1:"01632 960002",address1_city:"Sampleford",description:""}]:[])};
   if(p.endsWith("/incidents"))return {value:[{incidentid:id(11),title:"Order 1001 arrived damaged",description:"Sam rang about a damaged parcel."},{incidentid:id(12),title:"Change of address",description:"New address given by phone."}]};
@@ -225,7 +233,11 @@ const dcDay=(d:number)=>new Date(Date.now()+d*86400000).toISOString().slice(0,10
 function dcRows(){
   return Array.from({length:40},(_,i)=>{
     const first=DC_FIRST[i%10]!, last=DC_LAST[Math.floor(i/10)%5]!;
-    const email=i===3?null:i===7?"not-an-email":i===12||i===13?"shared@example.com":`${first}.${last}${i}@example.com`.toLowerCase();
+    let email;
+    if (i===3) email = null;
+    else if (i===7) email = "not-an-email";
+    else if (i===12||i===13) email = "shared@example.com";
+    else email = `${first}.${last}${i}@example.com`.toLowerCase();
     return {ex_membershipid:id(5000+i),ex_name:`${first} ${last}`,emailaddress1:email,ex_enddate:i===5||i===21?dcDay(-12):dcDay(3+i),ex_amount:i===9?4:40+(i%5)*10,_ex_contactid_value:i===17?null:id(6000+(i%20)),statecode:0,
       "ex_amount@OData.Community.Display.V1.FormattedValue":`£${i===9?4:40+(i%5)*10}.00`};
   });

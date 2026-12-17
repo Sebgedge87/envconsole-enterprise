@@ -153,7 +153,8 @@ export function Help({ me }: Readonly<PageProps>) {
   const groupOf = (sid: string) => {
     const r = routeOf(sid);
     const page = r ? me.menu.find((p) => p.route === r) : undefined;
-    return page?.group === "Admin" ? "Settings" : page?.group ?? (r ? "Pages" : "Getting started");
+    if (page?.group === "Admin") return "Settings";
+    return page?.group ?? (r ? "Pages" : "Getting started");
   };
   const selected = sections.find((s) => s.id === id);
   if (selected) {

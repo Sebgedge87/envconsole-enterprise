@@ -196,14 +196,24 @@ export interface RunSummary { at: string; by: string; environment: string; recor
 export function describeRule(r: Check["rules"][number]): string {
   switch (r.kind) {
     case "required": return `${r.column} is filled in`;
-    case "format": return `${r.column} is a valid ${r.format === "regex" ? ("match for " + r.pattern) : r.format === "postcode" ? "UK postcode" : r.format}`;
+    case "format": const textPart2 = () => {
+      if (r.format === "regex") return "match for " + r.pattern;
+      if (r.format === "postcode") return "UK postcode";
+      return r.format;
+    };
+    return `${r.column} is a valid ${textPart2()}`;
     case "allowed": return `${r.column} is one of ${r.values.join(", ")}`;
     case "range": return `${r.column} is between ${r.min ?? "…"} and ${r.max ?? "…"}`;
     case "days": return `${r.column} is ${r.from ?? "…"} to ${r.to ?? "…"} days from today`;
     case "order": return `${r.column} is after ${r.after}`;
     case "unique": return `No two records share ${r.columns.join(" and ")}`;
     case "exists": return `A ${r.relation} is linked${r.active ? " and active" : ""}`;
-    case "count": return `Has ${r.min !== undefined && r.max !== undefined ? (String(r.min) + " to " + r.max) : r.max !== undefined ? ("at most " + r.max) : ("at least " + r.min)} ${r.relation}`;
+    case "count": const textPart = () => {
+      if (r.min !== undefined && r.max !== undefined) return String(r.min) + " to " + r.max;
+      if (r.max !== undefined) return "at most " + r.max;
+      return "at least " + r.min;
+    };
+    return `Has ${textPart()} ${r.relation}`;
     case "formula": return r.test;
   }
 }
@@ -239,9 +249,13 @@ async function run(c: RouteCall, e: Environment, check: Check): Promise<{ result
     all.push(...exceptions);
     const errs = new Set(exceptions.filter((x) => x.severity === "error").map((x) => x.id));
     const warns = new Set(exceptions.filter((x) => x.severity === "warning" && !errs.has(x.id)).map((x) => x.id));
+    const labelValue = () => {
+      if (set.process) return `${set.process.name}${set.process.step ? (" · " + set.process.step) : ""}`;
+      return m.display;
+    };
     sets.push({
       id: set.id,
-      label: set.process ? `${set.process.name}${set.process.step ? (" · " + set.process.step) : ""}` : m.display,
+      label: labelValue(),
       table: m.table,
       display: m.display,
       total: recs.length,
@@ -368,7 +382,11 @@ export const DATACHECK_HANDLERS: Record<string, RouteHandler> = {
         const records: Before["records"] = {};
         for (const set of check.sets) {
           const got = recsBySet.get(set.id)!;
-          const cols = [...neededColumns(check).main].sort((a, b) => (a < b ? -1 : a > b ? 1 : 0));
+          const cols = [...neededColumns(check).main].sort((a, b) => {
+            if (a < b) return -1;
+            if (a > b) return 1;
+            return 0;
+          });
           const now = new Date(result.at);
           for (const rec of got.recs) {
             const out = derive(rec, check.derived, now);
@@ -399,7 +417,11 @@ export const DATACHECK_HANDLERS: Record<string, RouteHandler> = {
     const e = await env(c, before.environment);
     const dv = await reader(c, e);
     const cache = new Map<string, Meta>();
-    const cols = [...neededColumns(check).main].sort((a, b) => (a < b ? -1 : a > b ? 1 : 0));
+    const cols = [...neededColumns(check).main].sort((a, b) => {
+      if (a < b) return -1;
+      if (a > b) return 1;
+      return 0;
+    });
     const rows: CompareResult["rows"] = [];
     const expected = new Map(check.derived.filter((d) => d.expectIn).map((d) => [d.name, { name: d.name, column: d.expectIn!, met: 0, missed: 0 }]));
     let stillMatched = 0;

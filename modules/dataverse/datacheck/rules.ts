@@ -62,7 +62,11 @@ export interface Check {
 const NAME = /^[a-z_][a-z0-9_]{0,99}$/;
 const COLUMN = /^[a-z_][a-z0-9_]{0,99}(\.[a-z_][a-z0-9_]{0,99})?$/;
 const str = (v: unknown, max = 200) => (typeof v === "string" ? v.trim().slice(0, max) : "");
-const num = (v: unknown) => (typeof v === "number" && Number.isFinite(v) ? v : typeof v === "string" && v.trim() !== "" && Number.isFinite(Number(v)) ? Number(v) : undefined);
+const num = (v: unknown) => {
+  if (typeof v === "number" && Number.isFinite(v)) return v;
+  if (typeof v === "string" && v.trim() !== "" && Number.isFinite(Number(v))) return Number(v);
+  return undefined;
+};
 const fail = (m: string): never => { throw new Error(m); };
 
 /** Checks a column name, which may be relation.column. */
@@ -188,10 +192,16 @@ export interface Exception {
 /** A column's value from a Dataverse row: the plain value, or a lookup's id; with its display label. */
 export function cell(row: Record<string, unknown> | null | undefined, col: string): { v: Value; label?: string } {
   if (!row) return { v: null };
-  const key = col in row ? col : `_${col}_value` in row ? `_${col}_value` : col;
+  let key;
+  if (col in row) key = col;
+  else if (`_${col}_value` in row) key = `_${col}_value`;
+  else key = col;
   const raw = row[key];
   const label = row[`${key}@OData.Community.Display.V1.FormattedValue`];
-  const v: Value = raw === undefined || raw === null ? null : typeof raw === "number" || typeof raw === "boolean" || typeof raw === "string" ? raw : JSON.stringify(raw);
+  let v: Value;
+  if (raw === undefined || raw === null) v = null;
+  else if (typeof raw === "number" || typeof raw === "boolean" || typeof raw === "string") v = raw;
+  else v = JSON.stringify(raw);
   return { v, ...(typeof label === "string" ? { label } : {}) };
 }
 
@@ -240,7 +250,12 @@ export function evaluateRules(set: string, recs: Rec[], c: Check, now = new Date
           const { v } = valueOf(rec, r.column);
           if (v === null || v === "") break;
           const re = r.format === "regex" ? new RegExp(r.pattern!) : FORMATS[r.format];
-          if (!re.test(String(v).trim())) hit(rec, r, `${r.column} isn't a valid ${r.format === "regex" ? "value" : r.format === "postcode" ? "UK postcode" : r.format}.`, r.column, v);
+          const textPart2 = () => {
+            if (r.format === "regex") return "value";
+            if (r.format === "postcode") return "UK postcode";
+            return r.format;
+          };
+          if (!re.test(String(v).trim())) hit(rec, r, `${r.column} isn't a valid ${textPart2()}.`, r.column, v);
           break;
         }
         case "allowed": {
@@ -287,7 +302,15 @@ export function evaluateRules(set: string, recs: Rec[], c: Check, now = new Date
         }
         case "count": {
           const n = rec.children[r.relation] ?? 0;
-          if ((r.min !== undefined && n < r.min) || (r.max !== undefined && n > r.max)) hit(rec, r, `Has ${n} ${r.relation}; expected ${r.min !== undefined && r.max !== undefined ? (r.min === r.max ? ("exactly " + r.min) : (String(r.min) + " to " + r.max)) : r.max !== undefined ? ("at most " + r.max) : ("at least " + r.min)}.`, undefined, n);
+          const textPart = () => {
+            if (r.min !== undefined && r.max !== undefined) {
+              if (r.min === r.max) return "exactly " + r.min;
+              return String(r.min) + " to " + r.max;
+            }
+            if (r.max !== undefined) return "at most " + r.max;
+            return "at least " + r.min;
+          };
+          if ((r.min !== undefined && n < r.min) || (r.max !== undefined && n > r.max)) hit(rec, r, `Has ${n} ${r.relation}; expected ${textPart()}.`, undefined, n);
           break;
         }
         case "formula": {
@@ -301,7 +324,11 @@ export function evaluateRules(set: string, recs: Rec[], c: Check, now = new Date
     for (const d of c.derived) {
       if (!d.check) continue;
       const v = out[d.name.toLowerCase()]!;
-      const ok = evaluate(formula(d.check), (col) => (col === "value" ? v : col in out ? out[col]! : valueOf(rec, col).v), now);
+      const ok = evaluate(formula(d.check), (col) => {
+        if (col === "value") return v;
+        if (col in out) return out[col]!;
+        return valueOf(rec, col).v;
+      }, now);
       if (!ok) hit(rec, { id: `d:${d.name}`, name: `Expected ${d.name}`, severity: d.severity ?? "error" }, `${d.name} would be ${show(v) || "empty"}; ${d.check} isn't true.`, d.name, v);
     }
     outputs.push(out);

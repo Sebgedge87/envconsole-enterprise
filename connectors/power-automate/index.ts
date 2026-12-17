@@ -10,7 +10,11 @@ export const POWER_AUTOMATE: ConnectorManifest = {
   name: "Power Automate and Power Platform admin",
   hosts: [/^api\.flow\.microsoft\.com$/i, /^api\.bap\.microsoft\.com$/i, /^api\.powerapps\.com$/i, /^api\.powerplatform\.com$/i],
   tenantPermissions: ["Power Automate: Flows.Read.All (delegated)", "Power Platform administrator or Dynamics 365 administrator role, for capacity (read only)"],
-  resource: (base) => (/api\.powerplatform\.com/i.test(base) ? "https://api.powerplatform.com" : /api\.bap\.|api\.powerapps\./i.test(base) ? "https://service.powerapps.com/" : "https://service.flow.microsoft.com/")
+  resource: (base) => {
+    if (/api\.powerplatform\.com/i.test(base)) return "https://api.powerplatform.com";
+    if (/api\.bap\.|api\.powerapps\./i.test(base)) return "https://service.powerapps.com/";
+    return "https://service.flow.microsoft.com/";
+  }
 };
 
 /** A reader for one environment's flows. */

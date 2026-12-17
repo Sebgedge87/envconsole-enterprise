@@ -325,7 +325,11 @@ export const HANDOVER_APPLY: ChangeKind<HandoverItem> = {
   describe: (i) =>
     i.type === "reference"
       ? `Connection reference ${i.name}: point at ${i.to}'s ${i.connector} connection`
-      : `Flow ${i.name}: ${[i.swaps.length ? ("use " + i.to + "'s connections") : i.restart ? "turn off and on for the new connection" : "", i.ownerId ? ("owner becomes " + i.to) : ""].filter(Boolean).join("; ") || "no change"}`
+      : `Flow ${i.name}: ${[(() => {
+        if (i.swaps.length) return "use " + i.to + "'s connections";
+        if (i.restart) return "turn off and on for the new connection";
+        return "";
+      })(), i.ownerId ? ("owner becomes " + i.to) : ""].filter(Boolean).join("; ") || "no change"}`
 };
 
 /** Undoing a handover: the same rules. */
@@ -555,8 +559,17 @@ export function handoverWorkbook(s: HandoverSnapshot): Buffer {
       e.type === "reference" ? "Connection reference" : "Flow",
       e.name,
       e.connector ?? "",
-      e.type === "reference" ? e.before ?? "" : e.clientdata !== undefined ? "named connections" : "uses a changed reference",
-      e.type === "reference" ? e.after ?? "" : e.clientdata !== undefined ? "other account's connections" : s.owner ? "owner changed" : "turned off and on",
+      (() => {
+        if (e.type === "reference") return e.before ?? "";
+        if (e.clientdata !== undefined) return "named connections";
+        return "uses a changed reference";
+      })(),
+      (() => {
+        if (e.type === "reference") return e.after ?? "";
+        if (e.clientdata !== undefined) return "other account's connections";
+        if (s.owner) return "owner changed";
+        return "turned off and on";
+      })(),
       { v: e.ok ? "Yes" : "No", s: e.ok ? "green" : "red" },
       e.error ?? ""
     ])

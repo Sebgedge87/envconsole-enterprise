@@ -47,7 +47,12 @@ export async function comparison(c:RouteCall,area:"bc"|"sharepoint",target:strin
     const before=old.get(key),after=current.get(key);
     if(before?.value===after?.value)continue;
     const {category,subject}=after??before!;
-    changes.push({category,subject,before:before?.value,after:after?.value,change:!before?"Added":!after?"Removed":"Changed"});
+    const changeValue = () => {
+      if (!before) return "Added";
+      if (!after) return "Removed";
+      return "Changed";
+    };
+    changes.push({category,subject,before:before?.value,after:after?.value,change:changeValue()});
   }
   return {...base,changes};
 }

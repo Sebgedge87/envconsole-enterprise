@@ -168,6 +168,10 @@ export class MemoryBackend implements Backend {
 
   /** Lists keys with a prefix. */
   async list(partition: string, prefix: string): Promise<string[]> {
-    return [...(this.data.get(partition)?.keys() ?? [])].filter((k) => k.startsWith(prefix)).sort((a, b) => (a < b ? -1 : a > b ? 1 : 0));
+    return [...(this.data.get(partition)?.keys() ?? [])].filter((k) => k.startsWith(prefix)).sort((a, b) => {
+      if (a < b) return -1;
+      if (a > b) return 1;
+      return 0;
+    });
   }
 }

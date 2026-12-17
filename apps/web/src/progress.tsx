@@ -138,9 +138,12 @@ export function PendingWork() {
   const visible = tasks.filter((t) => !t.hidden);
   const first = visible[0];
   if (!first) return null;
-  const detail = first.detail
-    ? (first.total ? `${first.done ?? 0} of ${first.total} environments checked · ${first.detail}` : first.detail)
-    : visible.map((t) => t.title).join(" · ");
+  let detail;
+  if (first.detail) {
+    if (first.total) detail = `${first.done ?? 0} of ${first.total} environments checked · ${first.detail}`;
+    else detail = first.detail;
+  }
+  else detail = visible.map((t) => t.title).join(" · ");
   return <ProgressDialog
     title={first.id ? first.title : "Work in progress"}
     started={first.started}

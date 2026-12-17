@@ -143,7 +143,10 @@ async function entries(store: Parameters<RouteHandler>[0]["store"], ms: string[]
 }
 
 const csvCell = (v: unknown) => {
-  const s = v === undefined ? "" : typeof v === "string" ? v : JSON.stringify(v);
+  let s;
+  if (v === undefined) s = "";
+  else if (typeof v === "string") s = v;
+  else s = JSON.stringify(v);
   // A leading = + - @ would run as a formula in Excel.
   const safe = /^[=+\-@\t\r]/.test(s) ? `'${s}` : s;
   return /[",\n\r]/.test(safe) ? `"${safe.replace(/"/g, '""')}"` : safe;
@@ -168,9 +171,14 @@ export const ADMIN_HANDLERS: Record<string, RouteHandler> = {
   },
   "PATCH /api/admin/clients": async ({ ctx, directory, body }) => {
     const b = obj(body);
+    const valueFor = () => {
+      if (b.logo === null) return { logo: null };
+      if (str(b, "logo", false)) return { logo: str(b, "logo") as string };
+      return {};
+    };
     return directory.updateClient(needClient(ctx.clientId), {
       ...(str(b, "name", false) ? { name: str(b, "name") as string } : {}),
-      ...(b.logo === null ? { logo: null } : str(b, "logo", false) ? { logo: str(b, "logo") as string } : {}),
+      ...valueFor(),
       ...(typeof b.contact === "string" ? { contact: b.contact } : {}),
       ...(typeof b.isTest === "boolean" ? { isTest: b.isTest } : {})
     });
@@ -367,7 +375,10 @@ export const ADMIN_HANDLERS: Record<string, RouteHandler> = {
   "GET /api/admin/audit/export": async ({ store, query }) => {
     const ms = months(query);
     const scope = query.get("scope");
-    const tag = scope === "signins" ? "signins-" : scope === "access" ? "access-" : "";
+    let tag;
+    if (scope === "signins") tag = "signins-";
+    else if (scope === "access") tag = "access-";
+    else tag = "";
     return { file: auditCsv(await entries(store, ms, scope)), type: "text/csv; charset=utf-8", name: `audit-${tag}${ms[0]}-${ms[ms.length - 1]}.csv` };
   }
 };

@@ -56,8 +56,18 @@ async function report(c:RouteCall) {
   const findings = bcFindings(r,storage);
   const previous = history.find(h=>h.id<new Date().toISOString().slice(0,7));
   const open = new Set(previous?.open.map(f=>f.id));
-  const checks = findings.map(f=>({...f,progress:!previous || f.error?"":f.rag==="green" && open.has(f.id)?"Fixed":
-    f.rag==="red" || f.rag==="amber"?open.has(f.id)?"Still open":"New":""}));
+  const checks = findings.map(f=>{
+    const progressValue = () => {
+      if (!previous || f.error) return "";
+      if (f.rag==="green" && open.has(f.id)) return "Fixed";
+      if (f.rag==="red" || f.rag==="amber") {
+        if (open.has(f.id)) return "Still open";
+        return "New";
+      }
+      return "";
+    };
+    return ({...f,progress:progressValue()});
+  });
   return {env,admin,canCapture:can(c.ctx,c.access,"bc.run"),history:history.map(({id,score,red,amber})=>({id,score,red,amber})),apps:r.apps,updates:r.appUpdates,window:r.window,update:r.update,extensions:r.extensions,
     companies:r.companies,usedKb:storage?.usedKb[env.name],capacityKb:storage?.capacityKb,
     errors:[...r.errors,...(storage?.errors ?? []),...(admin?[]:[NO_ADMIN_NOTE])],
@@ -205,10 +215,17 @@ export const BC_HANDLERS: Record<string, RouteHandler> = {
     const errors = [...left!.errors.map(e=>a.name+" · "+e),...right!.errors.map(e=>b.name+" · "+e),...(admin?[]:[NO_ADMIN_NOTE])];
     const blockers = bcDeploymentBlockers(left!, right!);
     const blockerNames = new Set(blockers.filter((x) => x.severity === "blocker").map((x) => x.item.toLowerCase()));
-    return {errors,blockers,rows:compareBc(left!,right!).map(d=>({...d,
+    return {errors,blockers,rows:compareBc(left!,right!).map(d=>{
+      const impactValue = () => {
+        if (errors.length) return "Check coverage";
+        if (d.name==="Type" || d.name==="Update window") return "Configuration";
+        if (d.kind==="Permission sets") return "Access review";
+        return "Deployment review";
+      };
+      return ({...d,
       blocker: d.name === "Version" && blockers.some((x) => x.area === "Application version") || blockerNames.has(d.name.toLowerCase()),
-      impact:errors.length?"Check coverage":
-      d.name==="Type" || d.name==="Update window"?"Configuration":d.kind==="Permission sets"?"Access review":"Deployment review"}))};
+      impact:impactValue()});
+    })};
   },
   "GET /api/business-central/users":async c=>{
     const {read,hub,admin,select} = await context(c);

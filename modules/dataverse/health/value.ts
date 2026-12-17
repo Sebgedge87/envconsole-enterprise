@@ -23,7 +23,12 @@ export function point(run:Run):HealthTrendPoint {
   }
   const count = (rag:string)=>findings.filter(f=>f.rag===rag).length;
   const red=count("red"), amber=count("amber");
-  return {ranAt:run.at,overall:red?"red":amber?"amber":"green",days:0,partial:false,red,amber,
+  const overallValue = () => {
+    if (red) return "red";
+    if (amber) return "amber";
+    return "green";
+  };
+  return {ranAt:run.at,overall:overallValue(),days:0,partial:false,red,amber,
     green:count("green"),score:run.coverage.score,areas:[],findings};
 }
 

@@ -73,8 +73,28 @@ function Deliveries(_: Readonly<PageProps>) {
         <DataTable label="Delivery log" rows={d.data?.log ?? []} rowKey={(r) => r.id} empty="Nothing delivered yet." columns={[
           { key: "at", label: "When", head: true, value: (r) => r.at, render: (r) => when(r.at) + (r.byHand ? " · by hand" : "") },
           { key: "name", label: "Report", value: (r) => r.name },
-          { key: "result", label: "Result", value: (r) => r.ok ? (r.error ? r.error : `Saved as ${r.file}${r.teams ? " and noted in Teams" : ""}`) : r.error ?? "Didn't finish" , render: (r) =>
-            <span className="health-rating"><span className={`dot ${r.ok && !r.error ? "good" : r.ok ? "amber" : "red"}`} />{r.ok ? (r.error ? r.error : `Saved as ${r.file}${r.teams ? " and noted in Teams" : ""}`) : r.error ?? "Didn't finish"}</span> }
+          { key: "result", label: "Result", value: (r) => {
+            if (r.ok) {
+              if (r.error) return r.error;
+              return `Saved as ${r.file}${r.teams ? " and noted in Teams" : ""}`;
+            }
+            return r.error ?? "Didn't finish";
+          } , render: (r) =>
+            {
+            const content = () => {
+              if (r.ok) {
+                if (r.error) return r.error;
+                return `Saved as ${r.file}${r.teams ? " and noted in Teams" : ""}`;
+              }
+              return r.error ?? "Didn't finish";
+            };
+            const textPart = () => {
+              if (r.ok && !r.error) return "good";
+              if (r.ok) return "amber";
+              return "red";
+            };
+            return <span className="health-rating"><span className={`dot ${textPart()}`} />{content()}</span>;
+          } }
         ]} />
       </Section>
       {canManage && <Section title="Note deliveries in Teams" sub={d.data?.teams ? "A Teams channel is set. Deliveries with Teams on post a short note there when a report is made." : "Paste a Teams incoming webhook or a Teams Workflows webhook address. Only Microsoft webhook addresses are accepted."}>

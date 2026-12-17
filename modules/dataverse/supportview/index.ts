@@ -140,7 +140,10 @@ export async function saveApproved(c: RouteCall): Promise<ApprovedList> {
     if (!Array.isArray(v) || v.some((x) => typeof x !== "string") || v.length > 500) throw new HttpError(400, `${what} must be a list of names.`);
     return v as string[];
   };
-  let baselineId: string | undefined = b.baselineId === undefined ? (await getApproved(store, url)).baselineId : typeof b.baselineId === "string" ? b.baselineId || undefined : undefined;
+  let baselineId: string | undefined;
+  if (b.baselineId === undefined) baselineId = (await getApproved(store, url)).baselineId;
+  else if (typeof b.baselineId === "string") baselineId = b.baselineId || undefined;
+  else baselineId = undefined;
   if (baselineId === "latest") baselineId = (await listDiscoveries(store, url, 1))[0]?.id;
   if (baselineId && !(await getDiscovery(store, url, baselineId))) throw new HttpError(400, "That snapshot isn't kept for this environment.");
   let saved: ApprovedList;

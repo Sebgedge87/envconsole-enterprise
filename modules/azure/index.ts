@@ -52,7 +52,10 @@ function azureScore(findings: AzureFinding[], incomplete: boolean): { value: num
   const reds = findings.filter((f) => f.rag === "red").length;
   const ambers = findings.filter((f) => f.rag === "amber").length;
   const value = Math.max(0, 100 - reds * 15 - ambers * 5);
-  const label = value >= 85 ? "Good" : value >= 65 ? "Needs attention" : "Action required";
+  let label;
+  if (value >= 85) label = "Good";
+  else if (value >= 65) label = "Needs attention";
+  else label = "Action required";
   return { value, label };
 }
 

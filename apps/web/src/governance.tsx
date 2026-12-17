@@ -61,9 +61,15 @@ export function Governance({client,me}: Readonly<PageProps>) {
             toolbar={<Checkbox label="Outside console only" checked={missing} onChange={(_,d)=>filter(!!d.checked)}/>} columns={[
               {key:"name",label:"Environment",value:e=>e.name,render:e=><>{e.name}<div className="small muted">{e.url}</div></>},
               {key:"type",label:"Type",value:e=>e.type},{key:"region",label:"Region",value:e=>e.region},
-              {key:"console",label:"Console",value:e=>e.inConsole?"Tracked":"Outside",render:e=>e.inConsole?
-                (data.policiesError?"Tracked":<Button size="small" onClick={()=>select(e.localId!)}>Check flows</Button>):
-                !e.url?"No Dataverse":data.canAdd?<Button size="small" onClick={()=>add(e)}>Add environment</Button>:"Outside"},
+              {key:"console",label:"Console",value:e=>e.inConsole?"Tracked":"Outside",render:e=>{
+                if (e.inConsole) {
+                  if (data.policiesError) return "Tracked";
+                  return <Button size="small" onClick={()=>select(e.localId!)}>Check flows</Button>;
+                }
+                if (!e.url) return "No Dataverse";
+                if (data.canAdd) return <Button size="small" onClick={()=>add(e)}>Add environment</Button>;
+                return "Outside";
+              }},
               {key:"policies",label:"Policies",value:e=>data.policiesError?"Unavailable":e.policies.join(", ") || "None"},
               {key:"owner",label:"Owner",value:e=>e.owner ?? "Unknown"},{key:"used",label:"Last used",value:e=>e.lastUsed?.slice(0,10) ?? "Unknown"},
               {key:"by",label:"Created by",value:e=>e.createdBy},{key:"state",label:"State",value:e=>e.state},

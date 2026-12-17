@@ -52,6 +52,13 @@ function CascadeTree({ r, hideEmpty }: Readonly<{ r: Report; hideEmpty: boolean 
       if (kids.length) all.push(key);
       const shut = folded.has(key);
       const [label, kind] = EFFECT[c.effect ?? ""] ?? [c.effect ?? "", ""];
+      const content = () => {
+        if (c.count === undefined) {
+          if (c.countError) return <span className="tile-sub" title={c.countError}>couldn't count</span>;
+          return null;
+        }
+        return <strong>{c.countAtLeast ? "50,000+" : fmt(c.count)}</strong>;
+      };
       rows.push(
         <tr key={key} className={c.effect === "blocks" && c.count ? "row-bad" : ""}>
           <td style={{ paddingLeft: 12 + level * 20 }}>
@@ -65,7 +72,7 @@ function CascadeTree({ r, hideEmpty }: Readonly<{ r: Report; hideEmpty: boolean 
           </td>
           <td><span className="mono">{c.lookup}</span><div className="tile-sub">{c.relationship}{c.custom ? " · custom" : ""}</div></td>
           <td><span className={`chip ${kind}`}>{label}</span></td>
-          {counted && <td className="num">{c.count === undefined ? (c.countError ? <span className="tile-sub" title={c.countError}>couldn't count</span> : null) : <strong>{c.countAtLeast ? "50,000+" : fmt(c.count)}</strong>}</td>}
+          {counted && <td className="num">{content()}</td>}
         </tr>
       );
       if (!shut) walk(c, level + 1, key);
@@ -108,7 +115,11 @@ export function CascadeCheck({ me, client }: Readonly<PageProps>) {
   const chosen = list.some((t) => t.name === table) ? table : "";
   const run = (count: boolean) => check.run(async () => {
     setReport(undefined);
-    const scope = !count ? { kind: "none" } : scopeKind === "fetchxml" ? { kind: "fetchxml", fetchXml } : scopeKind === "ids" ? { kind: "ids", ids } : { kind: "all" };
+    let scope;
+    if (!count) scope = { kind: "none" };
+    else if (scopeKind === "fetchxml") scope = { kind: "fetchxml", fetchXml };
+    else if (scopeKind === "ids") scope = { kind: "ids", ids };
+    else scope = { kind: "all" };
     setReport(await api<Report>("/api/cascade/check", { method: "POST", body: { environment: env!.id, table: chosen, action, depth: Number(depth), scope } }));
   }, count ? "Counted." : "Checked.");
   // The rules show as soon as a table, action or depth is chosen; counting runs only when asked.

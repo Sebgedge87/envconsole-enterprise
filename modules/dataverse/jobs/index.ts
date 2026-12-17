@@ -100,7 +100,10 @@ export function jobActionWriter(hub: ConnectorHub, env: Environment, action: Job
 
 /** Replays approved background job cancel/resume requests once. */
 export const JOBS_RUNNER: ChangeRunner = async (call, kindId, rawItems) => {
-  const action: JobAction | undefined = kindId === "jobs.cancel" ? "cancel" : kindId === "jobs.resume" ? "resume" : undefined;
+  let action: JobAction | undefined;
+  if (kindId === "jobs.cancel") action = "cancel";
+  else if (kindId === "jobs.resume") action = "resume";
+  else action = undefined;
   if (!action) throw new HttpError(400, `Unknown jobs change kind "${kindId}".`);
   const items = parseJobItems(rawItems);
   const hub = await call.systems();

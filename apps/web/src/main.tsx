@@ -290,9 +290,14 @@ function App() {
     setClientState(id);
   };
 
+  const valueFor3 = () => {
+    if (prefs.theme === "slate" || prefs.theme === "sepia") return prefs.theme;
+    if (dark) return "dark";
+    return "light";
+  };
   if (!me)
     return (
-      <FluentProvider theme={brandThemes(BOOT_COLOUR)[prefs.theme === "slate" || prefs.theme === "sepia" ? prefs.theme : dark ? "dark" : "light"]}>
+      <FluentProvider theme={brandThemes(BOOT_COLOUR)[valueFor3()]}>
         <div className="boot">
         {error ? (
           <MessageBar intent="error">
@@ -336,13 +341,35 @@ function App() {
   const settings = inSettingsArea(hash) && settingsPages.length > 0;
   // #/admin on its own opens the first settings page the person can see.
   if (hash === "#/admin" && settingsPages[0]) location.replace(settingsPages[0].route);
-  const page = route === "#/exec" ? { component: (p: PageProps) => <ExecutivePage {...p} pick={pick} /> } : route === "#/pages" ? { component: (p: PageProps) => <AllPages me={p.me} groups={workspaceGroups} icons={ICONS} /> } : route === "#/functions" ? { component: FunctionsPage } : route.startsWith("#/help") ? { component: Help } : hash.split("?")[0] === "#/reports" ? { component: Reports } : PAGES[hash.split("?")[0] as string] ?? MODULE_PAGES[hash.split("?")[0] as string];
+  let page;
+  if (route === "#/exec") page = { component: (p: PageProps) => <ExecutivePage {...p} pick={pick} /> };
+  else if (route === "#/pages") page = { component: (p: PageProps) => <AllPages me={p.me} groups={workspaceGroups} icons={ICONS} /> };
+  else if (route === "#/functions") page = { component: FunctionsPage };
+  else if (route.startsWith("#/help")) page = { component: Help };
+  else if (hash.split("?")[0] === "#/reports") page = { component: Reports };
+  else page = PAGES[hash.split("?")[0] as string] ?? MODULE_PAGES[hash.split("?")[0] as string];
   const allowed = hash === "#/" || route === "#/pages" || route === "#/functions" || route.startsWith("#/help/") || workspacePages.some(p => p.route === route);
   const Page = page && allowed ? page.component : null;
   const initials = b.productName.split(/\s+/).map((w) => w[0]).join("").slice(0, 2).toUpperCase();
 
+  const content = () => {
+    if (hash === "#/" || hash === "#/overview") return <Home key={client} me={me} client={client} pick={pick} detail={hash === "#/overview"} />;
+    if (hash === "#/me") return <YourSettings me={me} />;
+    if (Page) return <Page key={client + route} me={me} client={client} reload={() => load(client)} />;
+    return <NotHere />;
+  };
+  const valueFor = () => {
+    if (prefs.theme === "slate") return "color-mix(in srgb, " + b.colour + " 18%, white)";
+    if (prefs.theme === "sepia") return "color-mix(in srgb, " + b.colour + " 70%, black)";
+    return accentColours(b.colour)[dark ? "dark" : "light"];
+  };
+  const valueFor2 = () => {
+    if (prefs.theme === "slate" || prefs.theme === "sepia") return prefs.theme;
+    if (dark) return "dark";
+    return "light";
+  };
   return (
-    <FluentProvider theme={brandThemes(b.colour)[prefs.theme === "slate" || prefs.theme === "sepia" ? prefs.theme : dark ? "dark" : "light"]} style={{ ["--brand" as string]: b.colour, ["--on-brand" as string]: onBrand(b.colour), ["--link" as string]: prefs.theme === "slate" ? "color-mix(in srgb, " + b.colour + " 18%, white)" : prefs.theme === "sepia" ? "color-mix(in srgb, " + b.colour + " 70%, black)" : accentColours(b.colour)[dark ? "dark" : "light"] }}>
+    <FluentProvider theme={brandThemes(b.colour)[valueFor2()]} style={{ ["--brand" as string]: b.colour, ["--on-brand" as string]: onBrand(b.colour), ["--link" as string]: valueFor() }}>
       <PendingWork/>
       <Toasts/>
       <div className={`shell lvl-${b.level}`}>
@@ -398,7 +425,7 @@ function App() {
               <MessageBarBody>{error}</MessageBarBody>
             </MessageBar>
           )}
-          {hash === "#/" || hash === "#/overview" ? <Home key={client} me={me} client={client} pick={pick} detail={hash === "#/overview"} /> : hash === "#/me" ? <YourSettings me={me} /> : Page ? <Page key={client + route} me={me} client={client} reload={() => load(client)} /> : <NotHere />}
+          {content()}
         </main>
       </div>
       </div>

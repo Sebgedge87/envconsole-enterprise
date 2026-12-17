@@ -100,7 +100,11 @@ export const WHATCHANGED_JOBS: Record<string, JobWork> = {
     for (const e of envs) {
       try {
         const r = await dailyChanges(legacyClient(e, { hub, connector: DATAVERSE }), legacyEnv(e), legacyStore(store, ctx));
-        lines.push(`${e.name}: ${r.since ? (String(r.counts.total) + " change" + (r.counts.total === 1 ? "" : "s")) : "first picture"}`);
+        const textPart = () => {
+          if (r.since) return String(r.counts.total) + " change" + (r.counts.total === 1 ? "" : "s");
+          return "first picture";
+        };
+        lines.push(`${e.name}: ${textPart()}`);
       } catch (err) {
         failed.push(`${e.name}: ${(err as Error).message.split("\n")[0]}`);
       }
@@ -152,8 +156,12 @@ export const WHATCHANGED_TILES: Record<string, TileWork> = {
     }
     if (!seen) return undefined;
     const total = parts.reduce((a, p) => a + p.v, 0);
+    const subValue = () => {
+      if (total) return `Across ${parts.filter((p) => p.v).length} environment${parts.filter((p) => p.v).length === 1 ? "" : "s"}, last 7 days`;
+      return "Nothing changed in the last 7 days";
+    };
     return {
-      value: total, sub: total ? `Across ${parts.filter((p) => p.v).length} environment${parts.filter((p) => p.v).length === 1 ? "" : "s"}, last 7 days` : "Nothing changed in the last 7 days",
+      value: total, sub: subValue(),
       tone: "neutral", trend: days.map((at) => ({ at, v: perDay.get(at)! })), parts: parts.filter((p) => p.v), partsLabel: "Changes by environment, last 7 days"
     };
   }

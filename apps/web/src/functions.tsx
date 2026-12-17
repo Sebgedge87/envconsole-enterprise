@@ -89,6 +89,10 @@ export function FunctionsPage({ me, client }: Readonly<PageProps>) {
     { key: "env", label: "Environments", value: (r) => Object.keys(r.byEnv).map((h) => hostName.get(h) ?? h).join(", "), render: (r) => Object.entries(r.byEnv).sort((a, b) => b[1] - a[1]).map(([h, k]) => `${hostName.get(h) ?? h} ${n(k)}`).join(" · ") || "—" },
   ];
 
+  const titleValue = () => {
+    if (total) return `${n(total)} API calls ${days === "1" ? "today" : ("in the last " + period)}`;
+    return "No API calls counted yet";
+  };
   return <section>
     <Head crumb="Shared" title="Functions and API calls" lede="Every function you can use for this client, what it does, and how many calls it made to the client's Microsoft systems. Use it to judge the load a function puts on an environment before you run it at scale." />
     <div className="row-form fn-filters">
@@ -98,7 +102,7 @@ export function FunctionsPage({ me, client }: Readonly<PageProps>) {
     </div>
     {dl.note}
     <State loading={loading} error={error}>
-      <Section title={total ? `${n(total)} API calls ${days === "1" ? "today" : ("in the last " + period)}` : "No API calls counted yet"} sub="Every request the console sent to Microsoft for this client: reads, changes and retries. Counting started with this version, so older runs aren't included.">
+      <Section title={titleValue()} sub="Every request the console sent to Microsoft for this client: reads, changes and retries. Counting started with this version, so older runs aren't included.">
         <div className="tiles cards">
           <div className="tile"><div className="tile-label">API calls</div><div className="tile-value">{n(total)}</div><div className="tile-sub">{used.length} of {rows.length} functions made calls</div></div>
           <div className="tile"><div className="tile-label">Busiest function</div><div className="tile-value fn-small">{top ? top.title : "—"}</div><div className="tile-sub">{top ? `${n(top.calls)} calls, ${n(Math.round(top.calls / Math.max(top.runs, 1)))} per run` : "Nothing run yet"}</div></div>

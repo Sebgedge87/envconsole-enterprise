@@ -35,9 +35,13 @@ const tracing = source(["security.plugin-trace-log-level", "processes.plugin-err
     const errors = custom.filter((t) => t.exceptiondetails?.trim()).length;
     const durations = custom.filter((t) => t.mode !== 1 && t.performanceexecutionduration != null).map((t) => t.performanceexecutionduration!);
     const worst = Math.max(0, ...durations);
+    const valueFor = () => {
+      if (!durations.length) return unavailable("No synchronous run durations were recorded in seven days.");
+      return result(`Longest recorded synchronous run in seven days was ${worst / 1000} seconds.${level === 1 ? " Only exceptions were recorded." : ""}`,
+        "Move slow work outside the save transaction.", worst >= 10000, worst >= 60000);
+    };
     return [setting, result(`${errors} recorded plug-in errors in seven days.`, "Review repeated exceptions in the trace log.", errors > 0, errors >= 50, "Red at 50 or more. Amber from 1 to 49."),
-      !durations.length ? unavailable("No synchronous run durations were recorded in seven days.") : result(`Longest recorded synchronous run in seven days was ${worst / 1000} seconds.${level === 1 ? " Only exceptions were recorded." : ""}`,
-        "Move slow work outside the save transaction.", worst >= 10000, worst >= 60000)];
+      valueFor()];
   });
 
 const imports = source(["configuration.solution-import-failures"], "solution import history", async (reader) => {
@@ -89,9 +93,11 @@ const jobs = source(["processes.failed-system-jobs", "processes.stuck-system-job
         "sdkmessageprocessingsteps?$select=sdkmessageprocessingstepid,solutionid&$expand=plugintypeid($select=typename)&$filter=customizationlevel eq 1 and ishidden/Value eq false") : [];
     const ids = new Set(registrations.filter((r) => !firstParty.test(r.plugintypeid?.typename ?? ""))
       .map((r) => r.sdkmessageprocessingstepid.toLowerCase()));
-    const ours = recent.filter((j) => j.operationtype === 10 ? names.has(j.name?.toLowerCase() ?? "")
-      : j.operationtype === 1 ? ids.has(j._owningextensionid_value?.toLowerCase() ?? "")
-      : j.operationtype === undefined || peopleJobs.has(j.operationtype));
+    const ours = recent.filter((j) => {
+      if (j.operationtype === 10) return names.has(j.name?.toLowerCase() ?? "");
+      if (j.operationtype === 1) return ids.has(j._owningextensionid_value?.toLowerCase() ?? "");
+      return j.operationtype === undefined || peopleJobs.has(j.operationtype);
+    });
     const failed = ours.filter((j) => j.statuscode === 31).length;
     const stuck = ours.filter((j) => j.statuscode !== 31 && (j.statecode === 1 || j.statuscode === 20 ||
       (j.statecode === 0 && Date.parse(j.createdon) <= now - 3600000))).length;

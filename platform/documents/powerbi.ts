@@ -7,8 +7,12 @@ const definition = item + "report/definition/";
 type Type = "string" | "double" | "dateTime" | "boolean";
 type Row = Record<string, string | number | boolean | null>;
 const DATES = new Set(["RanAt"]);
-const typeOf = (rows: Row[], col: string): Type => DATES.has(col) ? "dateTime"
-  : rows.some((r) => typeof r[col] === "number") ? "double" : rows.some((r) => typeof r[col] === "boolean") ? "boolean" : "string";
+const typeOf = (rows: Row[], col: string): Type => {
+  if (DATES.has(col)) return "dateTime";
+  if (rows.some((r) => typeof r[col] === "number")) return "double";
+  if (rows.some((r) => typeof r[col] === "boolean")) return "boolean";
+  return "string";
+};
 
 type Visual = (kind:string,x:number,y:number,width:number,height:number,roles:Record<string,string[]>)=>void;
 interface Project {
@@ -40,7 +44,15 @@ export function staticProject(o:Project):Buffer {
       const dataType = o.numeric?.includes(column) ? "double" : typeOf(rows, column);
       return { name: column, dataType, sourceColumn: column, summarizeBy: "none", ...(dataType === "dateTime" ? { formatString: "yyyy-MM-dd HH:mm" } : {}) };
     });
-    const types = columns.map((c) => `{"${c.name}", ${c.dataType === "double" ? "type number" : c.dataType === "dateTime" ? "type datetime" : c.dataType === "boolean" ? "type logical" : "type text"}}`);
+    const types = columns.map((c) => {
+      const textPart = () => {
+        if (c.dataType === "double") return "type number";
+        if (c.dataType === "dateTime") return "type datetime";
+        if (c.dataType === "boolean") return "type logical";
+        return "type text";
+      };
+      return `{"${c.name}", ${textPart()}}`;
+    });
     const dated = columns.some((c) => c.dataType === "dateTime");
     const expression = [
       "let",
@@ -52,7 +64,14 @@ export function staticProject(o:Project):Buffer {
       "in Typed"
     ];
     return { name, columns, partitions: [{ name, mode: "import", source: { type: "m", expression } }],
-      ...(name === o.measureTable ? { measures: Object.entries(measures).map(([key, expression]) => ({ name: key, expression, formatString: key === "Average score" ? "0.0" : / GB$/.test(key) ? "#,0.00" : "#,0" })) } : {}) };
+      ...(name === o.measureTable ? { measures: Object.entries(measures).map(([key, expression]) => {
+        const formatStringValue = () => {
+          if (key === "Average score") return "0.0";
+          if (/ GB$/.test(key)) return "#,0.00";
+          return "#,0";
+        };
+        return ({ name: key, expression, formatString: formatStringValue() });
+      }) } : {}) };
   });
   json(model + "/model.bim", { name: title, compatibilityLevel: 1567, model: { culture: "en-GB", defaultPowerBIDataSourceVersion: "powerBI_V3",
     tables: queries, relationships:o.relationships } });

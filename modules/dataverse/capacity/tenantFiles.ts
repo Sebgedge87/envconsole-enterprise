@@ -18,7 +18,9 @@ const display=(v:number|null)=>v===null?"—":v.toLocaleString("en-GB",{maximumF
 const toGb=(v:number|null)=>v===null?null:Math.round((v/1024)*1000)/1000;
 /** Remaining as a share of the allowance (negative when over), to one decimal place. */
 const pctLeft=(m:{remaining:number|null;total:number|null})=>m.remaining===null||!m.total?null:Math.round((m.remaining/m.total)*1000)/10;
-const pctText=(m:{remaining:number|null;total:number|null})=>{const p=pctLeft(m);return p===null?"—":p<0?`${Math.abs(p)}% over`:`${p}% remaining`;};
+const pctText=(m:{remaining:number|null;total:number|null})=>{const p=pctLeft(m);if (p===null) return "—";
+if (p<0) return `${Math.abs(p)}% over`;
+return `${p}% remaining`;};
 const note="Environment storage comes from Power Platform. Counts are Dataverse daily readings. Table sizes are supplied measurements in MB. Blank values are unknown. Counts do not measure storage.";
 
 function project(d:Snapshot){
@@ -37,11 +39,18 @@ function project(d:Snapshot){
     ["Database",d.allowance.database],
     ["File",d.allowance.file],
     ["Log",d.allowance.log]
-  ] as const).map(([Meter,m])=>({
+  ] as const).map(([Meter,m])=>{
+    const StatusValue = () => {
+      if (m.remaining===null) return "Unknown";
+      if (m.remaining<0) return "Over allowance";
+      return "Within allowance";
+    };
+    return ({
     Meter,UsedMB:m.used,AllowanceMB:m.total,RemainingMB:m.remaining,
     UsedGB:toGb(m.used),AllowanceGB:toGb(m.total),RemainingGB:toGb(m.remaining),PercentRemaining:pctLeft(m),
-    Status:m.remaining===null?"Unknown":m.remaining<0?"Over allowance":"Within allowance"
-  })):[];
+    Status:StatusValue()
+  });
+  }):[];
   const Recommendations=(d.recommendations??[]).map(r=>({
     Priority:r.priority,Area:r.category,Environment:r.environment,
     PotentialMB:r.reclaimableMb,PotentialGB:toGb(r.reclaimableMb),
@@ -121,12 +130,24 @@ function buildCapacityWord(d:Snapshot):Buffer {
       kind:"table",
       caption:"Tenant storage vs allowance",
       header:["Meter","Used GB","Total GB","Remaining / Over GB","% remaining / over","Status"],
-      rows:([["Database",a.database],["File",a.file],["Log",a.log],["Total",a.total]] as const).map(([lbl,m])=>[
+      rows:([["Database",a.database],["File",a.file],["Log",a.log],["Total",a.total]] as const).map(([lbl,m])=>{
+        const valueFor = () => {
+          if (m.remaining===null) return "Unknown";
+          if (m.remaining<0) return {text:"Over allowance",bold:true,color:"C50F1F"};
+          return {text:"Within allowance",color:"107C10"};
+        };
+        const valueFor2 = () => {
+          if (m.remaining===null) return "—";
+          if (m.remaining<0) return `Over by ${display(toGb(Math.abs(m.remaining)))}`;
+          return display(toGb(m.remaining));
+        };
+        return [
         [lbl],[display(toGb(m.used))],[display(toGb(m.total))],
-        [m.remaining===null?"—":m.remaining<0?`Over by ${display(toGb(Math.abs(m.remaining)))}`:display(toGb(m.remaining))],
+        [valueFor2()],
         [pctText(m)],
-        [m.remaining===null?"Unknown":m.remaining<0?{text:"Over allowance",bold:true,color:"C50F1F"}:{text:"Within allowance",color:"107C10"}]
-      ])
+        [valueFor()]
+      ];
+      })
     });
   }
 

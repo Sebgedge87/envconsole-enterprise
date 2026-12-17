@@ -31,7 +31,11 @@ export function Registrations({client,me}: Readonly<PageProps>) {
         {guests.data?.capped && <p>Showing up to 20,000 guest accounts.</p>}
         <DataTable label="Guest accounts" rows={guests.data?.guests ?? []} viewOwner={me} rowKey={g=>g.id} columns={[
           {key:"person",label:"Guest",value:g=>g.name},{key:"login",label:"Sign-in",value:g=>g.login},
-          {key:"status",label:"Account",value:g=>g.enabled===undefined?"Unknown":g.enabled?"Enabled":"Disabled"},
+          {key:"status",label:"Account",value:g=>{
+            if (g.enabled===undefined) return "Unknown";
+            if (g.enabled) return "Enabled";
+            return "Disabled";
+          }},
           {key:"invitation",label:"Invitation",value:g=>g.invitation},{key:"created",label:"Created",value:g=>g.created?.slice(0,10)},
           {key:"last",label:"Last successful sign-in",value:g=>g.last?.slice(0,10)},{key:"usage",label:"Activity",value:g=>g.usage}
         ]}/>

@@ -87,19 +87,9 @@ export function AssistantChat() {
 
   const s = cfg.data?.settings;
   const preset = presets[provider];
-  return <>
-    <Section title="Model-backed chat"
-      sub={s ? `Connected to ${presets[s.provider]?.label ?? s.provider}${s.model ? (" (" + s.model + ")") : ""}. Every tool call is read-only and filtered by your permissions.` : "Connect an AI model (Claude, Azure OpenAI, OpenAI, local Ollama or Copilot Studio) to ask natural-language questions over your read-only tools."}
-      actions={<>
-        {cfg.data?.canManage && <Button onClick={openSettings}>{cfg.data.configured ? "Configure AI provider" : "Set up AI provider"}</Button>}
-        {!!turns.length && <Button onClick={() => setTurns([])}>Clear chat</Button>}
-      </>}>
-      {saveCfg.note}
-      <State loading={cfg.loading && !cfg.data} error={cfg.error}>
-        {s?.provider === "copilot-studio" && s.embedUrl ? (
-          <p>Copilot Studio agent configured: <a href={s.embedUrl} target="_blank" rel="noreferrer">{s.embedUrl}</a></p>
-        ) : cfg.data?.configured ? (
-          <>
+  const content = () => {
+    if (s?.provider === "copilot-studio" && s.embedUrl) return <p>Copilot Studio agent configured: <a href={s.embedUrl} target="_blank" rel="noreferrer">{s.embedUrl}</a></p>;
+    if (cfg.data?.configured) return <>
             {turns.map((t, i) => (
               <div key={i} className={t.role === "user" ? "tile" : "card"} style={{ marginBottom: 10, padding: 12 }}>
                 <strong>{t.role === "user" ? "You" : "Assistant"}</strong>
@@ -116,10 +106,51 @@ export function AssistantChat() {
               </div>
               {ask.note}
             </div>
-          </>
-        ) : (
-          <p className="muted small">No AI provider configured yet. Local reading search and direct read tools above continue to work without an AI provider.</p>
+          </>;
+    return <p className="muted small">No AI provider configured yet. Local reading search and direct read tools above continue to work without an AI provider.</p>;
+  };
+  const content2 = () => {
+    if (provider === "copilot-studio") return <Field label="Web chat address" required>
+          <Input value={embedUrl} disabled={saveCfg.busy} onChange={(_, d) => setEmbedUrl(d.value)} placeholder="https://copilotstudio.microsoft.com/..." />
+        </Field>;
+    return <>
+        <Field label="Endpoint address" required>
+          <Input value={baseUrl} disabled={saveCfg.busy} onChange={(_, d) => setBaseUrl(d.value)} />
+        </Field>
+        <Field label={provider === "azure-openai" ? "Deployment name" : "Model name"} required>
+          <Input value={model} disabled={saveCfg.busy} onChange={(_, d) => setModel(d.value)} />
+        </Field>
+        {preset && preset.auth.length > 1 && (
+          <Choice label="Sign-in method" value={auth} onChange={setAuth} options={preset.auth.map((v) => {
+            const labelValue = () => {
+              if (v === "key") return "API key";
+              if (v === "entra") return "Entra (no key)";
+              return "None (local model)";
+            };
+            return ({ value: v, label: labelValue() });
+          })} />
         )}
+        {auth === "key" && (
+          <Field label="API key" hint={cfg.data?.keySaved ? "A key is already saved. Leave blank to keep it." : "Stored server-side and never sent back to the browser."}>
+            <Input type="password" value={key} disabled={saveCfg.busy} onChange={(_, d) => setKey(d.value)} />
+          </Field>
+        )}
+      </>;
+  };
+  const subValue = () => {
+    if (s) return `Connected to ${presets[s.provider]?.label ?? s.provider}${s.model ? (" (" + s.model + ")") : ""}. Every tool call is read-only and filtered by your permissions.`;
+    return "Connect an AI model (Claude, Azure OpenAI, OpenAI, local Ollama or Copilot Studio) to ask natural-language questions over your read-only tools.";
+  };
+  return <>
+    <Section title="Model-backed chat"
+      sub={subValue()}
+      actions={<>
+        {cfg.data?.canManage && <Button onClick={openSettings}>{cfg.data.configured ? "Configure AI provider" : "Set up AI provider"}</Button>}
+        {!!turns.length && <Button onClick={() => setTurns([])}>Clear chat</Button>}
+      </>}>
+      {saveCfg.note}
+      <State loading={cfg.loading && !cfg.data} error={cfg.error}>
+        {content()}
       </State>
     </Section>
     {openCfg && <ActionDialog title="AI provider settings" busy={saveCfg.busy} close={() => setOpenCfg(false)}
@@ -129,26 +160,7 @@ export function AssistantChat() {
       </>}>
       <Choice list label="AI service" value={provider} onChange={changeProvider} options={Object.entries(presets).map(([value, p]) => ({ value, label: p.label }))} />
       {preset?.note && <p className="muted small">{preset.note}</p>}
-      {provider === "copilot-studio" ? (
-        <Field label="Web chat address" required>
-          <Input value={embedUrl} disabled={saveCfg.busy} onChange={(_, d) => setEmbedUrl(d.value)} placeholder="https://copilotstudio.microsoft.com/..." />
-        </Field>
-      ) : <>
-        <Field label="Endpoint address" required>
-          <Input value={baseUrl} disabled={saveCfg.busy} onChange={(_, d) => setBaseUrl(d.value)} />
-        </Field>
-        <Field label={provider === "azure-openai" ? "Deployment name" : "Model name"} required>
-          <Input value={model} disabled={saveCfg.busy} onChange={(_, d) => setModel(d.value)} />
-        </Field>
-        {preset && preset.auth.length > 1 && (
-          <Choice label="Sign-in method" value={auth} onChange={setAuth} options={preset.auth.map((v) => ({ value: v, label: v === "key" ? "API key" : v === "entra" ? "Entra (no key)" : "None (local model)" }))} />
-        )}
-        {auth === "key" && (
-          <Field label="API key" hint={cfg.data?.keySaved ? "A key is already saved. Leave blank to keep it." : "Stored server-side and never sent back to the browser."}>
-            <Input type="password" value={key} disabled={saveCfg.busy} onChange={(_, d) => setKey(d.value)} />
-          </Field>
-        )}
-      </>}
+      {content2()}
       {saveCfg.note}
     </ActionDialog>}
   </>;

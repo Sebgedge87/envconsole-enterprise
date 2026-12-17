@@ -105,7 +105,14 @@ function Examples({ seed, style }: Readonly<{ seed: string; style: Style }>) {
   return (
     <div className="forget-examples" aria-label="Examples for this seed">
       <div className="tile-sub">For example, a contact would get:</div>
-      <dl>{(shown ?? []).map((x) => <div key={x.column}><dt className="mono">{x.column}</dt><dd>{x.value === null ? <em>empty</em> : x.value === "" ? <em>cleared</em> : x.value}</dd></div>)}</dl>
+      <dl>{(shown ?? []).map((x) => {
+        const content2 = () => {
+          if (x.value === null) return <em>empty</em>;
+          if (x.value === "") return <em>cleared</em>;
+          return x.value;
+        };
+        return <div key={x.column}><dt className="mono">{x.column}</dt><dd>{content2()}</dd></div>;
+      })}</dl>
     </div>
   );
 }
@@ -161,13 +168,14 @@ export function ForgetPage({ me, client }: Readonly<PageProps>) {
             {mode === "person" && parts.length > 0 && (
               <div className={how === "fetchXml" ? "forget-who" : "row-form"}>
                 <Choice label="Find them by" value={how} onChange={(v) => { setHow(v as typeof how); setWho(""); }} options={[{ value: "email", label: "Email address" }, { value: "id", label: "Record GUID" }, { value: "fetchXml", label: "FetchXML" }]} />
-                {how === "fetchXml"
-                  ? <Field label={`FetchXML for ${names.get(parts[0]!.table) ?? parts[0]!.table}`} hint="Its filters choose the records; columns and sorting are ignored. Up to 1,000 records per run: run again for more." className="grow">
+                {(() => {
+                  if (how === "fetchXml") return <Field label={`FetchXML for ${names.get(parts[0]!.table) ?? parts[0]!.table}`} hint="Its filters choose the records; columns and sorting are ignored. Up to 1,000 records per run: run again for more." className="grow">
                       <Textarea className="table-list" rows={6} value={who} onChange={(_, d) => setWho(d.value)} placeholder={`<fetch><entity name="${parts[0]!.table}"><filter><condition attribute="statecode" operator="eq" value="1"/><condition attribute="modifiedon" operator="olderthan-x-years" value="7"/></filter></entity></fetch>`} />
-                    </Field>
-                  : <Field label={how === "email" ? "Email address (emailaddress1)" : "Record GUID, or paste the record's link"} className="grow">
+                    </Field>;
+                  return <Field label={how === "email" ? "Email address (emailaddress1)" : "Record GUID, or paste the record's link"} className="grow">
                       <Input value={who} onChange={(_, d) => setWho(d.value)} placeholder={how === "email" ? "sam@example.com" : "00000000-0000-0000-0000-000000000000"} />
-                    </Field>}
+                    </Field>;
+                })()}
               </div>
             )}
             {mode === "tables" && <Labelled label="Add a table" value="" list placeholder="Type to find a table" onChange={(t) => !parts.some((p) => p.table === t) && add({ key: `p${++counter}`, table: t })} options={tableOptions} />}
@@ -201,7 +209,10 @@ export function ForgetPage({ me, client }: Readonly<PageProps>) {
         {look.note}
         {preview && (
           <Section title={`${preview.total.toLocaleString()} record${preview.total === 1 ? "" : "s"} to anonymise in ${preview.environment.name}`}
-            sub={`${mode === "person" && how === "fetchXml" && preview.starting !== undefined ? ("The FetchXML found " + preview.starting.toLocaleString() + " " + (preview.tables[0]?.display ?? "record") + " record" + (preview.starting === 1 ? "" : "s") + ". ") : ""}Shows the made-up values only. Columns already empty or anonymised are left alone.`}
+            sub={`${(() => {
+              if (mode === "person" && how === "fetchXml" && preview.starting !== undefined) return "The FetchXML found " + preview.starting.toLocaleString() + " " + (preview.tables[0]?.display ?? "record") + " record" + (preview.starting === 1 ? "" : "s") + ". ";
+              return "";
+            })()}Shows the made-up values only. Columns already empty or anonymised are left alone.`}
             actions={<Button appearance="primary" icon={<PersonDelete20Regular />} disabled={!preview.total} onClick={() => { setAnswer(undefined); setConfirm(""); setAsking(true); }}>Anonymise…</Button>}>
             {preview.overLimit && <p className="banner warn">More than one run can take (5,000 records, 1,000 FetchXML matches, or 500 related records per record). This run covers the first ones; run it again for the rest.</p>}
             {preview.tables.map((t) => (
@@ -210,7 +221,14 @@ export function ForgetPage({ me, client }: Readonly<PageProps>) {
                 <p className="tile-sub">{t.records.toLocaleString()} to change{t.alreadyDone ? ` · ${t.alreadyDone.toLocaleString()} already empty or anonymised` : ""} · {t.columns.filter((c) => c.records).map((c) => `${c.name} (${c.records})`).join(", ")}</p>
                 {t.sample.length > 0 && <div className="scroll"><table className="data">
                   <thead><tr><th scope="col">Record</th><th scope="col">Becomes</th></tr></thead>
-                  <tbody>{t.sample.map((s) => <tr key={s.id}><td className="mono">{s.id}</td><td>{Object.entries(s.after).map(([k, v]) => <div key={k}><span className="mono">{k}</span>: {v === null ? <em>empty</em> : v === "" ? <em>cleared</em> : v}</div>)}</td></tr>)}</tbody>
+                  <tbody>{t.sample.map((s) => <tr key={s.id}><td className="mono">{s.id}</td><td>{Object.entries(s.after).map(([k, v]) => {
+                    const content = () => {
+                      if (v === null) return <em>empty</em>;
+                      if (v === "") return <em>cleared</em>;
+                      return v;
+                    };
+                    return <div key={k}><span className="mono">{k}</span>: {content()}</div>;
+                  })}</td></tr>)}</tbody>
                 </table></div>}
               </div>
             ))}

@@ -76,7 +76,8 @@ export async function auditEnvironment(hub: ConnectorHub, store: OrgStore, ctx: 
     const back = Math.max(1, (now.getUTCFullYear() - Number(month.slice(0, 4))) * 12 + now.getUTCMonth() + 2 - Number(month.slice(5, 7)));
     const ua = await userActivity(legacyClient(env, { hub, connector: DATAVERSE }), cfg, { months: Math.min(24, back), now, store: legacy });
     const i = ua.months.indexOf(month);
-    parts.signIns = ua.error ? { error: ua.error } : { accessLogged: ua.accessLogged, people: i < 0 ? [] : ua.people.map((p) => p.months[i]!) };
+    if (ua.error) parts.signIns = { error: ua.error };
+    else parts.signIns = { accessLogged: ua.accessLogged, people: i < 0 ? [] : ua.people.map((p) => p.months[i]!) };
   } catch (e) { parts.signIns = { error: (e as Error).message.split("\n")[0]! }; }
   parts.storage = await capacityHistory(store, env).catch(() => []);
   const audit = await monthlyAudit(legacy, cfg, month, parts, { now });
@@ -110,7 +111,11 @@ export const MONTHLY_JOBS: Record<string, JobWork> = {
     const hub = await systems();
     const lines: string[] = [];
     for (const e of envs) {
-      try { const a = await auditEnvironment(hub, store, ctx, e, month, now); lines.push(`${e.name}: done${a.errors.length ? (" (" + a.errors.length + " part" + (a.errors.length === 1 ? "" : "s") + " missing)") : ""}`); }
+      try { const a = await auditEnvironment(hub, store, ctx, e, month, now); const textPart = () => {
+        if (a.errors.length) return " (" + a.errors.length + " part" + (a.errors.length === 1 ? "" : "s") + " missing)";
+        return "";
+      };
+      lines.push(`${e.name}: done${textPart()}`); }
       catch (err) { lines.push(`${e.name}: failed (${(err as Error).message.split("\n")[0]})`); }
     }
     return `${month}: ${lines.join("; ")}`;

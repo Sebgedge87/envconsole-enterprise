@@ -15,7 +15,12 @@ export async function workflowFindings(reader: Reader): Promise<Finding[]> {
     const title = catalogue.find((check) => check.id === id)!.name;
     if (!processes) return { id, title, rating: "not-run", detail: "Could not check workflows. Check read access to processes, solutions and publishers." };
     const count = processes.filter((p) => (p.mode ?? 0) === mode).length;
-    return { id, title, rating: count >= red ? "red" : count ? "amber" : "green",
+    const ratingValue = () => {
+      if (count >= red) return "red";
+      if (count) return "amber";
+      return "green";
+    };
+    return { id, title, rating: ratingValue(),
       detail: count ? `${count} switched on. Red at ${red} or more. ${advice}` : "No matching workflows switched on." };
   });
 }

@@ -24,7 +24,11 @@ interface Past { id: string; at: string; actor: string; reason: string; kind: st
 const TABS = [{ value: "users", label: "People" }, { value: "roles", label: "Roles" }, { value: "teams", label: "Teams" }, { value: "access", label: "Access report" }, { value: "change", label: "Change roles" }];
 const when = (s: string) => s.slice(0, 16).replace("T", " ");
 const readable = (d?: Every<unknown>) => (d?.environments ?? []).filter((e) => !d?.errors[e.id]);
-const same = (lists: string[][]) => new Set(lists.map((l) => [...l].sort((a, b) => (a < b ? -1 : a > b ? 1 : 0)).join("|"))).size <= 1;
+const same = (lists: string[][]) => new Set(lists.map((l) => [...l].sort((a, b) => {
+  if (a < b) return -1;
+  if (a > b) return 1;
+  return 0;
+}).join("|"))).size <= 1;
 const DEPTH: Record<string, [string, string]> = { User: ["User", "d1"], "Business unit": ["BU", "d2"], "Parent: child BUs": ["Parent", "d3"], Organization: ["Org", "d4"] };
 const depth = (d?: string) => (d ? <span className={`depth ${DEPTH[d]?.[1] ?? ""}`} title={d}>{DEPTH[d]?.[0] ?? d}</span> : <span className="depth d0" title="None">–</span>);
 
@@ -109,7 +113,11 @@ function Roles() {
       <EnvMatrix rows={shown} envs={envs} label="Roles" rowKey={(r) => r.name} differs={differs} empty="No roles match these filters."
         toolbar={<><Checkbox label="Only custom roles" checked={custom} onChange={(_, x) => setCustom(!!x.checked)} /><Checkbox label="Only where environments differ" checked={diff} onChange={(_, x) => setDiff(!!x.checked)} /><Checkbox label="Only unused" checked={unused} onChange={(_, x) => setUnused(!!x.checked)} /></>}
         columns={[{ key: "name", label: "Role", value: (r) => r.name, render: (r) => <Button appearance="transparent" size="small" className="link-button" onClick={() => setOpen(r.name)}>{r.name}{r.managed && <span className="chip">Managed</span>}</Button> }]}
-        cell={(r, e) => { const c = r.cells[e.id]; return c ? <span className="nowrap">{c.users} {c.users === 1 ? "person" : "people"}{c.teams ? `, ${c.teams} team${c.teams === 1 ? "" : "s"}` : ""}</span> : <span className="tile-sub">—</span>; }} />
+        cell={(r, e) => { const c = r.cells[e.id]; if (c) return <span className="nowrap">{c.users} {c.users === 1 ? "person" : "people"}{(() => {
+          if (c.teams) return `, ${c.teams} team${c.teams === 1 ? "" : "s"}`;
+          return "";
+        })()}</span>;
+        return <span className="tile-sub">—</span>; }} />
     </Section>
   </State>;
 }
@@ -164,7 +172,8 @@ function Teams({ me }: Readonly<{ me: PageProps["me"] }>) {
       <EnvMatrix rows={shown} envs={envs} label="Teams" rowKey={(r) => r.name} differs={differs} empty="No teams match these filters."
         toolbar={<><Checkbox label="Only Entra group teams" checked={groups} onChange={(_, x) => setGroups(!!x.checked)} /><Checkbox label="Only where roles differ" checked={diff} onChange={(_, x) => setDiff(!!x.checked)} /></>}
         columns={[{ key: "name", label: "Team", value: (r) => r.name, render: (r) => <Button appearance="transparent" size="small" className="link-button" onClick={() => setOpen(r.name)}>{r.name}{r.group && <span className="chip info">Entra group</span>}</Button> }]}
-        cell={(r, e) => { const t = r.cells[e.id]; return t ? <>{t.roles.length ? t.roles.join(", ") : <span className="tile-sub">No roles</span>}<div className="tile-sub">{t.members} member{t.members === 1 ? "" : "s"}</div></> : <span className="tile-sub">—</span>; }} />
+        cell={(r, e) => { const t = r.cells[e.id]; if (t) return <>{t.roles.length ? t.roles.join(", ") : <span className="tile-sub">No roles</span>}<div className="tile-sub">{t.members} member{t.members === 1 ? "" : "s"}</div></>;
+        return <span className="tile-sub">—</span>; }} />
     </Section>
   </State>;
 }
@@ -223,19 +232,29 @@ function Change({ me, client }: Readonly<Pick<PageProps, "me" | "client">>) {
       {check.note}
       <p className="tile-sub">Known roles: {allRoles.length ? `${allRoles.length}, for example ${allRoles.slice(0, 4).join(", ")}` : "loading…"}</p>
     </Section>
-    {plans?.map((p) => <Section key={p.environment.id} title={p.environment.name} sub={p.problems.length ? undefined : p.targets.length ? `${p.targets.length} ${kind === "team" ? "team" : "person"} found.` : undefined}>
+    {plans?.map((p) => {
+      const subValue = () => {
+        if (p.problems.length) return undefined;
+        if (p.targets.length) return `${p.targets.length} ${kind === "team" ? "team" : "person"} found.`;
+        return undefined;
+      };
+      return <Section key={p.environment.id} title={p.environment.name} sub={subValue()}>
       {p.problems.map((x) => <p key={x} className="banner bad">{x}</p>)}
       {p.warnings.map((x) => <p key={x} className="banner warn">{x}</p>)}
       {p.targets.map((t) => <div key={t.id}>
         <p><strong>{t.name}</strong> · {t.businessUnit}{t.group ? " · Entra group team: everyone in the group gets these roles" : ""}{t.isDefault ? " · every user in the business unit" : ""}. Has now: {t.current.join(", ") || "no roles"}.</p>
         <ul className="plain-list">{[...t.add, ...t.remove].map((r) => <li key={r.role + r.status}><span className={`chip ${STATUS[r.status]?.[1] ?? ""}`}>{STATUS[r.status]?.[0] ?? r.status}</span> {r.role}</li>)}</ul>
       </div>)}
-      {!p.problems.length && p.targets.some((t) => t.add.some((x) => x.status === "add") || t.remove.some((x) => x.status === "remove")) && (canChange ? <>
+      {!p.problems.length && p.targets.some((t) => t.add.some((x) => x.status === "add") || t.remove.some((x) => x.status === "remove")) && (() => {
+        if (canChange) return <>
         <Reason value={applyEnv === p.environment.id ? reason : ""} onChange={(v) => { setApplyEnv(p.environment.id); setReason(v); }} production={p.environment.production} />
         <Button appearance="primary" disabled={apply.busy || applyEnv !== p.environment.id || reason.trim().length < 3} onClick={() => apply.send({ ...body, environment: p.environment.id, reason })}>Apply in {p.environment.name}</Button>
         {applyEnv === p.environment.id && apply.outcome}
-      </> : <p className="tile-sub">Changing roles needs the Change role assignments permission.</p>)}
-    </Section>)}
+      </>;
+        return <p className="tile-sub">Changing roles needs the Change role assignments permission.</p>;
+      })()}
+    </Section>;
+    })}
     <Section title={`Role changes made here (${history.data?.changes.length ?? 0})`} sub="Choose the environment above to see its changes." flush>
       <div className="pad">{picker}</div>
       <State loading={history.loading && !history.data} error={history.error}>
@@ -290,6 +309,16 @@ function Access({ client }: Readonly<{ client: string }>) {
     ...ACTS.map((a): Column<AccessRow> => ({ key: a, label: ACT_LABEL[a] ?? a, value: (r) => r.levels[a] ?? "None", render: (r) => lvl(r.levels[a] ?? "None") })),
     { key: "allows", label: "What it allows", value: (r) => r.allows, render: (r) => <span className="allows">{r.allows}</span> }
   ];
+  const hintValue = () => {
+    if (list.loading) return "Reading the roles…";
+    if (list.error) return "Couldn't read the roles.";
+    return `${picked.length} of ${all.length} roles chosen in ${list.data?.environment ?? "this environment"}. Tick as many as you need.`;
+  };
+  const content2 = () => {
+    if (which === "custom") return "Roles your organisation made, including copies of Microsoft's. Leaves out Microsoft's built-in roles.";
+    if (which === "all") return "Microsoft's built-in roles and your own.";
+    return "Pick up to 100 roles.";
+  };
   return <>
     {picker}
     <Section title="Role access report" sub="For each role, every table it reaches, the level for each action, and what that allows in plain words. Reads only.">
@@ -297,9 +326,9 @@ function Access({ client }: Readonly<{ client: string }>) {
         { value: "custom", label: list.data ? `Custom roles (${custom})` : "Custom roles" },
         { value: "all", label: list.data ? `Every role (${all.length})` : "Every role" },
         { value: "pick", label: which === "pick" && picked.length ? `Choose roles (${picked.length})` : "Choose roles" }]} />
-      <p className="tile-sub">{which === "custom" ? "Roles your organisation made, including copies of Microsoft's. Leaves out Microsoft's built-in roles." : which === "all" ? "Microsoft's built-in roles and your own." : "Pick up to 100 roles."}</p>
+      <p className="tile-sub">{content2()}</p>
       {which === "pick" && <div className="role-pick">
-        <Field label="Find a role" hint={list.loading ? "Reading the roles…" : list.error ? "Couldn't read the roles." : `${picked.length} of ${all.length} roles chosen in ${list.data?.environment ?? "this environment"}. Tick as many as you need.`}>
+        <Field label="Find a role" hint={hintValue()}>
           <Input type="search" value={find} onChange={(_, d) => setFind(d.value)} placeholder="Type to filter the list" />
         </Field>
         <div className="role-list" role="group" aria-label="Roles to include">
@@ -340,9 +369,16 @@ function Access({ client }: Readonly<{ client: string }>) {
 export function SecurityRoles({ me, client }: Readonly<PageProps>) {
   const [tab, setTab] = useState(() => { const t = new URLSearchParams(location.hash.split("?")[1] ?? "").get("tab"); return TABS.some((x) => x.value === t) ? t as string : "users"; });
   if (!client) return <NeedClient me={me} />;
+  const content = () => {
+    if (tab === "users") return <People me={me} />;
+    if (tab === "roles") return <Roles />;
+    if (tab === "teams") return <Teams me={me} />;
+    if (tab === "access") return <Access client={client} />;
+    return <Change me={me} client={client} />;
+  };
   return <section>
     <Head crumb={CRUMB} title="Security roles" lede="Who has which security role, what each role allows, and which teams give roles, in every environment side by side. Give or take away roles with a reason; every change is logged and can be undone." />
     <Choice label="View" value={tab} onChange={setTab} options={TABS} />
-    {tab === "users" ? <People me={me} /> : tab === "roles" ? <Roles /> : tab === "teams" ? <Teams me={me} /> : tab === "access" ? <Access client={client} /> : <Change me={me} client={client} />}
+    {content()}
   </section>;
 }

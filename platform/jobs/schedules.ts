@@ -84,7 +84,9 @@ const pad = (n: number) => String(n).padStart(2, "0");
 /** The period a time falls in, in this computer's time: `2026-12-15T09`, `2026-12-15` or `2026-12`. */
 export function localPeriod(schedule: JobInfo["schedule"], now: Date): string {
   const day = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
-  return schedule === "hourly" ? `${day}T${pad(now.getHours())}` : schedule === "daily" ? day : day.slice(0, 7);
+  if (schedule === "hourly") return `${day}T${pad(now.getHours())}`;
+  if (schedule === "daily") return day;
+  return day.slice(0, 7);
 }
 
 /** Whether a job that's on is due at `now` (from its hour onwards, in its period). */

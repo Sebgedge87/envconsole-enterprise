@@ -82,10 +82,14 @@ export function ScheduleNote({ client, jobKey, what }: Readonly<{ client: string
   const j = data.data?.jobs.find((x) => x.key === jobKey);
   if (!j) return null;
   const l = lastWords(j.last);
+  const content = () => {
+    if (j.setting.on) return `${what} ${j.schedule === "daily" ? ("every day from " + hh(j.setting.hour)) : OFTEN[j.schedule]?.toLowerCase()}.`;
+    return `${what} automatically is off.`;
+  };
   return (
     <p className="schedule-note">
       <span className={`dot ${j.setting.on ? "good" : "grey"}`} aria-hidden="true" />
-      {j.setting.on ? `${what} ${j.schedule === "daily" ? ("every day from " + hh(j.setting.hour)) : OFTEN[j.schedule]?.toLowerCase()}.` : `${what} automatically is off.`}{" "}
+      {content()}{" "}
       {j.last && <>Last: {l.text}{j.last.ok === false ? " (failed)" : ""}. </>}
       {j.setting.on && j.next && <>Next: {nextWords(j).toLowerCase()}. </>}
       {data.data?.canManage ? <a href="#/admin/schedules">Change in Settings › Schedules</a> : "A client admin can change this in Settings › Schedules."}

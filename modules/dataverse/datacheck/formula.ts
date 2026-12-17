@@ -56,7 +56,11 @@ export function parseFormula(src: string): Node {
   const peek = () => t[p];
   const take = (want?: string) => {
     const x = t.at(p);
-    if (x === undefined || (want !== undefined && x.toLowerCase() !== want)) throw new Error(want ? `The formula expects "${want}"${x ? (" before \"" + x + "\"") : " at the end"}.` : "The formula ends too soon.");
+    const valueFor = () => {
+      if (want) return `The formula expects "${want}"${x ? (" before \"" + x + "\"") : " at the end"}.`;
+      return "The formula ends too soon.";
+    };
+    if (x === undefined || (want !== undefined && x.toLowerCase() !== want)) throw new Error(valueFor());
     p++;
     return x;
   };
@@ -111,7 +115,12 @@ export function asDate(v: Value): Date | null {
   if (typeof v === "string" && ISO_DATE.test(v)) { const d = new Date(v); return Number.isNaN(d.getTime()) ? null : d; }
   return null;
 }
-const asNumber = (v: Value): number | null => (typeof v === "number" ? v : typeof v === "string" && v.trim() !== "" && !Number.isNaN(Number(v)) ? Number(v) : typeof v === "boolean" ? Number(v) : null);
+const asNumber = (v: Value): number | null => {
+  if (typeof v === "number") return v;
+  if (typeof v === "string" && v.trim() !== "" && !Number.isNaN(Number(v))) return Number(v);
+  if (typeof v === "boolean") return Number(v);
+  return null;
+};
 const blank = (v: Value) => v === null || v === "";
 const addMonths = (d: Date, n: number) => { const r = new Date(d); const day = r.getUTCDate(); r.setUTCDate(1); r.setUTCMonth(r.getUTCMonth() + n); r.setUTCDate(Math.min(day, new Date(Date.UTC(r.getUTCFullYear(), r.getUTCMonth() + 1, 0)).getUTCDate())); return r; };
 
@@ -140,14 +149,21 @@ export function evaluate(n: Node, get: (column: string) => Value, now = new Date
         if (n.op === "=" || n.op === "!=") { const eq = blank(a) && blank(b) ? true : compare(a, b) === 0; return n.op === "=" ? eq : !eq; }
         const c = compare(a, b);
         if (Number.isNaN(c)) return false;
-        return n.op === "<" ? c < 0 : n.op === "<=" ? c <= 0 : n.op === ">" ? c > 0 : c >= 0;
+        if (n.op === "<") return c < 0;
+        if (n.op === "<=") return c <= 0;
+        if (n.op === ">") return c > 0;
+        return c >= 0;
       }
       const da = asDate(a), nb = asNumber(b);
       if (da && nb !== null && (n.op === "+" || n.op === "-")) return new Date(da.getTime() + (n.op === "+" ? nb : -nb) * DAY);
       if (n.op === "+" && (typeof a === "string" && asNumber(a) === null || typeof b === "string" && asNumber(b) === null)) return `${a ?? ""}${b ?? ""}`;
       const x = asNumber(a), y = asNumber(b);
       if (x === null || y === null) return null;
-      return n.op === "+" ? x + y : n.op === "-" ? x - y : n.op === "*" ? x * y : y === 0 ? null : x / y;
+      if (n.op === "+") return x + y;
+      if (n.op === "-") return x - y;
+      if (n.op === "*") return x * y;
+      if (y === 0) return null;
+      return x / y;
     }
     case "call": {
       const a = n.args.map(ev);
@@ -163,7 +179,11 @@ export function evaluate(n: Node, get: (column: string) => Value, now = new Date
         case "len": return a[0] === null ? 0 : String(a[0]).length;
         case "lower": return a[0] === null ? null : String(a[0]).toLowerCase();
         case "coalesce": return a.find((v) => !blank(v)) ?? null;
-        case "min": case "max": { const xs = a.map(asNumber).filter((v): v is number => v !== null); return xs.length ? (n.fn === "min" ? Math.min(...xs) : Math.max(...xs)) : null; }
+        case "min": case "max": { const xs = a.map(asNumber).filter((v): v is number => v !== null); if (xs.length) {
+          if (n.fn === "min") return Math.min(...xs);
+          return Math.max(...xs);
+        }
+        return null; }
       }
       return null;
     }

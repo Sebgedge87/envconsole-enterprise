@@ -22,8 +22,15 @@ function Posts({posts}: Readonly<{posts:Post[]}>) {
 }
 function Exports({path,other}: Readonly<{path:string;other:string}>) {
   const a=useAction();
-  return <>{["docx",other].map(f=><Button key={f} disabled={a.busy} onClick={()=>a.run(()=>download(path+"&format="+f,"report."+f),"Downloaded.")}>
-    {f==="docx"?"Word":f==="md"?"Markdown":"Excel"}</Button>)}<Button onClick={()=>window.print()}>Print</Button>{a.note}</>;
+  return <>{["docx",other].map(f=>{
+    const content = () => {
+      if (f==="docx") return "Word";
+      if (f==="md") return "Markdown";
+      return "Excel";
+    };
+    return <Button key={f} disabled={a.busy} onClick={()=>a.run(()=>download(path+"&format="+f,"report."+f),"Downloaded.")}>
+    {content()}</Button>;
+  })}<Button onClick={()=>window.print()}>Print</Button>{a.note}</>;
 }
 
 export function Digest() {

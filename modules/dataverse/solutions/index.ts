@@ -68,7 +68,11 @@ export async function readSolutions(c: RouteCall): Promise<{ environments: EnvHe
     ...r,
     versions: Object.fromEntries(Object.entries(r.versions).map(([id, v]) => {
       const installedOn = v ? all.results[id]?.find((s) => s.uniqueName === r.uniqueName)?.installedOn : undefined;
-      return [id, v ? { ...v, ...(installedOn ? { installedOn } : {}) } : null];
+      const valueFor = () => {
+        if (v) return { ...v, ...(installedOn ? { installedOn } : {}) };
+        return null;
+      };
+      return [id, valueFor()];
     }))
   }));
   return { environments: all.environments, rows, publishers: publisherCounts(rows as unknown as MatrixRow[]), errors: all.errors };
@@ -80,7 +84,8 @@ export function solutionsCsv(envs: EnvHead[], rows: SolutionRow[]): string {
   const body = rows.map((r) => [r.friendlyName, r.uniqueName, r.publisher.friendlyName, ...envs.map((e) => {
     if (!Object.hasOwn(r.versions, e.id)) return "Not read";
     const v = r.versions[e.id];
-    return !v ? "" : `${v.version} (${v.isManaged ? "managed" : "unmanaged"})`;
+    if (!v) return "";
+    return `${v.version} (${v.isManaged ? "managed" : "unmanaged"})`;
   })]);
   return [head, ...body].map((r) => r.map((x) => csvCell(x)).join(",")).join("\r\n");
 }

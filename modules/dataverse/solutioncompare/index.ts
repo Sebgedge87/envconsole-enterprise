@@ -120,7 +120,11 @@ const csvLine = (xs: unknown[]) => xs.map((x) => `"${cell(x).replace(/"/g, '""')
 /** The comparison as CSV, one row per component. */
 export function solutionCompareCsv(r: CompareResult): string {
   const head = ["Status", "Type", "Name", "Belongs to", `In ${r.a.env}`, `In ${r.b.env}`, `Unmanaged change in ${r.a.env}`, `Unmanaged change in ${r.b.env}`];
-  const status = (s: string) => (s === "onlyA" ? `Only in ${r.a.env}` : s === "onlyB" ? `Only in ${r.b.env}` : STATUS_TEXT[s] ?? s);
+  const status = (s: string) => {
+    if (s === "onlyA") return `Only in ${r.a.env}`;
+    if (s === "onlyB") return `Only in ${r.b.env}`;
+    return STATUS_TEXT[s] ?? s;
+  };
   const yes = (v: boolean) => (v ? "Yes" : "No");
   return [csvLine(head), ...r.rows.map((x) => csvLine([status(x.status), x.typeName, x.name, x.parent ?? "", yes(x.inA), yes(x.inB), yes(x.layerA), yes(x.layerB)]))].join("\r\n") + "\r\n";
 }

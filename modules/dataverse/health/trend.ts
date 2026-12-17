@@ -37,7 +37,10 @@ export function healthTrend(runs: Review[]) {
       const was = before.get(f.id);
       const from = was === "not-run" ? undefined : was;
       if (from === f.rating || (!from && f.rating === "green")) continue;
-      const change = !from ? "Not checked before" : rank[f.rating] > rank[from] ? "Worse" : "Better";
+      let change;
+      if (!from) change = "Not checked before";
+      else if (rank[f.rating] > rank[from]) change = "Worse";
+      else change = "Better";
       changes.push({ id: f.id, title: f.title, from, to: f.rating, change });
     }
     changes.sort((a, b) => rank[b.to as keyof typeof rank] - rank[a.to as keyof typeof rank]);

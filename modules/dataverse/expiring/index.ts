@@ -114,7 +114,11 @@ export interface PPEnvironment {
 }
 
 const daysLeft = (date: string, now: Date) => Math.floor((Date.parse(date) - now.getTime()) / DAY);
-const statusOf = (days: number): ExpiringItem["status"] => (days < 0 ? "expired" : days <= SOON_DAYS ? "soon" : "later");
+const statusOf = (days: number): ExpiringItem["status"] => {
+  if (days < 0) return "expired";
+  if (days <= SOON_DAYS) return "soon";
+  return "later";
+};
 const origin = (u?: string) => { try { return u ? new URL(u).origin.toLowerCase() : ""; } catch { return ""; } };
 const firstLine = (e: unknown) => String((e as Error)?.message ?? e).split("\n")[0]!.slice(0, 300);
 
@@ -141,11 +145,18 @@ export function trials(list: PPEnvironment[], consoleEnvs: Environment[], now: D
   return list.filter((e) => e.type === "Trial").map((e) => {
     const days = e.expiresAt ? daysLeft(e.expiresAt, now) : undefined;
     const mine = consoleEnvs.find((c) => e.url && origin(c.address) === origin(e.url));
+    const statusValue = () => {
+      if (days === undefined) {
+        if (e.state === "Disabled") return "expired" as const;
+        return "later" as const;
+      }
+      return statusOf(days);
+    };
     return {
       key: `trial:${e.id}`, kind: "Trial environment" as const, name: e.name, environment: mine?.name ?? "",
       ...(e.createdBy ? { owner: e.createdBy } : {}),
       ...(e.expiresAt ? { date: e.expiresAt } : {}), ...(days !== undefined ? { days } : {}),
-      status: days === undefined ? (e.state === "Disabled" ? "expired" as const : "later" as const) : statusOf(days),
+      status: statusValue(),
       stops: [mine ? `Everything in ${mine.name}: its apps, flows and data` : "Everything in the environment: its apps, flows and data"],
       detail: `Trial${e.region ? (" in " + e.region) : ""}. Convert it if it's still needed.`,
       fix: { label: "Power Platform admin center", url: `https://admin.powerplatform.microsoft.com/manage/environments/environment/${e.id}/hub` }
@@ -248,7 +259,9 @@ export function dueReminders(r: ExpiringReport, sent: Set<string>, now = new Dat
   for (const it of r.items) {
     const whereParts = [it.environment, it.owner ? `made by ${it.owner}` : ""].filter(Boolean).join(", ");
     const where = whereParts ? ` (${whereParts})` : "";
-    const stops = it.stops.length ? ` Stops: ${it.stops.slice(0, 5).join("; ")}${it.stops.length > 5 ? (" and " + (it.stops.length - 5) + " more") : ""}.` : "";
+    let stops;
+    if (it.stops.length) stops = ` Stops: ${it.stops.slice(0, 5).join("; ")}${it.stops.length > 5 ? (" and " + (it.stops.length - 5) + " more") : ""}.`;
+    else stops = "";
     if (it.status === "broken") {
       const id = `${it.key}|broken`;
       if (!sent.has(id)) out.push({ id, key: it.key, severity: "warning", title: `Connection not working: ${it.name}${where}`, detail: `${it.detail ?? ""}${stops}`.trim(), fix: it.fix, at: now.toISOString() });
@@ -259,7 +272,10 @@ export function dueReminders(r: ExpiringReport, sent: Set<string>, now = new Dat
     if (step === undefined) continue;
     const id = `${it.key}|${step}`;
     if (sent.has(id)) continue;
-    const when = days! < 0 ? `ended ${-days!} day${days === -1 ? "" : "s"} ago` : days === 0 ? "ends today" : `ends in ${days} day${days === 1 ? "" : "s"}`;
+    let when;
+    if (days! < 0) when = `ended ${-days!} day${days === -1 ? "" : "s"} ago`;
+    else if (days === 0) when = "ends today";
+    else when = `ends in ${days} day${days === 1 ? "" : "s"}`;
     out.push({ id, key: it.key, step, severity: step <= 7 ? "critical" : "warning", title: `${it.kind} ${it.name}${where} ${when}`, detail: stops.trim(), fix: it.fix, at: now.toISOString() });
   }
   return out;
@@ -338,10 +354,15 @@ export const EXPIRING_TILES: Record<string, TileWork> = {
     const broken = r.items.filter((i) => i.status === "broken").length;
     const soon = r.items.filter((i) => i.status === "soon").length;
     const n = ended + broken + soon;
+    const toneValue = () => {
+      if (ended || broken) return "bad";
+      if (soon) return "warn";
+      return "good";
+    };
     return {
       value: n,
       sub: n ? [broken && `${broken} not working`, ended && `${ended} ended`, soon && `${soon} within 30 days`].filter(Boolean).join(", ") : "Nothing due",
-      tone: ended || broken ? "bad" : soon ? "warn" : "good",
+      tone: toneValue(),
       parts: [{ name: "Not working", v: broken, tone: "bad" as const }, { name: "Ended", v: ended, tone: "bad" as const }, { name: "Within 30 days", v: soon, tone: "warn" as const }].filter((p) => p.v),
       partsLabel: "Expiring and broken"
     };

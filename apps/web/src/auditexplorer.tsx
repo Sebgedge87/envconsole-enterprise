@@ -45,7 +45,13 @@ function Changes({ e, now }: Readonly<{ e: Entry; now?: Record<string, string> }
   if (!e.changes.length) return <span className="muted">{e.action}</span>;
   return <table className="changes"><tbody>{e.changes.slice(0, 40).map((c) => <tr key={c.column}>
     <th scope="row" className="mono">{c.column}</th><td className="old">{c.old || <span className="muted">empty</span>}</td><td aria-hidden="true">→</td><td className="new">{c.new || <span className="muted">empty</span>}</td>
-    {now && <td className="tile-sub">{c.column in now ? (now[c.column] === c.new ? "still" : `now ${now[c.column] || "empty"}`) : ""}</td>}
+    {now && <td className="tile-sub">{(() => {
+      if (c.column in now) {
+        if (now[c.column] === c.new) return "still";
+        return `now ${now[c.column] || "empty"}`;
+      }
+      return "";
+    })()}</td>}
   </tr>)}{e.changes.length > 40 && <tr><td colSpan={4} className="tile-sub">and {e.changes.length - 40} more columns (in the Excel download)</td></tr>}</tbody></table>;
 }
 
@@ -139,7 +145,12 @@ function ActivityTab({ me, client, everyone }: Pick<PageProps, "me" | "client"> 
       <div className="pills" role="group" aria-label="Environments">
         {list.map((e) => <Checkbox key={e.id} label={e.name} checked={chosen.includes(e.id)} onChange={(_, x) => setPicked(x.checked ? [...new Set([...chosen, e.id])] : chosen.filter((y) => y !== e.id))} />)}
       </div>
-      <Button appearance="primary" icon={<Search20Regular />} disabled={go.busy || !ready} onClick={run}>{go.busy ? "Reading the audit log…" : everyone ? "Show activity" : person ? `Show what ${person.name} did` : "Choose a person first"}</Button>
+      <Button appearance="primary" icon={<Search20Regular />} disabled={go.busy || !ready} onClick={run}>{(() => {
+        if (go.busy) return "Reading the audit log…";
+        if (everyone) return "Show activity";
+        if (person) return `Show what ${person.name} did`;
+        return "Choose a person first";
+      })()}</Button>
       {go.note}
     </Section>
     {data && <>
@@ -226,6 +237,10 @@ export function AuditExplorer({ me, client }: Readonly<PageProps>) {
   return <section>
     <Head crumb={CRUMB} title="Audit explorer" lede="Who changed what, from Dataverse's audit log and Microsoft Purview: a record's whole history with before and after values, everything one person or everyone did, or Purview audit exports." />
     <Choice label="Look up" value={tab} onChange={setTab} options={TABS} />
-    {tab === "record" ? <RecordTab me={me} client={client} /> : tab === "purview" ? <PurviewTab client={client} /> : <ActivityTab key={tab} me={me} client={client} everyone={tab === "everyone"} />}
+    {(() => {
+      if (tab === "record") return <RecordTab me={me} client={client} />;
+      if (tab === "purview") return <PurviewTab client={client} />;
+      return <ActivityTab key={tab} me={me} client={client} everyone={tab === "everyone"} />;
+    })()}
   </section>;
 }

@@ -439,7 +439,10 @@ export const HEALTH_HANDLERS: Record<string, RouteHandler> = {
     }
     const envCfg = legacyEnv(env);
     const body = (c.body ?? {}) as { items?: unknown; item?: unknown; reason?: unknown };
-    const ids = Array.isArray(body.items) ? body.items : typeof body.item === "string" ? [body.item] : [];
+    let ids;
+    if (Array.isArray(body.items)) ids = body.items;
+    else if (typeof body.item === "string") ids = [body.item];
+    else ids = [];
     if (!ids.length || ids.some((x) => typeof x !== "string" || !x.trim()))
       throw new HttpError(400, "Choose at least one checklist item to fix.");
     const byId = new Map(list.sections.flatMap((s) => s.items).map((i) => [i.id, i]));
@@ -753,10 +756,20 @@ export const HEALTH_TILES: Record<string, TileWork> = {
     const amber = (r: Run) => r.findings.filter((f) => f.rating === "amber").length;
     const worst = scored[0];
     const reds = latest.reduce((n, x) => n + red(x.run), 0);
+    const toneValue = () => {
+      if (!worst) return "neutral";
+      if ((worst.run.coverage.score as number) < 60) return "bad";
+      if ((worst.run.coverage.score as number) < 80) return "warn";
+      return "good";
+    };
+    const subValue = () => {
+      if (worst) return `Lowest, in ${worst.env}. ${reds} red finding${reds === 1 ? "" : "s"} in all.`;
+      return "Too few checks ran for a score.";
+    };
     return {
       value: worst ? (worst.run.coverage.score as number) : "Not scored",
-      sub: worst ? `Lowest, in ${worst.env}. ${reds} red finding${reds === 1 ? "" : "s"} in all.` : "Too few checks ran for a score.",
-      tone: !worst ? "neutral" : (worst.run.coverage.score as number) < 60 ? "bad" : (worst.run.coverage.score as number) < 80 ? "warn" : "good",
+      sub: subValue(),
+      tone: toneValue(),
       ...(worst && worst.trend.length > 1 ? { trend: worst.trend } : {}),
       parts: latest.flatMap((x) => [{ name: x.env, group: "Red", v: red(x.run), tone: "bad" as const }, { name: x.env, group: "Amber", v: amber(x.run), tone: "warn" as const }]),
       partsLabel: "Findings by environment",
