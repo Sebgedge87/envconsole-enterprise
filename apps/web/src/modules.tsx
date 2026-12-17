@@ -36,6 +36,7 @@ import { AuditExplorer } from "./auditexplorer.js";
 import { PowerPagesPage, UsagePage } from "./usage.js";
 import { MonthlyPage } from "./monthly.js";
 import { AlertsPage } from "./alerts.js";
+import { DeliveryPage } from "./delivery.js";
 import { RisksPage } from "./risks.js";
 import { InvestigatePage } from "./investigate.js";
 import { ExpiringPage } from "./expiring.js";
@@ -749,6 +750,7 @@ export const MODULE_PAGES: Record<string, { component: (p: PageProps) => ReactNo
   "#/whatchanged": { component: WhatChanged },
   "#/monthly": { component: MonthlyPage },
   "#/alerts": { component: AlertsPage },
+  "#/delivery": { component: DeliveryPage },
   "#/risks": { component: RisksPage },
   "#/investigate": { component: InvestigatePage },
   "#/supportview": { component: SupportView },

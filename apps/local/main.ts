@@ -9,6 +9,7 @@ import { createServer, type Server } from "node:http";
 import { ADMIN_HANDLERS, ADMIN_MANIFEST } from "../../platform/admin/admin.js";
 import { CORE_MODULES, jobsOf, tilesOf, runnersOf, type LoadedModule } from "../modules.js";
 import { startScheduleTimer } from "../../platform/jobs/schedules.js";
+import { httpSelfFetch, setSelfFetch } from "../../platform/jobs/selffetch.js";
 import { Directory } from "../../platform/directory/directory.js";
 import { EventBus } from "../../platform/kernel/events.js";
 import { ModuleRegistry } from "../../platform/kernel/registry.js";
@@ -115,6 +116,9 @@ export async function startLocal(o: LocalOptions): Promise<{ server: Server; url
     server.on("close", stop);
   }
   port = (server.address() as AddressInfo).port;
+  // Scheduled report delivery fetches reports from this console, exactly as the Reports page does.
+  setSelfFetch(httpSelfFetch(`http://127.0.0.1:${port}`));
+  server.on("close", () => setSelfFetch(undefined));
   // Windows may send http://localhost (Microsoft's sign-in comes back there) to ::1, so listen there too when it's free.
   const v6 = createServer((req, res) => server.emit("request", req, res));
   v6.on("error", () => v6.close());
