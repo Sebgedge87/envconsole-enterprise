@@ -17,6 +17,7 @@ import { PAGES, type PageProps } from "./pages.js";
 import { ClientSwitcher } from "./clientAccess.js";
 import { MODULE_PAGES } from "./modules.js";
 import { accentFor, brandThemes } from "./brandtheme.js";
+import { onBrand } from "../../../platform/branding/colour.js";
 import { GoTo, YourSettings, noteRecent, usePrefs, type ThemeChoice } from "./prefs.js";
 import { PersonMenu } from "./person.js";
 
@@ -313,7 +314,7 @@ function App() {
   const initials = b.productName.split(/\s+/).map((w) => w[0]).join("").slice(0, 2).toUpperCase();
 
   return (
-    <FluentProvider theme={brandThemes(b.colour)[prefs.theme === "slate" || prefs.theme === "sepia" ? prefs.theme : dark ? "dark" : "light"]} style={{ ["--brand" as string]: b.colour, ["--link" as string]: prefs.theme === "slate" ? "color-mix(in srgb, " + b.colour + " 18%, white)" : prefs.theme === "sepia" ? "color-mix(in srgb, " + b.colour + " 70%, black)" : accentFor(b.colour, dark) }}>
+    <FluentProvider theme={brandThemes(b.colour)[prefs.theme === "slate" || prefs.theme === "sepia" ? prefs.theme : dark ? "dark" : "light"]} style={{ ["--brand" as string]: b.colour, ["--on-brand" as string]: onBrand(b.colour), ["--link" as string]: prefs.theme === "slate" ? "color-mix(in srgb, " + b.colour + " 18%, white)" : prefs.theme === "sepia" ? "color-mix(in srgb, " + b.colour + " 70%, black)" : accentFor(b.colour, dark) }}>
       <PendingWork/>
       <div className={`shell lvl-${b.level}`}>
       <a className="skip" href="#main">Skip to the page</a>

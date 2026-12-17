@@ -343,7 +343,7 @@ export const ROLES_HANDLERS: Record<string, RouteHandler> = {
       if (!role) throw new HttpError(404, `There's no role called "${name}".`);
       specs.push(await specFromRole(dv, cat, role));
     }
-    const brand = (await c.directory.branding()).colour.replace("#", "");
+    const brand = (await c.directory.branding()).textColour!.replace("#", "");
     return { file: rolesWorkbook(specs, cat, env.name, brand), type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", name: `security-roles-${env.name}.xlsx` };
   },
   "POST /api/roles/import": async (c) => {

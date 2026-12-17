@@ -193,7 +193,7 @@ async function report(c: RouteCall, custom = false) {
   const client = custom ? reportName(body?.client, "a client name") :
     (await c.directory.clients()).find(x => x.id === c.ctx.clientId)?.name ?? "Client";
   const preparedBy = custom ? reportName(body?.preparedBy, "who prepared the report") : c.ctx.principal.name;
-  const branding = await c.directory.branding();
+  const brand0 = await c.directory.branding(), branding = { ...brand0, colour: brand0.textColour ?? brand0.colour };
   const details = { envName: env.name, client, preparedBy, branding };
   const base = `health-${env.name.replace(/[^A-Za-z0-9_-]/g, "-")}-${run.at.slice(0,10)}`;
   const format = c.query.get("format") ?? "xlsx";

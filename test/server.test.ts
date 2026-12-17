@@ -164,10 +164,13 @@ describe("web server", () => {
     assert.equal(got.status, null);
   });
 
-  it("refuses a brand colour white text can't be read on", async () => {
-    const r = await call("/api/admin/branding", "alex", { method: "PUT", body: { colour: "#f2c94c", level: "tinted" } });
-    assert.equal(r.status, 400);
-    assert.match(((await r.json()) as { error: string }).error, /4\.5:1/);
+  it("takes any brand colour and works out readable text for it", async () => {
+    assert.equal((await call("/api/admin/branding", "alex", { method: "PUT", body: { colour: "blue", level: "tinted" } })).status, 400);
+    const light = await call("/api/admin/branding", "alex", { method: "PUT", body: { colour: "#3399ff", level: "header", textColour: "#ffffff" } });
+    assert.equal(light.status, 200);
+    const me = (await (await call("/api/me", "alex")).json()) as { branding: { colour: string; onBrand: string; textColour: string } };
+    assert.deepEqual([me.branding.colour, me.branding.onBrand], ["#3399ff", "#1b1b1b"]);
+    assert.ok(contrastWithWhite(me.branding.textColour) >= 4.5, me.branding.textColour);
     assert.ok(contrastWithWhite("#1b3a5c") >= 4.5);
     const ok = await call("/api/admin/branding", "alex", { method: "PUT", body: { colour: "#0f548c", level: "header", productName: "Example Console" } });
     assert.equal(((await ok.json()) as { productName: string }).productName, "Example Console");

@@ -183,7 +183,7 @@ export const SP_HANDLERS:Record<string,RouteHandler> = {
       {name:"Libraries",rows:[["Library","Size","Folder","Folder size"],...r.libraries.flatMap(l=>[[l.name,l.size],...l.folders.map(f=>[l.name,l.size,f.name,f.size])])]},
       {name:"Access",rows:[["Role","Name","Guest"],...r.groups.flatMap(g=>g.people.map(p=>[g.role,p.name,p.guest?"Yes":"No"]))]},
       {name:"Links",rows:[["Library","Path","Scope","Roles","Expires"],...r.links.map(x=>[x.library,x.path,x.scope,x.roles,x.expires])]}
-    ],{title:"SharePoint · "+r.site.name,brand:(await c.directory.branding()).colour.slice(1)}),
+    ],{title:"SharePoint · "+r.site.name,brand:(await c.directory.branding()).textColour!.slice(1)}),
       type:"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",name:"sharepoint.xlsx"};
   }
 };

@@ -64,12 +64,32 @@ export function brandRamp(hex: string): Ramp {
 }
 
 /**
- * The accent (link) colour: in light mode the colour itself (branding already needs 4.5:1 with
- * white); in dark mode the first ramp step from 100 up that reads at 4.5:1 on the dark panel.
+ * The accent (link) colour: in light mode the brand colour, darkened only as far as it must be to read
+ * at 4.5:1 on white (see textOnLight); in dark mode the first ramp step from 100 up that reads at 4.5:1
+ * on the dark panel.
  */
 export function accentFor(hex: string, dark: boolean): string {
-  const ramp = brandRamp(hex);
-  return dark ? ramp[darkTextStep(hex)] : ramp[80];
+  return dark ? brandRamp(hex)[darkTextStep(hex)] : textOnLight(hex);
+}
+
+/**
+ * The brand colour as text or buttons on white: the colour itself when it already reads at 4.5:1, otherwise
+ * mixed towards black in small steps until it does. Any colour can be the brand colour this way.
+ */
+export function textOnLight(hex: string): string {
+  const c = rgb(hex);
+  if (!c) return "#1b3a5c";
+  const base = toHex(c);
+  for (let a = 0; a <= 1; a += 0.04) {
+    const m = mix(base, "#000000", a);
+    if (contrast(m, "#ffffff") >= 4.5) return m;
+  }
+  return "#000000";
+}
+
+/** The text colour to put on the brand colour itself (a header bar, a badge): white or near-black, whichever reads better. */
+export function onBrand(hex: string): "#ffffff" | "#1b1b1b" {
+  return contrast(hex, "#ffffff") >= contrast(hex, "#1b1b1b") ? "#ffffff" : "#1b1b1b";
 }
 
 /** The ramp step to use for brand text and links in dark mode (the same rule as accentFor). */

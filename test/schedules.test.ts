@@ -39,7 +39,7 @@ describe("schedules: settings, Run now and the timer's work", () => {
     const v = await s.call("/api/admin/schedules", "vic");
     assert.equal(v.status, 200, JSON.stringify(v.json));
     const job = v.json.jobs.find((j: { key: string }) => j.key === "whatchanged/whatchanged.daily");
-    assert.deepEqual([job.setting, job.available, v.json.canManage], [{ on: true, hour: 6 }, true, false]);
+    assert.deepEqual([job.setting, job.available, v.json.canManage], [{ on: true, hour: 4 }, true, false]);
     assert.equal((await s.call("/api/admin/schedules", "con", { method: "PUT", body: { key: job.key, on: false, hour: 7 } })).status, 403);
     assert.equal((await s.call("/api/admin/schedules/run", "con", { method: "POST", body: { key: job.key } })).status, 403);
     const off = await s.call("/api/admin/schedules", "alex", { method: "PUT", body: { key: job.key, on: false, hour: 7 } });

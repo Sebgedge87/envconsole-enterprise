@@ -3,7 +3,7 @@
  * charts all follow the organisation's (or the person's) colour in light and dark mode.
  */
 import { createDarkTheme, createLightTheme, type BrandVariants, type Theme } from "@fluentui/react-components";
-import { brandRamp, darkTextStep } from "../../../platform/branding/colour.js";
+import { brandRamp, darkTextStep, textOnLight } from "../../../platform/branding/colour.js";
 
 export { accentFor } from "../../../platform/branding/colour.js";
 
@@ -19,7 +19,8 @@ export function brandThemes(hex: string): Record<"light" | "dark" | "sepia" | "s
   const ramp = brandRamp(hex) as unknown as BrandVariants;
   const text = ramp[darkTextStep(hex)];
   const lighter = ramp[Math.min(160, darkTextStep(hex) + 10) as keyof BrandVariants];
-  const light: Theme = { ...createLightTheme(ramp), ...corners, fontFamilyBase };
+  // Light mode: buttons and links use the colour darkened as far as needed for white text (textOnLight).
+  const light: Theme = { ...createLightTheme(brandRamp(textOnLight(hex)) as unknown as BrandVariants), ...corners, fontFamilyBase };
   const dark: Theme = {
     ...createDarkTheme(ramp), ...corners, fontFamilyBase,
     colorBrandForeground1: text, colorBrandForeground2: lighter,

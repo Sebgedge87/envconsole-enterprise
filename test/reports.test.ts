@@ -70,6 +70,7 @@ describe("reports", () => {
     const { zipFiles } = await import("../platform/documents/zip.js");
     const doc = zipFiles(r.bytes, (n) => n === "word/document.xml")[0]!.data.toString();
     assert.match(doc, /Appendix/);
+    assert.match(doc, /Prepared by .* for /, "the report carries the brand band");
     assert.ok(ms.sent.length > 0 && ms.sent.every((x) => x.method === "GET"), "reads only");
     assert.equal(JSON.stringify(await s.store.listRecords("client/acme/health/dataverse/dev", 50)), before, "nothing new kept");
   });

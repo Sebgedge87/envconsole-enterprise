@@ -75,7 +75,7 @@ export interface ScheduleDeps {
 }
 
 /** The hour a job runs from unless a client sets another. */
-export const DEFAULT_HOUR = 6;
+export const DEFAULT_HOUR = 4;
 const stateKey = (clientId: string) => `schedules-${clientId}`;
 const runs = (key: string, clientId: string) => `jobs/${key}/${clientId}`;
 const pad = (n: number) => String(n).padStart(2, "0");

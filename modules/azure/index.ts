@@ -274,7 +274,7 @@ export const AZURE_HANDLERS:Record<string,RouteHandler> = {
           ["Status", "Vault", "Item", "Type", "Expires", "Days left"],
           ...expiry.items.map((i) => [i.status, i.owner ?? "", i.name, i.kind, i.date?.slice(0, 10) ?? "No expiry", i.days ?? ""])
         ] }
-      ], { title: `Azure · ${subName}`, brand: (await c.directory.branding()).colour.slice(1) }),
+      ], { title: `Azure · ${subName}`, brand: (await c.directory.branding()).textColour!.slice(1) }),
       type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
       name: `azure-${deps.envId}.xlsx`
     };

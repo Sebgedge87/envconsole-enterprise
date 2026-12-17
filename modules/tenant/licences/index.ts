@@ -250,7 +250,7 @@ export const LICENCES_HANDLERS: Record<string, RouteHandler> = {
         ...(review?.rows ?? []).map(r=>[r.name,r.login,r.licences.join(", "),r.lastSignIn,r.lastEnv,r.avgDays,r.verdict,r.reason])]},
       {name:"Activity",rows:[["Environment","Name","Sign-in","Month","Active days","Sign-ins","Last sign-in"],
         ...reports.flatMap(r=>r.people.flatMap(p=>p.months.map((m,i)=>[r.env,p.name,p.login,r.months[i],m.days,m.signIns,p.lastSignIn])))]}
-    ],{title:"Licences and activity",brand:(await c.directory.branding()).colour.slice(1)});
+    ],{title:"Licences and activity",brand:(await c.directory.branding()).textColour!.slice(1)});
     return {file,name:"licence-activity.xlsx",type:"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"};
   },
   "GET /api/licences/workbook": async c => {
@@ -269,7 +269,7 @@ export const LICENCES_HANDLERS: Record<string, RouteHandler> = {
     const file = buildXlsx([
       { name: "Licences", rows, widths: [42, 30, 16, 16, 14, 18], freezeRow: 1, filter: `A1:F${rows.length}` },
       { name: "Dynamics and platform holders", rows: people, widths: [42, 34, 48, 22], freezeRow: 1, filter: `A1:D${people.length}` }
-    ], { title: "Tenant licences", brand: (await c.directory.branding()).colour.slice(1) });
+    ], { title: "Tenant licences", brand: (await c.directory.branding()).textColour!.slice(1) });
     return { file, type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", name: "tenant-licences-" + new Date().toISOString().slice(0,10) + ".xlsx" };
   },
   "GET /api/licences/environments": async (c) => {

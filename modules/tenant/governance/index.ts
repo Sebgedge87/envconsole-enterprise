@@ -100,6 +100,6 @@ export const GOVERNANCE_HANDLERS:Record<string,RouteHandler> = {
         {name:"Findings",rows:[["Rating","Observation","Recommendation","Environments"],
           ...r.findings.map(f=>[f.rag,f.title,f.recommendation,f.environments.join(", ")]),
           ...[r.environmentsError,r.policiesError].filter(Boolean).map(e=>["Unavailable",e])]}
-      ],{title:"Environments & DLP",brand:(await c.directory.branding()).colour.replace("#","")})};
+      ],{title:"Environments & DLP",brand:(await c.directory.branding()).textColour!.replace("#","")})};
   }
 };

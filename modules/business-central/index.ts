@@ -194,7 +194,7 @@ export const BC_HANDLERS: Record<string, RouteHandler> = {
         ...r.checks.map(f=>[f.error?"Unavailable":f.rag,f.title,f.error || f.summary,f.recommendation,f.effort,f.progress])]},
       {name:"Apps",rows:[["App","Publisher","Version","State"],...r.apps.map(a=>[a.name,a.publisher,a.version,a.state])]},
       {name:"Extensions",rows:[["Extension","Publisher","Version","Published as"],...r.extensions.map(x=>[x.name,x.publisher,x.version,x.publishedAs])]}
-    ],{title:"Business Central · "+r.env.name,brand:(await c.directory.branding()).colour.slice(1)}),"business-central");
+    ],{title:"Business Central · "+r.env.name,brand:(await c.directory.branding()).textColour!.slice(1)}),"business-central");
   },
 
   "GET /api/business-central/compare":async c=>{

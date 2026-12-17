@@ -324,7 +324,7 @@ export const EXPIRING_HANDLERS: Record<string, RouteHandler> = {
     if (!c.ctx.clientId) throw new HttpError(400, "Choose a client first.");
     const r = await loadReport(c.store, c.ctx.clientId);
     if (!r) throw new HttpError(404, "Nothing checked yet. Choose Check now first.");
-    return { file: expiringWorkbook(r, (await c.directory.branding()).colour), type: XLSX, name: `expiring-${r.checkedAt.slice(0, 10)}.xlsx` };
+    return { file: expiringWorkbook(r, (await c.directory.branding()).textColour!), type: XLSX, name: `expiring-${r.checkedAt.slice(0, 10)}.xlsx` };
   }
 };
 

@@ -248,7 +248,7 @@ export const CAPACITY_HANDLERS: Record<string, RouteHandler> = {
       r.history.map((x) => [x.date, x.databaseMb, x.fileMb, x.logMb]));
     sheet("Largest tables", ["Table", "Logical name", "Records"],
       r.tablesError ? [[r.tablesError]] : r.tables.map((x) => [x.name, x.table, x.records]));
-    const file = buildXlsx(sheets, { title: "Capacity – " + env.name, brand: (await c.directory.branding()).colour });
+    const file = buildXlsx(sheets, { title: "Capacity – " + env.name, brand: (await c.directory.branding()).textColour! });
     return { file, type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", name: `capacity-${env.id}.xlsx` };
   },
   "GET /api/capacity/report": async (c) => {

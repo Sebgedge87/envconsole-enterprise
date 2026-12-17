@@ -3,6 +3,7 @@
  * each client's entitlements, and branding. Every change here is audited and publishes the core
  * event for it. Records live in the organisation's own partition (pack 1, part 4 data model).
  */
+import { onBrand, textOnLight } from "../branding/colour.js";
 import { writeAudit } from "../audit/audit.js";
 import type { ClientEntitlement, OrgPlan } from "../entitlements/entitlements.js";
 import { BUILT_IN_ROLES, type AccessModel, type Assignment, type Role } from "../identity/permissions.js";
@@ -46,6 +47,10 @@ export interface Branding {
   supportUrl?: string;
   /** A small logo as a data: URL (PNG or SVG). */
   logo?: string;
+  /** Worked out, never saved: the colour darkened as far as needed to read at 4.5:1 on white, for text, buttons and reports. */
+  textColour?: string;
+  /** Worked out, never saved: the text colour to put on the brand colour itself (white or near-black). */
+  onBrand?: string;
 }
 
 /** The six palettes from the design direction. */
@@ -232,16 +237,19 @@ export class Directory {
   /** The organisation's branding. */
   async branding(): Promise<Branding> {
     const raw = await this.store.getState("branding");
-    if (!raw) return DEFAULT_BRANDING;
-    const b = JSON.parse(raw) as Branding;
+    const b = raw ? (JSON.parse(raw) as Branding) : DEFAULT_BRANDING;
     // The product was called Env Console; a saved name that was only the old default follows the rename.
-    return b.productName === "Env Console" ? { ...b, productName: DEFAULT_BRANDING.productName } : b;
+    const productName = b.productName === "Env Console" ? DEFAULT_BRANDING.productName : b.productName;
+    return { ...b, productName, textColour: textOnLight(b.colour), onBrand: onBrand(b.colour) };
   }
 
-  /** Sets branding; a colour white text can't be read on (below 4.5:1) is refused. */
-  async setBranding(b: Branding): Promise<void> {
-    const ratio = contrastWithWhite(b.colour);
-    if (ratio < 4.5) throw new DirectoryError(`White text on ${b.colour} has a contrast of ${ratio.toFixed(2)}:1; it needs at least 4.5:1. Pick a darker colour.`);
+  /**
+   * Sets branding. Any #rrggbb colour is accepted: text on it is white or near-black, whichever reads better,
+   * and text and buttons on white use the colour darkened as far as needed (textOnLight).
+   */
+  async setBranding(input: Branding): Promise<void> {
+    const { textColour: _t, onBrand: _o, ...b } = input;
+    contrastWithWhite(b.colour); // checks the format
     if (!["tinted", "header", "neutral"].includes(b.level)) throw new DirectoryError("The colour level is tinted, header or neutral.");
     if (b.logo && !/^data:image\/(png|svg\+xml);base64,[A-Za-z0-9+/=]+$/.test(b.logo)) throw new DirectoryError("The logo must be a PNG or SVG.");
     if (b.logo && b.logo.length > 200_000) throw new DirectoryError("The logo is too large (150 KB at most).");

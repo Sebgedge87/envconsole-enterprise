@@ -165,7 +165,7 @@ export const RUNS_HANDLERS: Record<string, RouteHandler> = {
         ...reports.flatMap(e => e.data?.plugins.logs.map(r => [e.name,r.typeName,r.at,r.table,r.message,r.durationMs,r.exception]) ?? [])]},
       {name:"Read status",rows:[["Environment","Status"],...reports.map(e => [e.name,e.error || e.data?.flows.error || e.data?.plugins.error || "Read"])]}
     ];
-    return {file:buildXlsx(sheets,{title:"Run history",brand:(await c.directory.branding()).colour}),
+    return {file:buildXlsx(sheets,{title:"Run history",brand:(await c.directory.branding()).textColour!}),
       name:"run-history.xlsx",type:"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"};
   },
   "GET /api/runs/csv": async (c) => {

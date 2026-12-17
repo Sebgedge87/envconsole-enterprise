@@ -9,7 +9,8 @@ import { useCallback, useEffect, useState, type FormEvent, type ReactNode } from
 import { Choice } from "./choice.js";
 import { DataTable, Section } from "./kit.js";
 import { PALETTES, PinButton, setPref, usePrefs } from "./prefs.js";
-import { api, contrastWithWhite, currentClientId, download, type Branding, type Me } from "./api.js";
+import { api, currentClientId, download, type Branding, type Me } from "./api.js";
+import { contrast, onBrand, textOnLight } from "../../../platform/branding/colour.js";
 
 /** What every page gets. */
 export interface PageProps {
@@ -981,9 +982,9 @@ function BrandingPage({ me, reload }: PageProps) {
   const { palette } = usePrefs();
   const personal = PALETTES.find(([, colour]) => colour === palette)?.[0];
   const [b, setB] = useState<Branding>(me.branding);
-  const ratio = contrastWithWhite(b.colour);
-  const ok = ratio >= 4.5;
-  const shown = ok ? b.colour : me.branding.colour;
+  const ok = /^#[0-9a-f]{6}$/i.test(b.colour.trim());
+  const shown = ok ? b.colour.trim() : me.branding.colour;
+  const textOn = onBrand(shown), buttons = textOnLight(shown);
   const root = document.documentElement.dataset.theme;
   const pageDark = root === "slate" || root === "dark" || (!root && matchMedia("(prefers-color-scheme: dark)").matches);
   const save = async () => {
@@ -991,7 +992,7 @@ function BrandingPage({ me, reload }: PageProps) {
   };
   return (
     <section>
-      <Head title="Branding" lede="How the console looks for everyone in your organisation. The colour is used for buttons, links, highlights and charts, so it needs 4.5:1 contrast with white text. In dark mode a lighter shade of it is used for text and links." />
+      <Head title="Branding" lede="How the console looks for everyone in your organisation. Any colour works: text on it is white or dark, whichever reads better, and buttons and links use a shade of it that reads on white. In dark mode a lighter shade is used for text and links." />
       {review.dialog}
       {a.note}
       {personal && (
@@ -1016,8 +1017,12 @@ function BrandingPage({ me, reload }: PageProps) {
               </button>
             ))}
           </fieldset>
-          <Field label="Or your own colour" validationState={ok ? "success" : "error"} validationMessage={ok ? `White text contrast ${ratio.toFixed(1)}:1` : `White text contrast ${ratio.toFixed(1)}:1; it needs 4.5:1. Pick a darker colour.`}>
-            <Input value={b.colour} onChange={(_, d) => setB({ ...b, colour: d.value })} />
+          <Field label="Or your own colour" validationState={ok ? "none" : "error"}
+            validationMessage={ok ? `Text on it: ${textOn === "#ffffff" ? "white" : "dark"} (${contrast(shown, textOn).toFixed(1)}:1).${buttons.toLowerCase() !== shown.toLowerCase() ? ` Buttons and links use the darker ${buttons} so they read on white.` : ""}` : "A colour looks like #1b3a5c."}>
+            <div className="colour-pick">
+              <input type="color" aria-label="Pick a colour" value={shown} onChange={(e) => setB({ ...b, colour: e.target.value })} />
+              <Input value={b.colour} onChange={(_, d) => setB({ ...b, colour: d.value })} />
+            </div>
           </Field>
           <Field label="How much colour">
             <RadioGroup value={b.level} onChange={(_, d) => setB({ ...b, level: d.value as Branding["level"] })}>
@@ -1035,7 +1040,7 @@ function BrandingPage({ me, reload }: PageProps) {
             </Button>
           </div>
         </div>
-        <div className={`preview lvl-${b.level}`} style={{ ["--brand" as string]: shown }} aria-label="Preview">
+        <div className={`preview lvl-${b.level}`} style={{ ["--brand" as string]: shown, ["--on-brand" as string]: textOn }} aria-label="Preview">
           <div className="pv-top">
             <span className="logo mark">{initials(b.productName)}</span>
             {b.productName || "Admin Console"}

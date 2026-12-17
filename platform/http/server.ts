@@ -5,6 +5,7 @@
  * audited). Every response carries the security headers; unexpected errors return a reference id
  * and are logged, never the error text.
  */
+import { brandReport } from "../documents/brand.js";
 import { randomUUID } from "node:crypto";
 import { overview } from "./overview.js";
 import { readTiles, type TileAnswer, type TileWork } from "../kernel/tiles.js";
@@ -325,7 +326,13 @@ export function createApiServer(o: ServerOptions): Server {
       }
     }
     if (answer && typeof answer === "object" && "file" in answer && "type" in answer) {
-      const f = answer as { file: string | Buffer; type: string; name?: string; status?: number };
+      const f = answer as { file: string | Buffer; type: string; name?: string; status?: number; brand?: false };
+      // Word and HTML reports carry your logo, the client's logo and a "prepared for" line.
+      if (f.brand !== false && (f.status ?? 200) === 200) {
+        const b = await directory.branding();
+        const cl = clientId ? (await dir0.clients()).find((x) => x.id === clientId) : undefined;
+        f.file = brandReport(f.file, f.type, { productName: b.productName, colour: b.textColour ?? b.colour, ...(b.logo ? { logo: b.logo } : {}), ...(cl ? { clientName: cl.name } : {}), ...(cl?.logo ? { clientLogo: cl.logo } : {}) });
+      }
       let outName = f.name;
       if (outName && clientId) {
         const clientName = (await dir0.clients()).find((cl) => cl.id === clientId)?.name ?? clientId;
