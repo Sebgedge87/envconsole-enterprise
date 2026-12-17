@@ -302,7 +302,7 @@ function columnOf(cellRef: string): number {
 }
 
 /** A cell's value with its type: a number when Excel stored one, true/false, else its text (as cellText). */
-function cellValue(attrs: Record<string, string>, inner: string, shared: string[]): string | number | boolean | null {
+function cellValue(attrs: Record<string, string>, inner: string, shared: string[]): string | number | boolean | null { // NOSONAR: an Excel cell holds text, a number or yes/no
   if (attrs.t === "b") return elements(inner, "v")[0]?.inner === "1";
   if (!attrs.t || attrs.t === "n") {
     const v = elements(inner, "v").at(0)?.inner;

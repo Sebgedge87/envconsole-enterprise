@@ -30,7 +30,7 @@ export function envTint(id: string): string {
 }
 
 /** A small environment badge showing its theme colour and optional production indicator. */
-export function EnvBadge({ env }: { env: Pick<Env, "id" | "name" | "production"> }) {
+export function EnvBadge({ env }: Readonly<{ env: Pick<Env, "id" | "name" | "production"> }>) {
   return (
     <span className="env-badge">
       <span className="env-dot" style={{ background: `var(${envTint(env.id)})` }} aria-hidden="true" />
@@ -86,7 +86,7 @@ export function useEnvironment(client: string): { env: Env | undefined; list: En
 }
 
 /** A titled section on a light surface, with an optional line under the title and actions on the right. */
-export function Section({ title, sub, actions, children, flush }: { title: string; sub?: ReactNode; actions?: ReactNode; children: ReactNode; flush?: boolean }) {
+export function Section({ title, sub, actions, children, flush }: Readonly<{ title: string; sub?: ReactNode; actions?: ReactNode; children: ReactNode; flush?: boolean }>) {
   return (
     <section className={`card${flush ? " flush" : ""}`} aria-label={title}>
       <div className="card-head">
@@ -120,7 +120,7 @@ export interface Column<T> {
  * A table people can filter (by any column's text) and sort (click a header). Numbers line up on
  * the right. The sort and filter are kept while the page is open.
  */
-export function DataTable<T>({ pageSize, rows, columns: source, viewOwner, label, rowKey, initialSort, empty = "Nothing to show.", toolbar }: { rows: T[]; viewOwner?: import("./api.js").Me; columns: Column<T>[]; label: string; rowKey: (row: T) => string; initialSort?: { key: string; desc?: boolean }; empty?: string; toolbar?: ReactNode; pageSize?:number }) {
+export function DataTable<T>({ pageSize, rows, columns: source, viewOwner, label, rowKey, initialSort, empty = "Nothing to show.", toolbar }: Readonly<{ rows: T[]; viewOwner?: import("./api.js").Me; columns: Column<T>[]; label: string; rowKey: (row: T) => string; initialSort?: { key: string; desc?: boolean }; empty?: string; toolbar?: ReactNode; pageSize?:number }>) {
   const { columns, controls, size } = useTableViews(viewOwner, label, source, rows);
   const [filter, setFilter] = useState("");
   const [sort, setSort] = useState<{ key: string; desc: boolean } | undefined>(initialSort ? { key: initialSort.key, desc: !!initialSort.desc } : undefined);
@@ -240,7 +240,7 @@ export function useChange(path: string, done: () => void) {
 }
 
 /** The reason box for a change, kept in the audit log. */
-export function Reason({ value, onChange, production }: { value: string; onChange: (v: string) => void; production?: boolean }) {
+export function Reason({ value, onChange, production }: Readonly<{ value: string; onChange: (v: string) => void; production?: boolean }>) {
   return (
     <Field label="Reason" hint={production ? "Needed in production, and kept in the audit log." : "Kept in the audit log."}>
       <Input value={value} onChange={(_, d) => onChange(d.value)} maxLength={500} />
@@ -272,7 +272,7 @@ export interface MatrixColumn<R> {
  * environment. The first column stays put while the rest scroll sideways (on a phone too). Rows
  * where environments differ are marked. Rows can be ticked; the filter searches the fixed columns.
  */
-export function EnvMatrix<R>({ rows, envs, rowKey, label, columns, cell, differs, headSub, picked, onPick, toolbar, empty = "Nothing to show." }: {
+export function EnvMatrix<R>({ rows, envs, rowKey, label, columns, cell, differs, headSub, picked, onPick, toolbar, empty = "Nothing to show." }: Readonly<{
   rows: R[];
   envs: MatrixEnv[];
   rowKey: (row: R) => string;
@@ -285,7 +285,7 @@ export function EnvMatrix<R>({ rows, envs, rowKey, label, columns, cell, differs
   onPick?: (next: Set<string>) => void;
   toolbar?: ReactNode;
   empty?: string;
-}) {
+}>) {
   const [filter, setFilter] = useState("");
   const shown = useMemo(() => {
     const f = filter.trim().toLowerCase();
@@ -371,7 +371,7 @@ export function EnvMatrix<R>({ rows, envs, rowKey, label, columns, cell, differs
 }
 
 /** Pills to choose some of the environments (several can be on). */
-export function EnvPills({ envs, chosen, onChange, label = "Environments" }: { envs: MatrixEnv[]; chosen: Set<string>; onChange: (next: Set<string>) => void; label?: string }) {
+export function EnvPills({ envs, chosen, onChange, label = "Environments" }: Readonly<{ envs: MatrixEnv[]; chosen: Set<string>; onChange: (next: Set<string>) => void; label?: string }>) {
   return (
     <div className="env-buttons pills" role="group" aria-label={label}>
       {envs.map((e) => (
@@ -386,7 +386,7 @@ export function EnvPills({ envs, chosen, onChange, label = "Environments" }: { e
 }
 
 /** Per-environment errors and notes from a side-by-side read. */
-export function EnvNotices({ envs, errors, notes }: { envs: MatrixEnv[]; errors?: Record<string, string>; notes?: Record<string, string> }) {
+export function EnvNotices({ envs, errors, notes }: Readonly<{ envs: MatrixEnv[]; errors?: Record<string, string>; notes?: Record<string, string> }>) {
   const name = (id: string) => envs.find((e) => e.id === id)?.name ?? id;
   return (
     <>

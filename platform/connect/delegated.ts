@@ -20,7 +20,10 @@ import { SignInError, type TokenGrant, type TokenProvider } from "./tokens.js";
 type Post = (url: string, init: { method: "POST"; headers: Record<string, string>; body: string }) => Promise<Response>;
 
 const AUTHORITY = "https://login.microsoftonline.com";
-const TENANT = /^([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}|[a-z0-9-]+(\.[a-z0-9-]+)+|organizations)$/i;
+const TENANT_GUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const TENANT_DOMAIN = /^[a-z0-9-]+(\.[a-z0-9-]+)+$/i;
+/** Whether a tenant id is a GUID or a domain (or organizations). */
+const isTenant = (s: string) => TENANT_GUID.test(s) || TENANT_DOMAIN.test(s) || s.toLowerCase() === "organizations";
 const GUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 /** Microsoft's Power Platform CLI app: a public client that accepts http://localhost on any port. */
 export const DEFAULT_SIGN_IN_APP = "9cee029c-6210-4654-90bb-17e6e9d36617";
@@ -104,7 +107,7 @@ const accountKey = (principalId: string) => `signin/account/${principalId}`;
  * "organizations" for the home sign-in, or a tenant that wants its own. Pure apart from random values.
  */
 export function startSignIn(o: { orgId: string; principalId: string; tenant: string; appClientId: string; redirectUri: string; now?: number; loginHint?: string }): { url: string; pending: PendingSignIn } {
-  if (!TENANT.test(o.tenant)) throw new SignInError("That tenant id isn't valid.");
+  if (!isTenant(o.tenant)) throw new SignInError("That tenant id isn't valid.");
   if (!GUID.test(o.appClientId)) throw new SignInError("The sign-in app id should be a GUID.");
   if (!/^http:\/\/(localhost|127\.0\.0\.1):\d{1,5}$/.test(o.redirectUri)) throw new SignInError("Sign-in can only come back to this PC.");
   const verifier = randomBytes(48).toString("base64url");

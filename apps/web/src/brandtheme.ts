@@ -5,7 +5,7 @@
 import { createDarkTheme, createLightTheme, type BrandVariants, type Theme } from "@fluentui/react-components";
 import { brandRamp, darkTextStep, textOnLight } from "../../../platform/branding/colour.js";
 
-export { accentFor } from "../../../platform/branding/colour.js";
+export { accentColours } from "../../../platform/branding/colour.js";
 
 const fontFamilyBase = '"Segoe UI Variable", "Segoe UI", Inter, system-ui, sans-serif';
 const corners = { borderRadiusSmall: "5px", borderRadiusMedium: "9px", borderRadiusLarge: "12px", borderRadiusXLarge: "16px" };

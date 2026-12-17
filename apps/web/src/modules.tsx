@@ -78,7 +78,7 @@ const TABLE_COLUMNS: Column<{ table: string; name: string; records: number }>[] 
   { key: "records", label: "Records", value: (t) => t.records, numeric: true, width: "140px" }
 ];
 
-function Capacity({ me, client }: PageProps) {
+function Capacity({ me, client }: Readonly<PageProps>) {
   const [mode, setMode] = useState(() => (remembered("capacity-scope") === "tenant" ? "tenant" : "environment"));
   const pickMode = (v: string) => { setMode(v); remember("capacity-scope", v); };
   const { env, picker, loading, error } = useEnvironment(client);
@@ -241,11 +241,11 @@ function Capacity({ me, client }: PageProps) {
 
 // ---------------------------------------------------------------- Licences
 
-function Licences(props: PageProps) {
+function Licences(props: Readonly<PageProps>) {
   return <ClientLicences key={props.client} {...props} />;
 }
 
-function ClientLicences({ me, client }: PageProps) {
+function ClientLicences({ me, client }: Readonly<PageProps>) {
   const [tab,choose] = useState("subscriptions");
   const [all, setAll] = useState(false);
   const usage = useData<{ environments: (MatrixEnv & { counts?: Record<string, number>; typesAvailable?: boolean; error?: string })[] }>(client ? "/api/licences/environments" : null);
@@ -374,7 +374,7 @@ interface Plan {
   highRisk: string[];
 }
 
-function RoleBuilder({ me, client }: PageProps) {
+function RoleBuilder({ me, client }: Readonly<PageProps>) {
   const selection = useEnvironment(client);
   return <RoleEditor key={JSON.stringify([client, selection.env?.id])} me={me} client={client} {...selection} />;
 }
@@ -627,7 +627,7 @@ const STATUS_WORDS: Record<string, string> = { pending: "Waiting", approved: "Ap
 const STATUS_DOT: Record<string, string> = { pending: "amber", approved: "good", applied: "good", failed: "red", rejected: "grey", cancelled: "grey", used: "grey" };
 
 /** One line per environment of a request, with how it went once carried out. */
-function Parts({ a }: { a: ApprovalRow }) {
+function Parts({ a }: Readonly<{ a: ApprovalRow }>) {
   if (!a.parts?.length || (a.parts.length === 1 && !a.parts[0]!.status)) return null;
   return (
     <ul className="plain-list parts">
@@ -651,7 +651,7 @@ function Parts({ a }: { a: ApprovalRow }) {
   );
 }
 
-function Approvals({ me, client }: PageProps) {
+function Approvals({ me, client }: Readonly<PageProps>) {
   const { data, loading, error, again } = useData<{ approvals: ApprovalRow[]; canDecide: boolean }>(client ? "/api/admin/approvals" : null);
   const { run, note, busy } = useAction();
   const review = useReview();

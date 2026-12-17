@@ -7,7 +7,7 @@ import { State, useAction, useData } from "./pages.js";
 
 interface Props {me:Me; value:string; onChange:(id:string)=>void}
 /** The tenant switcher in the top bar: a compact button that opens a searchable drop-down. */
-export function ClientSwitcher({me,value,onChange}:Props) {
+export function ClientSwitcher({me,value,onChange}: Readonly<Props>) {
   const [open,show]=useState(false);
   const selected=me.clients.find(c=>c.id===value);
   const name=selected?.name??"All clients";
@@ -60,7 +60,7 @@ interface Status {account?:string; signedIn:boolean;client?:{connected:boolean;t
 export const canSignIn=(me:Me)=>!!me.selfApprove && me.modules.some(m=>m.id==="signin");
 
 /** Microsoft sign-in for the console and the selected client's tenant, opened from your menu. */
-export function SignInDialog({name,admin,reload,close}:{reload:()=>void;name?:string;admin:boolean;close:()=>void}) {
+export function SignInDialog({name,admin,reload,close}: Readonly<{reload:()=>void;name?:string;admin:boolean;close:()=>void}>) {
   const {data,loading,error,again}=useData<Status>("/api/signin/status");
   const [waiting,wait]=useState<Window>();
   const action=useAction();

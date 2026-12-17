@@ -3,7 +3,7 @@ import { trimChar } from "./text.js";
 import { ConnectionReview } from "./serviceHealth.js";
 import { ActionDialog, useReview } from "./dialog.js";
 /** Home and the admin pages. Each reads and writes through the admin module's API routes. */
-import { accentFor, brandThemes } from "./brandtheme.js";
+import { accentColours, brandThemes } from "./brandtheme.js";
 import { Button, Checkbox, Field, FluentProvider, Input, MessageBar, MessageBarBody, Radio, RadioGroup, Spinner, Switch, Table, TableBody, TableCell, TableHeader, TableHeaderCell, TableRow, Textarea } from "@fluentui/react-components";
 import { Add20Regular, ArrowDownload20Regular, ArrowUpload20Regular, Edit20Regular, CheckmarkCircle20Regular, Delete20Regular } from "@fluentui/react-icons";
 import { useCallback, useEffect, useState, type FormEvent, type ReactNode } from "react";
@@ -79,7 +79,7 @@ export function useAction(label?:string): { run: (f: () => Promise<unknown>, don
   return { run, note, busy, clear };
 }
 
-export function Head({ title, lede, crumb = "Settings" }: { title: string; lede: string; crumb?: string }) {
+export function Head({ title, lede, crumb = "Settings" }: Readonly<{ title: string; lede: string; crumb?: string }>) {
   const route = (location.hash || "#/").split("?")[0] ?? "#/";
   return (
     <>
@@ -93,7 +93,7 @@ export function Head({ title, lede, crumb = "Settings" }: { title: string; lede:
   );
 }
 
-export function State({ loading, error, empty, children }: { loading: boolean; error: string; empty?: string | false; children: ReactNode }) {
+export function State({ loading, error, empty, children }: Readonly<{ loading: boolean; error: string; empty?: string | false; children: ReactNode }>) {
   if (loading) return <Spinner size="small" label="Loading…" labelPosition="after" />;
   if (error)
     return (
@@ -105,7 +105,7 @@ export function State({ loading, error, empty, children }: { loading: boolean; e
   return <>{children}</>;
 }
 
-export function NeedClient({ me }: { me: Me }) {
+export function NeedClient({ me }: Readonly<{ me: Me }>) {
   return <p className="empty">{me.clients.length ? "Choose a client in the switcher at the top first." : "Add a client in Settings › Clients first."}</p>;
 }
 
@@ -143,7 +143,7 @@ interface Env {
   group?: string;
 }
 
-function Clients({ me, client, reload }: PageProps) {
+function Clients({ me, client, reload }: Readonly<PageProps>) {
   const list = useData<Client[]>("/api/admin/clients");
   const envs = useData<Env[]>(client ? "/api/admin/environments" : null);
   const review = useReview();
@@ -353,7 +353,7 @@ function Clients({ me, client, reload }: PageProps) {
 }
 
 /** An environment's name, with a Rename that saves it in place (the console's record only). */
-function EnvName({ env, onSaved }: { env: Env; onSaved: () => void }) {
+function EnvName({ env, onSaved }: Readonly<{ env: Env; onSaved: () => void }>) {
   const [editing, setEditing] = useState<string | null>(null);
   const [error, setError] = useState("");
   if (editing === null)
@@ -397,7 +397,7 @@ interface ConnectionInfo {
 const STATE_DOT: Record<string, string> = { connected: "good", "needs-consent": "amber", "missing-permission": "amber", off: "grey" };
 const STATE_WORD: Record<string, string> = { connected: "Connected", "needs-consent": "Needs consent", "missing-permission": "Missing permission", "sign-in-failed": "Sign-in failed", unavailable: "Not answering", off: "Off" };
 
-function ConnectionSection({ client }: { client: string }) {
+function ConnectionSection({ client }: Readonly<{ client: string }>) {
   const info = useData<ConnectionInfo>("/api/admin/connection");
   const [form, setForm] = useState("");
   const a = useAction();
@@ -516,7 +516,7 @@ function useSignInTab(again: () => void, landed: boolean) {
 }
 
 /** Local mode: whether this client is read with the person's own sign-in (hidden where the console doesn't offer it). */
-function YourSignIn(_: { client: string }) {
+function YourSignIn(_: Readonly<{ client: string }>) {
   const st = useData<SignInStatus>("/api/signin/status");
   const a = useAction();
   const c = st.data?.client;
@@ -576,7 +576,7 @@ type Pick = { on: boolean; name: string; envs: Record<string, { on: boolean; nam
  * Local mode: Sign in with Microsoft, then tick the tenants and environments your account can reach to
  * add them as clients. Hidden where the console doesn't offer it (the hosted site).
  */
-function FindClients({ reload, onAdded }: { reload: () => void; onAdded: () => void }) {
+function FindClients({ reload, onAdded }: Readonly<{ reload: () => void; onAdded: () => void }>) {
   const st = useData<SignInStatus>("/api/signin/status");
   const signedIn = !!st.data?.signedIn;
   const [search, setSearch] = useState("");
@@ -819,7 +819,7 @@ interface Role {
   clientOnly?: boolean;
 }
 
-function Roles(_: PageProps) {
+function Roles(_: Readonly<PageProps>) {
   const roles = useData<Role[]>("/api/admin/roles");
   const [form, setForm] = useState("");
   const a = useAction();
@@ -880,7 +880,7 @@ interface Assignment {
   clientId?: string;
 }
 
-function People({ me }: PageProps) {
+function People({ me }: Readonly<PageProps>) {
   const list = useData<Assignment[]>("/api/admin/assignments");
   const roles = useData<Role[]>("/api/admin/roles");
   const review = useReview();
@@ -941,7 +941,7 @@ function People({ me }: PageProps) {
   );
 }
 
-function Modules({ me, client, reload }: PageProps) {
+function Modules({ me, client, reload }: Readonly<PageProps>) {
   const ent = useData<{ addOns: string[]; modulesOff?: string[] }>(client ? "/api/admin/entitlement" : null);
   const review = useReview();
   const a = useAction();
@@ -1006,7 +1006,7 @@ function Modules({ me, client, reload }: PageProps) {
   );
 }
 
-function BrandingPage({ me, reload }: PageProps) {
+function BrandingPage({ me, reload }: Readonly<PageProps>) {
   const review = useReview();
   const a = useAction();
   const { palette } = usePrefs();
@@ -1086,7 +1086,7 @@ function BrandingPage({ me, reload }: PageProps) {
               <b />
               <span />
               <span />
-              <FluentProvider theme={brandThemes(shown)[root === "slate" || root === "sepia" ? root : pageDark ? "dark" : "light"]} className="pv-sample" style={{ ["--link" as string]: accentFor(shown, pageDark) }}>
+              <FluentProvider theme={brandThemes(shown)[root === "slate" || root === "sepia" ? root : pageDark ? "dark" : "light"]} className="pv-sample" style={{ ["--link" as string]: accentColours(shown)[pageDark ? "dark" : "light"] }}>
                 <Button appearance="primary" size="small" tabIndex={-1}>Save</Button>
                 <a href="#/admin/branding" tabIndex={-1} onClick={(e) => e.preventDefault()}>A link</a>
               </FluentProvider>
@@ -1108,7 +1108,7 @@ interface AuditEntry {
   reason?: string;
 }
 
-function Audit(_: PageProps) {
+function Audit(_: Readonly<PageProps>) {
   const now = new Date();
   const [month, setMonth] = useState(`${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}`);
   const m = month.replace("-", "");
@@ -1156,7 +1156,7 @@ function Audit(_: PageProps) {
   );
 }
 
-function Billing({ me, reload }: PageProps) {
+function Billing({ me, reload }: Readonly<PageProps>) {
   const places = useData<{ used: number; clients: string[] }>("/api/admin/places");
   const review = useReview();
   const a = useAction();

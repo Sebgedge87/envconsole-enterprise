@@ -4,7 +4,7 @@
  */
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { accentFor, brandRamp, contrast, DARK_PANEL, luminance, onBrand, STEPS, textOnLight } from "../platform/branding/colour.js";
+import { accentColours, brandRamp, contrast, DARK_PANEL, luminance, onBrand, STEPS, textOnLight } from "../platform/branding/colour.js";
 import { PALETTES } from "../platform/directory/directory.js";
 
 const COLOURS = [...Object.values(PALETTES), "#0f6cbd", "#7b134d", "#b35900", "#000000", "#3b3a39"];
@@ -22,11 +22,11 @@ describe("branding colours", () => {
 
   it("gives accents with at least 4.5:1 contrast in light and dark mode", () => {
     for (const c of COLOURS) {
-      assert.ok(contrast(accentFor(c, false), "#ffffff") >= 4.5, `${c} light`);
-      assert.ok(contrast(accentFor(c, true), DARK_PANEL) >= 4.5, `${c} dark: ${accentFor(c, true)}`);
+      assert.ok(contrast(accentColours(c).light, "#ffffff") >= 4.5, `${c} light`);
+      assert.ok(contrast(accentColours(c).dark, DARK_PANEL) >= 4.5, `${c} dark: ${accentColours(c).dark}`);
     }
-    assert.equal(accentFor("#8a1538", false), "#8a1538");
-    assert.notEqual(accentFor("#8a1538", true), "#8a1538");
+    assert.equal(accentColours("#8a1538").light, "#8a1538");
+    assert.notEqual(accentColours("#8a1538").dark, "#8a1538");
   });
 
   it("darkens a light brand colour only as far as needed, and puts dark text on it", () => {

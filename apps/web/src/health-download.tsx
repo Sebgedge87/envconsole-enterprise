@@ -7,7 +7,7 @@ import { useAction } from "./pages.js";
 const formats: Record<string, string> = { docx: "Word", xlsx: "Excel", html: "HTML", zip: "report pack" };
 
 /** Names are printed on this export only. The authenticated client and saved run stay unchanged. */
-export function HealthDownload({ me, path, format, close }: { me: Me; path: string; format: string; close: () => void }) {
+export function HealthDownload({ me, path, format, close }: Readonly<{ me: Me; path: string; format: string; close: () => void }>) {
   const [client, name] = useState(me.clients.find(c => c.id === me.client)?.name.slice(0,100) ?? "");
   const [preparedBy, author] = useState(me.principal.name?.slice(0,100) ?? "");
   const task = useAction();

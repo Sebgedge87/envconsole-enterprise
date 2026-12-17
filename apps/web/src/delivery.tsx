@@ -36,7 +36,7 @@ export function DeliveryPage(p: PageProps) {
   return p.me.client ? <Deliveries {...p} /> : <NeedClient me={p.me} />;
 }
 
-function Deliveries(_: PageProps) {
+function Deliveries(_: Readonly<PageProps>) {
   const d = useData<Data>("/api/delivery/list");
   const reports = useData<{ reports: Report[]; environments: Env[] }>("/api/overview/reports");
   const a = useAction();
@@ -88,7 +88,7 @@ function Deliveries(_: PageProps) {
   </section>;
 }
 
-function Editor({ value, reports, envs, defaultFolder, teams, close, saved }: { value: Partial<Delivery>; reports: Report[]; envs: Env[]; defaultFolder: string; teams: boolean; close: () => void; saved: () => void }) {
+function Editor({ value, reports, envs, defaultFolder, teams, close, saved }: Readonly<{ value: Partial<Delivery>; reports: Report[]; envs: Env[]; defaultFolder: string; teams: boolean; close: () => void; saved: () => void }>) {
   const [v, set] = useState<Partial<Delivery>>(value);
   const a = useAction();
   const report = reports.find((r) => r.route === v.route);

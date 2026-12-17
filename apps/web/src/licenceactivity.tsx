@@ -11,7 +11,7 @@ type Review = {warnings:string[];review?:{rows:Holder[];notes:string[];totals:Re
   reports:{env:string;months:string[];people:Person[];accessLogged:boolean;error?:string}[]};
 const verdicts:Record<string,string> = {holders:"Holders",reclaim:"Reclaim",check:"Check",light:"Lighter licence","in-use":"In use"};
 
-function Readings({months}:{months:string}) {
+function Readings({months}: Readonly<{months:string}>) {
   const {data,error,loading,again} = useData<Review>("/api/licences/activity?months="+months);
   const file = useAction();
   const rows = data?.reports.flatMap(r=>r.people.map(p=>({...p,env:r.env,labels:r.months,logged:r.accessLogged && !r.error}))) ?? [];

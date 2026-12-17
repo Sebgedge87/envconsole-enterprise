@@ -25,12 +25,12 @@ const n = (v?: number | null) => v == null ? "—" : v.toLocaleString("en-GB");
 const changeCount = (a: Audit) => a.changes.counts?.total ?? a.changes.total;
 
 /** The Monthly service page. */
-export function MonthlyPage({ me }: PageProps) {
+export function MonthlyPage({ me }: Readonly<PageProps>) {
   if (!me.client) return <NeedClient me={me} />;
   return <Monthly me={me} />;
 }
 
-function Monthly({ me }: { me: PageProps["me"] }) {
+function Monthly({ me }: Readonly<{ me: PageProps["me"] }>) {
   const [month, setMonth] = useState(lastMonth());
   const { data, error, loading, again } = useData<{ month: string; environments: Row[] }>(`/api/monthly/audits?month=${month}`);
   const run = useAction();

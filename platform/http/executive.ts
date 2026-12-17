@@ -31,15 +31,19 @@ export async function executive(base: TenantContext, clients: { id: string; name
   return out;
 }
 
+/** The cell style for a tile's tone. */
+const TONE_STYLE: Record<string, Style | undefined> = { bad: "red", warn: "amber", good: "green" };
+
 /** The executive figures as a workbook: one row per client, one column per tile, with a chart of the first number. */
+
 export function executiveWorkbook(rows: ExecutiveRow[], brand?: string): Buffer {
   const names = [...new Map(rows.flatMap((r) => r.tiles.map((t) => [t.id, t.name] as const))).entries()];
   const header: XCell[] = ["Client", ...names.map(([, n]) => n)].map((v) => ({ v, s: "head" }));
   const body: XCell[][] = rows.map((r) => [r.name + (r.isTest ? " (test)" : ""), ...names.map(([id]) => {
     const t = r.tiles.find((x) => x.id === id);
-    if (!t || t.empty || t.value === undefined) return "";
-    const s: Style | undefined = t.tone === "bad" ? "red" : t.tone === "warn" ? "amber" : t.tone === "good" ? "green" : undefined;
-    return s ? { v: t.value, s } : t.value;
+    if (!t || t.empty || t.value === undefined) return { v: "" };
+    const s = TONE_STYLE[t.tone ?? ""];
+    return s ? { v: t.value, s } : { v: t.value };
   })]);
   const notes: XCell[][] = rows.map((r) => [r.name, ...names.map(([id]) => r.tiles.find((x) => x.id === id)?.sub ?? "")]);
   const numeric = names.findIndex(([id]) => rows.some((r) => typeof r.tiles.find((t) => t.id === id)?.value === "number"));

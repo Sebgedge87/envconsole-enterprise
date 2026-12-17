@@ -78,9 +78,9 @@ const fromModule = (t: ModuleTile): Tile => ({
 });
 const sparkTone = (t?: Tile["tone"]): Tone => t === "bad" ? "bad" : t === "warn" ? "warn" : "accent";
 
-function OverviewTiles({ selected, rows, me, filter, extra }: {
+function OverviewTiles({ selected, rows, me, filter, extra }: Readonly<{
   selected?: ClientSummary; rows: ClientSummary[]; me: Me; filter: (route: string) => void; extra: ModuleTile[];
-}) {
+}>) {
   const key = JSON.stringify(["ece.tiles", me.orgId, me.principal.id, selected ? "client" : "all"]);
   const [layout, setLayout] = useState<{ route: string; wide: boolean; hidden?: boolean }[]>(() => {
     try {
@@ -164,7 +164,7 @@ function OverviewTiles({ selected, rows, me, filter, extra }: {
 const number = (n: number) => n.toLocaleString("en-GB");
 
 /** One tile's breakdown: stacked columns when its parts are grouped (red and amber per environment), else bars. */
-function PartsChart({ t }: { t: ModuleTile }) {
+function PartsChart({ t }: Readonly<{ t: ModuleTile }>) {
   const parts = t.parts!;
   const label = t.partsLabel ?? t.name;
   if (parts.some((p) => p.group)) {
@@ -182,7 +182,7 @@ const tones: Record<FailureSeries["kind"], Tone> = {
   "Cloud flows": "bad", "Plug-ins": "warn", Workflows: "accent", "Other jobs": "muted"
 };
 
-function FailureCharts({ rows }: { rows: FailureSeries[] }) {
+function FailureCharts({ rows }: Readonly<{ rows: FailureSeries[] }>) {
   const kinds = (Object.keys(tones) as FailureSeries["kind"][]).filter(k => rows.some(r => r.kind === k));
   const choices = ["All", ...kinds];
   const [choice, choose] = useState("All");
@@ -231,7 +231,7 @@ function FailureCharts({ rows }: { rows: FailureSeries[] }) {
   </Section>;
 }
 
-function FailureHistory({ tiles }: { tiles: ModuleTile[] }) {
+function FailureHistory({ tiles }: Readonly<{ tiles: ModuleTile[] }>) {
   const sources = tiles.filter(t => t.id === "runs/failures" || t.id === "jobs/failures");
   if (!sources.length) return null;
   const rows = sources.flatMap(t => t.failures ?? []);
@@ -245,7 +245,7 @@ function FailureHistory({ tiles }: { tiles: ModuleTile[] }) {
 }
 
 /** Charts from the modules' tiles: each breakdown with something to compare, next to a link to its page. */
-function TileCharts({ tiles }: { tiles: ModuleTile[] }) {
+function TileCharts({ tiles }: Readonly<{ tiles: ModuleTile[] }>) {
   const charted = tiles.filter((t) => t.parts && t.parts.filter((p) => p.v).length > 1);
   const lines = tiles.filter((t) => t.series?.some((s) => s.points.length > 1));
   if (!charted.length && !lines.length) return null;
@@ -258,7 +258,7 @@ function TileCharts({ tiles }: { tiles: ModuleTile[] }) {
     </Section>)}
   </div>;
 }
-function Activity({ clients }: { clients: ClientSummary[] }) {
+function Activity({ clients }: Readonly<{ clients: ClientSummary[] }>) {
   const points = new Map<string, number>();
   for (const c of clients) for (const p of c.requests ?? []) points.set(p.at, (points.get(p.at) ?? 0) + p.v);
   const readings = [...points].map(([at, v]) => ({ at, v }));
@@ -276,7 +276,7 @@ function Activity({ clients }: { clients: ClientSummary[] }) {
 }
 
 /** Home shows the clients a person can see, then a selected client's saved readings. */
-export function Home({ me, client, pick, detail }: { me: Me; client: string; pick: (id: string) => void; detail: boolean }) {
+export function Home({ me, client, pick, detail }: Readonly<{ me: Me; client: string; pick: (id: string) => void; detail: boolean }>) {
   const { data, error, loading, again } = useData<ClientSummary[]>("/api/me?overview=1");
   const moduleTiles = useData<ModuleTile[]>(detail && client ? "/api/overview/tiles" : null);
   const [kind, setKind] = useState("");

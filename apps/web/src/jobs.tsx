@@ -29,7 +29,7 @@ const when = (iso: string) => new Date(iso).toLocaleString(undefined, { day: "nu
 const firstLine = (s = "", n = 200) => { const l = s.split(/\r?\n/)[0] ?? ""; return l.length > n ? `${l.slice(0, n)}…` : l; };
 
 /** The Background jobs page. */
-export function Jobs({ me, client }: PageProps) {
+export function Jobs({ me, client }: Readonly<PageProps>) {
   const { env, picker, loading, error } = useEnvironment(client);
   const [days, setDays] = useState("7");
   const csv = useAction();

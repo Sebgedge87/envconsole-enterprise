@@ -2,7 +2,7 @@
 import { createReader, type ConnectorManifest, type Reader, type ReaderOptions } from "../../platform/connect/contract.js";
 
 /** Dataverse hosts in the public cloud, GCC, China and the other sovereign clouds. */
-export const DATAVERSE_HOSTS = [/^[a-z0-9-]+\.crm[0-9]*\.dynamics\.com$/i, /^[a-z0-9-]+\.crm[0-9]*\.dynamics\.cn$/i, /^[a-z0-9-]+\.crm[0-9]*\.microsoftdynamics\.(us|de)$/i, /^[a-z0-9-]+\.crm[0-9]*\.appsplatform\.us$/i];
+export const DATAVERSE_HOSTS = [/^[a-z0-9-]+\.crm\d*\.dynamics\.com$/i, /^[a-z0-9-]+\.crm\d*\.dynamics\.cn$/i, /^[a-z0-9-]+\.crm\d*\.microsoftdynamics\.(us|de)$/i, /^[a-z0-9-]+\.crm\d*\.appsplatform\.us$/i];
 
 /** The connector's manifest. */
 export const DATAVERSE: ConnectorManifest = {

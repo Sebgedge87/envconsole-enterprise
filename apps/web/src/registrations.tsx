@@ -6,7 +6,7 @@ type Credential = {key:string;name:string;kind:string;owner:string;date:string;d
 type Guest = {id:string;name?:string;login?:string;enabled?:boolean;invitation?:string;created?:string;last?:string;usage:string};
 
 /** Read-only directory review with separate errors for applications and guests. */
-export function Registrations({client,me}:PageProps) {
+export function Registrations({client,me}: Readonly<PageProps>) {
   const expiry = useData<{unavailable:string[];items:Credential[]}>(client?"/api/registrations/expiry":null);
   const guests = useData<{audit:boolean;capped:boolean;guests:Guest[]}>(client?"/api/registrations/guests":null);
   if (!client) return <NeedClient me={me}/>;

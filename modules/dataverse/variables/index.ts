@@ -227,7 +227,7 @@ const parseSetItems = (v: unknown): SetItem[] => {
   if (!Array.isArray(v)) throw new HttpError(400, '"items" must be a list of { schemaName, value }.');
   return v.map((i) => {
     const it = i as { schemaName?: unknown; value?: unknown };
-    if (typeof it.schemaName !== "string" || !/^[A-Za-z0-9_]{1,128}$/.test(it.schemaName)) throw new HttpError(400, "Each item needs the variable's schema name.");
+    if (typeof it.schemaName !== "string" || !/^\w{1,128}$/.test(it.schemaName)) throw new HttpError(400, "Each item needs the variable's schema name.");
     if (typeof it.value !== "string" || it.value.length > 100_000) throw new HttpError(400, "Each item needs a value (text, up to 100,000 characters).");
     return { schemaName: it.schemaName, value: it.value };
   });

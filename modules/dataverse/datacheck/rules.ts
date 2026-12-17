@@ -204,7 +204,7 @@ function valueOf(rec: Rec, col: string): { v: Value; label?: string } {
 const FORMATS: Record<"email" | "phone" | "postcode", RegExp> = {
   email: /^[^\s@]{1,64}@[^\s@.]{1,63}(?:\.[^\s@.]{1,63}){0,8}\.[^\s@.]{2,63}$/,
   phone: /^\+?[0-9 ()-]{7,20}$/,
-  postcode: /^[A-Z]{1,2}[0-9][A-Z0-9]? ?[0-9][A-Z]{2}$/i
+  postcode: /^[A-Z]{1,2}\d[A-Z0-9]? ?\d[A-Z]{2}$/i
 };
 const DAY = 86400000;
 

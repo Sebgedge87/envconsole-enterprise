@@ -18,7 +18,7 @@ const base = "/api/business-central/";
 const options = (names:string[])=>names.map(value=>({value,label:value}));
 const storage = (kb?:number)=>kb===undefined?"—":(kb/1048576).toFixed(2)+" GB";
 
-function Inventory({query,health}:{query:string;health:boolean}) {
+function Inventory({query,health}: Readonly<{query:string;health:boolean}>) {
   const {data:r,error,loading,again} = useData<Report>(base+"report?"+query);
   const file = useAction();
   const review = useReview();
@@ -74,7 +74,7 @@ function Inventory({query,health}:{query:string;health:boolean}) {
 }
 
 type User = {id:string;userName:string;displayName:string;enabled:boolean;entraEnabled?:boolean;last?:string;lastBcSignIn?:string;permissions:{roleId:string;company:string}[]};
-function Users({query}:{query:string}) {
+function Users({query}: Readonly<{query:string}>) {
   const {data,loading,error,again} = useData<{users:User[];companies:{name:string;id:string}[];warnings:string[]}>(base+"users?"+query);
   return <Section title="Users and permissions" sub="Last BC sign-in comes from Business Central Entra sign-in logs; Last Entra sign-in covers all applications. A blank date gives no evidence of inactivity."
     actions={<Button disabled={loading} onClick={again}>Refresh</Button>}>
@@ -93,7 +93,7 @@ function Users({query}:{query:string}) {
   </Section>;
 }
 
-function Comparison({query,names}:{query:string;names:string[]}) {
+function Comparison({query,names}: Readonly<{query:string;names:string[]}>) {
   const [selected,pick] = useState("");
   const target = names.includes(selected)?selected:names[0];
   return <Section title="Compare environments">
@@ -106,7 +106,7 @@ function Comparison({query,names}:{query:string;names:string[]}) {
 
 type Blocker = {severity:"blocker"|"warning";area:string;item:string;evidence:string;action:string};
 type Difference = {name:string;kind:string;impact:string;blocker?:boolean;a?:string;b?:string};
-function Differences({path}:{path:string}) {
+function Differences({path}: Readonly<{path:string}>) {
   const {data,error,loading,again} = useData<{errors:string[];blockers?:Blocker[];rows:Difference[]}>(path);
   const blockers = data?.blockers ?? [];
   return <State loading={loading} error={error}>
@@ -131,7 +131,7 @@ function Differences({path}:{path:string}) {
 }
 
 type Reading = {month:string;views:number;users:number;avgMs:number;p95Ms:number;signIns?:number};
-function Performance({query}:{query:string}) {
+function Performance({query}: Readonly<{query:string}>) {
   const {data,error,loading,again} = useData<{connected:boolean;canManage:boolean;pages:Reading[]}>(base+"usage?"+query);
   const [id,enter] = useState("");
   const action = useAction();
@@ -155,7 +155,7 @@ function Performance({query}:{query:string}) {
 }
 
 /** Business Central detail reads follow the current selection. */
-export function BcReview({names}:{names:string[]}) {
+export function BcReview({names}: Readonly<{names:string[]}>) {
   const [name,pick] = useState("");
   const [view,choose] = useState("Apps and updates");
   const current = names.includes(name)?name:names[0]!;
@@ -170,7 +170,7 @@ export function BcReview({names}:{names:string[]}) {
   </Section>;
 }
 
-function Queues({query}:{query:string}){
+function Queues({query}: Readonly<{query:string}>){
   type Job={company:string;companyId:string;id:string;description:string;status:string;stopped:boolean;last?:string;due?:string};
   const {data,loading,error,again}=useData<{jobs:Job[];coverage:{company:string;id:string;count?:number;error?:string}[]}>("/api/business-central/queues?"+query);
   const [mode,choose]=useState("All jobs");

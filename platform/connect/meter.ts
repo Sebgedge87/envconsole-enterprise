@@ -9,7 +9,6 @@
 import type { OrgStore } from "../storage/store.js";
 
 /** One kind of call: host, method and endpoint, e.g. "example.crm11.dynamics.com GET roles". */
-export type CallKey = string;
 
 /** One function's calls on one day. */
 export interface FunctionCalls {
@@ -49,7 +48,7 @@ export function endpointOf(url: string): string {
 }
 
 /** The key for one call. */
-export function callKey(method: string, url: string): CallKey {
+export function callKey(method: string, url: string): string {
   let host = "unknown";
   try { host = new URL(url).host.toLowerCase(); } catch { /* keep unknown */ }
   return `${host} ${method.toUpperCase()} ${endpointOf(url)}`;
@@ -57,7 +56,7 @@ export function callKey(method: string, url: string): CallKey {
 
 /** Anything that has counted calls (a connector hub). */
 export interface Metered {
-  calls(): ReadonlyMap<CallKey, number>;
+  calls(): ReadonlyMap<string, number>;
 }
 
 const day = (d: Date) => d.toISOString().slice(0, 10);
@@ -74,7 +73,7 @@ export function callsKey(clientId: string, date: string): string {
  */
 export async function recordCalls(store: OrgStore, clientId: string, fn: { module: string; key: string }, hubs: Metered[], now = new Date()): Promise<void> {
   try {
-    const merged = new Map<CallKey, number>();
+    const merged = new Map<string, number>();
     for (const h of hubs) for (const [k, n] of h.calls()) merged.set(k, (merged.get(k) ?? 0) + n);
     const total = [...merged.values()].reduce((a, b) => a + b, 0);
     if (!total) return;

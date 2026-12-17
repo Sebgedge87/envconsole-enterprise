@@ -131,7 +131,17 @@ export function fakeValue(seed: string, table: string, id: string, field: string
 const looksDone = (v: unknown) => v === null || v === "" || v === "1900-01-01" || (typeof v === "string" && PREFIXES.some((p) => v.startsWith(p)));
 
 const NAME_RE = /^(firstname|lastname|middlename|nickname|yomifirstname|yomilastname|yomimiddlename|salutation|suffix|spousesname|assistantname|managername|governmentid|employeeid)$/;
-const PII_RE = /(^|_)(email|emailaddress\d?|telephone\d?|mobilephone|fax|pager|firstname|lastname|middlename|nickname|birthdate|anniversary|governmentid|address\d_(line\d|city|postalcode|county|stateorprovince|name|telephone\d|fax|postofficebox)|spousesname|assistantname|assistantphone|managername|managerphone|description|notetext|subject)$/;
+const PII_WORDS = new Set(["email", "mobilephone", "fax", "pager", "firstname", "lastname", "middlename", "nickname", "birthdate", "anniversary", "governmentid", "spousesname", "assistantname", "assistantphone", "managername", "managerphone", "description", "notetext", "subject"]);
+const PII_NUMBERED = /^(emailaddress|telephone)\d?$/;
+const PII_ADDRESS = /^address\d_(line\d|city|postalcode|county|stateorprovince|name|telephone\d|fax|postofficebox)$/;
+
+/** Whether a column's logical name (lower case) suggests personal data: the whole name, or the part after an underscore prefix. */
+export function looksPersonal(name: string): boolean {
+  const tests = (part: string) => PII_WORDS.has(part) || PII_NUMBERED.test(part) || PII_ADDRESS.test(part);
+  if (tests(name)) return true;
+  for (let i = name.indexOf("_"); i >= 0; i = name.indexOf("_", i + 1)) if (tests(name.slice(i + 1))) return true;
+  return false;
+}
 
 /** Sorts a column into a kind, from its type, format and name. Undefined for columns we don't touch. */
 export function fieldKind(a: { LogicalName: string; AttributeType?: string; FormatName?: string; Format?: string }): FieldKind | undefined {
@@ -192,7 +202,7 @@ async function fields(dv: Reader, table: string) {
     .map((a) => {
       const s = extra.get(a.LogicalName);
       const kind = fieldKind({ LogicalName: a.LogicalName, ...(a.AttributeType ? { AttributeType: a.AttributeType } : {}), ...(s?.FormatName?.Value ? { FormatName: s.FormatName.Value } : {}) });
-      return kind ? { name: a.LogicalName, display: label(a.DisplayName, a.LogicalName), kind, ...(s?.MaxLength ? { max: s.MaxLength } : {}), suggested: PII_RE.test(a.LogicalName.toLowerCase()) } : undefined;
+      return kind ? { name: a.LogicalName, display: label(a.DisplayName, a.LogicalName), kind, ...(s?.MaxLength ? { max: s.MaxLength } : {}), suggested: looksPersonal(a.LogicalName.toLowerCase()) } : undefined;
     })
     .filter((x): x is NonNullable<typeof x> => !!x)
     .sort((a, b) => Number(b.suggested) - Number(a.suggested) || a.name.localeCompare(b.name));
@@ -340,7 +350,7 @@ export function patchBody(i: ForgetItem): Record<string, string | null> {
 
 function writerFor(hub: Awaited<ReturnType<RouteCall["systems"]>>, env: Environment) {
   return async (item: ForgetItem, ticket: Parameters<typeof hub.writer>[0]) => {
-    if (!/^[A-Za-z0-9_]{1,128}$/.test(item.entitySet)) throw new HttpError(400, "Not a table.");
+    if (!/^\w{1,128}$/.test(item.entitySet)) throw new HttpError(400, "Not a table.");
     const w = hub.writer(ticket, DATAVERSE, dataverseBase(env.address));
     await w.send("PATCH", `${item.entitySet}(${assertGuid(item.id)})`, patchBody(item));
     // Column names only: the audit trail must not keep the personal data being removed.

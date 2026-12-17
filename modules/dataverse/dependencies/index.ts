@@ -15,7 +15,7 @@ import { DATAVERSE } from "../../../connectors/dataverse/index.js";
 import { solutionChoices, type SolutionChoice } from "../solutioncompare/index.js";
 
 const F = "dependencies";
-const UNIQUE = /^[A-Za-z0-9_]{1,100}$/;
+const UNIQUE = /^\w{1,100}$/;
 const GUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 /** The Dependency impact module's manifest. */

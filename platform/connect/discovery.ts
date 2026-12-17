@@ -10,7 +10,7 @@ export const DISCOVERY_URL = "https://globaldisco.crm.dynamics.com";
 /** Azure Resource Manager, which lists the tenants an account belongs to. */
 export const ARM_URL = "https://management.azure.com";
 
-const DATAVERSE_HOST = /^[a-z0-9-]+\.crm[0-9]*\.dynamics\.com$/i;
+const DATAVERSE_HOST = /^[a-z0-9-]+\.crm\d*\.dynamics\.com$/i;
 const GUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const DOMAIN = /^[a-z0-9-]+(\.[a-z0-9-]+)+$/i;
 

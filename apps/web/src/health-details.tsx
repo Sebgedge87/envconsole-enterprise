@@ -8,7 +8,7 @@ import { State, useAction, useData } from "./pages.js";
 interface Run {id:string;kind:string;solution:string;name:string;ranAt:string;status:string;by?:string}
 interface Issue {severity:string;rule:string;message:string;component?:string;location?:string;howToFix?:string}
 /** Read-only Solution Checker runs and issue details. */
-export function Checker({id}:{id:string}) {
+export function Checker({id}: Readonly<{id:string}>) {
   const path="/api/health/checker?environment="+encodeURIComponent(id);
   const {data,loading,error,again}=useData<{runs:Run[];latest:Run[]}>(path);
   const [all,toggle]=useState(false);
@@ -32,7 +32,7 @@ export function Checker({id}:{id:string}) {
   </>;
 }
 
-function Issues({path,run}:{path:string;run:Run}) {
+function Issues({path,run}: Readonly<{path:string;run:Run}>) {
   const {data,loading,error}=useData<{issues:Issue[];counts:Record<string,number>}>(path);
   return <Section title={run.solution||run.name||run.id} sub={run.ranAt}>
     <State loading={loading} error={error}>
@@ -53,7 +53,7 @@ interface Entry {logicalName:string;displayName:string;auditEnabled:boolean;canC
 interface System {auditEnabled:boolean;userAccessAudit:boolean;readAudit?:boolean;retentionDays?:number}
 const status=(value?:boolean)=>value===undefined?"Unknown":value?"On":"Off";
 /** Environment, table and column auditing settings, with guarded changes through the change route. */
-export function Auditing({id}:{id:string}) {
+export function Auditing({id}: Readonly<{id:string}>) {
   const envQ="environment="+encodeURIComponent(id);
   const path="/api/health/auditing?"+envQ;
   const {data,loading,error,again}=useData<{system:System;tables:Entry[];canChange?:boolean}>(path);
@@ -129,7 +129,7 @@ export function Auditing({id}:{id:string}) {
     </ActionDialog>}
   </>;
 }
-function Columns({id,table,path,canChange}:{id:string;table:string;path:string;canChange:boolean}) {
+function Columns({id,table,path,canChange}: Readonly<{id:string;table:string;path:string;canChange:boolean}>) {
   const {data,loading,error,again}=useData<Entry[]>(path);
   const colChange=useChange("/api/health/auditing/targets?environment="+encodeURIComponent(id),again);
   const review=useReview();
@@ -180,7 +180,7 @@ interface LayerHistoryRow {
 }
 
 /** Unmanaged layers and per-component solution layer stack, with guarded layer removal through the change route. */
-export function UnmanagedLayers({ id }: { id: string }) {
+export function UnmanagedLayers({ id }: Readonly<{ id: string }>) {
   const envQ = "environment=" + encodeURIComponent(id);
   const path = "/api/health/layers?" + envQ;
   const { data, loading, error, again } = useData<{ layers: UnmanagedLayerRow[]; method: string; note?: string; canChange?: boolean }>(path);
@@ -227,7 +227,7 @@ export function UnmanagedLayers({ id }: { id: string }) {
   </>;
 }
 
-function ComponentStack({ item, path }: { item: UnmanagedLayerRow; path: string }) {
+function ComponentStack({ item, path }: Readonly<{ item: UnmanagedLayerRow; path: string }>) {
   const { data, loading, error } = useData<{ layers: LayerHistoryRow[] }>(path);
   const rows = data?.layers ?? [];
   return <Section title={`Layer stack: ${item.displayName || item.name}`} sub="Top layer first. The active unmanaged layer sits above the managed solution shown below it.">
@@ -283,7 +283,7 @@ const MANUAL_CHOICES = [
 ] as const;
 
 /** Standard and custom environment build checklists: automatic Dataverse reads, client-scoped manual answers and guarded fixes. */
-export function BuildChecklist({ id }: { id: string }) {
+export function BuildChecklist({ id }: Readonly<{ id: string }>) {
   const [templateId, setTemplateId] = useState("standard-build");
   const templates = useData<{ checklists: ChecklistSummary[]; canManage: boolean }>("/api/health/checklists");
   const query = `environment=${encodeURIComponent(id)}&checklist=${encodeURIComponent(templateId)}`;
@@ -449,7 +449,7 @@ interface AdvisorSnap {
 }
 
 /** Read-only Power Platform Advisor recommendations and Managed Environments governance settings. */
-export function Advisor({ id }: { id: string }) {
+export function Advisor({ id }: Readonly<{ id: string }>) {
   const { data, loading, error, again } = useData<AdvisorSnap>(`/api/health/advisor?environment=${encodeURIComponent(id)}`);
   return <Section title="Advisor and Managed Environments" sub="Read-only view of Managed Environments governance settings and Power Platform Advisor recommendations."
     actions={<Button disabled={loading} onClick={again}>Refresh</Button>}>
@@ -488,21 +488,24 @@ export function Advisor({ id }: { id: string }) {
   </Section>;
 }
 
+/** How healthy a Synapse Link profile or table is. */
+type SyncHealth = "healthy" | "warning" | "failed" | "inactive";
+
 interface SynapseSnap {
   environment: string;
   checkedAt: string;
-  profiles: { id: string; name: string; uniqueName: string; type: string; state: string; destinationSync: string; active: boolean; health: "healthy" | "warning" | "failed" | "inactive"; updatedAt: string | null }[];
-  tables: { id: string; table: string; profile: string; source: "synapse" | "external"; syncState: string; metadataState: string; lastSyncedAt: string | null; crmRecords: number | null; lakeRecords: number | null; health: "healthy" | "warning" | "failed" | "inactive"; issue: string }[];
+  profiles: { id: string; name: string; uniqueName: string; type: string; state: string; destinationSync: string; active: boolean; health: SyncHealth; updatedAt: string | null }[];
+  tables: { id: string; table: string; profile: string; source: "synapse" | "external"; syncState: string; metadataState: string; lastSyncedAt: string | null; crmRecords: number | null; lakeRecords: number | null; health: SyncHealth; issue: string }[];
   summary: { profiles: number; activeProfiles: number; failedProfiles: number; suspendedProfiles: number; tables: number; failedTables: number; staleTables: number; pausedTables: number; lastSyncAt: string | null };
   sources: { profiles: boolean; entityStates: boolean; externalTables: boolean };
   notes: string[];
 }
 
-const synapseChip = (h: "healthy" | "warning" | "failed" | "inactive") =>
+const synapseChip = (h: SyncHealth) =>
   h === "failed" ? "bad" : h === "warning" ? "warn" : h === "healthy" ? "ok" : "";
 
 /** Read-only Azure Synapse Link and Fabric data export status, failures and last synchronisation. */
-export function SynapseLink({ id }: { id: string }) {
+export function SynapseLink({ id }: Readonly<{ id: string }>) {
   const { data, loading, error, again } = useData<SynapseSnap>(`/api/health/synapse?environment=${encodeURIComponent(id)}`);
   return <Section title="Synapse Link and data export" sub="Read-only status of Azure Synapse Link and Fabric export profiles, table synchronisation, failures and last sync time. Failures and stale tables also raise alerts in the Alerts centre."
     actions={<Button disabled={loading} onClick={again}>Refresh</Button>}>

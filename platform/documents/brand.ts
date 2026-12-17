@@ -113,8 +113,11 @@ export function brandDocx(file: Buffer, b: ReportBrand): Buffer {
   if (!sects.length) { xml = xml.replace("</w:body>", "<w:sectPr></w:sectPr></w:body>"); sects.push("<w:sectPr></w:sectPr>"); }
   const target = (rid: string) => new RegExp(`Id="${rid}"[^>]*Target="([^"]+)"|Target="([^"]+)"[^>]*Id="${rid}"`).exec(relXml!);
   const existing = new Set<string>();
-  for (const s of sects) for (const m of s.matchAll(/<w:headerReference\b[^>]*w:type="(default|first)"[^>]*r:id="([^"]+)"|<w:headerReference\b[^>]*r:id="([^"]+)"[^>]*w:type="(default|first)"/g)) {
-    const t = target(m[2] ?? m[3]!);
+  for (const s of sects) for (const tag of s.matchAll(/<w:headerReference\b[^>]*>/g)) {
+    const type = /\bw:type="([^"]+)"/.exec(tag[0])?.[1];
+    const rid = /\br:id="([^"]+)"/.exec(tag[0])?.[1];
+    if ((type !== "default" && type !== "first") || !rid) continue;
+    const t = target(rid);
     const name = t ? `word/${(t[1] ?? t[2])!.replace(/^\/?word\//, "")}` : "";
     if (name && read(name)) existing.add(name);
   }
@@ -168,7 +171,7 @@ export function brandHtml(html: string, b: ReportBrand): string {
 }
 
 /** Brands a report file the server is about to send, by its type: Word and HTML; anything else is unchanged. */
-export function brandReport(file: string | Buffer, type: string, b: ReportBrand): string | Buffer {
+export function brandReport(file: string | Buffer, type: string, b: ReportBrand): string | Buffer { // NOSONAR: returns the file in the form it was given
   const t = type.split(";")[0]!.trim().toLowerCase();
   if (t === DOCX) return brandDocx(Buffer.isBuffer(file) ? file : Buffer.from(file), b);
   if (t === "text/html") return brandHtml(Buffer.isBuffer(file) ? file.toString("utf8") : file, b);

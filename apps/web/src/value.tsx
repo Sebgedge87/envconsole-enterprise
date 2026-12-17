@@ -16,7 +16,7 @@ type Report={settings:Settings;canEdit:boolean;value:{
   money:{what:string;how:string;perYear:number}[]};
   envs:{name:string;health?:{from:End;to:End;worse:number;fixed:{title:string;id:string;from:string;area:string}[]}}[]};
 
-function Estimates({initial,refresh}:{initial:Settings;refresh:()=>void}) {
+function Estimates({initial,refresh}: Readonly<{initial:Settings;refresh:()=>void}>) {
   const a=useAction();
   const [s,set]=useState(initial);
   return <details><summary>Edit estimates for this client</summary>

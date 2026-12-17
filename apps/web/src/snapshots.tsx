@@ -6,7 +6,7 @@ import { DataTable } from "./kit.js";
 import { State, useAction, useData } from "./pages.js";
 
 type Change={category:string;subject:string;change:string;before?:string;after?:string};
-function Difference({path}:{path:string}){
+function Difference({path}: Readonly<{path:string}>){
   const {data,loading,error}=useData<{changes:Change[]}>(path);
   const [added,filter]=useState(false);
   const rows=(data?.changes??[]).map((r,index)=>({...r,index})).filter(r=>!added||r.change==="Added");
@@ -20,7 +20,7 @@ function Difference({path}:{path:string}){
   </State>;
 }
 
-export function Snapshots({path}:{path:string}){
+export function Snapshots({path}: Readonly<{path:string}>){
   const {data,loading,error,again}=useData<{list:{id:string;at:string;count:number}[];canCapture:boolean}>(path);
   const save=useAction("Reading and validating snapshot");
   const [a,setA]=useState(""),[b,setB]=useState("");

@@ -35,7 +35,7 @@ function lastWords(r?: RunRecord): { text: string; tone: "good" | "red" | "grey"
 }
 
 /** The Settings › Schedules page. */
-export function SchedulesPage({ me, client }: PageProps) {
+export function SchedulesPage({ me, client }: Readonly<PageProps>) {
   const data = useData<Schedules>(client ? "/api/admin/schedules" : null);
   const act = useAction();
   if (!client) return <NeedClient me={me} />;
@@ -77,7 +77,7 @@ export function SchedulesPage({ me, client }: PageProps) {
 }
 
 /** One job's schedule on the page it feeds, with a link to Settings › Schedules. */
-export function ScheduleNote({ client, jobKey, what }: { client: string; jobKey: string; what: string }) {
+export function ScheduleNote({ client, jobKey, what }: Readonly<{ client: string; jobKey: string; what: string }>) {
   const data = useData<Schedules>(client ? "/api/admin/schedules" : null);
   const j = data.data?.jobs.find((x) => x.key === jobKey);
   if (!j) return null;

@@ -269,7 +269,7 @@ export const HEALTH_HANDLERS: Record<string, RouteHandler> = {
     if (component !== null || type !== null) {
       if (!component || !/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(component))
         throw new HttpError(400, "Choose a valid component.");
-      if (!type || !/^[A-Za-z0-9_]{1,100}$/.test(type))
+      if (!type || !/^\w{1,100}$/.test(type))
         throw new HttpError(400, "Choose a valid component type.");
       const client = legacyClient(env, { hub: await c.systems(), connector: DATAVERSE });
       return { layers: await componentLayers(client, component, type) };

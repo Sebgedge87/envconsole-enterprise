@@ -34,7 +34,7 @@ function Errors({ d }: { d?: Every<unknown> }) {
   return bad.length ? <p className="banner warn" role="status">Couldn't read {bad.map((e) => `${e.name} (${d!.errors[e.id]})`).join("; ")}.</p> : null;
 }
 
-function People({ me }: { me: PageProps["me"] }) {
+function People({ me }: Readonly<{ me: PageProps["me"] }>) {
   const { data: d, loading, error, again } = useData<Every<UserRoles[]>>("/api/security/users");
   const [diff, setDiff] = useState(false);
   const [none, setNone] = useState(false);
@@ -66,7 +66,7 @@ function People({ me }: { me: PageProps["me"] }) {
   </State>;
 }
 
-function Privileges({ role, close }: { role: string; close: () => void }) {
+function Privileges({ role, close }: Readonly<{ role: string; close: () => void }>) {
   const { data: d, loading, error } = useData<Every<{ name: string; depth: string }[] | null>>(`/api/security/privileges?role=${encodeURIComponent(role)}`);
   const [diff, setDiff] = useState(true);
   const envs = readable(d).filter((e) => Array.isArray(d?.results[e.id]));
@@ -114,14 +114,14 @@ function Roles() {
   </State>;
 }
 
-function GroupMembers({ id }: { id: string }) {
+function GroupMembers({ id }: Readonly<{ id: string }>) {
   const { data, loading, error } = useData<{ members?: { name: string; login: string; kind: string }[]; error?: string }>(`/api/security/group?id=${id}`);
   return <State loading={loading} error={error}>
     {data?.error ? <p className="tile-sub">{data.error}</p> : <p className="tile-sub">Everyone in the Entra group ({data?.members?.length ?? 0}): {(data?.members ?? []).slice(0, 200).map((m) => m.name || m.login).join(", ")}</p>}
   </State>;
 }
 
-function Team({ name, close, me }: { name: string; close: () => void; me: PageProps["me"] }) {
+function Team({ name, close, me }: Readonly<{ name: string; close: () => void; me: PageProps["me"] }>) {
   const { data: d, loading, error } = useData<Every<TeamDetail[]>>(`/api/security/team?name=${encodeURIComponent(name)}`);
   const [group, setGroup] = useState<string>();
   const cols: Column<TeamDetail["members"][number]>[] = [
@@ -144,7 +144,7 @@ function Team({ name, close, me }: { name: string; close: () => void; me: PagePr
   </Section>;
 }
 
-function Teams({ me }: { me: PageProps["me"] }) {
+function Teams({ me }: Readonly<{ me: PageProps["me"] }>) {
   const { data: d, loading, error, again } = useData<Every<TeamInfo[]>>("/api/security/teams");
   const [groups, setGroups] = useState(false);
   const [diff, setDiff] = useState(false);
@@ -171,7 +171,7 @@ function Teams({ me }: { me: PageProps["me"] }) {
 
 const STATUS: Record<string, [string, string]> = { add: ["Will be given", "ok"], has: ["Already has it", ""], missing: ["No such role", "bad"], remove: ["Will be taken away", "warn"], absent: ["Doesn't have it", ""] };
 
-function Change({ me, client }: Pick<PageProps, "me" | "client">) {
+function Change({ me, client }: Readonly<Pick<PageProps, "me" | "client">>) {
   const roles = useData<Every<RoleInfo[]>>("/api/security/roles");
   const envs = readable(roles.data);
   const [kind, setKind] = useState("user");
@@ -266,7 +266,7 @@ const lvl = (l: Lvl) => <span className={`depth ${LV[l][1]}`} title={l}>{LV[l][0
 /** Role access report: what each role can do in each table, in plain words, on screen or as HTML or Excel. */
 type RoleChoice = { name: string; builtIn: boolean; managed: boolean };
 
-function Access({ client }: { client: string }) {
+function Access({ client }: Readonly<{ client: string }>) {
   const { env, picker } = useEnvironment(client);
   const [which, setWhich] = useState("custom");
   const [picked, setPicked] = useState<string[]>([]);
@@ -337,7 +337,7 @@ function Access({ client }: { client: string }) {
 }
 
 /** The Security roles page. */
-export function SecurityRoles({ me, client }: PageProps) {
+export function SecurityRoles({ me, client }: Readonly<PageProps>) {
   const [tab, setTab] = useState(() => { const t = new URLSearchParams(location.hash.split("?")[1] ?? "").get("tab"); return TABS.some((x) => x.value === t) ? t as string : "users"; });
   if (!client) return <NeedClient me={me} />;
   return <section>

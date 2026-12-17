@@ -14,7 +14,7 @@ export function ServiceHealth({me,client}:PageProps){
   return client?<><Head crumb="Tenant" title="Microsoft service health" lede="Microsoft’s current service status and reported incidents for this tenant."/>
     <Incidents/></>:<NeedClient me={me}/>;
 }
-export function Incidents({compact=false}:{compact?:boolean}){
+export function Incidents({compact=false}: Readonly<{compact?:boolean}>){
   const {data,loading,error,again}=useData<Health>("/api/servicehealth/status");
   const [resolved,show]=useState(false);
   const [service,filter]=useState("");

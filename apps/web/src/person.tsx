@@ -21,7 +21,7 @@ export function initials(name: string): string {
 }
 
 /** Only authorised administration pages, inside the profile menu. */
-function SettingsMenu({ me }: { me: Me }) {
+function SettingsMenu({ me }: Readonly<{ me: Me }>) {
   const pages = me.menu.filter(p => p.group === "Admin" && p.route !== "#/admin/approvals");
   if (!me.isAdmin || !pages.length) return null;
   return <Menu>
@@ -34,7 +34,7 @@ function SettingsMenu({ me }: { me: Me }) {
 }
 
 /** The button and its menu. */
-export function PersonMenu({ me, on, canSignOut, clientName, clientKey, reload }: { me: Me; on: boolean; canSignOut: boolean; clientName?: string; clientKey?: string; reload?: () => void }) {
+export function PersonMenu({ me, on, canSignOut, clientName, clientKey, reload }: Readonly<{ me: Me; on: boolean; canSignOut: boolean; clientName?: string; clientKey?: string; reload?: () => void }>) {
   const [account, setAccount] = useState(false);
   const prefs = usePrefs();
   const [confirm, setConfirm] = useState(false);

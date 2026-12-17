@@ -13,14 +13,14 @@ type Plan={canRun:boolean;snapshotAt?:string;products:string[];missing:string[];
   impacts:{item:{id:string;feature:string;product:string;enabledFor:string};automatic:boolean;because:string;next?:{stage:string;date:string};
     components:{type:string;name:string}[];more:number}[]};
 
-function Posts({posts}:{posts:Post[]}) {
+function Posts({posts}: Readonly<{posts:Post[]}>) {
   return <DataTable label="Message Center posts" rows={posts} rowKey={p=>p.id} columns={[
     {key:"date",label:"Updated",value:p=>p.updated},{key:"due",label:"Act by",value:p=>p.actBy??"—"},
     {key:"title",label:"Message",value:p=>p.title,render:p=><details><summary>{p.isMajorChange?"Major · ":""}{p.title}</summary>{p.id} · {p.summary}</details>},
     {key:"services",label:"Services",value:p=>p.services.join(", ")}
   ]}/>;
 }
-function Exports({path,other}:{path:string;other:string}) {
+function Exports({path,other}: Readonly<{path:string;other:string}>) {
   const a=useAction();
   return <>{["docx",other].map(f=><Button key={f} disabled={a.busy} onClick={()=>a.run(()=>download(path+"&format="+f,"report."+f),"Downloaded.")}>
     {f==="docx"?"Word":f==="md"?"Markdown":"Excel"}</Button>)}<Button onClick={()=>window.print()}>Print</Button>{a.note}</>;

@@ -20,7 +20,7 @@ export interface ChoiceOption {
  * Pills for a short list, a drop-down for a long or grouped one (or when `list` asks for one, as in a
  * table cell). The value is the chosen option's value.
  */
-export function Choice({ value, options, onChange, label, size, className, placeholder, list, ...field }: { value: string; options: ChoiceOption[]; onChange: (value: string) => void; label?: string; size?: "small" | "medium"; className?: string; placeholder?: string; list?: boolean; id?: string; "aria-labelledby"?: string; "aria-describedby"?: string }) {
+export function Choice({ value, options, onChange, label, size, className, placeholder, list, ...field }: Readonly<{ value: string; options: ChoiceOption[]; onChange: (value: string) => void; label?: string; size?: "small" | "medium"; className?: string; placeholder?: string; list?: boolean; id?: string; "aria-labelledby"?: string; "aria-describedby"?: string }>) {
   const current = options.find((o) => o.value === value);
   if (!list && options.length <= MAX_PILLS && !options.some((o) => o.group))
     return (

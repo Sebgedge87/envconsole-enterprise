@@ -170,7 +170,7 @@ export async function runJobNow(deps: ScheduleDeps, store: OrgStore, clientId: s
   const ctx = systemContext(store.orgId, clientId, key.replace("/", "."));
   const at = now.toISOString();
   const r = await work(deps, store, ctx, key, now);
-  const rec: JobRunRecord = { period: `byhand-${at.replace(/[^0-9]/g, "")}`, at, finishedAt: new Date().toISOString(), byHand: true, ...r };
+  const rec: JobRunRecord = { period: `byhand-${at.replace(/\D/g, "")}`, at, finishedAt: new Date().toISOString(), byHand: true, ...r };
   await store.putRecord(runs(key, clientId), rec.period, rec);
   return rec;
 }

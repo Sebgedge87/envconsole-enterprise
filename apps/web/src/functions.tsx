@@ -25,7 +25,7 @@ const PERIODS = [{ value: "1", label: "Today" }, { value: "7", label: "7 days" }
 const n = (v: number) => v.toLocaleString();
 
 /** The Functions and API calls page. */
-export function FunctionsPage({ me, client }: PageProps) {
+export function FunctionsPage({ me, client }: Readonly<PageProps>) {
   const [days, setDays] = useState("7");
   const [env, setEnv] = useState("all");
   const dl = useAction();

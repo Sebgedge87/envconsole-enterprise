@@ -1,5 +1,5 @@
 import { Input } from "@fluentui/react-components";
-import { useEffect, useState, type ReactNode } from "react";
+import { Fragment, useEffect, useState, type ReactNode } from "react";
 import guide from "../../../docs/USER-GUIDE.md";
 import { Head, type PageProps } from "./pages.js";
 import { Section } from "./kit.js";
@@ -108,7 +108,7 @@ function inline(text: string) {
     const link = /^\[([^\]]+)\]\(([^)]+)\)$/.exec(part);
     if (link?.[2] && /^(#|https:\/\/)/.test(link[2]))
       return <a key={i} href={link[2].replace(/^#/, "#/help/")}>{link[1]}</a>;
-    return part;
+    return <Fragment key={i}>{part}</Fragment>;
   });
 }
 
@@ -136,14 +136,14 @@ const routeOf = (id: string) => Object.entries(topics).find(([r, t]) => t === id
 const shotFor = (id: string) => `help/${id}.jpg`;
 
 /** A screenshot of the page, made from the demo by scripts/help-shots.mjs; hidden if there isn't one. */
-function Shot({ id, title, thumb }: { id: string; title: string; thumb?: boolean }) {
+function Shot({ id, title, thumb }: Readonly<{ id: string; title: string; thumb?: boolean }>) {
   const [gone, setGone] = useState(false);
   if (gone) return thumb ? <div className="help-thumb none" aria-hidden="true" /> : null;
   return <img className={thumb ? "help-thumb" : "help-shot"} src={shotFor(id)} alt={thumb ? "" : `The ${title} page`} loading="lazy" onError={() => setGone(true)} />;
 }
 
 /** Help: an index of topics by menu section, and a page for each topic with its screenshot and explanation. */
-export function Help({ me }: PageProps) {
+export function Help({ me }: Readonly<PageProps>) {
   const path = location.hash.split("?")[0] ?? "";
   // Old links (#/help?s=topic) still open the topic.
   const old = new URLSearchParams(location.hash.split("?")[1]).get("s");

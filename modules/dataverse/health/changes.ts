@@ -12,7 +12,7 @@ import type { Environment } from "../../../platform/directory/directory.js";
 import { HttpError } from "../../../platform/http/server.js";
 
 const LOGICAL = /^[a-z0-9_]{1,128}$/;
-const TYPE_NAME = /^[A-Za-z0-9_]{1,100}$/;
+const TYPE_NAME = /^\w{1,100}$/;
 const GUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 /** Environment-wide auditing switches to update. */

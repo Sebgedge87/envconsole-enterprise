@@ -17,7 +17,7 @@ import { Home } from "./overview.js";
 import { PAGES, type PageProps } from "./pages.js";
 import { ClientSwitcher } from "./clientAccess.js";
 import { MODULE_PAGES } from "./modules.js";
-import { accentFor, brandThemes } from "./brandtheme.js";
+import { accentColours, brandThemes } from "./brandtheme.js";
 import { ExecutivePage } from "./executive.js";
 import { onBrand } from "../../../platform/branding/colour.js";
 import { GoTo, YourSettings, noteRecent, usePrefs, type ThemeChoice } from "./prefs.js";
@@ -161,7 +161,7 @@ function useFolds(): [Record<string, boolean>, (group: string, open: boolean) =>
   return [folds, set];
 }
 
-function Menu({ pages, hash, settings, onPick, more = [] }: { pages: MenuPage[]; hash: string; settings: boolean; onPick?: () => void; more?: { route: string; title: string; icon: ReactElement }[] }) {
+function Menu({ pages, hash, settings, onPick, more = [] }: Readonly<{ pages: MenuPage[]; hash: string; settings: boolean; onPick?: () => void; more?: { route: string; title: string; icon: ReactElement }[] }>) {
   const route = hash.split("?")[0];
   const prefs = usePrefs();
   const waiting = useWaiting(pages.some((p) => p.route === "#/admin/approvals"), hash);
@@ -342,7 +342,7 @@ function App() {
   const initials = b.productName.split(/\s+/).map((w) => w[0]).join("").slice(0, 2).toUpperCase();
 
   return (
-    <FluentProvider theme={brandThemes(b.colour)[prefs.theme === "slate" || prefs.theme === "sepia" ? prefs.theme : dark ? "dark" : "light"]} style={{ ["--brand" as string]: b.colour, ["--on-brand" as string]: onBrand(b.colour), ["--link" as string]: prefs.theme === "slate" ? "color-mix(in srgb, " + b.colour + " 18%, white)" : prefs.theme === "sepia" ? "color-mix(in srgb, " + b.colour + " 70%, black)" : accentFor(b.colour, dark) }}>
+    <FluentProvider theme={brandThemes(b.colour)[prefs.theme === "slate" || prefs.theme === "sepia" ? prefs.theme : dark ? "dark" : "light"]} style={{ ["--brand" as string]: b.colour, ["--on-brand" as string]: onBrand(b.colour), ["--link" as string]: prefs.theme === "slate" ? "color-mix(in srgb, " + b.colour + " 18%, white)" : prefs.theme === "sepia" ? "color-mix(in srgb, " + b.colour + " 70%, black)" : accentColours(b.colour)[dark ? "dark" : "light"] }}>
       <PendingWork/>
       <Toasts/>
       <div className={`shell lvl-${b.level}`}>

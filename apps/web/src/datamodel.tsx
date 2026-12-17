@@ -45,8 +45,13 @@ function parseCsv(text: string): string[][] {
   let row: string[] = [], cell = "", quoted = false;
   for (let i = 0; i < text.length; i++) {
     const ch = text[i]!;
-    if (quoted) { if (ch === '"' && text[i + 1] === '"') { cell += '"'; i++; } else if (ch === '"') { quoted = false; } else { cell += ch; } continue; }
-    if (ch === '"') quoted = true;
+    if (quoted) {
+      if (ch === '"' && text[i + 1] === '"') { cell += '"'; i++; }
+      else if (ch === '"') { quoted = false; }
+      else { cell += ch; }
+      continue;
+    }
+    if (ch === '"') { quoted = true; }
     else if (ch === "," || ch === ";" || ch === "\t") { row.push(cell); cell = ""; }
     else if (ch === "\n" || ch === "\r") { if (ch === "\r" && text[i + 1] === "\n") { i++; } row.push(cell); rows.push(row); row = []; cell = ""; }
     else cell += ch;
@@ -56,7 +61,7 @@ function parseCsv(text: string): string[][] {
 }
 
 /** How the tables connect: parents on the left, children to the right, many-to-many dashed. Click a table to pick out its links. */
-function ModelDiagram({ tables, rels, focus, onFocus }: { tables: ModelTable[]; rels: Rel[]; focus: string; onFocus: (t: string) => void }) {
+function ModelDiagram({ tables, rels, focus, onFocus }: Readonly<{ tables: ModelTable[]; rels: Rel[]; focus: string; onFocus: (t: string) => void }>) {
   const ids = tables.map((t) => t.logicalName!);
   const level = new Map(ids.map((id) => [id, 0]));
   const oneMany = rels.filter((r) => r.type === "1:N");
@@ -127,7 +132,7 @@ function ModelDiagram({ tables, rels, focus, onFocus }: { tables: ModelTable[]; 
 }
 
 /** The Data model page. */
-export function DataModel({ me, client }: PageProps) {
+export function DataModel({ me, client }: Readonly<PageProps>) {
   const { env, picker, loading, error } = useEnvironment(client);
   const [text, setText] = useState("");
   const [file, setFile] = useState<{ name: string; sheets: Sheet[]; sheet: string; col: number }>();

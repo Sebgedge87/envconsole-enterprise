@@ -23,7 +23,7 @@ export function AssistantTools() {
   </Section>;
 }
 
-function Query({tool}: {tool:Tool}) {
+function Query({tool}: Readonly<{tool:Tool}>) {
   const [answer,show]=useState("");
   const [values,set]=useState<Record<string,string>>({});
   const action=useAction();

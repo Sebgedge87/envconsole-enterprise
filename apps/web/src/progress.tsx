@@ -110,9 +110,9 @@ function triggerSave(url: string, filename: string) {
 }
 
 /** Modal progress dialog with live elapsed time and optional determinate bar. */
-export function ProgressDialog({ title, detail, started, done, total, hide }: {
+export function ProgressDialog({ title, detail, started, done, total, hide }: Readonly<{
   title: string; detail: string; started: number; done?: number; total?: number; hide: () => void;
-}) {
+}>) {
   const [now, tick] = useState(Date.now);
   useEffect(() => {
     const timer = setInterval(() => tick(Date.now()), 1000);

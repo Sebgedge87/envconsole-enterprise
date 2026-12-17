@@ -58,7 +58,7 @@ export function SharePoint() {
 interface Reading { name: string; route: string; value?: string | number; sub?: string; tone?: string }
 
 /** Answer common questions locally from the same readings as Overview. */
-export function Assistant({me}:PageProps) {
+export function Assistant({me}: Readonly<PageProps>) {
   const { data, loading, error, again } = useData<Reading[]>("/api/assistant/readings");
   const [question, ask] = useState("");
   const words = question.toLowerCase().match(/[a-z]{3,}/g)?.filter(w => !["how","many","what","the","are","our","show","does","have","any","which"].includes(w)) ?? [];
@@ -85,7 +85,7 @@ export function Assistant({me}:PageProps) {
 }
 
 /** Connection details and an authenticated, read-only MCP discovery test. */
-export function Mcp({ client }: PageProps) {
+export function Mcp({ client }: Readonly<PageProps>) {
   const test = useAction();
   const [tools,list]=useState<string[]>([]);
   const path = "/api/assistant/mcp";

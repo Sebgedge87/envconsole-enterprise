@@ -2,9 +2,9 @@ import { Button, Field, Input, Dialog, DialogActions, DialogBody, DialogContent,
 import { useState, type ReactNode } from "react";
 
 /** A focused task with its own actions and a way back to the current page. */
-export function ActionDialog({ title, children, actions, close, busy, finished }: {
+export function ActionDialog({ title, children, actions, close, busy, finished }: Readonly<{
   title: string; children: ReactNode; actions?: ReactNode; close: () => void; busy?: boolean; finished?: boolean;
-}) {
+}>) {
   return (
     <Dialog open onOpenChange={(_, d) => { if (!busy && !d.open) close(); }}>
       <DialogSurface className="action-dialog">

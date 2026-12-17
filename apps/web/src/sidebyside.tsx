@@ -76,7 +76,7 @@ function toRows(d: AllComponents | undefined): Row[] {
 }
 
 /** The line under a component's name: owner (and whether their account is off), or runs as; who changed it last. */
-function about(r: Row): ReactNode {
+function about(r: Row): JSX.Element {
   const i = r.first;
   const who = i.kind === "plugin" ? `Runs as ${i.runsAs ?? "the calling user"}` : i.owner ? `Owner ${i.owner}` : "";
   const changed = i.modifiedBy || i.modifiedOn ? `changed${i.modifiedBy ? ` by ${i.modifiedBy}` : ""}${i.modifiedOn ? ` ${day(i.modifiedOn)}` : ""}` : "";
@@ -91,7 +91,7 @@ function about(r: Row): ReactNode {
 }
 
 /** Flows & plug-ins: on or off in every environment, side by side. */
-export function Components({ me, client }: PageProps) {
+export function Components({ me, client }: Readonly<PageProps>) {
   const [kind, setKind] = useState("flow");
   const [system, setSystem] = useState(false);
   const [onlyDiff, setOnlyDiff] = useState(false);
@@ -196,7 +196,7 @@ export function Components({ me, client }: PageProps) {
 }
 
 /** Turn everything off, everything on, or back on what was turned off, in one environment. Always waits for approval. */
-function WholeEnvironment({ envs, done }: { envs: MatrixEnv[]; done: () => void }) {
+function WholeEnvironment({ envs, done }: Readonly<{ envs: MatrixEnv[]; done: () => void }>) {
   const [reason, setReason] = useState("");
   const last = useData<Record<string, SwitchOff | null>>("/api/components/switched-off");
   const [plan, setPlan] = useState<{ env: MatrixEnv; mode: "off" | "on" | "restore"; items: BulkItem[]; last?: SwitchOff; alreadyOn?: number; gone?: number } | null>(null);
@@ -308,7 +308,7 @@ interface AllVariables {
 /** The flows using something, across environments, without repeats. */
 const flowsUsing = (d: AllVariables, pick: (u: AllVariables["usedBy"][string]) => string[] | undefined) => [...new Set(Object.values(d.usedBy).flatMap((u) => pick(u) ?? []))].sort((a, b) => a.localeCompare(b));
 
-function UsedBy({ flows }: { flows: string[] }) {
+function UsedBy({ flows }: Readonly<{ flows: string[] }>) {
   if (!flows.length) return <div className="tile-sub">Not used by any cloud flow</div>;
   return (
     <details className="used-by">
@@ -326,9 +326,9 @@ interface VariableRow {
   key: string; name: string; schema: string; type: string; secret: boolean; cells: Record<string, Var>;
 }
 
-function VariableEditor({ row, envs, close, refresh }: {
+function VariableEditor({ row, envs, close, refresh }: Readonly<{
   row: VariableRow; envs: MatrixEnv[]; close: () => void; refresh: () => void;
-}) {
+}>) {
   const available = envs.filter((e) => row.cells[e.id] && !row.cells[e.id]!.secret);
   const first = available.length === 1 ? available[0] : undefined;
   const [targets, setTargets] = useState(new Set(first ? [first.id] : []));
@@ -377,7 +377,7 @@ function VariableEditor({ row, envs, close, refresh }: {
 }
 
 /** Connections & variables: values and connections in every environment, side by side. */
-export function Variables({ me, client }: PageProps) {
+export function Variables({ me, client }: Readonly<PageProps>) {
   const data = useData<AllVariables>(client ? "/api/variables/all" : null);
   const [onlyProblems, setOnlyProblems] = useState(false);
   const [editing, setEditing] = useState<VariableRow | null>(null);

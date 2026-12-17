@@ -42,7 +42,10 @@ export interface PartnerApp {
 /** A connection problem, with a message safe to show. */
 export class ConnectionError extends Error {}
 
-const TENANT = /^([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}|[a-z0-9-]+(\.[a-z0-9-]+)+)$/i;
+const TENANT_GUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const TENANT_DOMAIN = /^[a-z0-9-]+(\.[a-z0-9-]+)+$/i;
+/** Whether a tenant id is a GUID or a domain. */
+const isTenant = (s: string) => TENANT_GUID.test(s) || TENANT_DOMAIN.test(s);
 const SECRET_NAME = /^[A-Za-z0-9-]{1,127}$/;
 
 /** Splits a PEM bundle (Key Vault's certificate secret) into the certificate and its private key. */
@@ -60,7 +63,7 @@ export function getConnection(store: OrgStore, clientId: string): Promise<Connec
 
 /** Saves a client's connection (audited). Only the names of secrets are stored, never values. */
 export async function saveConnection(store: OrgStore, ctx: TenantContext, c: Connection, events?: EventBus): Promise<void> {
-  if (!TENANT.test(c.tenantId)) throw new ConnectionError("The tenant id should be a GUID or a domain such as contoso.onmicrosoft.com.");
+  if (!isTenant(c.tenantId)) throw new ConnectionError("The tenant id should be a GUID or a domain such as contoso.onmicrosoft.com.");
   if (c.route !== "partner-app" && c.route !== "own-app" && c.route !== "user") throw new ConnectionError("Choose the partner app, the client's own app, or your own sign-in.");
   if (c.route === "own-app") {
     if (!c.appClientId || !/^[0-9a-f-]{36}$/i.test(c.appClientId)) throw new ConnectionError("The client's app id should be a GUID.");

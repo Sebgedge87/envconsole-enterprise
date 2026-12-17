@@ -50,7 +50,7 @@ const DRIFT_COLUMNS: Column<Drift>[] = [
 ];
 
 /** A month as a calendar (weeks from Monday), each recorded day with its number of changes. */
-function Calendar({ month, days, chosen, onChoose }: { month: string; days: DayRecord[]; chosen?: string; onChoose: (d: string) => void }) {
+function Calendar({ month, days, chosen, onChoose }: Readonly<{ month: string; days: DayRecord[]; chosen?: string; onChoose: (d: string) => void }>) {
   const first = new Date(`${month}-01T00:00:00Z`);
   const count = new Date(Date.UTC(first.getUTCFullYear(), first.getUTCMonth() + 1, 0)).getUTCDate();
   const lead = (first.getUTCDay() + 6) % 7;
@@ -77,7 +77,7 @@ function Calendar({ month, days, chosen, onChoose }: { month: string; days: DayR
 }
 
 /** The What changed page. */
-export function WhatChanged({ me, client }: PageProps) {
+export function WhatChanged({ me, client }: Readonly<PageProps>) {
   const { env, picker, loading, error } = useEnvironment(client);
   const [month, setMonth] = useState(thisMonth());
   const [chosen, setChosen] = useState<string>();

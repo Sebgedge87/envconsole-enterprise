@@ -23,7 +23,7 @@ type Report = {history:{at:string;v:number}[];site:{name:string};storage?:string
 type ItemAccessData = {access:{person:Person;roles:string[]}[];createdBy?:{name:string;email?:string};createdAt?:string;modifiedBy?:{name:string;email?:string};modifiedAt?:string};
 const yes = (v?:boolean)=>v===undefined?"Unknown":v?"Yes":"No";
 
-function ItemRoles({path}:{path:string}) {
+function ItemRoles({path}: Readonly<{path:string}>) {
   const [open,set] = useState(false);
   const {data,loading,error} = useData<ItemAccessData>(open?path:null);
   return <details onToggle={e=>set(e.currentTarget.open)}><summary>View access</summary>
@@ -35,7 +35,7 @@ function ItemRoles({path}:{path:string}) {
   </details>;
 }
 
-function Access({r,query,again}:{r:Report;query:string;again:()=>void}) {
+function Access({r,query,again}: Readonly<{r:Report;query:string;again:()=>void}>) {
   const people = r.groups.flatMap(g=>g.people.map(p=>({...p,role:g.role})));
   const unique = r.libraries.flatMap(l=>l.unique.map(u=>({...u,list:l.listId,library:l.name})));
   const linkRemove = useChange("/api/sharepoint/links/remove?"+query, again);
@@ -99,7 +99,7 @@ function Access({r,query,again}:{r:Report;query:string;again:()=>void}) {
 type Folder={id:string;name:string;size:number;items:number};
 type Location={drive:string;library:string;path:Folder[]};
 
-function FolderBrowser({libraries,query}:{libraries:Library[];query:string}) {
+function FolderBrowser({libraries,query}: Readonly<{libraries:Library[];query:string}>) {
   const [location,go]=useState<Location>();
   const here=location?.path.at(-1);
   const {data,loading,error}=useData<{folders:Folder[];files:number;filesSize:number}>(location && here?
@@ -126,7 +126,7 @@ function FolderBrowser({libraries,query}:{libraries:Library[];query:string}) {
 }
 
 /** Selected site review. Sharing samples and missing permissions are visible with results. */
-export function SiteReview({id}:{id:string}) {
+export function SiteReview({id}: Readonly<{id:string}>) {
   const query = "site="+encodeURIComponent(id);
   const {data:r,loading,error,again} = useData<Report>("/api/sharepoint/report?"+query);
   const [view,choose] = useState("Storage");

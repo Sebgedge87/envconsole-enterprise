@@ -23,7 +23,7 @@ import { DATAVERSE } from "../../../connectors/dataverse/index.js";
 
 const CMP = "solutioncompare";
 const RDY = "readiness";
-const UNIQUE = /^[A-Za-z0-9_]{1,100}$/;
+const UNIQUE = /^\w{1,100}$/;
 
 /** The Solution compare module's manifest. */
 export const SOLUTIONCOMPARE_MANIFEST: ModuleManifest = {

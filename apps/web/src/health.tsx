@@ -48,9 +48,9 @@ const areaInfo: Record<string, string> = {
   scripts: "Review JavaScript web resources for compatibility issues.",
   microsoft: "See results from Microsoft’s built-in solution health rules."
 };
-function CheckPicker({ available, envs, current, close, run }: {
+function CheckPicker({ available, envs, current, close, run }: Readonly<{
   available: Check[]; envs: Env[]; current: string; close: () => void; run: (ids: string[], targets: Env[]) => void;
-}) {
+}>) {
   const [targets, setTargets] = useState([current]);
   const [filter, searchEnvs] = useState("");
   const chosen = envs.filter((e) => targets.includes(e.id));
@@ -91,7 +91,8 @@ function CheckPicker({ available, envs, current, close, run }: {
     <div className="pills">
       {Object.entries({"Plug-ins and integrations":["c4","c5","c11","c12","c47","c49","c51"],"Auditing":["c19"],"Unmanaged layers":["c59"]}).map(([label,ids])=>{
         const subset=available.filter(c=>c.legacy.some(id=>ids.includes(id)));
-        return subset.length>0 && <Button key={label} size="small" onClick={()=>{
+        if (!subset.length) return null;
+        return <Button key={label} size="small" onClick={()=>{
           pick(subset.map(c=>c.id)); searchFor(""); expand(subset.map(c=>c.area));
         }}>Select only {label}</Button>;
       })}
@@ -110,7 +111,8 @@ function CheckPicker({ available, envs, current, close, run }: {
       const n = ids.filter((id) => picked.includes(id)).length;
       const open = expanded.includes(area);
       const name = labels[area] ?? area;
-      return checks.length > 0 && <div key={area} className="health-pick">
+      if (!checks.length) return null;
+      return <div key={area} className="health-pick">
         <div className="check-head">
           <Checkbox aria-label={`Select ${search.trim() ? "matching " : ""}checks in ${name}`}
             checked={n === ids.length || (n ? "mixed" : false)} onChange={() => toggle(ids)} />
@@ -139,7 +141,7 @@ const DRILLDOWN: Record<string, { tab: HealthTab; label: string }> = {
 };
 
 /** One finding across the saved runs on this page: rating and what was said each time (summaries only). */
-function FindingHistory({ finding, runs, current, close }: { finding: Result["findings"][number]; runs: Result[]; current: string; close: () => void }) {
+function FindingHistory({ finding, runs, current, close }: Readonly<{ finding: Result["findings"][number]; runs: Result[]; current: string; close: () => void }>) {
   const rows = runs.flatMap((run) => { const f = run.findings.find((x) => x.id === finding.id); return f ? [{ run, f }] : []; });
   return <ActionDialog title={finding.title} close={close} finished>
     <p>{ratings[finding.rating]}. {finding.detail}</p>
@@ -153,7 +155,7 @@ function FindingHistory({ finding, runs, current, close }: { finding: Result["fi
   </ActionDialog>;
 }
 
-function Findings({ result, runs, available, envId, me, onInspect }: { me: PageProps["me"]; result: Result; runs: Result[]; available: Check[]; envId: string; onInspect: (tab: HealthTab) => void }) {
+function Findings({ result, runs, available, envId, me, onInspect }: Readonly<{ me: PageProps["me"]; result: Result; runs: Result[]; available: Check[]; envId: string; onInspect: (tab: HealthTab) => void }>) {
   const [history, showHistory] = useState<Result["findings"][number] | null>(null);
   const dl = useAction();
   const [format, get] = useState("");
@@ -212,7 +214,7 @@ function Findings({ result, runs, available, envId, me, onInspect }: { me: PageP
       { key: "detail", label: "What to do", value: (f) => f.detail, render: (f) => {
         const drill = DRILLDOWN[f.id];
         if (f.rule) return <div className="finding-detail"><span>{f.detail}</span> <em>{f.rule}</em></div>;
-        return drill ? <div className="finding-detail"><span>{f.detail}</span> <Button size="small" onClick={() => onInspect(drill.tab)}>{drill.label}</Button></div> : f.detail;
+        return drill ? <div className="finding-detail"><span>{f.detail}</span> <Button size="small" onClick={() => onInspect(drill.tab)}>{drill.label}</Button></div> : <>{f.detail}</>;
       } }
     ]} />
     {history && <FindingHistory finding={history} runs={runs} current={result.id} close={() => showHistory(null)} />}
@@ -220,7 +222,7 @@ function Findings({ result, runs, available, envId, me, onInspect }: { me: PageP
 }
 
 interface ReviewRow { env: Env; result?: Result; error?: string }
-function Comparison({ reviews }: { reviews: ReviewRow[] }) {
+function Comparison({ reviews }: Readonly<{ reviews: ReviewRow[] }>) {
   const [onlyDifferences, filter] = useState(false);
   const complete = reviews.filter((r) => r.result && !r.result.incomplete);
   const findings = new Map(complete.flatMap(({ result }) => result!.findings.map((f) => [f.id, f] as const)));
@@ -240,7 +242,7 @@ function Comparison({ reviews }: { reviews: ReviewRow[] }) {
       }}
       cell={(f, env) => {
         const reading = lookup(f.id, env.id);
-        return reading ? <details><summary>{ratings[reading.rating]}</summary>{reading.detail}</details> : "—";
+        return reading ? <details><summary>{ratings[reading.rating]}</summary>{reading.detail}</details> : <>—</>;
       }} />}
   </Section>;
 }
@@ -254,7 +256,7 @@ interface HealthBatch {
   items: { envId: string; envName: string; status: "queued" | "running" | "done" | "error" | "stopped"; runId?: string; score?: number | null; red?: number; amber?: number; error?: string }[];
 }
 
-function Results({ id, name, envs, me, onInspect }: { me: PageProps["me"]; id: string; name: string; envs: Env[]; client: string; onInspect: (tab: HealthTab) => void }) {
+function Results({ id, name, envs, me, onInspect }: Readonly<{ me: PageProps["me"]; id: string; name: string; envs: Env[]; client: string; onInspect: (tab: HealthTab) => void }>) {
   const query = "?environment=" + encodeURIComponent(id);
   const { data, error, loading, again } = useData<History>("/api/health/history" + query);
   const batchData = useData<{ batch: HealthBatch | null }>("/api/health/batch");
@@ -380,7 +382,7 @@ interface Trend {
   changes: { id: string; title: string; from?: keyof typeof ratings; to: keyof typeof ratings; change: string }[];
 }
 const number = (v: number) => v.toLocaleString("en-GB");
-function Trends({ id }: { id: string }) {
+function Trends({ id }: Readonly<{ id: string }>) {
   const { data, loading, error, again } = useData<Trend>("/api/health/trend?environment=" + encodeURIComponent(id));
   const [metric, choose] = useState<"red" | "amber" | "score">("red");
   const points = data?.points ?? [];
@@ -425,7 +427,7 @@ interface Preview { at: string; before: { score: number | null; ran: number; tot
 const KINDS = [{ value: "off", label: "Turn off" }, { value: "at-least", label: "At least" }, { value: "points", label: "Points" }, { value: "count-over", label: "Count over" }];
 
 /** The client's own health rules, with a preview of the score before and after on the latest full run. */
-function Rules({ id }: { id: string }) {
+function Rules({ id }: Readonly<{ id: string }>) {
   const { data, loading, error, again } = useData<{ rules: Rule[]; catalogue: Check[]; canEdit: boolean }>("/api/health/rules");
   const [rules, setRules] = useState<Rule[]>();
   const [adding, add] = useState("");
@@ -444,7 +446,7 @@ function Rules({ id }: { id: string }) {
         { key: "detail", label: "Setting", value: () => "", render: (x) => {
           const r = x.r;
           const rating = (v: "amber" | "red", on: (v: "amber" | "red") => void) => <Choice size="small" label="Rating" value={v} options={[{ value: "amber", label: "Amber" }, { value: "red", label: "Red" }]} onChange={(v) => on(v as "amber" | "red")} />;
-          if (r.kind === "off") return "Not rated or scored";
+          if (r.kind === "off") return <>Not rated or scored</>;
           if (r.kind === "at-least") return rating(r.rating, (v) => set(x.i, { ...r, rating: v }));
           if (r.kind === "points") return <div className="row-form">
             <Field label="Red"><Input type="number" min={0} max={100} value={String(r.red)} onChange={(_, d) => set(x.i, { ...r, red: Math.min(100, n(d.value)) })} /></Field>
@@ -510,7 +512,8 @@ export function ScoreModel() {
         <Input type="search" aria-label="Find a scoring rule" placeholder="Find a check" value={filter} onChange={(_,d) => search(d.value)} />
         {Object.entries(AREA_LABELS).map(([key, label]) => {
           const checks = data.catalogue.filter(c => c.area === key && (label + " " + c.name).toLowerCase().includes(filter.trim().toLowerCase()));
-          return !!checks.length && <details className="score-group" key={key} open={!!filter.trim()}>
+          if (!checks.length) return null;
+          return <details className="score-group" key={key} open={!!filter.trim()}>
             <summary>{label} · {checks.filter(c => m.overrides?.[c.id]).length} custom / {checks.length}</summary>
             {checks.map(c => {
               const cost = m.overrides?.[c.id];
@@ -542,7 +545,7 @@ export function ScoreModel() {
 }
 
 /** Read-only Dataverse health findings and previous runs for the selected client. */
-export function Health({ me, client }: PageProps) {
+export function Health({ me, client }: Readonly<PageProps>) {
   const power = useAction();
   const [tab, setTab] = useState<HealthTab>("checks");
   const { env, list, picker, loading, error } = useEnvironment(client);

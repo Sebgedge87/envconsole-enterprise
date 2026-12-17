@@ -30,7 +30,7 @@ const TABS = [{ value: "record", label: "A record" }, { value: "person", label: 
 const kind = (e: Entry) => <span className={`chip ${CAT[e.category].cls}`} title={e.action}>{CAT[e.category].label}</span>;
 
 /** What probably made one change, on request. */
-function OriginOf({ env, e }: { env: string; e: Entry }) {
+function OriginOf({ env, e }: Readonly<{ env: string; e: Entry }>) {
   const [o, setO] = useState<Origin>();
   const look = useAction();
   if (!o) return <Button size="small" appearance="subtle" disabled={look.busy} onClick={() => look.run(async () => setO(await api<Origin>(`/api/auditexplorer/origin?environment=${env}&table=${e.table}&record=${e.recordId ?? ""}&at=${encodeURIComponent(e.at)}&category=${e.category}&columns=${e.changes.map((c) => c.column).join(",")}`)), "")}>{look.busy ? "Looking…" : "What made this?"}{look.note}</Button>;
@@ -41,7 +41,7 @@ function OriginOf({ env, e }: { env: string; e: Entry }) {
 }
 
 /** The changed columns of an entry, before and after. */
-function Changes({ e, now }: { e: Entry; now?: Record<string, string> }) {
+function Changes({ e, now }: Readonly<{ e: Entry; now?: Record<string, string> }>) {
   if (!e.changes.length) return <span className="muted">{e.action}</span>;
   return <table className="changes"><tbody>{e.changes.slice(0, 40).map((c) => <tr key={c.column}>
     <th scope="row" className="mono">{c.column}</th><td className="old">{c.old || <span className="muted">empty</span>}</td><td aria-hidden="true">→</td><td className="new">{c.new || <span className="muted">empty</span>}</td>
@@ -49,7 +49,7 @@ function Changes({ e, now }: { e: Entry; now?: Record<string, string> }) {
   </tr>)}{e.changes.length > 40 && <tr><td colSpan={4} className="tile-sub">and {e.changes.length - 40} more columns (in the Excel download)</td></tr>}</tbody></table>;
 }
 
-function RecordTab({ me, client }: Pick<PageProps, "me" | "client">) {
+function RecordTab({ me, client }: Readonly<Pick<PageProps, "me" | "client">>) {
   const { env, picker } = useEnvironment(client);
   const [link, setLink] = useState(() => new URLSearchParams(location.hash.split("?")[1] ?? "").get("link") ?? "");
   const [h, setH] = useState<History>();
@@ -162,7 +162,7 @@ function ActivityTab({ me, client, everyone }: Pick<PageProps, "me" | "client"> 
   </>;
 }
 
-function PurviewTab({ client }: { client: string }) {
+function PurviewTab({ client }: Readonly<{ client: string }>) {
   const { env, picker } = useEnvironment(client);
   const list = useData<{ queries: { id: string; displayName?: string; status?: string; filterStartDateTime?: string; filterEndDateTime?: string; createdDateTime?: string }[]; canStart: boolean }>("/api/auditexplorer/purview");
   const dl = useAction();
@@ -220,7 +220,7 @@ function PurviewTab({ client }: { client: string }) {
 }
 
 /** The Audit explorer page. */
-export function AuditExplorer({ me, client }: PageProps) {
+export function AuditExplorer({ me, client }: Readonly<PageProps>) {
   const [tab, setTab] = useState("record");
   if (!client) return <NeedClient me={me} />;
   return <section>

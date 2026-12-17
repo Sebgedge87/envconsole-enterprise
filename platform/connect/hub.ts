@@ -9,12 +9,12 @@ import { ConnectorError, type ConnectorId, type ConnectorManifest, type FetchLik
 import type { Connection } from "./connections.js";
 import type { TokenCache, TokenProvider } from "./tokens.js";
 import { createWriter, type ChangeTicket, type Writer } from "../changes/writer.js";
-import { callKey, type CallKey, type Metered } from "./meter.js";
+import { callKey, type Metered } from "./meter.js";
 
 /** Reaches one client's systems for one request or job. */
 export class ConnectorHub implements Metered {
   private readonly counts = new Map<ConnectorId, number>();
-  private readonly sent = new Map<CallKey, number>();
+  private readonly sent = new Map<string, number>();
   /** The fetch every reader and writer from this hub uses: the real one, counting each call for the API call meter. */
   private readonly metered: FetchLike = (url, init) => {
     const k = callKey(init.method, url);
@@ -61,7 +61,7 @@ export class ConnectorHub implements Metered {
   };
 
   /** Calls sent so far (reads and changes, retries included), by host, method and endpoint. */
-  calls(): ReadonlyMap<CallKey, number> {
+  calls(): ReadonlyMap<string, number> {
     return this.sent;
   }
 

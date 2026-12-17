@@ -32,7 +32,7 @@ function when(i: Item): string {
 }
 
 /** What stops: the first few, the rest folded away. */
-function Stops({ list }: { list: string[] }) {
+function Stops({ list }: Readonly<{ list: string[] }>) {
   if (!list.length) return <span className="muted">Nothing found that uses it</span>;
   const head = list.slice(0, 3);
   return <>
@@ -42,7 +42,7 @@ function Stops({ list }: { list: string[] }) {
 }
 
 /** The Expiring & broken page. */
-export function ExpiringPage({ me, client }: PageProps) {
+export function ExpiringPage({ me, client }: Readonly<PageProps>) {
   const { data: got, loading, error } = useData<Answer>(client ? "/api/expiring/report" : null);
   const [fresh, setFresh] = useState<Answer>();
   const [kind, setKind] = useState("all");

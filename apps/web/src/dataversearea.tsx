@@ -65,7 +65,7 @@ function timeSlot(at: string) {
   return ((d.getUTCDay() + 6) % 7) * 24 + d.getUTCHours();
 }
 
-function RunDashboard({ report: r, slot, onSlot, source, select }: { source: string; select: (v: string) => void; report: RunReport; slot?: number; onSlot: (v?: number) => void }) {
+function RunDashboard({ report: r, slot, onSlot, source, select }: Readonly<{ source: string; select: (v: string) => void; report: RunReport; slot?: number; onSlot: (v?: number) => void }>) {
   const [metric, pick] = useState("volume");
 
   const flow = r.flows.available;
@@ -140,7 +140,7 @@ function RunDashboard({ report: r, slot, onSlot, source, select }: { source: str
 }
 
 /** The Run history page. */
-export function Runs({ me, client }: PageProps) {
+export function Runs({ me, client }: Readonly<PageProps>) {
   const { env, picker, loading, error } = useEnvironment(client);
   const [days, setDays] = useState("7");
   const [failedOnly, setFailedOnly] = useState(true);
@@ -225,7 +225,7 @@ interface SolutionRow { uniqueName: string; friendlyName: string; publisher: Pub
 interface Solutions { environments: MatrixEnv[]; rows: SolutionRow[]; publishers: { publisher: Publisher; isMicrosoft: boolean; count: number }[]; errors: Record<string, string> }
 
 /** The Solutions page: every solution in every environment, with its version. */
-export function Solutions({ me, client }: PageProps) {
+export function Solutions({ me, client }: Readonly<PageProps>) {
   const data = useData<Solutions>(client ? "/api/solutions/all" : null);
   const [ms, setMs] = useState(false);
   const [diff, setDiff] = useState(false);
@@ -321,7 +321,7 @@ function lines(d: AllApps | undefined, part: "products" | "apps" | string): Line
 }
 
 /** The Apps & features page: Microsoft apps installed and product features on, in every environment. */
-export function AppsFeaturesPage({ me, client }: PageProps) {
+export function AppsFeaturesPage({ me, client }: Readonly<PageProps>) {
   const data = useData<AllApps>(client ? "/api/appsfeatures/all" : null);
   const [part, setPart] = useState("products");
   const [diff, setDiff] = useState(false);
@@ -385,7 +385,7 @@ interface CompareSection { id: string; name: string; counts?: { a: number; b: nu
 interface Comparison { a: string; b: string; comparedAt: string; sections: CompareSection[]; total: number }
 
 /** The Environment compare page: two environments, the sections chosen, and every difference. */
-export function EnvCompare({ me, client }: PageProps) {
+export function EnvCompare({ me, client }: Readonly<PageProps>) {
   const { list, loading, error } = useEnvironment(client);
   const sections = useData<{ sections: { id: string; name: string }[] }>(client ? "/api/envcompare/sections" : null);
   const [a, setA] = useState("");
@@ -478,7 +478,7 @@ const hashParams = () => new URLSearchParams(location.hash.split("?")[1] ?? "");
 const CMP_CHIP: Record<CmpStatus, string> = { layer: " warn", different: " warn", onlyA: " bad", onlyB: " bad", present: "", same: " ok" };
 
 /** The Solution compare page: one solution in two environments, component by component, with a line-by-line diff. */
-export function SolutionCompare({ me, client }: PageProps) {
+export function SolutionCompare({ me, client }: Readonly<PageProps>) {
   const { list: envs, loading, error } = useEnvironment(client);
   const start = useMemo(hashParams, []);
   const [a, setA] = useState(start.get("a") ?? "");
@@ -580,7 +580,7 @@ const SEVERITY: Record<string, [string, string]> = { blocked: ["Blocked", " bad"
 const VERDICT: Record<string, string> = { blocked: "Blocked", warnings: "Ready, with things to check", ready: "Ready" };
 
 /** The Deployment readiness page: a read-only preflight of one environment, optionally against a solution from another. */
-export function ReadinessPage({ me, client }: PageProps) {
+export function ReadinessPage({ me, client }: Readonly<PageProps>) {
   const { list: envs, loading, error } = useEnvironment(client);
   const start = useMemo(hashParams, []);
   const [env, setEnv] = useState(start.get("env") ?? "");

@@ -50,7 +50,7 @@ export function ExecutivePage({ pick }: PageProps & { pick?: (id: string) => voi
           { key: "name", label: "Client", head: true, value: (r) => r.name, render: (r) => <>{r.name}{r.isTest && <span className="tile-sub"> · test</span>}</> },
           ...columns.map(([id, name]) => ({
             key: id, label: name,
-            value: (r: Row) => { const t = r.tiles.find((x) => x.id === id); return t?.value ?? ""; },
+            value: (r: Row) => { const t = r.tiles.find((x) => x.id === id); return String(t?.value ?? ""); },
             render: (r: Row) => {
               const t = r.tiles.find((x) => x.id === id);
               if (!t) return <span className="tile-sub">Not on</span>;

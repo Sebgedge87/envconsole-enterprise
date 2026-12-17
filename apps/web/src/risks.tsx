@@ -23,7 +23,7 @@ export function RisksPage(p: PageProps) {
   return p.me.client ? <Risks {...p} /> : <NeedClient me={p.me} />;
 }
 
-function Risks({ me }: PageProps) {
+function Risks({ me }: Readonly<PageProps>) {
   const d = useData<Data>("/api/risks/list");
   const a = useAction();
   const [show, setShow] = useState("open");

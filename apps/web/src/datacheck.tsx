@@ -95,7 +95,7 @@ function useColumns(envId: string | undefined, table: string | undefined, parent
 }
 
 /** The Data checks page. */
-export function DataCheckPage({ me, client }: PageProps) {
+export function DataCheckPage({ me, client }: Readonly<PageProps>) {
   const { env, picker, loading, error } = useEnvironment(client);
   const saved = useData<{ checks: Saved[]; canManage: boolean }>(client ? "/api/datacheck/checks" : null);
   const procs = useData<{ processes: Proc[]; errors: string[] }>(env ? `/api/datacheck/processes?environment=${env.id}` : null);
@@ -223,7 +223,7 @@ export function DataCheckPage({ me, client }: PageProps) {
   </section>;
 }
 
-function RuleRow({ r, cols, relations, onChange, onRemove }: { r: RuleDraft; cols: { value: string; label: string }[]; relations: RelDraft[]; onChange: (r: RuleDraft) => void; onRemove: () => void }) {
+function RuleRow({ r, cols, relations, onChange, onRemove }: Readonly<{ r: RuleDraft; cols: { value: string; label: string }[]; relations: RelDraft[]; onChange: (r: RuleDraft) => void; onRemove: () => void }>) {
   const up = (p: Partial<RuleDraft>) => onChange({ ...r, ...p });
   const col = (k: "column" | "after", label: string) => <Labelled label={label} value={r[k] ?? ""} list placeholder="Column" options={cols} onChange={(v) => up({ [k]: v })} />;
   const num = (k: "min" | "max" | "from" | "to", label: string) => <Field label={label}><Input type="number" value={r[k] ?? ""} onChange={(_, v) => up({ [k]: v.value })} className="dc-num" /></Field>;
@@ -249,7 +249,7 @@ function RuleRow({ r, cols, relations, onChange, onRemove }: { r: RuleDraft; col
   </div>;
 }
 
-function Results({ r }: { r: Result }) {
+function Results({ r }: Readonly<{ r: Result }>) {
   const [rule, setRule] = useState("");
   const [sev, setSev] = useState("");
   const rows = r.exceptions.filter((x) => (!rule || x.rule === rule) && (!sev || x.severity === sev));
@@ -290,7 +290,7 @@ function Results({ r }: { r: Result }) {
   </>;
 }
 
-function CompareView({ c, id }: { c: Compare; id: string }) {
+function CompareView({ c, id }: Readonly<{ c: Compare; id: string }>) {
   const dl = useAction();
   const [only, setOnly] = useState("");
   const rows = c.rows.filter((x) => !only || (only === "missed" ? x.missed.length : x.status === only));

@@ -68,8 +68,13 @@ export function brandRamp(hex: string): Ramp {
  * at 4.5:1 on white (see textOnLight); in dark mode the first ramp step from 100 up that reads at 4.5:1
  * on the dark panel.
  */
-export function accentFor(hex: string, dark: boolean): string {
-  return dark ? brandRamp(hex)[darkTextStep(hex)] : textOnLight(hex);
+export function accentColours(hex: string): { light: string; dark: string } {
+  return { light: textOnLight(hex), dark: accentOnDark(hex) };
+}
+
+/** The accent colour on the dark panel: the first ramp step from 100 up that reads at 4.5:1. */
+export function accentOnDark(hex: string): string {
+  return brandRamp(hex)[darkTextStep(hex)]!;
 }
 
 /**

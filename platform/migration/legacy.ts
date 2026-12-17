@@ -171,7 +171,7 @@ export async function importLegacy(store: OrgStore, ctx: TenantContext, bundle: 
     const f = slug(feature, "misc");
     let target = host === undefined ? `legacy/${f}` : envByHost.has(host.toLowerCase()) ? `legacy/${f}/${envByHost.get(host.toLowerCase())}` : SEGMENT.test(host) ? `legacy/${f}/${host.toLowerCase()}` : undefined;
     const clientId=host && clientsByHost.get(host.toLowerCase());
-    if (clientId && host && /^(monthly|process)\|[^|]+$|^changes\|[^|]+\|[0-9]{4}-[0-9]{2}$/.test(r.collection))
+    if (clientId && host && /^(monthly|process)\|[^|]+$|^changes\|[^|]+\|\d{4}-\d{2}$/.test(r.collection))
       target=legacyCollection(clientId,r.collection.replace(host,host.toLowerCase()));
     if (clientId && host && /^perf\|[^|]+$/.test(r.collection))
       target="client/"+clientId+"/usage-perf/"+envByHost.get(host.toLowerCase());

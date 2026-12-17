@@ -28,7 +28,7 @@ export function InvestigatePage(p: PageProps) {
   return p.me.client ? <Investigate {...p} /> : <NeedClient me={p.me} />;
 }
 
-function Investigate({ me, client }: PageProps) {
+function Investigate({ me, client }: Readonly<PageProps>) {
   const { env, picker, loading, error } = useEnvironment(client);
   const a = useAction();
   const [id, setId] = useState(() => new URLSearchParams(location.hash.split("?")[1] ?? "").get("id") ?? "");

@@ -24,7 +24,7 @@ export function AlertsPage(p: PageProps) {
   return p.me.client ? <Alerts {...p} /> : <NeedClient me={p.me} />;
 }
 
-function Alerts({ me }: PageProps) {
+function Alerts({ me }: Readonly<PageProps>) {
   const d = useData<Data>("/api/alerts/list");
   const a = useAction();
   const [hours, setHours] = useState("24");

@@ -44,7 +44,7 @@ function brief(s: Settings, o?: Options): string {
   return [s.dateformatstring, s.timeformatstring, tz, s.uilanguageid !== undefined ? o?.languages[s.uilanguageid] ?? `language ${s.uilanguageid}` : "", s.paginglimit ? `${s.paginglimit} per page` : ""].filter(Boolean).join(" · ");
 }
 
-function Current({ options }: { options?: Options }) {
+function Current({ options }: Readonly<{ options?: Options }>) {
   const { data: d, loading, error, again } = useData<Every>("/api/usersettings/users");
   const [own, setOwn] = useState(false);
   const [diff, setDiff] = useState(false);
@@ -204,7 +204,7 @@ function Apply({ me, client, options }: Pick<PageProps, "me" | "client"> & { opt
 }
 
 /** The User settings page. */
-export function UserSettings({ me, client }: PageProps) {
+export function UserSettings({ me, client }: Readonly<PageProps>) {
   const [tab, setTab] = useState("now");
   const { data: options } = useData<Options>(client ? "/api/usersettings/options" : null);
   if (!client) return <NeedClient me={me} />;

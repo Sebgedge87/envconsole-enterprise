@@ -37,10 +37,10 @@ const depth = (parts: Part[], p: Part): number => (p.parentKey ? 1 + depth(parts
 let counter = 0;
 
 /** One table in the request: its columns as tick boxes, suggested personal-data columns ticked. */
-function PartCard({ part, parts, env, person, tables, update, remove, add }: {
+function PartCard({ part, parts, env, person, tables, update, remove, add }: Readonly<{
   part: Part; parts: Part[]; env: string; person: boolean; tables: Map<string, string>;
   update: (p: Part) => void; remove?: () => void; add: (p: Part) => void;
-}) {
+}>) {
   const fields = useData<{ fields: FieldInfo[] }>(`/api/forget/fields?environment=${env}&table=${part.table}`);
   const [adding, setAdding] = useState(false);
   const related = useData<{ related: Related[] }>(adding ? `/api/forget/related?environment=${env}&table=${part.table}` : null);
@@ -87,7 +87,7 @@ function PartCard({ part, parts, env, person, tables, update, remove, add }: {
 }
 
 /** What the seed and style make, for one made-up contact, updating as they change. */
-function Examples({ seed, style }: { seed: string; style: Style }) {
+function Examples({ seed, style }: Readonly<{ seed: string; style: Style }>) {
   const [shown, setShown] = useState<{ column: string; value: string | null }[]>();
   const [error, setError] = useState("");
   const ok = seed.trim().length >= 8;
@@ -111,7 +111,7 @@ function Examples({ seed, style }: { seed: string; style: Style }) {
 }
 
 /** The Right to be forgotten page. */
-export function ForgetPage({ me, client }: PageProps) {
+export function ForgetPage({ me, client }: Readonly<PageProps>) {
   const { env, picker, loading, error } = useEnvironment(client);
   const tables = useData<{ tables: { table: string; display: string }[] }>(env ? `/api/forget/tables?environment=${env.id}` : null);
   const names = new Map((tables.data?.tables ?? []).map((t) => [t.table, t.display]));

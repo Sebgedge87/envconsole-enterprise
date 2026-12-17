@@ -98,7 +98,7 @@ const EMPTY_FORM = {
 };
 
 /** Security advisories (MSRC) and authorised disclosure tracking page. */
-export function VulnerabilitiesPage({ me, client }: PageProps) {
+export function VulnerabilitiesPage({ me, client }: Readonly<PageProps>) {
   const [tab, setTab] = useState<"advisories" | "disclosures">("advisories");
   const [release, setRelease] = useState("");
   const [refreshNonce, setRefreshNonce] = useState(0);

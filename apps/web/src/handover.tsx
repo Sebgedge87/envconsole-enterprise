@@ -50,7 +50,7 @@ const FLOW_COLUMNS: Column<Plan["flows"][number]>[] = [
 ];
 
 /** The Connection handover page. */
-export function ConnectionHandover({ me, client }: PageProps) {
+export function ConnectionHandover({ me, client }: Readonly<PageProps>) {
   const { env, picker, loading, error } = useEnvironment(client);
   const [from, setFrom] = useState("");
   const [to, setTo] = useState("");

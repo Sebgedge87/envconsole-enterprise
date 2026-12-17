@@ -71,7 +71,7 @@ const SOLUTION_COLUMNS: Column<Sol>[] = [
 type Tab = "attention" | "changes" | "incidents";
 
 /** Ticks the approved solutions and publishers, and picks the expected configuration. */
-function ApprovedEditor({ latest, approved, save, cancel, busy }: { latest: Latest; approved: Approved; save: (body: { solutions: string[]; publishers: string[]; baselineId?: string }) => void; cancel: () => void; busy: boolean }) {
+function ApprovedEditor({ latest, approved, save, cancel, busy }: Readonly<{ latest: Latest; approved: Approved; save: (body: { solutions: string[]; publishers: string[]; baselineId?: string }) => void; cancel: () => void; busy: boolean }>) {
   const [sols, setSols] = useState(new Set(approved.solutions));
   const [pubs, setPubs] = useState(new Set(approved.publishers));
   const [baseline, setBaseline] = useState<"keep" | "latest" | "">(approved.baselineId ? "keep" : "");
@@ -99,7 +99,7 @@ function ApprovedEditor({ latest, approved, save, cancel, busy }: { latest: Late
 }
 
 /** Day, week, month and custom reports as Excel or a zip. */
-function Reports({ envId }: { envId: string }) {
+function Reports({ envId }: Readonly<{ envId: string }>) {
   const file = useAction();
   const today = new Date();
   const [from, setFrom] = useState(ymd(new Date(today.getFullYear(), today.getMonth() - 1, today.getDate())));
@@ -139,7 +139,7 @@ function Reports({ envId }: { envId: string }) {
 }
 
 /** The Support view page. */
-export function SupportView({ me, client }: PageProps) {
+export function SupportView({ me, client }: Readonly<PageProps>) {
   const { env, picker, loading, error } = useEnvironment(client);
   const data = useData<SupportState>(env ? `/api/supportview/state?env=${env.id}` : null);
   const run = useAction();

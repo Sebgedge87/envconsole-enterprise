@@ -196,7 +196,7 @@ export function TenantCapacity() {
           {key:"kind",label:"Type",value:r=>r.kind},
           {key:"total",label:"Reported "+unit,numeric:true,value:r=>r.total??undefined,render:r=>size(r.total,unit)},...metrics,
           {key:"lastSignIn",label:"Last sign-in",value:r=>r.lastSignIn?.slice(0,10)??"",render:r=>{
-            if(!r.signInSource || r.signInSource==="unavailable")return "—";
+            if(!r.signInSource || r.signInSource==="unavailable")return <>—</>;
             const stale=r.kind.toLowerCase()!=="production" && (r.lastSignIn===null || (r.inactiveDays??0)>=180);
             return <>{r.lastSignIn?r.lastSignIn.slice(0,10):"None recorded"}{stale && <> <span className="chip warn">Inactive &gt; 6m</span></>}</>;
           }},

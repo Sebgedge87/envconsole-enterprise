@@ -51,7 +51,7 @@ function useEChart(build: (t: Tokens) => EChartsCoreOption, deps: unknown[], vis
     const media = matchMedia("(prefers-color-scheme: dark)");
     media.addEventListener("change", draw);
     return () => { mounted.current = null; redraw.current = undefined; motion.removeEventListener("change", draw); resize.disconnect(); theme.disconnect(); media.removeEventListener("change", draw); instance.dispose(); };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+
   }, [visible]);
   return host;
 }
@@ -60,7 +60,7 @@ const tooltip = (t: Tokens) => ({ renderMode: "richText", confine: true, backgro
 const plain = (n: number) => n.toLocaleString("en-GB");
 
 /** One bar per named thing, longest first, with its value at the end. Horizontal, so long names fit. */
-export function BarChart({ rows, label, format = plain, height }: { rows: { name: string; v: number; tone?: Tone }[]; label: string; format?: (v: number) => string; height?: number }) {
+export function BarChart({ rows, label, format = plain, height }: Readonly<{ rows: { name: string; v: number; tone?: Tone }[]; label: string; format?: (v: number) => string; height?: number }>) {
   const sorted = [...rows].sort((a, b) => b.v - a.v);
   const host = useEChart((t) => ({
     grid: { top: 4, bottom: 4, left: 8, right: 48, containLabel: true },
@@ -77,7 +77,7 @@ export function BarChart({ rows, label, format = plain, height }: { rows: { name
 }
 
 /** Columns stacked by kind for each category (for example failures per day by kind), with a legend. */
-export function StackedColumns({ categories, series, label, format = plain, height = 200, showLegend = true }: { showLegend?: boolean; categories: string[]; series: { name: string; tone: Tone; values: number[] }[]; label: string; format?: (v: number) => string; height?: number }) {
+export function StackedColumns({ categories, series, label, format = plain, height = 200, showLegend = true }: Readonly<{ showLegend?: boolean; categories: string[]; series: { name: string; tone: Tone; values: number[] }[]; label: string; format?: (v: number) => string; height?: number }>) {
   const host = useEChart((t) => ({
     grid: { top: showLegend ? 30 : 8, bottom: 4, left: 8, right: 8, containLabel: true },
     legend: { show: showLegend, top: 0, left: 0, itemWidth: 10, itemHeight: 10, textStyle: { color: t.text, fontSize: 12 } },
@@ -94,7 +94,7 @@ export function StackedColumns({ categories, series, label, format = plain, heig
 }
 
 /** Parts of a whole as a ring, with the total in the middle and a legend. */
-export function DonutChart({ parts, label, format = plain, height = 200 }: { parts: { name: string; v: number; tone: Tone }[]; label: string; format?: (v: number) => string; height?: number }) {
+export function DonutChart({ parts, label, format = plain, height = 200 }: Readonly<{ parts: { name: string; v: number; tone: Tone }[]; label: string; format?: (v: number) => string; height?: number }>) {
   const shown = parts.filter((p) => p.v > 0);
   const total = shown.reduce((n, p) => n + p.v, 0);
   const host = useEChart((t) => ({
@@ -111,7 +111,7 @@ export function DonutChart({ parts, label, format = plain, height = 200 }: { par
 }
 
 /** A small trend line with no axes, for a tile. */
-export function Sparkline({ points, label, tone = "accent", height = 36 }: { points: { at: string; v: number }[]; label: string; tone?: Tone; height?: number }) {
+export function Sparkline({ points, label, tone = "accent", height = 36 }: Readonly<{ points: { at: string; v: number }[]; label: string; tone?: Tone; height?: number }>) {
   const host = useEChart((t) => ({
     grid: { top: 4, bottom: 4, left: 2, right: 2 },
     xAxis: { type: "category", show: false, data: points.map((p) => p.at), boundaryGap: false },
@@ -133,7 +133,7 @@ export interface SeriesProps {
 }
 
 /** SVG line series with a text reading, keyboard navigation and zoom on longer histories. */
-export function ReadingChart({ points, label, format, integer, height = 170 }: SeriesProps) {
+export function ReadingChart({ points, label, format, integer, height = 170 }: Readonly<SeriesProps>) {
   const host = useRef<HTMLDivElement>(null);
   const chart = useRef<ECharts>();
   const [index, setIndex] = useState<number>();
@@ -200,7 +200,7 @@ export function ReadingChart({ points, label, format, integer, height = 170 }: S
 const LINE_COLOURS = ["#0f8a7e", "#b4561f", "#7a4fbf", "#c23b7a", "#5f6b7a"];
 
 /** Several readings over time on one axis, one line each, with a legend. Dates line up across lines. */
-export function MultiLineChart({ series, label, format = plain, height = 220 }: { series: { name: string; points: { at: string; v: number }[] }[]; label: string; format?: (v: number) => string; height?: number }) {
+export function MultiLineChart({ series, label, format = plain, height = 220 }: Readonly<{ series: { name: string; points: { at: string; v: number }[] }[]; label: string; format?: (v: number) => string; height?: number }>) {
   const xs = [...new Set(series.flatMap((s) => s.points.map((p) => p.at)))].sort((a, b) => (a < b ? -1 : a > b ? 1 : 0));
   const host = useEChart((t) => ({
     grid: { top: 30, bottom: 4, left: 8, right: 12, containLabel: true },

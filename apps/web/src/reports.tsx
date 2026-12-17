@@ -120,7 +120,7 @@ async function notReady(r: Report, ask: string | undefined, env: string): Promis
 }
 
 /** One report: its choices and a download button, or a link to the page it is made on. */
-function ReportCard({ r, environments, me }: { me: PageProps["me"]; r: Report; environments: Environment[] }) {
+function ReportCard({ r, environments, me }: Readonly<{ me: PageProps["me"]; r: Report; environments: Environment[] }>) {
   const dataverse = environments.filter((e) => e.kind === "dataverse").sort((a, b) => Number(b.production) - Number(a.production) || a.name.localeCompare(b.name));
   const [env, setEnv] = useState(dataverse[0]?.id ?? "");
   const [format, setFormat] = useState(r.formats[0] ?? "xlsx");
@@ -193,7 +193,7 @@ function ReportCard({ r, environments, me }: { me: PageProps["me"]; r: Report; e
 }
 
 /** The Reports page. */
-export function Reports({ client, me }: PageProps) {
+export function Reports({ client, me }: Readonly<PageProps>) {
   const { data, error, loading, again } = useData<{ reports: Report[]; environments: Environment[] }>(client ? "/api/overview/reports" : null);
   const [search,setSearch]=useState("");
   const [who, setWho] = useState("all");

@@ -12,7 +12,7 @@ type Report = {environments:Environment[];policies:Policy[];canAdd:boolean;envir
   findings:{title:string;rag:string;recommendation:string;environments:string[]}[]};
 type Matches = {flows:number;unresolved:number;policies:number;matches:{flow:string;active:boolean;connector:string;policy:string}[]};
 
-function FlowCheck({env}:{env:Environment}) {
+function FlowCheck({env}: Readonly<{env:Environment}>) {
   const {data,error,loading} = useData<Matches>("/api/governance/flows?environment="+encodeURIComponent(env.localId!));
   return <Section title={"Blocked connectors · "+env.name}>
     <State loading={loading} error={error}>
@@ -27,7 +27,7 @@ function FlowCheck({env}:{env:Environment}) {
 }
 
 /** Tenant inventory, policy scopes and connector exceptions. */
-export function Governance({client,me}:PageProps) {
+export function Governance({client,me}: Readonly<PageProps>) {
   const {data,loading,error,again} = useData<Report>(client?"/api/governance/report":null);
   const [missing,filter] = useState(false);
   const [selected,select] = useState("");

@@ -35,7 +35,7 @@ const pageCols: Column<Page>[] = [
   { key: "p95", label: "95% within", numeric: true, value: (p) => p.p95Ms, render: (p) => secs(p.p95Ms) }
 ];
 
-function UsageTab({ me, client }: Pick<PageProps, "me" | "client">) {
+function UsageTab({ me, client }: Readonly<Pick<PageProps, "me" | "client">>) {
   const { env, picker } = useEnvironment(client);
   const [span, setSpan] = useState("12");
   const { data: d, loading, error, again } = useData<Usage>(env ? `/api/usage/summary?environment=${env.id}&months=${span}` : null);
@@ -95,7 +95,7 @@ function UsageTab({ me, client }: Pick<PageProps, "me" | "client">) {
   </>;
 }
 
-function SiteBlock({ site, me }: { site: Site; me: PageProps["me"] }) {
+function SiteBlock({ site, me }: Readonly<{ site: Site; me: PageProps["me"] }>) {
   return <div className="team-block">
     <h3>{site.name} <span className="chip">{site.model === "enhanced" ? "Enhanced data model" : "Standard data model"}</span></h3>
     <p className="tile-sub">{site.pages.length} web pages, {site.templates.length} templates, {site.roles.length} web roles, {site.permissions.length} table permissions.</p>
@@ -110,7 +110,7 @@ function SiteBlock({ site, me }: { site: Site; me: PageProps["me"] }) {
 }
 
 /** A site's checks: those that need a look first, the passing ones folded away. */
-function Findings({ list }: { list: PPView["findings"] }) {
+function Findings({ list }: Readonly<{ list: PPView["findings"] }>) {
   const item = (f: PPView["findings"][number]) => <li key={f.id}><span className={`chip ${RAG[f.rag] ?? ""}`}>{f.rag === "green" ? "Fine" : f.rag === "amber" ? "Check" : f.rag === "red" ? "Fix" : "Not run"}</span> <strong>{f.title}</strong>: {f.summary}{f.rag !== "green" && f.recommendation && <div className="tile-sub">{f.recommendation}</div>}</li>;
   const look = list.filter((f) => f.rag !== "green");
   const fine = list.filter((f) => f.rag === "green");
@@ -120,7 +120,7 @@ function Findings({ list }: { list: PPView["findings"] }) {
   </>;
 }
 
-function PowerPagesTab({ me }: Pick<PageProps, "me">) {
+function PowerPagesTab({ me }: Readonly<Pick<PageProps, "me">>) {
   const { data: d, loading, error } = useData<Every<PPView>>("/api/usage/powerpages?days=30");
   const envs = d?.environments ?? [];
   const [pickA, setA] = useState("");
@@ -159,7 +159,7 @@ function PowerPagesTab({ me }: Pick<PageProps, "me">) {
 }
 
 /** The Usage & performance page. */
-export function UsagePage({ me, client }: PageProps) {
+export function UsagePage({ me, client }: Readonly<PageProps>) {
   const [tab, setTab] = useState("usage");
   if (!client) return <NeedClient me={me} />;
   return <section>
@@ -170,7 +170,7 @@ export function UsagePage({ me, client }: PageProps) {
 }
 
 /** Power Pages on its own page, so it's in the menu (the same view as the Usage & performance tab). */
-export function PowerPagesPage({ me, client }: PageProps) {
+export function PowerPagesPage({ me, client }: Readonly<PageProps>) {
   if (!client) return <NeedClient me={me} />;
   return <section>
     <Head crumb={CRUMB} title="Power Pages" lede="Each environment's Power Pages sites: status, visits and page load, with a site compared between two environments. Reads only." />
@@ -182,7 +182,7 @@ interface Timing {
   target:{name:string}; firstMs?:number; avgMs?:number; medianMs?:number; dataAvgMs?:number;
   errors:string[]; runs:{ms?:number}[];
 }
-function PageTiming({environment}:{environment:string}) {
+function PageTiming({environment}: Readonly<{environment:string}>) {
   const query="?environment="+encodeURIComponent(environment);
   const {data,loading,error,again}=useData<{tests:{at:string;results:Timing[]}[];canRun:boolean}>("/api/usage/tests"+query);
   const action=useAction();

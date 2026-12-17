@@ -130,7 +130,7 @@ export const CASCADE_HANDLERS: Record<string, RouteHandler> = {
   "POST /api/cascade/xlsx": async (c) => {
     const r = (c.body as { report?: CascadeReport } | undefined)?.report;
     if (!r || typeof r !== "object" || !r.root || typeof r.table !== "string") throw new HttpError(400, "Send the check to save.");
-    const name = `cascade-${r.table.replace(/[^A-Za-z0-9_]+/g, "")}-${String(r.action).replace(/[^a-z]+/g, "")}.xlsx`;
+    const name = `cascade-${r.table.replace(/\W+/g, "")}-${String(r.action).replace(/[^a-z]+/g, "")}.xlsx`;
     return { file: cascadeWorkbook(r), type: XLSX, name };
   }
 };

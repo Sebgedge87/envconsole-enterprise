@@ -25,7 +25,7 @@ const plural = (k: number, one: string, many = `${one}s`) => `${k} ${k === 1 ? o
 const count = (list: NeedGroup[]) => list.reduce((t, g) => t + g.links.length, 0);
 
 /** A component as its type, name and the solution it came from. */
-function CompCell({ c }: { c: Comp }) {
+function CompCell({ c }: Readonly<{ c: Comp }>) {
   return <><span className="tile-sub">{c.typeName} · </span>{full(c)}{c.solution && <div className="tile-sub">from {c.solution}</div>}</>;
 }
 
@@ -46,7 +46,7 @@ function namer(known: Comp[]) {
 const linkKey = (l: Link) => `${l.dependent.type}:${l.dependent.objectId}>${l.required.type}:${l.required.objectId}`;
 
 /** The chosen component in the middle, what uses it on the left and what it uses on the right. */
-function ImpactMap({ chosen, usedBy, uses }: { chosen: Comp; usedBy: Comp[]; uses: Comp[] }) {
+function ImpactMap({ chosen, usedBy, uses }: Readonly<{ chosen: Comp; usedBy: Comp[]; uses: Comp[] }>) {
   const column = (title: string, list: Comp[], empty: string) => (
     <div className="impact-col">
       <div className="impact-head">{title} <span className="tile-sub">({list.length})</span></div>
@@ -66,7 +66,7 @@ function ImpactMap({ chosen, usedBy, uses }: { chosen: Comp; usedBy: Comp[]; use
 }
 
 /** The one-component check: pick a component of the solution, see what uses it and what it uses. */
-function OneComponent({ me, env, report }: { me: PageProps["me"]; env: string; report: Report }) {
+function OneComponent({ me, env, report }: Readonly<{ me: PageProps["me"]; env: string; report: Report }>) {
   const [pick, setPick] = useState("");
   const chosen = report.components.find((c) => `${c.type}:${c.objectId}` === pick);
   const data = useData<{ usedBy: Link[]; uses: Link[] }>(chosen ? `/api/dependencies/component?env=${env}&id=${chosen.objectId}&type=${chosen.type}` : null);
@@ -96,7 +96,7 @@ function OneComponent({ me, env, report }: { me: PageProps["me"]; env: string; r
 }
 
 /** One group of needed components, folded unless open. */
-function NeedGroupView({ me, g, open }: { me: PageProps["me"]; g: NeedGroup; open: boolean }) {
+function NeedGroupView({ me, g, open }: Readonly<{ me: PageProps["me"]; g: NeedGroup; open: boolean }>) {
   return (
     <details className="need-group" open={open}>
       <summary><strong>{g.name && g.name !== g.solution ? `${g.name} (${g.solution})` : g.solution}</strong> · {plural(g.links.length, "component")}</summary>
@@ -106,7 +106,7 @@ function NeedGroupView({ me, g, open }: { me: PageProps["me"]; g: NeedGroup; ope
 }
 
 /** The Dependency impact page. */
-export function DependencyImpact({ me, client }: PageProps) {
+export function DependencyImpact({ me, client }: Readonly<PageProps>) {
   const { env, picker, loading, error } = useEnvironment(client);
   const [picked, setSolution] = useState("");
   const sols = useData<{ solutions: SolChoice[] }>(env ? `/api/dependencies/solutions?env=${env.id}` : null);

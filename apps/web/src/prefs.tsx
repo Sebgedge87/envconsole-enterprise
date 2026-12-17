@@ -90,7 +90,7 @@ export function noteRecent(route: string): void {
 }
 
 /** The pin by a page's title. */
-export function PinButton({ route, title }: { route: string; title: string }) {
+export function PinButton({ route, title }: Readonly<{ route: string; title: string }>) {
   const { pinned } = usePrefs();
   const on = pinned.includes(route);
   return (
@@ -108,7 +108,7 @@ export function PinButton({ route, title }: { route: string; title: string }) {
 }
 
 /** Your settings: everyone's own page, whatever their role. */
-export function YourSettings({ me }: { me: Me }) {
+export function YourSettings({ me }: Readonly<{ me: Me }>) {
   const p = usePrefs();
   const pages = me.menu.filter((x) => !(x.group === "Admin" && x.route !== "#/admin/approvals"));
   const groups = new Map<string, MenuPage[]>();
@@ -213,7 +213,7 @@ const SYNONYMS: Record<string, string> = {
  * Ctrl+K (or / when not typing): go to a page, client or environment, or pin this page, or change
  * light and dark. Type, arrows to move, Enter to go, Esc to close.
  */
-export function GoTo({ me, client, onClient, open, setOpen }: { me: Me; client: string; onClient: (id: string) => void; open: boolean; setOpen: (open: boolean) => void }) {
+export function GoTo({ me, client, onClient, open, setOpen }: Readonly<{ me: Me; client: string; onClient: (id: string) => void; open: boolean; setOpen: (open: boolean) => void }>) {
   const p = usePrefs();
   const [q, setQ] = useState("");
   const [at, setAt] = useState(0);

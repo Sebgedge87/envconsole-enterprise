@@ -14,7 +14,7 @@ import { Head } from "./pages.js";
 const isSettings = (p: MenuPage) => p.group === "Admin" && p.route !== "#/admin/approvals";
 
 /** The All pages page. `groups` are the menu groups that have a workspace of their own. */
-export function AllPages({ me, groups, icons }: { me: Me; groups: string[]; icons: Record<string, ReactElement> }) {
+export function AllPages({ me, groups, icons }: Readonly<{ me: Me; groups: string[]; icons: Record<string, ReactElement> }>) {
   const [q, setQ] = useState("");
   const find = q.trim().toLowerCase();
   const fixed: MenuPage[] = [{ route: "#/overview", title: "Overview" } as MenuPage, { route: "#/me", title: "Your settings" } as MenuPage];

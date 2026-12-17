@@ -29,15 +29,20 @@ const MAX_LENGTH = 500;
 /** Splits a formula into tokens. Throws a readable error for anything it doesn't know. */
 function tokens(src: string): string[] {
   const out: string[] = [];
-  const re = /\s*(?:(\d+(?:\.\d+)?)|("(?:[^"\\]|\\.)*")|([A-Za-z_][A-Za-z0-9_]*(?:\.[A-Za-z_][A-Za-z0-9_]*)?)|(<=|>=|!=|[-+*/(),=<>]))/y;
+  // One simple sticky pattern per kind of token, tried in order: number, quoted text, name, operator.
+  const kinds = [/\d+(?:\.\d+)?/y, /"(?:[^"\\]|\\.)*"/y, /[A-Za-z_]\w*(?:\.[A-Za-z_]\w*)?/y, /<=|>=|!=|[-+*/(),=<>]/y];
   let i = 0;
   while (i < src.length) {
-    if (/^\s*$/.test(src.slice(i))) break;
-    re.lastIndex = i;
-    const m = re.exec(src);
-    if (!m) throw new Error(`The formula has something it doesn't understand at "${src.slice(i).trim().slice(0, 12)}".`);
-    out.push(m[1] ?? m[2] ?? m[3] ?? m[4]!);
-    i = re.lastIndex;
+    while (i < src.length && /\s/.test(src[i]!)) i++;
+    if (i >= src.length) break;
+    let token: string | undefined;
+    for (const re of kinds) {
+      re.lastIndex = i;
+      const m = re.exec(src);
+      if (m) { token = m[0]; i = re.lastIndex; break; }
+    }
+    if (token === undefined) throw new Error(`The formula has something it doesn't understand at "${src.slice(i).trim().slice(0, 12)}".`);
+    out.push(token);
   }
   return out;
 }
@@ -110,18 +115,18 @@ const asNumber = (v: Value): number | null => (typeof v === "number" ? v : typeo
 const blank = (v: Value) => v === null || v === "";
 const addMonths = (d: Date, n: number) => { const r = new Date(d); const day = r.getUTCDate(); r.setUTCDate(1); r.setUTCMonth(r.getUTCMonth() + n); r.setUTCDate(Math.min(day, new Date(Date.UTC(r.getUTCFullYear(), r.getUTCMonth() + 1, 0)).getUTCDate())); return r; };
 
-/** Compares two values (dates, numbers or text). */
-function compare(a: Value, b: Value): number | null {
+/** Compares two values (dates, numbers or text); NaN when one is empty and they can't be compared. */
+function compare(a: Value, b: Value): number {
   const da = asDate(a), db = asDate(b);
   if (da && db) return da.getTime() - db.getTime();
   const na = asNumber(a), nb = asNumber(b);
   if (na !== null && nb !== null) return na - nb;
-  if (a === null || b === null) return null;
+  if (a === null || b === null) return Number.NaN;
   return String(a).localeCompare(String(b));
 }
 
 /** Works out a formula for one record. `get` returns a column's value. Pure apart from today(). */
-export function evaluate(n: Node, get: (column: string) => Value, now = new Date()): Value {
+export function evaluate(n: Node, get: (column: string) => Value, now = new Date()): Value { // NOSONAR: a formula's result is text, a number, a date or yes/no by design
   const ev = (x: Node) => evaluate(x, get, now);
   switch (n.k) {
     case "lit": return n.v;
@@ -134,7 +139,7 @@ export function evaluate(n: Node, get: (column: string) => Value, now = new Date
       if (["=", "!=", "<", "<=", ">", ">="].includes(n.op)) {
         if (n.op === "=" || n.op === "!=") { const eq = blank(a) && blank(b) ? true : compare(a, b) === 0; return n.op === "=" ? eq : !eq; }
         const c = compare(a, b);
-        if (c === null) return false;
+        if (Number.isNaN(c)) return false;
         return n.op === "<" ? c < 0 : n.op === "<=" ? c <= 0 : n.op === ">" ? c > 0 : c >= 0;
       }
       const da = asDate(a), nb = asNumber(b);

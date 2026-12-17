@@ -39,7 +39,7 @@ const TRIGGER_COLUMNS: Column<Trigger>[] = [
 ];
 
 /** The related tables as an indented tree: each row folds what's beneath it. */
-function CascadeTree({ r, hideEmpty }: { r: Report; hideEmpty: boolean }) {
+function CascadeTree({ r, hideEmpty }: Readonly<{ r: Report; hideEmpty: boolean }>) {
   const [folded, setFolded] = useState<Set<string>>(new Set());
   const counted = r.scope !== "none";
   const keep = (n: CNode) => !(counted && hideEmpty && n.count === 0);
@@ -90,7 +90,7 @@ function CascadeTree({ r, hideEmpty }: { r: Report; hideEmpty: boolean }) {
 }
 
 /** The Delete & update check page. */
-export function CascadeCheck({ me, client }: PageProps) {
+export function CascadeCheck({ me, client }: Readonly<PageProps>) {
   const { env, picker, loading, error } = useEnvironment(client);
   const tables = useData<{ tables: { name: string; label: string }[] }>(env ? `/api/cascade/tables?env=${env.id}` : null);
   const [table, setTable] = useState("");

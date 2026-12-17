@@ -13,7 +13,7 @@ type Inventory = {count:number;resources:{id:string;name:string;type:string;loca
 type Insights = {components:{name:string;resourceGroup:string;appId:string;exceptions24h?:number;requests24h?:number;failedRequests24h?:number;p95Ms?:number;error?:string}[]};
 type View = "Integrations" | "Health" | "Resources" | "Insights" | "Key Vault";
 
-function Review({id,view,dataverse}:{id:string;view:View;dataverse:string}) {
+function Review({id,view,dataverse}: Readonly<{id:string;view:View;dataverse:string}>) {
   const action=useAction();
   const q="env="+encodeURIComponent(id)+(dataverse?"&dataverse="+encodeURIComponent(dataverse):"");
   const endpoint=view==="Health"?"health":view==="Resources"?"inventory":view==="Insights"?"insights":"expiry";
@@ -101,7 +101,7 @@ interface IntegrationStatus {
   functions:{component:string;app:string;operation:string;invocations:number;failures:number}[];
   queues:{name:string;deadLetters:number|null}[];
 }
-function Integrations({id}:{id:string}){
+function Integrations({id}: Readonly<{id:string}>){
   const {data,loading,error,again}=useData<IntegrationStatus>("/api/azure/integrations?env="+encodeURIComponent(id));
   const [attention,filter]=useState(false);
   return <Section title="Integration activity" sub="Consumption workflows and function telemetry cover the last 24 hours. Service Bus counts are current."
