@@ -168,7 +168,7 @@ export function manifestProblems(m: ModuleManifest, known: ReadonlySet<string> =
   for (const x of m.jobs) check(`job ${x.id}`, x.permission, x.feature);
   for (const x of m.reports) {
     if (!features.has(x.feature)) p.push(`${m.id}: report ${x.id} names no feature of this module.`);
-    if (!m.pages.some((pg) => pg.route === x.page)) p.push(`${m.id}: report ${x.id} is made on ${x.page}, which isn't one of its pages.`);
+    if (!m.pages.some((pg) => pg.route === x.page.split("?")[0])) p.push(`${m.id}: report ${x.id} is made on ${x.page}, which isn't one of its pages.`);
     if (x.route && !m.routes.some((r) => r.method === "GET" && r.path === x.route)) p.push(`${m.id}: report ${x.id} uses ${x.route}, which isn't one of its GET routes.`);
     if (x.run && !m.routes.some((r) => r.method === "POST" && r.path === x.run!.route)) p.push(`${m.id}: report ${x.id} runs ${x.run.route}, which isn't one of its POST routes.`);
     for (const g of [x.run?.poll, x.run?.ready]) if (g && !m.routes.some((r) => r.method === "GET" && r.path === g)) p.push(`${m.id}: report ${x.id} reads ${g}, which isn't one of its GET routes.`);

@@ -313,7 +313,7 @@ function Access({ client }: { client: string }) {
 
 /** The Security roles page. */
 export function SecurityRoles({ me, client }: PageProps) {
-  const [tab, setTab] = useState("users");
+  const [tab, setTab] = useState(() => { const t = new URLSearchParams(location.hash.split("?")[1] ?? "").get("tab"); return TABS.some((x) => x.value === t) ? t as string : "users"; });
   if (!client) return <NeedClient me={me} />;
   return <section>
     <Head crumb={CRUMB} title="Security roles" lede="Who has which security role, what each role allows, and which teams give roles, in every environment side by side. Give or take away roles with a reason; every change is logged and can be undone." />

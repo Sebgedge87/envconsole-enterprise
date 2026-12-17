@@ -96,7 +96,7 @@ export class ModuleRegistry {
    */
   reports(ctx: TenantContext, access: AccessModel, e: Entitled): (ReportDef & { module: string })[] {
     return this.list().flatMap((m) => m.reports.filter((r) => {
-      const page = m.pages.find((p) => p.route === r.page);
+      const page = m.pages.find((p) => p.route === r.page.split("?")[0]);
       const route = r.route ? m.routes.find((x) => x.method === "GET" && x.path === r.route) : undefined;
       return this.featureOn(m.id, r.feature, e) && !!page && this.featureOn(m.id, page.feature, e) && can(ctx, access, page.permission)
         && (!r.route || (!!route && this.featureOn(m.id, route.feature, e) && can(ctx, access, route.permission)));

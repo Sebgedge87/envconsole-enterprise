@@ -191,6 +191,7 @@ interface Hit {
 
 /** Other words people use for a page, beyond its title and its help text. */
 const SYNONYMS: Record<string, string> = {
+  "#/security": "role access report security report privileges permissions table access create read write delete share",
   "#/datacheck": "validate validation data quality pre-run renewal membership exceptions dry run before after fetchxml flow workflow plug-in",
   "#/forget": "gdpr erase erasure anonymise anonymize delete personal data pii subject access dsar",
   "#/cascade": "bulk delete cascade restrict",

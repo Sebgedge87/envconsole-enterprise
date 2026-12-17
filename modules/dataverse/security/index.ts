@@ -60,7 +60,9 @@ export const SECURITY_MANIFEST: ModuleManifest = {
   ],
   pages: [{ route: "#/security", title: "Security roles", group: "Access & security", permission: "security.read", feature: F }],
   jobs: [],
-  reports: [],
+  reports: [{ id: "security.access", name: "Role access", audience: "internal", formats: ["html", "xlsx"], feature: F,
+    description: "What each custom security role can do in each table, in plain words.",
+    page: "#/security?tab=access", route: "/api/security/access", ask: { environment: "environment" } }],
   mcpTools: [],
   useCases: ["security"]
 };
