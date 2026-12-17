@@ -108,68 +108,95 @@ async function readTenantAllowance(
 
 interface Progress {detail:string;done?:number;total?:number}
 const running=new Map<string,Progress>();
+type Hub = Awaited<ReturnType<RouteCall["systems"]>>;
+type Admin = ReturnType<typeof adminReader>;
+
+/** List every environment the tenant reports, keyed by lower-case Power Platform ID. */
+async function discoverEnvironments(admin: Admin, warnings: string[]): Promise<Map<string, Resource>> {
+  const resources = new Map<string, Resource>();
+  try {
+    const inventory = await admin.all<Resource>("environments?api-version=2021-04-01&$expand=properties.capacity", 100000);
+    for (const r of inventory) if (r.name && validId(r.name)) resources.set(r.name.toLowerCase(), r);
+  } catch { warnings.push("Tenant discovery failed. Check the Power Platform administrator role."); }
+  if (!resources.size) warnings.push("Only environments registered in this client could be checked.");
+  return resources;
+}
+
+/** Match the client's registered Dataverse environments to Power Platform IDs; returns key → address. */
+async function registerClientEnvironments(c: RouteCall, clientId: string, hub: Hub, resources: Map<string, Resource>, warnings: string[]): Promise<Map<string, string>> {
+  const registered = new Map<string, string>();
+  for (const e of (await c.directory.environments(clientId)).filter(e => e.kind === "dataverse")) {
+    const match = [...resources.values()].find(r => host(r.properties?.linkedEnvironmentMetadata?.instanceUrl) === host(e.address));
+    const pp = match?.name ?? await powerPlatformId(dataverseReader(e.address, hub.use(DATAVERSE))).catch(() => undefined);
+    const key = pp?.toLowerCase() ?? "local:" + e.id;
+    if (registered.has(key)) { warnings.push(e.name + " shares a Power Platform ID with another entry and is counted once."); continue; }
+    registered.set(key, e.address);
+    if (!resources.has(key)) resources.set(key, { name: pp ?? key, properties: { displayName: e.name } });
+    if (!pp) warnings.push(e.name + " could not be matched to a Power Platform ID.");
+  }
+  return registered;
+}
+
+/** For a newly discovered environment, return its Dataverse address only when the host and Power Platform ID both check out. */
+async function verifiedAddress(hub: Hub, key: string, url: string | undefined): Promise<string | undefined> {
+  if (!url || !URL.canParse(url)) return undefined;
+  const u = new URL(url);
+  if (u.protocol !== "https:" || u.port || u.username || u.password || !DATAVERSE_HOSTS.some(re => re.test(u.hostname))) return undefined;
+  const found = await powerPlatformId(dataverseReader(u.origin, hub.use(DATAVERSE))).catch(() => undefined);
+  return found?.toLowerCase() === key ? u.origin : undefined;
+}
+
+/** Coverage notes for one environment, from what could and could not be read. */
+function coverageNotes(space: ReturnType<typeof storage>, address: string | undefined, counts: { records: number | null }[]): string[] {
+  const notes: string[] = [];
+  if (kinds.some(k => space[k] === null)) notes.push("Storage incomplete");
+  if (!address) notes.push("Dataverse endpoint unavailable or unverified");
+  else if (!counts.length) notes.push("Table counts unavailable");
+  else if (counts.some(t => t.records === null)) notes.push("Record counts incomplete");
+  if (counts.length >= 100000) notes.push("Table limit reached");
+  return notes;
+}
+
+/** Read one environment's storage, table counts and sign-in activity, adding its tables to the list. */
+async function readEnvironment(hub: Hub, admin: Admin, key: string, r: Resource, registered: Map<string, string>, tables: Detail[]): Promise<Summary> {
+  const id = r.name, name = r.properties?.displayName || id;
+  let meters = r.properties?.capacity;
+  if (!meters?.length && validId(id)) {
+    const detail = await admin.get<Resource>("environments/" + encodeURIComponent(id) + "?api-version=2021-04-01&$expand=properties.capacity").catch(() => undefined);
+    meters = detail?.properties?.capacity;
+  }
+  const space = storage(meters ?? []);
+  const address = registered.get(key) ?? await verifiedAddress(hub, key, r.properties?.linkedEnvironmentMetadata?.instanceUrl);
+  const dvReader = address ? dataverseReader(address, hub.use(DATAVERSE)) : undefined;
+  const [counts, signIn, measuredTables] = await Promise.all([
+    dvReader ? tableCounts(dvReader).catch(() => []) : Promise.resolve([]),
+    dvReader ? readLastSignIn(dvReader) : Promise.resolve<SignInActivity>({ lastSignIn: null, signInSource: "unavailable", inactiveDays: null }),
+    autoTableStorage(admin, id)
+  ]);
+  const seen = new Set<string>();
+  for (const t of counts) {
+    const m = measuredTables.get(t.table);
+    seen.add(t.table);
+    tables.push({ ...t, id, environment: name, ...(m ? { database: m.database, file: m.file, log: m.log, measured: m.measured } : { ...blank(), measured: "" }) });
+  }
+  for (const [table, m] of measuredTables) {
+    if (!seen.has(table)) tables.push({ id, environment: name, table, name: table, records: null, database: m.database, file: m.file, log: m.log, measured: m.measured });
+  }
+  const notes = coverageNotes(space, address, counts);
+  return { ...space, ...signIn, id, name, kind: r.properties?.environmentSku ?? "", records: sum(counts.map(t => t.records)), coverage: notes.join(" · ") || "Read" };
+}
+
+/** Collect storage, tables and recommendations for every environment in the client's tenant. */
 async function collect(c:RouteCall,clientId:string,progress:Progress):Promise<Snapshot> {
   const hub=await c.systems();
   const admin=adminReader(hub.use(POWER_AUTOMATE));
   const warnings:string[]=[];
-  const resources=new Map<string,Resource>();
-  try {
-    const inventory=await admin.all<Resource>("environments?api-version=2021-04-01&$expand=properties.capacity",100000);
-    for(const r of inventory) if(r.name && validId(r.name)) resources.set(r.name.toLowerCase(),r);
-  } catch { warnings.push("Tenant discovery failed. Check the Power Platform administrator role."); }
-  if(!resources.size) warnings.push("Only environments registered in this client could be checked.");
-  const registered=new Map<string,string>();
-  for(const e of (await c.directory.environments(clientId)).filter(e=>e.kind==="dataverse")){
-    const match=[...resources.values()].find(r=>host(r.properties?.linkedEnvironmentMetadata?.instanceUrl)===host(e.address));
-    const pp=match?.name??await powerPlatformId(dataverseReader(e.address,hub.use(DATAVERSE))).catch(()=>undefined);
-    const key=pp?.toLowerCase()??"local:"+e.id;
-    if(registered.has(key)){warnings.push(e.name+" shares a Power Platform ID with another entry and is counted once.");continue;}
-    registered.set(key,e.address);
-    if(!resources.has(key))resources.set(key,{name:pp??key,properties:{displayName:e.name}});
-    if(!pp)warnings.push(e.name+" could not be matched to a Power Platform ID.");
-  }
+  const resources=await discoverEnvironments(admin,warnings);
+  const registered=await registerClientEnvironments(c,clientId,hub,resources,warnings);
   const environments:Summary[]=[],tables:Detail[]=[];
-  // For newly discovered Dataverse endpoints verify both the connector host and Power Platform ID.
   for(const [key,r] of resources){
-    const id=r.name,name=r.properties?.displayName||id;
-    Object.assign(progress,{done:environments.length,total:resources.size,detail:name});
-    let meters=r.properties?.capacity;
-    if(!meters?.length && validId(id)){
-      const detail=await admin.get<Resource>("environments/"+encodeURIComponent(id)+"?api-version=2021-04-01&$expand=properties.capacity").catch(()=>undefined);
-      meters=detail?.properties?.capacity;
-    }
-    const space=storage(meters??[]);
-    const notes:string[]=[];
-    if(kinds.some(k=>space[k]===null))notes.push("Storage incomplete");
-    let address=registered.get(key);
-    const url=r.properties?.linkedEnvironmentMetadata?.instanceUrl;
-    if(!address && url && URL.canParse(url)){
-      const u=new URL(url);
-      if(u.protocol==="https:" && !u.port && !u.username && !u.password && DATAVERSE_HOSTS.some(re=>re.test(u.hostname))) {
-        const found=await powerPlatformId(dataverseReader(u.origin,hub.use(DATAVERSE))).catch(()=>undefined);
-        if(found?.toLowerCase()===key)address=u.origin;
-      }
-    }
-    const dvReader=address?dataverseReader(address,hub.use(DATAVERSE)):undefined;
-    const [counts,signIn,measuredTables]=await Promise.all([
-      dvReader?tableCounts(dvReader).catch(()=>[]):Promise.resolve([]),
-      dvReader?readLastSignIn(dvReader):Promise.resolve<SignInActivity>({lastSignIn:null,signInSource:"unavailable",inactiveDays:null}),
-      autoTableStorage(admin,id)
-    ]);
-    if(!address)notes.push("Dataverse endpoint unavailable or unverified");
-    else if(!counts.length)notes.push("Table counts unavailable");
-    else if(counts.some(t=>t.records===null))notes.push("Record counts incomplete");
-    if(counts.length>=100000)notes.push("Table limit reached");
-    const seen=new Set<string>();
-    for(const t of counts){
-      const m=measuredTables.get(t.table);
-      seen.add(t.table);
-      tables.push({...t,id,environment:name,...(m?{database:m.database,file:m.file,log:m.log,measured:m.measured}:{...blank(),measured:""})});
-    }
-    for(const [table,m] of measuredTables){
-      if(!seen.has(table))tables.push({id,environment:name,table,name:table,records:null,database:m.database,file:m.file,log:m.log,measured:m.measured});
-    }
-    environments.push({...space,...signIn,id,name,kind:r.properties?.environmentSku??"",records:sum(counts.map(t=>t.records)),coverage:notes.join(" · ")||"Read"});
+    Object.assign(progress,{done:environments.length,total:resources.size,detail:r.properties?.displayName||r.name});
+    environments.push(await readEnvironment(hub,admin,key,r,registered,tables));
   }
   if(environments.some(e=>e.coverage!=="Read"))warnings.push("Totals include only reported values. Missing readings are unknown.");
   if(!environments.length)throw new HttpError(422,"No environments could be read. Check tenant access and client setup.");
@@ -204,80 +231,111 @@ const headerScale = (h: string) => {
   return 1;
 };
 
+type TableRow = Snapshot["tables"][number];
+type EnvRow = Snapshot["environments"][number];
+/** Shared state while merging a table-size CSV into a copy of the snapshot. */
+interface SizeMerge { tables: TableRow[]; index: Map<string, TableRow>; envs: Map<string, EnvRow> }
+
+const ISO_DAY = /^\d{4}-\d{2}-\d{2}$/;
+const TABLE_NAME = /^[a-z0-9_]{1,128}$/i;
+
+/** True when a template row's date is a real ISO day. */
+function isIsoDay(date: string): boolean {
+  return ISO_DAY.test(date) && Number.isFinite(Date.parse(date)) && new Date(date).toISOString().slice(0, 10) === date;
+}
+
+/** Store a table row under its key, adding it to the list when it is new. */
+function keep(m: SizeMerge, key: string, t: TableRow): void {
+  if (!m.index.has(key)) { m.tables.push(t); m.index.set(key, t); }
+}
+
+/** Merge rows from the console's own CSV template; returns how many tables were measured. */
+function mergeTemplate(m: SizeMerge, rows: string[][]): number {
+  let added = 0;
+  for (const t of m.tables) Object.assign(t, { ...blank(), measured: "" });
+  for (const [i, row] of rows.entries()) {
+    const [id = "", table = "", db = "", file = "", log = "", date = ""] = row.map(v => v.trim());
+    const fail = () => new HttpError(400, "Check the environment ID, logical table name, sizes and ISO date on CSV row " + (i + 2) + ". Each table can appear once per environment.");
+    if (!db && !file && !log) continue;
+    const e = m.envs.get(id.toLowerCase());
+    if (row.length !== 6 || !e || !TABLE_NAME.test(table) || !isIsoDay(date)) throw fail();
+    const key = id.toLowerCase() + "/" + table.toLowerCase();
+    const t = m.index.get(key) ?? { id: e.id, environment: e.name, table: table.toLowerCase(), name: table, records: null, ...blank(), measured: "" };
+    if (t.measured) throw fail();
+    const parse = (v: string) => {
+      if (!v) return null;
+      if (!/^\d+(\.\d+)?$/.test(v) || !Number.isSafeInteger(Math.trunc(Number(v)))) throw fail();
+      return Number(v);
+    };
+    Object.assign(t, { database: parse(db), file: parse(file), log: parse(log), measured: date });
+    keep(m, key, t);
+    added++;
+  }
+  return added;
+}
+
+/** Column positions and unit scales found in a Power Platform Admin Center table CSV header. */
+interface AdminColumns { table: number; db: number; file: number; log: number; date: number; scale: { db: number; file: number; log: number } }
+
+/** Find the table, size and date columns in an admin centre CSV header. */
+function adminColumns(cols: string[]): AdminColumns {
+  const find = (re: RegExp) => cols.findIndex(c => re.test(c));
+  const at = {
+    table: find(/^(table|table name|entity|entity name|logical name)$/),
+    db: find(/database|^(size|storage)(\s*\((mb|gb|kb)\))?$/),
+    file: find(/\bfile\b/),
+    log: find(/\blog\b/),
+    date: find(/date|measured/),
+  };
+  const scaleOf = (i: number) => i >= 0 ? headerScale(cols[i]!) : 1;
+  return { ...at, scale: { db: scaleOf(at.db), file: scaleOf(at.file), log: scaleOf(at.log) } };
+}
+
+/** Read one size cell in MB, or null when the column is missing or blank. */
+function sizeCell(row: string[], i: number, scale: number): number | null {
+  return i >= 0 ? parseMb(row[i] ?? "", scale) : null;
+}
+
+/** Merge rows from an admin centre "Download all tables" CSV for one environment; returns how many tables were measured. */
+function mergeAdminCentre(m: SizeMerge, cols: string[], rows: string[][], target: EnvRow | undefined): number {
+  const c = adminColumns(cols);
+  if (c.table < 0 || (c.db < 0 && c.file < 0 && c.log < 0))
+    throw new HttpError(400, "Use the CSV template with at least one measured table, or select an environment and import a Power Platform Admin Center table storage CSV.");
+  if (!target)
+    throw new HttpError(400, "Choose an environment in the table above before importing a Power Platform Admin Center table CSV.");
+  const today = new Date().toISOString().slice(0, 10);
+  const seen = new Set<string>();
+  let added = 0;
+  for (const [i, row] of rows.entries()) {
+    const table = normTableName(row[c.table]?.trim() ?? "");
+    if (!table || !TABLE_NAME.test(table)) continue;
+    const db = sizeCell(row, c.db, c.scale.db), file = sizeCell(row, c.file, c.scale.file), log = sizeCell(row, c.log, c.scale.log);
+    if (Number.isNaN(db) || Number.isNaN(file) || Number.isNaN(log))
+      throw new HttpError(400, "Check the size values on CSV row " + (i + 2) + ".");
+    const key = target.id.toLowerCase() + "/" + table;
+    if ((db === null && file === null && log === null) || seen.has(key)) continue;
+    seen.add(key);
+    const rawDate = c.date >= 0 ? (row[c.date]?.trim() ?? "") : "";
+    const t = m.index.get(key) ?? { id: target.id, environment: target.name, table, name: table, records: null, ...blank(), measured: "" };
+    Object.assign(t, { database: db ?? t.database, file: file ?? t.file, log: log ?? t.log, measured: ISO_DAY.test(rawDate) ? rawDate : today });
+    keep(m, key, t);
+    added++;
+  }
+  return added;
+}
+
 /** Merge measured per-table storage sizes from the console CSV template or a Power Platform Admin Center table storage CSV. */
 export function withSizes(data:Snapshot,csv:string,environmentId?:string):Snapshot {
   const [header,...rows]=parseCsv(csv);
   if(!header?.length || !rows.length) throw new HttpError(400,"Use the CSV template or a Power Platform Admin Center table CSV with at least one measured table.");
   const cols=header.map(c=>c.trim().toLowerCase());
-  const isTemplate=cols.join(",")==="environmentid,table,databasemb,filemb,logmb,measuredon";
   const tables=data.tables.map(t=>({...t}));
-  const index=new Map(tables.map(t=>[t.id.toLowerCase()+"/"+t.table,t]));
-  const envs=new Map(data.environments.map(e=>[e.id.toLowerCase(),e]));
-  let added=0;
-
-  if(isTemplate){
-    for(const t of tables) Object.assign(t,{...blank(),measured:""});
-    for(const [i,row] of rows.entries()){
-      const [id="",table="",db="",file="",log="",date=""]=row.map(v=>v.trim());
-      const e=envs.get(id.toLowerCase());
-      const fail=()=>new HttpError(400,"Check the environment ID, logical table name, sizes and ISO date on CSV row "+(i+2)+". Each table can appear once per environment.");
-      if(!db && !file && !log)continue;
-      if(row.length!==6 || !e || !/^[a-z0-9_]{1,128}$/i.test(table) || !/^\d{4}-\d{2}-\d{2}$/.test(date) ||
-         !Number.isFinite(Date.parse(date)) || new Date(date).toISOString().slice(0,10)!==date)throw fail();
-      const key=id.toLowerCase()+"/"+table.toLowerCase();
-      const t=index.get(key)??{id:e.id,environment:e.name,table:table.toLowerCase(),name:table,records:null,...blank(),measured:""};
-      if(t.measured)throw fail();
-      const parse=(s:string)=>{
-        if(!s)return null;
-        if(!/^\d+(\.\d+)?$/.test(s)||!Number.isSafeInteger(Math.trunc(Number(s))))throw fail();
-        return Number(s);
-      };
-      Object.assign(t,{database:parse(db),file:parse(file),log:parse(log),measured:date});
-      if(!index.has(key)){tables.push(t);index.set(key,t);}
-      added++;
-    }
-  } else {
-    // Power Platform Admin Center "Download all tables" CSV for a chosen environment (or single-env snapshot).
-    let targetEnv;
-    if (environmentId) targetEnv = envs.get(environmentId.toLowerCase());
-    else if (data.environments.length===1) targetEnv = data.environments[0];
-    else targetEnv = undefined;
-    const tableIdx=cols.findIndex(c=>/^(table|table name|entity|entity name|logical name)$/.test(c));
-    const dbIdx=cols.findIndex(c=>/database|^(size|storage)(\s*\((mb|gb|kb)\))?$/.test(c));
-    const fileIdx=cols.findIndex(c=>/\bfile\b/.test(c));
-    const logIdx=cols.findIndex(c=>/\blog\b/.test(c));
-    const dateIdx=cols.findIndex(c=>/date|measured/.test(c));
-    if(tableIdx<0 || (dbIdx<0 && fileIdx<0 && logIdx<0))
-      throw new HttpError(400,"Use the CSV template with at least one measured table, or select an environment and import a Power Platform Admin Center table storage CSV.");
-    if(!targetEnv)
-      throw new HttpError(400,"Choose an environment in the table above before importing a Power Platform Admin Center table CSV.");
-    const today=new Date().toISOString().slice(0,10);
-    const dbScale=dbIdx>=0?headerScale(cols[dbIdx]!):1;
-    const fileScale=fileIdx>=0?headerScale(cols[fileIdx]!):1;
-    const logScale=logIdx>=0?headerScale(cols[logIdx]!):1;
-    const seen=new Set<string>();
-    for(const [i,row] of rows.entries()){
-      const rawTable=row[tableIdx]?.trim()??"";
-      if(!rawTable)continue;
-      const table=normTableName(rawTable);
-      if(!/^[a-z0-9_]{1,128}$/.test(table))continue;
-      const db=dbIdx>=0?parseMb(row[dbIdx]??"",dbScale):null;
-      const file=fileIdx>=0?parseMb(row[fileIdx]??"",fileScale):null;
-      const log=logIdx>=0?parseMb(row[logIdx]??"",logScale):null;
-      if(Number.isNaN(db)||Number.isNaN(file)||Number.isNaN(log))
-        throw new HttpError(400,"Check the size values on CSV row "+(i+2)+".");
-      if(db===null && file===null && log===null)continue;
-      const rawDate=dateIdx>=0?(row[dateIdx]?.trim()??""):"";
-      const date=/^\d{4}-\d{2}-\d{2}$/.test(rawDate)?rawDate:today;
-      const key=targetEnv.id.toLowerCase()+"/"+table;
-      if(seen.has(key))continue;
-      seen.add(key);
-      const t=index.get(key)??{id:targetEnv.id,environment:targetEnv.name,table,name:table,records:null,...blank(),measured:""};
-      Object.assign(t,{database:db??t.database,file:file??t.file,log:log??t.log,measured:date});
-      if(!index.has(key)){tables.push(t);index.set(key,t);}
-      added++;
-    }
-  }
+  const m: SizeMerge = { tables, index: new Map(tables.map(t=>[t.id.toLowerCase()+"/"+t.table,t])), envs: new Map(data.environments.map(e=>[e.id.toLowerCase(),e])) };
+  const isTemplate=cols.join(",")==="environmentid,table,databasemb,filemb,logmb,measuredon";
+  let target: EnvRow | undefined;
+  if (environmentId) target = m.envs.get(environmentId.toLowerCase());
+  else if (data.environments.length === 1) target = data.environments[0];
+  const added = isTemplate ? mergeTemplate(m, rows) : mergeAdminCentre(m, cols, rows, target);
   if(!added)throw new HttpError(400,"Enter at least one table size in MB.");
   return {...data,tables,recommendations:buildCapacityRecommendations(data.environments,tables,data.allowance)};
 }
@@ -352,6 +410,82 @@ function jobView(job:TenantJob|undefined) {
   return {status:"error" as const,startedAt:job.startedAt,error:job.error??"Collection failed."};
 }
 
+/** Open one saved day's snapshot for download or viewing. */
+async function openSaved(c: RouteCall, client: string, scope: string, savedDay: string, now: number) {
+  if (!DAY_ID.test(savedDay)) throw new HttpError(400, "Choose a valid saved date (YYYY-MM-DD).");
+  const rows = await listSavedHistory(c, client, now);
+  const hit = rows.find(r => r.date === savedDay);
+  if (!hit) throw new HttpError(404, "That saved snapshot is no longer available.");
+  const snapshot = storeCopy(scope, hit.data);
+  return { ...hit.data, snapshot, history: summarizeHistory(rows) };
+}
+
+/** Show today's saved snapshot as a finished job instead of collecting again; undefined when nothing is saved. */
+async function restoreLatest(c: RouteCall, client: string, scope: string, existing: TenantJob | undefined, now: number) {
+  const rows = await listSavedHistory(c, client, now);
+  if (!rows.length) return undefined;
+  const latest = rows[0]!.data;
+  const reuse = existing?.status === "done" && existing.data?.at === latest.at && existing.snapshot && copies.has(existing.snapshot);
+  const snapshot = reuse ? existing.snapshot! : storeCopy(scope, latest);
+  const restored: TenantJob = { status: "done", startedAt: Date.parse(latest.at) || now, progress: { detail: "Loaded saved snapshot" }, snapshot, data: latest, history: summarizeHistory(rows), until: now + 900000 };
+  jobs.set(scope, restored);
+  return jobView(restored);
+}
+
+/** Start a background collection, or report the one already running or saved today. */
+async function startJob(c: RouteCall, client: string, scope: string, now: number) {
+  const refresh = Boolean((c.body as { refresh?: unknown } | undefined)?.refresh);
+  const existing = jobs.get(scope);
+  if (existing?.status === "running") return jobView(existing);
+  if (!refresh) {
+    const restored = await restoreLatest(c, client, scope, existing, now);
+    if (restored) return restored;
+  }
+  const job: TenantJob = { status: "running", startedAt: now, progress: { detail: "Discovering environments" }, until: now + 900000 };
+  jobs.set(scope, job);
+  void collect(c, client, job.progress).then(
+    async data => {
+      const snapshot = storeCopy(scope, data);
+      const history = await saveSnapshot(c, client, data, Date.now()).catch(() => [] as SavedCapacitySummary[]);
+      Object.assign(job, { status: "done", data, snapshot, history, until: Date.now() + 900000 });
+    },
+    err => {
+      job.status = "error";
+      job.error = err instanceof Error ? err.message : "Collection failed.";
+      job.until = Date.now() + 120000;
+    }
+  );
+  return jobView(job);
+}
+
+/** Use today's saved snapshot for a download unless a refresh was asked for. */
+async function todaysSaved(c: RouteCall, client: string, now: number): Promise<Snapshot | undefined> {
+  if (c.query.get("refresh") === "1") return undefined;
+  const today = new Date(now).toISOString().slice(0, 10);
+  const savedRows = await listSavedHistory(c, client, now).catch(() => []);
+  return savedRows[0]?.date === today ? savedRows[0].data : undefined;
+}
+
+/** Collect now, tracking progress under the request key when the browser asked for one. */
+async function collectNow(c: RouteCall, client: string, key: string, request: string | null): Promise<Snapshot> {
+  const progress = { detail: "Discovering environments" };
+  if (request) {
+    if (running.has(key)) throw new HttpError(409, "This collection is already running.");
+    running.set(key, progress);
+  }
+  try { return await collect(c, client, progress); }
+  finally { if (request) running.delete(key); }
+}
+
+/** Merge an uploaded table-size CSV into the snapshot, when one was sent. */
+function withUpload(c: RouteCall, data: Snapshot): Snapshot {
+  const body = (c.body ?? {}) as { csv?: unknown; environment?: unknown };
+  if (body.csv === undefined) return data;
+  if (typeof body.csv !== "string") throw new HttpError(400, "Choose a CSV file.");
+  const envId = typeof body.environment === "string" && body.environment.trim() ? body.environment.trim() : undefined;
+  return withSizes(data, body.csv, envId);
+}
+
 /** Collect or read a tenant capacity snapshot, persisting 30 days of snapshots per client and running in the background. */
 export async function tenantCapacity(c:RouteCall) {
   const client=c.ctx.clientId;
@@ -364,53 +498,10 @@ export async function tenantCapacity(c:RouteCall) {
   for(const [id,copy] of copies)if(copy.until<=now)copies.delete(id);
   for(const [k,j] of jobs)if(j.status!=="running" && j.until<=now)jobs.delete(k);
 
-  if(savedDay){
-    if(!DAY_ID.test(savedDay))throw new HttpError(400,"Choose a valid saved date (YYYY-MM-DD).");
-    const rows=await listSavedHistory(c,client,now);
-    const hit=rows.find(r=>r.date===savedDay);
-    if(!hit)throw new HttpError(404,"That saved snapshot is no longer available.");
-    const snapshot=storeCopy(scope,hit.data);
-    return {...hit.data,snapshot,history:summarizeHistory(rows)};
-  }
-
+  if(savedDay)return openSaved(c,client,scope,savedDay,now);
   const jobAction=c.query.get("job");
   if(jobAction==="status")return jobView(jobs.get(scope));
-  if(jobAction==="start"){
-    const refresh=Boolean((c.body as {refresh?:unknown}|undefined)?.refresh);
-    const existing=jobs.get(scope);
-    if(existing?.status==="running")return jobView(existing);
-    if(!refresh){
-      const rows=await listSavedHistory(c,client,now);
-      if(rows.length){
-        const latest=rows[0]!.data;
-        const snapshot=existing?.status==="done" && existing.data?.at===latest.at && existing.snapshot && copies.has(existing.snapshot)
-          ? existing.snapshot : storeCopy(scope,latest);
-        const history=summarizeHistory(rows);
-        const restored:TenantJob={status:"done",startedAt:Date.parse(latest.at)||now,progress:{detail:"Loaded saved snapshot"},snapshot,data:latest,history,until:now+900000};
-        jobs.set(scope,restored);
-        return jobView(restored);
-      }
-    }
-    const job:TenantJob={status:"running",startedAt:now,progress:{detail:"Discovering environments"},until:now+900000};
-    jobs.set(scope,job);
-    void collect(c,client,job.progress).then(
-      async data=>{
-        const snapshot=storeCopy(scope,data);
-        const history=await saveSnapshot(c,client,data,Date.now()).catch(()=>[] as SavedCapacitySummary[]);
-        job.status="done";
-        job.data=data;
-        job.snapshot=snapshot;
-        job.history=history;
-        job.until=Date.now()+900000;
-      },
-      err=>{
-        job.status="error";
-        job.error=err instanceof Error?err.message:"Collection failed.";
-        job.until=Date.now()+120000;
-      }
-    );
-    return jobView(job);
-  }
+  if(jobAction==="start")return startJob(c,client,scope,now);
 
   const saved=token?copies.get(token):undefined;
   if(token && saved?.scope!==scope)throw new HttpError(404,"Refresh the tenant report before downloading.");
@@ -418,27 +509,9 @@ export async function tenantCapacity(c:RouteCall) {
   const key=JSON.stringify([scope,request]);
   if(c.query.has("progress"))return {progress:running.get(key)??null};
   let data=saved?.data;
-  let freshlyCollected=false;
-  if(!data && !token && format && c.query.get("refresh")!=="1"){
-    const today=new Date(now).toISOString().slice(0,10);
-    const savedRows=await listSavedHistory(c,client,now).catch(()=>[]);
-    if(savedRows[0]?.date===today)data=savedRows[0].data;
-  }
-  if(!data){
-    const progress={detail:"Discovering environments"};
-    if(request){
-      if(running.has(key))throw new HttpError(409,"This collection is already running.");
-      running.set(key,progress);
-    }
-    try{data=await collect(c,client,progress);freshlyCollected=true;}
-    finally{if(request)running.delete(key);}
-  }
-  const body=(c.body ?? {}) as {csv?:unknown;environment?:unknown};
-  if(body.csv!==undefined){
-    if(typeof body.csv!=="string")throw new HttpError(400,"Choose a CSV file.");
-    const envId=typeof body.environment==="string" && body.environment.trim()?body.environment.trim():undefined;
-    data=withSizes(data,body.csv,envId);
-  }
+  if(!data && !token && format)data=await todaysSaved(c,client,now);
+  const freshlyCollected=!data;
+  data=withUpload(c,data??await collectNow(c,client,key,request));
   if(format){
     if(freshlyCollected){
       const snapshot=storeCopy(scope,data);
@@ -450,11 +523,6 @@ export async function tenantCapacity(c:RouteCall) {
   const snapshot=storeCopy(scope,data);
   const history=await saveSnapshot(c,client,data,now).catch(()=>[] as SavedCapacitySummary[]);
   const currentJob=jobs.get(scope);
-  if(currentJob?.status==="done"){
-    currentJob.data=data;
-    currentJob.snapshot=snapshot;
-    currentJob.history=history;
-    currentJob.until=Date.now()+900000;
-  }
+  if(currentJob?.status==="done")Object.assign(currentJob,{data,snapshot,history,until:Date.now()+900000});
   return {...data,snapshot,history};
 }

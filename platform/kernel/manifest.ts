@@ -138,23 +138,49 @@ const PERMISSION_ID = /^[a-z][a-z0-9-]*(\.[a-z][a-z0-9-]*)+$/;
 export function manifestProblems(m: ModuleManifest, known: ReadonlySet<string> = new Set()): string[] {
   const p: string[] = [];
   if (!MODULE_ID.test(m.id)) p.push(`Module id "${m.id}" isn't valid.`);
+  const own = permissionProblems(m, p);
+  const features = featureProblems(m, p);
+  const check = (what: string, permission: string | undefined, feature: string | undefined) => {
+    if (!permission) p.push(`${m.id}: ${what} has no permission.`);
+    else if (!own.has(permission) && !known.has(permission)) p.push(`${m.id}: ${what} uses unknown permission "${permission}".`);
+    if (!feature || !features.has(feature)) p.push(`${m.id}: ${what} names no feature of this module.`);
+  };
+  routeProblems(m, p, check);
+  for (const x of m.pages) check(`page ${x.route}`, x.permission, x.feature);
+  for (const x of m.jobs) check(`job ${x.id}`, x.permission, x.feature);
+  for (const x of m.reports) reportProblems(m, x, features, p);
+  for (const x of m.tiles ?? []) {
+    check(`tile ${x.id}`, x.permission, x.feature);
+    if (!m.pages.some((pg) => pg.route === x.route)) p.push(`${m.id}: tile ${x.id} opens ${x.route}, which isn't one of its pages.`);
+  }
+  for (const x of m.mcpTools) check(`tool ${x.name}`, x.permission, x.feature);
+  return p;
+}
+
+/** Check the module's own permission ids; returns the set it declares. */
+function permissionProblems(m: ModuleManifest, p: string[]): Set<string> {
   const own = new Set<string>();
   for (const perm of m.permissions) {
     if (!PERMISSION_ID.test(perm.id)) p.push(`${m.id}: permission "${perm.id}" isn't valid.`);
     if (own.has(perm.id)) p.push(`${m.id}: permission "${perm.id}" is declared twice.`);
     own.add(perm.id);
   }
+  return own;
+}
+
+/** Check the module's features; returns the set of feature ids it declares. */
+function featureProblems(m: ModuleManifest, p: string[]): Set<string> {
   const features = new Set<string>();
   for (const f of m.features) {
     if (features.has(f.id)) p.push(`${m.id}: feature "${f.id}" is declared twice.`);
     features.add(f.id);
     if (f.plan !== "essentials" && f.plan !== "professional") p.push(`${m.id}: feature "${f.id}" has no valid plan.`);
   }
-  const check = (what: string, permission: string | undefined, feature: string | undefined) => {
-    if (!permission) p.push(`${m.id}: ${what} has no permission.`);
-    else if (!own.has(permission) && !known.has(permission)) p.push(`${m.id}: ${what} uses unknown permission "${permission}".`);
-    if (!feature || !features.has(feature)) p.push(`${m.id}: ${what} names no feature of this module.`);
-  };
+  return features;
+}
+
+/** Check each route is unique, lives under the module's path and says whether it changes a client system. */
+function routeProblems(m: ModuleManifest, p: string[], check: (what: string, permission: string | undefined, feature: string | undefined) => void): void {
   const seenRoutes = new Set<string>();
   for (const r of m.routes) {
     const key = `${r.method} ${r.path}`;
@@ -164,20 +190,15 @@ export function manifestProblems(m: ModuleManifest, known: ReadonlySet<string> =
     if (r.method !== "GET" && r.changesClientSystem === undefined) p.push(`${m.id}: route ${key} must say whether it changes a client system.`);
     check(`route ${key}`, r.permission, r.feature);
   }
-  for (const x of m.pages) check(`page ${x.route}`, x.permission, x.feature);
-  for (const x of m.jobs) check(`job ${x.id}`, x.permission, x.feature);
-  for (const x of m.reports) {
-    if (!features.has(x.feature)) p.push(`${m.id}: report ${x.id} names no feature of this module.`);
-    if (!m.pages.some((pg) => pg.route === x.page.split("?")[0])) p.push(`${m.id}: report ${x.id} is made on ${x.page}, which isn't one of its pages.`);
-    if (x.route && !m.routes.some((r) => r.method === "GET" && r.path === x.route)) p.push(`${m.id}: report ${x.id} uses ${x.route}, which isn't one of its GET routes.`);
-    if (x.run && !m.routes.some((r) => r.method === "POST" && r.path === x.run!.route)) p.push(`${m.id}: report ${x.id} runs ${x.run.route}, which isn't one of its POST routes.`);
-    for (const g of [x.run?.poll, x.run?.ready]) if (g && !m.routes.some((r) => r.method === "GET" && r.path === g)) p.push(`${m.id}: report ${x.id} reads ${g}, which isn't one of its GET routes.`);
-    if (!x.formats.length) p.push(`${m.id}: report ${x.id} has no format.`);
-  }
-  for (const x of m.tiles ?? []) {
-    check(`tile ${x.id}`, x.permission, x.feature);
-    if (!m.pages.some((pg) => pg.route === x.route)) p.push(`${m.id}: tile ${x.id} opens ${x.route}, which isn't one of its pages.`);
-  }
-  for (const x of m.mcpTools) check(`tool ${x.name}`, x.permission, x.feature);
-  return p;
+}
+
+/** Check a report names a feature, page, routes and formats that the module really has. */
+function reportProblems(m: ModuleManifest, x: ModuleManifest["reports"][number], features: Set<string>, p: string[]): void {
+  const hasRoute = (method: string, path: string) => m.routes.some((r) => r.method === method && r.path === path);
+  if (!features.has(x.feature)) p.push(`${m.id}: report ${x.id} names no feature of this module.`);
+  if (!m.pages.some((pg) => pg.route === x.page.split("?")[0])) p.push(`${m.id}: report ${x.id} is made on ${x.page}, which isn't one of its pages.`);
+  if (x.route && !hasRoute("GET", x.route)) p.push(`${m.id}: report ${x.id} uses ${x.route}, which isn't one of its GET routes.`);
+  if (x.run && !hasRoute("POST", x.run.route)) p.push(`${m.id}: report ${x.id} runs ${x.run.route}, which isn't one of its POST routes.`);
+  for (const g of [x.run?.poll, x.run?.ready]) if (g && !hasRoute("GET", g)) p.push(`${m.id}: report ${x.id} reads ${g}, which isn't one of its GET routes.`);
+  if (!x.formats.length) p.push(`${m.id}: report ${x.id} has no format.`);
 }

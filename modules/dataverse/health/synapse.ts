@@ -199,6 +199,96 @@ const profileHealth = (state?: number, statecode?: number): SynapseHealth => {
   return "healthy";
 };
 
+/** Read one Dataverse table's rows; null when the table cannot be read. */
+async function readRows<T>(reader: Reader, path: string): Promise<T[] | null> {
+  try {
+    const res = await reader.get<{ value?: T[] }>(path);
+    return res.value ?? [];
+  } catch {
+    return null;
+  }
+}
+
+/** A health verdict built from a list of failure and warning checks. */
+function verdict(inactive: boolean, failures: [boolean, string][], warnings: [boolean, string][]): { health: SynapseHealth; issue: string } {
+  if (inactive) return { health: "inactive", issue: "" };
+  const failed = failures.filter(([hit]) => hit).map(([, text]) => text);
+  if (failed.length) return { health: "failed", issue: failed.join("; ") };
+  const warned = warnings.filter(([hit]) => hit).map(([, text]) => text);
+  return { health: warned.length ? "warning" : "healthy", issue: warned.join("; ") };
+}
+
+/** Turn a raw Synapse Link profile into a display row. */
+function profileRow(p: RawProfile, i: number): SynapseProfileRow {
+  const id = p.synapselinkprofileid ?? "profile-" + (i + 1);
+  const health = profileHealth(p.profilestate, p.statecode);
+  return {
+    id,
+    name: p.name ?? p.uniquename ?? id,
+    uniqueName: p.uniquename ?? "",
+    type: PROFILE_TYPES[p.profiletype ?? -1] ?? "Synapse Link",
+    state: PROFILE_STATES[p.profilestate ?? -1] ?? (p.statecode === 1 ? "Inactive" : "Active"),
+    destinationSync: DEST_SYNC_STATES[p.destinationsyncstate ?? -1] ?? "Unknown",
+    active: health !== "inactive",
+    health,
+    updatedAt: p.profileupdatedtime ?? p.modifiedon ?? p.activationtime ?? null
+  };
+}
+
+const countOrNull = (n: unknown): number | null => typeof n === "number" ? n : null;
+
+/** Turn a raw Synapse Link table state into a display row with its health. */
+function entityRow(e: RawEntityState, i: number, profileNames: Map<string, string>, nowMs: number): SynapseTableRow {
+  const metaLabel = METADATA_STATES[e.metadatastate ?? -1] ?? "Unknown";
+  const createLabel = TABLE_CREATION_STATES[e.synapsetablecreationstate ?? -1];
+  const lastSyncedAt = e.lastsynceddatatime ?? e.lastsyncedmetadatatime ?? null;
+  const inProgress = e.syncstate === 2 || e.syncstate === 16 || e.syncstate === 64 || e.syncstate === 1;
+  const v = verdict(e.statecode === 1, [
+    [e.syncstate === 8 || e.initialsyncstate === 8, "Sync completed with failures"],
+    [e.metadatastate === 16, "Metadata creation failed"],
+    [e.synapsetablecreationstate === 3, "Synapse table creation failed"],
+  ], [
+    [e.syncstate === 32 || e.initialsyncstate === 32, "Sync paused"],
+    [!inProgress && isStale(lastSyncedAt, nowMs), "No synchronisation in over 24 hours"],
+  ]);
+  return {
+    id: e.synapselinkprofileentitystateid ?? "entity-" + (i + 1),
+    table: e.entityname ?? e.name ?? "table-" + (i + 1),
+    profile: profileNames.get((e._profile_value ?? "").toLowerCase()) ?? (e._profile_value || "Synapse Link"),
+    source: "synapse",
+    syncState: ENTITY_SYNC_STATES[e.syncstate ?? -1] ?? "Unknown",
+    metadataState: createLabel && e.synapsetablecreationstate === 3 ? metaLabel + " · Table: " + createLabel : metaLabel,
+    lastSyncedAt,
+    crmRecords: countOrNull(e.crmrecordcount),
+    lakeRecords: countOrNull(e.lakerecordcount),
+    ...v
+  };
+}
+
+/** Turn a raw external table state (Synapse workspace or Fabric shortcut) into a display row with its health. */
+function externalRow(x: RawExternalTable, i: number, nowMs: number): SynapseTableRow {
+  const lastSyncedAt = x.lastsynchronizedon ?? null;
+  const v = verdict(x.statecode === 1 || x.tablestate === 3, [
+    [x.tablestate === 2, "External table creation failed"],
+    [x.lastsyncstate === 2, "External table synchronisation failed"],
+    [x.lakehouseshortcutstate === 2, "Lakehouse shortcut creation failed"],
+  ], [
+    [x.lastsyncstate !== 4 && x.lastsyncstate !== 0 && isStale(lastSyncedAt, nowMs), "No synchronisation in over 24 hours"],
+  ]);
+  return {
+    id: x.synapselinkexternaltablestateid ?? "ext-" + (i + 1),
+    table: x.entityname ?? x.name ?? "external-" + (i + 1),
+    profile: [x.synapseworkspacename, x.synapsedatabasename].filter(Boolean).join(" / ") || "External table",
+    source: "external",
+    syncState: EXTERNAL_TABLE_STATES[x.lastsyncstate ?? -1] ?? "Unknown",
+    metadataState: EXTERNAL_TABLE_STATES[x.tablestate ?? -1] ?? "Unknown",
+    lastSyncedAt,
+    crmRecords: countOrNull(x.sourcerecordcount),
+    lakeRecords: countOrNull(x.recordcount),
+    ...v
+  };
+}
+
 /** Read Azure Synapse Link and Fabric data export profiles and table sync states (GET only). */
 export async function readSynapseSnapshot(
   reader: Reader,
@@ -207,167 +297,22 @@ export async function readSynapseSnapshot(
 ): Promise<SynapseSnapshot> {
   const nowMs = now.getTime();
   const notes: string[] = [];
-  let profilesOk = false;
-  let entityStatesOk = false;
-  let externalTablesOk = false;
+  const rawProfiles = await readRows<RawProfile>(reader,
+    "synapselinkprofiles?$select=synapselinkprofileid,name,uniquename,profilestate,profiletype,destinationsyncstate,activationtime,profileupdatedtime,modifiedon,statecode&$top=100");
+  if (!rawProfiles) notes.push("Synapse Link profiles table (synapselinkprofiles) could not be read in this environment.");
+  const rawEntities = await readRows<RawEntityState>(reader,
+    "synapselinkprofileentitystates?$select=synapselinkprofileentitystateid,entityname,name,_profile_value,syncstate,initialsyncstate,metadatastate,synapsetablecreationstate,lastsynceddatatime,lastsyncedmetadatatime,crmrecordcount,lakerecordcount,statecode&$top=500");
+  if (!rawEntities && rawProfiles) notes.push("Synapse Link table state rows (synapselinkprofileentitystates) could not be read.");
+  // External table states are optional (only populated for Synapse workspace / Fabric shortcuts).
+  const rawExternal = await readRows<RawExternalTable>(reader,
+    "synapselinkexternaltablestates?$select=synapselinkexternaltablestateid,entityname,name,synapseworkspacename,synapsedatabasename,tablestate,lastsyncstate,lakehouseshortcutstate,lastsynchronizedon,recordcount,sourcerecordcount,statecode&$top=500");
 
-  const rawProfiles: RawProfile[] = [];
-  try {
-    const res = await reader.get<{ value?: RawProfile[] }>(
-      "synapselinkprofiles?$select=synapselinkprofileid,name,uniquename,profilestate,profiletype,destinationsyncstate,activationtime,profileupdatedtime,modifiedon,statecode&$top=100"
-    );
-    profilesOk = true;
-    rawProfiles.push(...(res.value ?? []));
-  } catch {
-    notes.push("Synapse Link profiles table (synapselinkprofiles) could not be read in this environment.");
-  }
-
-  const rawEntities: RawEntityState[] = [];
-  try {
-    const res = await reader.get<{ value?: RawEntityState[] }>(
-      "synapselinkprofileentitystates?$select=synapselinkprofileentitystateid,entityname,name,_profile_value,syncstate,initialsyncstate,metadatastate,synapsetablecreationstate,lastsynceddatatime,lastsyncedmetadatatime,crmrecordcount,lakerecordcount,statecode&$top=500"
-    );
-    entityStatesOk = true;
-    rawEntities.push(...(res.value ?? []));
-  } catch {
-    if (profilesOk) notes.push("Synapse Link table state rows (synapselinkprofileentitystates) could not be read.");
-  }
-
-  const rawExternal: RawExternalTable[] = [];
-  try {
-    const res = await reader.get<{ value?: RawExternalTable[] }>(
-      "synapselinkexternaltablestates?$select=synapselinkexternaltablestateid,entityname,name,synapseworkspacename,synapsedatabasename,tablestate,lastsyncstate,lakehouseshortcutstate,lastsynchronizedon,recordcount,sourcerecordcount,statecode&$top=500"
-    );
-    externalTablesOk = true;
-    rawExternal.push(...(res.value ?? []));
-  } catch {
-    // External table states are optional (only populated for Synapse workspace / Fabric shortcuts).
-  }
-
-  const profileNames = new Map<string, string>();
-  const profiles: SynapseProfileRow[] = rawProfiles.map((p, i) => {
-    const id = p.synapselinkprofileid ?? `profile-${i + 1}`;
-    const name = p.name ?? p.uniquename ?? id;
-    profileNames.set(id.toLowerCase(), name);
-    const health = profileHealth(p.profilestate, p.statecode);
-    return {
-      id,
-      name,
-      uniqueName: p.uniquename ?? "",
-      type: PROFILE_TYPES[p.profiletype ?? -1] ?? "Synapse Link",
-      state: PROFILE_STATES[p.profilestate ?? -1] ?? (p.statecode === 1 ? "Inactive" : "Active"),
-      destinationSync: DEST_SYNC_STATES[p.destinationsyncstate ?? -1] ?? "Unknown",
-      active: health !== "inactive",
-      health,
-      updatedAt: p.profileupdatedtime ?? p.modifiedon ?? p.activationtime ?? null
-    };
-  });
-
-  const tables: SynapseTableRow[] = [];
-
-  for (let i = 0; i < rawEntities.length; i++) {
-    const e = rawEntities[i]!;
-    const table = e.entityname ?? e.name ?? `table-${i + 1}`;
-    const profileId = (e._profile_value ?? "").toLowerCase();
-    const profile = profileNames.get(profileId) ?? (e._profile_value ? e._profile_value : "Synapse Link");
-    const syncLabel = ENTITY_SYNC_STATES[e.syncstate ?? -1] ?? "Unknown";
-    const metaLabel = METADATA_STATES[e.metadatastate ?? -1] ?? "Unknown";
-    const createLabel = TABLE_CREATION_STATES[e.synapsetablecreationstate ?? -1];
-    const lastSyncedAt = e.lastsynceddatatime ?? e.lastsyncedmetadatatime ?? null;
-    const inactive = e.statecode === 1;
-
-    const issues: string[] = [];
-    let health: SynapseHealth = inactive ? "inactive" : "healthy";
-    if (!inactive) {
-      if (e.syncstate === 8 || e.initialsyncstate === 8) {
-        health = "failed";
-        issues.push("Sync completed with failures");
-      }
-      if (e.metadatastate === 16) {
-        health = "failed";
-        issues.push("Metadata creation failed");
-      }
-      if (e.synapsetablecreationstate === 3) {
-        health = "failed";
-        issues.push("Synapse table creation failed");
-      }
-      if (health !== "failed" && (e.syncstate === 32 || e.initialsyncstate === 32)) {
-        health = "warning";
-        issues.push("Sync paused");
-      }
-      const inProgress = e.syncstate === 2 || e.syncstate === 16 || e.syncstate === 64 || e.syncstate === 1;
-      if (health !== "failed" && !inProgress && isStale(lastSyncedAt, nowMs)) {
-        health = "warning";
-        issues.push("No synchronisation in over 24 hours");
-      }
-    }
-
-    tables.push({
-      id: e.synapselinkprofileentitystateid ?? `entity-${i + 1}`,
-      table,
-      profile,
-      source: "synapse",
-      syncState: syncLabel,
-      metadataState: createLabel && e.synapsetablecreationstate === 3 ? `${metaLabel} · Table: ${createLabel}` : metaLabel,
-      lastSyncedAt,
-      crmRecords: typeof e.crmrecordcount === "number" ? e.crmrecordcount : null,
-      lakeRecords: typeof e.lakerecordcount === "number" ? e.lakerecordcount : null,
-      health,
-      issue: issues.join("; ")
-    });
-  }
-
-  for (let i = 0; i < rawExternal.length; i++) {
-    const x = rawExternal[i]!;
-    const table = x.entityname ?? x.name ?? `external-${i + 1}`;
-    const target = [x.synapseworkspacename, x.synapsedatabasename].filter(Boolean).join(" / ") || "External table";
-    const syncLabel = EXTERNAL_TABLE_STATES[x.lastsyncstate ?? -1] ?? "Unknown";
-    const tableLabel = EXTERNAL_TABLE_STATES[x.tablestate ?? -1] ?? "Unknown";
-    const lastSyncedAt = x.lastsynchronizedon ?? null;
-    const inactive = x.statecode === 1 || x.tablestate === 3;
-
-    const issues: string[] = [];
-    let health: SynapseHealth = inactive ? "inactive" : "healthy";
-    if (!inactive) {
-      if (x.tablestate === 2) {
-        health = "failed";
-        issues.push("External table creation failed");
-      }
-      if (x.lastsyncstate === 2) {
-        health = "failed";
-        issues.push("External table synchronisation failed");
-      }
-      if (x.lakehouseshortcutstate === 2) {
-        health = "failed";
-        issues.push("Lakehouse shortcut creation failed");
-      }
-      if (health !== "failed" && x.lastsyncstate !== 4 && x.lastsyncstate !== 0 && isStale(lastSyncedAt, nowMs)) {
-        health = "warning";
-        issues.push("No synchronisation in over 24 hours");
-      }
-    }
-
-    tables.push({
-      id: x.synapselinkexternaltablestateid ?? `ext-${i + 1}`,
-      table,
-      profile: target,
-      source: "external",
-      syncState: syncLabel,
-      metadataState: tableLabel,
-      lastSyncedAt,
-      crmRecords: typeof x.sourcerecordcount === "number" ? x.sourcerecordcount : null,
-      lakeRecords: typeof x.recordcount === "number" ? x.recordcount : null,
-      health,
-      issue: issues.join("; ")
-    });
-  }
-
-  const failedProfiles = profiles.filter((p) => p.health === "failed").length;
-  const suspendedProfiles = profiles.filter((p) => p.health === "warning").length;
-  const activeProfiles = profiles.filter((p) => p.active).length;
-  const failedTables = tables.filter((t) => t.health === "failed").length;
-  const pausedTables = tables.filter((t) => t.issue.includes("paused")).length;
-  const staleTables = tables.filter((t) => t.issue.includes("24 hours")).length;
+  const profiles = (rawProfiles ?? []).map(profileRow);
+  const profileNames = new Map(profiles.map(p => [p.id.toLowerCase(), p.name]));
+  const tables: SynapseTableRow[] = [
+    ...(rawEntities ?? []).map((e, i) => entityRow(e, i, profileNames, nowMs)),
+    ...(rawExternal ?? []).map((x, i) => externalRow(x, i, nowMs)),
+  ];
 
   return {
     environment,
@@ -376,16 +321,16 @@ export async function readSynapseSnapshot(
     tables,
     summary: {
       profiles: profiles.length,
-      activeProfiles,
-      failedProfiles,
-      suspendedProfiles,
+      activeProfiles: profiles.filter((p) => p.active).length,
+      failedProfiles: profiles.filter((p) => p.health === "failed").length,
+      suspendedProfiles: profiles.filter((p) => p.health === "warning").length,
       tables: tables.length,
-      failedTables,
-      staleTables,
-      pausedTables,
+      failedTables: tables.filter((t) => t.health === "failed").length,
+      staleTables: tables.filter((t) => t.issue.includes("24 hours")).length,
+      pausedTables: tables.filter((t) => t.issue.includes("paused")).length,
       lastSyncAt: latestIso(tables.map((t) => t.lastSyncedAt))
     },
-    sources: { profiles: profilesOk, entityStates: entityStatesOk, externalTables: externalTablesOk },
+    sources: { profiles: rawProfiles !== null, entityStates: rawEntities !== null, externalTables: rawExternal !== null },
     notes
   };
 }

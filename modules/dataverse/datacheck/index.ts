@@ -110,53 +110,82 @@ const batches = <T,>(xs: T[]) => Array.from({ length: Math.ceil(xs.length / BATC
 const inList = (prop: string, xs: string[]) => `Microsoft.Dynamics.CRM.In(PropertyName='${prop}',PropertyValues=[${xs.map((x) => "'" + x.replace(/[^0-9a-f-]/gi, "") + "'").join(",")}])`;
 
 /** Reads a data set's records, and their related records, as the check needs them. Reads only. */
+type Row = Record<string, unknown>;
+type Relation = Check["relations"][number];
+
+/** Fetch the data set's rows: by ID, by FetchXML or by OData filter. Returns the rows and whether the cap was hit. */
+async function fetchRows(dv: Reader, set: DataSet, m: Meta, cols: string[], only?: string[]): Promise<{ rows: Row[]; capped: boolean }> {
+  const select = cols.map((c) => selectName(m, c)).join(",");
+  if (only) {
+    const rows: Row[] = [];
+    for (const b of batches(only)) rows.push(...(await dv.all<Row>(m.entitySet + "?$select=" + select + "&$filter=" + inList(m.pk, b), BATCH)));
+    return { rows, capped: false };
+  }
+  if (set.fetchXml) {
+    let criteria: string;
+    try { criteria = fetchCriteria(set.fetchXml, m.table); } catch (e) { throw new HttpError(400, m.display + ": " + (e as Error).message + "."); }
+    const xml = "<fetch count=\"" + MAX_RECORDS + "\" no-lock=\"true\"><entity name=\"" + m.table + "\">" + cols.map((c) => "<attribute name=\"" + c + "\"/>").join("") + criteria + "</entity></fetch>";
+    const r = await dv.get<{ value?: Row[]; "@Microsoft.Dynamics.CRM.morerecords"?: boolean }>(m.entitySet + "?fetchXml=" + encodeURIComponent(xml));
+    return { rows: r.value ?? [], capped: r["@Microsoft.Dynamics.CRM.morerecords"] === true };
+  }
+  const filter = set.odataFilter ? "&$filter=" + encodeURIComponent(plainFilter(set.odataFilter, m.display)) : "";
+  const rows = await dv.all<Row>(m.entitySet + "?$select=" + select + filter, MAX_RECORDS + 1);
+  return rows.length > MAX_RECORDS ? { rows: rows.slice(0, MAX_RECORDS), capped: true } : { rows, capped: false };
+}
+
+/** Keep the first row for each primary key, dropping rows without one. */
+function uniqueRows(rows: Row[], pk: string): Row[] {
+  const seen = new Set<string>();
+  return rows.filter((r) => {
+    const id = String(r[pk] ?? "");
+    if (!id || seen.has(id)) return false;
+    seen.add(id);
+    return true;
+  });
+}
+
+/** Attach each record's parent row for a parent relation. */
+async function attachParents(dv: Reader, m: Meta, rm: Meta, rel: Relation, columns: Set<string> | undefined, recs: Rec[]): Promise<void> {
+  if (!m.attrs.has(rel.lookup)) throw new HttpError(400, "Related record " + rel.name + ": " + m.display + " has no lookup called " + rel.lookup + ".");
+  const pc = [...(columns ?? [])];
+  known(rm, pc, "Related record " + rel.name);
+  const sel = [...new Set([rm.pk, ...(rm.attrs.has("statecode") ? ["statecode"] : []), ...pc])].map((c) => selectName(rm, c)).join(",");
+  const field = "_" + rel.lookup + "_value";
+  const found = new Map<string, Row>();
+  for (const b of batches(ids(recs.map((r) => r.row), field))) {
+    for (const p of await dv.all<Row>(rm.entitySet + "?$select=" + sel + "&$filter=" + inList(rm.pk, b), BATCH)) found.set(String(p[rm.pk]), p);
+  }
+  for (const rec of recs) { const id = rec.row[field]; rec.parents[rel.name] = typeof id === "string" ? found.get(id) ?? null : null; }
+}
+
+/** Count each record's child rows for a child relation. */
+async function countChildren(dv: Reader, rm: Meta, rel: Exclude<Relation, { kind: "parent" }>, recs: Rec[]): Promise<void> {
+  if (!rm.attrs.has(rel.lookup)) throw new HttpError(400, "Related record " + rel.name + ": " + rm.display + " has no lookup called " + rel.lookup + ".");
+  const field = "_" + rel.lookup + "_value";
+  const counts = new Map<string, number>();
+  const extra = rel.filter ? " and (" + plainFilter(rel.filter, "Related record " + rel.name) + ")" : "";
+  for (const b of batches(recs.map((r) => r.id))) {
+    const rowsC = await dv.all<Row>(rm.entitySet + "?$select=" + field + "&$filter=" + encodeURIComponent(inList(field, b) + extra), BATCH * 500);
+    for (const x of rowsC) { const id = String(x[field] ?? ""); counts.set(id, (counts.get(id) ?? 0) + 1); }
+  }
+  for (const rec of recs) rec.children[rel.name] = counts.get(rec.id) ?? 0;
+}
+
+/** Read a data set's records with the columns, parents and child counts its rules need. */
 async function readSet(dv: Reader, set: DataSet, check: Check, cache: Map<string, Meta>, only?: string[]): Promise<{ meta: Meta; recs: Rec[]; capped: boolean }> {
   const m = await meta(dv, set.table, cache);
   const need = neededColumns(check);
-  known(m, need.main, `Data set ${m.display}`);
+  known(m, need.main, "Data set " + m.display);
   const cols = [...new Set([m.pk, ...(m.name ? [m.name] : []), ...need.main, ...(m.attrs.has("statecode") ? ["statecode"] : [])])];
-  let rows: Record<string, unknown>[];
-  let capped = false;
-  if (only) {
-    rows = [];
-    for (const b of batches(only)) rows.push(...(await dv.all<Record<string, unknown>>(`${m.entitySet}?$select=${cols.map((c) => selectName(m, c)).join(",")}&$filter=${inList(m.pk, b)}`, BATCH)));
-  } else if (set.fetchXml) {
-    let criteria: string;
-    try { criteria = fetchCriteria(set.fetchXml, m.table); } catch (e) { throw new HttpError(400, `${m.display}: ${(e as Error).message}.`); }
-    const xml = `<fetch count="${MAX_RECORDS}" no-lock="true"><entity name="${m.table}">${cols.map((c) => "<attribute name=\"" + c + "\"/>").join("")}${criteria}</entity></fetch>`;
-    const r = await dv.get<{ value?: Record<string, unknown>[]; "@Microsoft.Dynamics.CRM.morerecords"?: boolean }>(`${m.entitySet}?fetchXml=${encodeURIComponent(xml)}`);
-    rows = r.value ?? [];
-    capped = r["@Microsoft.Dynamics.CRM.morerecords"] === true;
-  } else {
-    const filter = set.odataFilter ? `&$filter=${encodeURIComponent(plainFilter(set.odataFilter, m.display))}` : "";
-    rows = await dv.all<Record<string, unknown>>(`${m.entitySet}?$select=${cols.map((c) => selectName(m, c)).join(",")}${filter}`, MAX_RECORDS + 1);
-    if (rows.length > MAX_RECORDS) { rows = rows.slice(0, MAX_RECORDS); capped = true; }
-  }
-  const seen = new Set<string>();
-  rows = rows.filter((r) => { const id = String(r[m.pk] ?? ""); if (!id || seen.has(id)) { return false; } seen.add(id); return true; });
+  const fetched = await fetchRows(dv, set, m, cols, only);
+  const rows = uniqueRows(fetched.rows, m.pk);
   const recs: Rec[] = rows.map((r) => ({ id: String(r[m.pk]), name: m.name ? String(r[m.name] ?? "") : "", row: r, parents: {}, children: {} }));
   for (const rel of check.relations) {
     const rm = await meta(dv, rel.table, cache);
-    if (rel.kind === "parent") {
-      if (!m.attrs.has(rel.lookup)) throw new HttpError(400, `Related record ${rel.name}: ${m.display} has no lookup called ${rel.lookup}.`);
-      const pc = [...(need.parents.get(rel.name) ?? [])];
-      known(rm, pc, `Related record ${rel.name}`);
-      const sel = [...new Set([rm.pk, ...(rm.attrs.has("statecode") ? ["statecode"] : []), ...pc])].map((c) => selectName(rm, c)).join(",");
-      const found = new Map<string, Record<string, unknown>>();
-      for (const b of batches(ids(rows, `_${rel.lookup}_value`))) for (const p of await dv.all<Record<string, unknown>>(`${rm.entitySet}?$select=${sel}&$filter=${inList(rm.pk, b)}`, BATCH)) found.set(String(p[rm.pk]), p);
-      for (const rec of recs) { const id = rec.row[`_${rel.lookup}_value`]; rec.parents[rel.name] = typeof id === "string" ? found.get(id) ?? null : null; }
-    } else {
-      if (!rm.attrs.has(rel.lookup)) throw new HttpError(400, `Related record ${rel.name}: ${rm.display} has no lookup called ${rel.lookup}.`);
-      const counts = new Map<string, number>();
-      const extra = rel.filter ? ` and (${plainFilter(rel.filter, "Related record " + rel.name)})` : "";
-      for (const b of batches(recs.map((r) => r.id))) {
-        const rowsC = await dv.all<Record<string, unknown>>(`${rm.entitySet}?$select=_${rel.lookup}_value&$filter=${encodeURIComponent(inList("_" + rel.lookup + "_value", b) + extra)}`, BATCH * 500);
-        for (const x of rowsC) { const id = String(x[`_${rel.lookup}_value`] ?? ""); counts.set(id, (counts.get(id) ?? 0) + 1); }
-      }
-      for (const rec of recs) rec.children[rel.name] = counts.get(rec.id) ?? 0;
-    }
+    if (rel.kind === "parent") await attachParents(dv, m, rm, rel, need.parents.get(rel.name), recs);
+    else await countChildren(dv, rm, rel, recs);
   }
-  return { meta: m, recs, capped };
+  return { meta: m, recs, capped: fetched.capped };
 }
 
 /** One data set's result. */

@@ -209,6 +209,60 @@ const SYNONYMS: Record<string, string> = {
   "#/me": "theme dark light colour pinned hidden pages appearance"
 };
 
+type GoToEnv = { id: string; name: string; kind: string; production: boolean };
+/** What the Go to box needs to list its choices. */
+interface HitContext { me: Me; client: string; envs: GoToEnv[]; p: ReturnType<typeof usePrefs>; route: string; onClient: (id: string) => void }
+
+const goTo = (r: string) => () => (location.hash = r);
+
+/** Every choice the Go to box can offer: recent and all pages, clients, environments, pin and theme actions. */
+function everyHit({ me, client, envs, p, route, onClient }: HitContext, withRecent: boolean): Hit[] {
+  const title = (r: string) => me.menu.find((x) => x.route === r)?.title;
+  // Shell pages that aren't in a module's menu, so search finds them too.
+  const extra = [...(client ? [{ route: "#/functions", title: "Functions and API calls", group: "Pages" }] : []), { route: "#/pages", title: "All pages", group: "Pages" }] as (typeof me.menu)[number][];
+  const out: Hit[] = [];
+  if (withRecent) for (const r of p.recent) if (title(r)) out.push({ key: "recent:" + r, name: title(r)!, area: "Recent", run: goTo(r) });
+  out.push({ key: "page:#/", name: "Home", area: "All clients", run: goTo("#/") });
+  for (const x of [...me.menu, ...extra]) {
+    const area = x.group === "Admin" && x.route !== "#/admin/approvals" ? "Settings" : (x.group ?? "Pages");
+    out.push({ key: "page:" + x.route, name: x.title, area, run: goTo(x.route), words: SYNONYMS[x.route] ?? "", help: helpText(x.route) });
+  }
+  out.push({ key: "page:#/me", name: "Your settings", area: "You", run: goTo("#/me"), words: SYNONYMS["#/me"]!, help: helpText("#/me") });
+  for (const c of me.clients) if (c.id !== client) out.push({ key: "client:" + c.id, name: c.name, area: "Clients", run: () => onClient(c.id) });
+  if (title("#/overview")) for (const e of envs.filter((x) => x.kind === "dataverse")) {
+    const run = () => { remember("ece.env." + client, e.id); dispatchEvent(new Event("ece-env")); };
+    out.push({ key: "env:" + e.id, name: e.name + (e.production ? " (production)" : ""), area: "Environments", run });
+  }
+  if (title(route)) out.push({ key: "pin", name: (p.pinned.includes(route) ? "Unpin" : "Pin") + " this page: " + title(route), area: "Actions", run: () => togglePin(route) });
+  for (const t of THEME_OPTIONS) if (t.value !== p.theme) out.push({ key: "theme:" + t.value, name: "Theme: " + t.label, area: "Appearance", run: () => setPref("theme", t.value) });
+  return out;
+}
+
+/** Rank how well a choice matches every typed word: 0 name start, 1 name, 2 other words, 3 help text; null when it does not match. */
+function matchRank(h: Hit, words: string[], text: string, q: string): [number, Hit] | null {
+  const all = (s: string) => words.every((w) => s.includes(w));
+  const name = (h.name + " " + h.area).toLowerCase();
+  if (all(name)) return [name.startsWith(text) ? 0 : 1, h];
+  if (h.words && all(name + " " + h.words)) return [2, { ...h, why: "Also called “" + q.trim() + "”" }];
+  if (h.help && text.length >= 3 && all(h.help)) return [3, { ...h, why: "Mentioned in its help" }];
+  return null;
+}
+
+/** Filter and order the choices for typed text, adding matching help sections. */
+function rankHits(out: Hit[], q: string): Hit[] {
+  const text = q.trim().toLowerCase();
+  // Every word must match. Names first, then other words for the page, then its help text, then help sections.
+  const words = text.split(/\s+/).filter(Boolean);
+  const ranked = out.map((h) => matchRank(h, words, text, q)).filter((x): x is [number, Hit] => x !== null);
+  // A page already listed stands in for its own help section.
+  const shown = new Set(ranked.map(([, h]) => "help:" + (helpSummary(h.key.replace(/^page:/, ""))?.topic ?? "")));
+  if (text.length >= 3) for (const s of searchHelp(words)) {
+    const key = "help:" + s.id;
+    if (!shown.has(key)) ranked.push([s.inTitle ? 2 : 4, { key, name: s.title, area: "Help", run: goTo("#/help/" + s.id), why: s.inTitle ? undefined : "Help topic" }]);
+  }
+  return ranked.sort((a, b) => a[0] - b[0]).map(([, h]) => h).slice(0, 40);
+}
+
 /**
  * Ctrl+K (or / when not typing): go to a page, client or environment, or pin this page, or change
  * light and dark. Type, arrows to move, Enter to go, Esc to close.
@@ -217,7 +271,7 @@ export function GoTo({ me, client, onClient, open, setOpen }: Readonly<{ me: Me;
   const p = usePrefs();
   const [q, setQ] = useState("");
   const [at, setAt] = useState(0);
-  const [envs, setEnvs] = useState<{ id: string; name: string; kind: string; production: boolean }[]>([]);
+  const [envs, setEnvs] = useState<GoToEnv[]>([]);
   const input = useRef<HTMLInputElement>(null);
   useEffect(() => {
     const key = (e: globalThis.KeyboardEvent) => {
@@ -239,47 +293,8 @@ export function GoTo({ me, client, onClient, open, setOpen }: Readonly<{ me: Me;
   }, [open, client]);
   const route = (location.hash || "#/").split("?")[0] ?? "#/";
   const hits = useMemo<Hit[]>(() => {
-    const go = (r: string) => () => (location.hash = r);
-    const title = (r: string) => me.menu.find((x) => x.route === r)?.title;
-    // Shell pages that aren't in a module's menu, so search finds them too.
-    const pages = [...me.menu, ...(client ? [{ route: "#/functions", title: "Functions and API calls", group: "Pages" } as (typeof me.menu)[number]] : []), { route: "#/pages", title: "All pages", group: "Pages" } as (typeof me.menu)[number]];
-    const out: Hit[] = [];
-    const text = q.trim().toLowerCase();
-    if (!text) for (const r of p.recent) if (title(r)) out.push({ key: `recent:${r}`, name: title(r)!, area: "Recent", run: go(r) });
-    out.push({ key: "page:#/", name: "Home", area: "All clients", run: go("#/") });
-    for (const x of pages) out.push({ key: `page:${x.route}`, name: x.title, area: x.group === "Admin" && x.route !== "#/admin/approvals" ? "Settings" : (x.group ?? "Pages"), run: go(x.route), words: SYNONYMS[x.route] ?? "", help: helpText(x.route) });
-    out.push({ key: "page:#/me", name: "Your settings", area: "You", run: go("#/me"), words: SYNONYMS["#/me"]!, help: helpText("#/me") });
-    for (const c of me.clients) if (c.id !== client) out.push({ key: `client:${c.id}`, name: c.name, area: "Clients", run: () => onClient(c.id) });
-    if (title("#/overview")) for (const e of envs.filter((x) => x.kind === "dataverse"))
-      out.push({
-        key: `env:${e.id}`,
-        name: `${e.name}${e.production ? " (production)" : ""}`,
-        area: "Environments",
-        run: () => {
-          remember(`ece.env.${client}`, e.id);
-          dispatchEvent(new Event("ece-env"));
-        }
-      });
-    if (title(route)) out.push({ key: "pin", name: `${p.pinned.includes(route) ? "Unpin" : "Pin"} this page: ${title(route)}`, area: "Actions", run: () => togglePin(route) });
-    for (const t of THEME_OPTIONS) if (t.value !== p.theme) out.push({ key: `theme:${t.value}`, name: `Theme: ${t.label}`, area: "Appearance", run: () => setPref("theme", t.value) });
-    if (!text) return out.slice(0, 40);
-    // Every word must match. Names first, then other words for the page, then its help text, then help sections.
-    const words = text.split(/\s+/).filter(Boolean);
-    const all = (s: string) => words.every((w) => s.includes(w));
-    const ranked: [number, Hit][] = [];
-    for (const h of out) {
-      const name = `${h.name} ${h.area}`.toLowerCase();
-      if (all(name)) ranked.push([name.startsWith(text) ? 0 : 1, h]);
-      else if (h.words && all(`${name} ${h.words}`)) ranked.push([2, { ...h, why: `Also called “${q.trim()}”` }]);
-      else if (h.help && text.length >= 3 && all(h.help)) ranked.push([3, { ...h, why: "Mentioned in its help" }]);
-    }
-    // A page already listed stands in for its own help section.
-    const shown = new Set(ranked.map(([, h]) => `help:${helpSummary(h.key.replace(/^page:/, ""))?.topic ?? ""}`));
-    if (text.length >= 3) for (const s of searchHelp(words)) {
-      const key = `help:${s.id}`;
-      if (!shown.has(key)) ranked.push([s.inTitle ? 2 : 4, { key, name: s.title, area: "Help", run: go(`#/help/${s.id}`), why: s.inTitle ? undefined : "Help topic" }]);
-    }
-    return [...ranked].sort((a, b) => a[0] - b[0]).map(([, h]) => h).slice(0, 40);
+    const out = everyHit({ me, client, envs, p, route, onClient }, !q.trim());
+    return q.trim() ? rankHits(out, q) : out.slice(0, 40);
   }, [q, me, client, envs, p, route, onClient]);
   const pick = (h: Hit | undefined) => {
     if (!h) return;

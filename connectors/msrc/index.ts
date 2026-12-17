@@ -153,69 +153,55 @@ export async function readMsrcRelease(reader: Reader, releaseId: string): Promis
   if (!/^[A-Za-z0-9._-]{3,40}$/.test(releaseId)) throw new Error("Choose a valid MSRC release ID.");
   const doc = await reader.get<CvrfDoc>(`cvrf/${encodeURIComponent(releaseId)}`);
   const productNames = collectProducts(doc ?? {});
-  const advisories: MsrcAdvisory[] = [];
-
-  for (const v of doc?.Vulnerability ?? []) {
-    if (!v.CVE) continue;
-    const productIds = new Set<string>();
-    for (const s of v.ProductStatuses ?? []) for (const id of s.ProductID ?? []) productIds.add(id);
-    for (const t of v.Threats ?? []) for (const id of t.ProductID ?? []) productIds.add(id);
-
-    const products = [...new Set([...productIds].map((id) => productNames.get(id)).filter((n): n is string => Boolean(n)))];
-    let severity: MsrcAdvisory["severity"] = "Unknown";
-    let impact = "";
-    let exploited = false;
-    let publiclyDisclosed = false;
-
-    for (const t of v.Threats ?? []) {
-      const desc = t.Description?.Value ?? "";
-      if (t.Type === 3) {
-        const s = normSeverity(desc);
-        if (SEVERITY_RANK[s] > SEVERITY_RANK[severity]) severity = s;
-      } else if (t.Type === 0 && !impact && desc) {
-        impact = desc;
-      } else if (t.Type === 1) {
-        if (/Exploited\s*:\s*Yes/i.test(desc)) exploited = true;
-        if (/Publicly Disclosed\s*:\s*Yes/i.test(desc)) publiclyDisclosed = true;
-      }
-    }
-
-    let cvss: number | null = null;
-    for (const s of v.CVSSScoreSets ?? []) {
-      if (typeof s.BaseScore === "number" && (cvss === null || s.BaseScore > cvss)) cvss = s.BaseScore;
-    }
-
-    const remediationUrl =
-      v.Remediations?.find((r) => typeof r.URL === "string" && r.URL.startsWith("https://"))?.URL
-      ?? `https://msrc.microsoft.com/update-guide/vulnerability/${encodeURIComponent(v.CVE)}`;
-
-    const publishedAt = v.RevisionHistory?.map((r) => r.Date).filter((d): d is string => Boolean(d)).sort().at(-1) ?? "";
-
-    advisories.push({
-      cve: v.CVE,
-      title: v.Title?.Value ?? v.CVE,
-      severity,
-      impact: impact || "Security update",
-      cvss,
-      exploited,
-      publiclyDisclosed,
-      products: products.slice(0, 12),
-      platforms: matchPlatforms(products),
-      remediationUrl,
-      publishedAt
-    });
-  }
-
+  const advisories = (doc?.Vulnerability ?? []).filter((v) => v.CVE).map((v) => advisoryOf(v, productNames));
   advisories.sort((a, b) =>
     Number(b.exploited) - Number(a.exploited)
     || SEVERITY_RANK[b.severity] - SEVERITY_RANK[a.severity]
     || (b.cvss ?? -1) - (a.cvss ?? -1)
     || a.cve.localeCompare(b.cve)
   );
+  return { releaseId, title: doc?.DocumentTitle?.Value ?? releaseId, advisories };
+}
 
+type CvrfVulnerability = NonNullable<CvrfDoc["Vulnerability"]>[number];
+
+/** What a vulnerability's threat entries say: the highest severity, the impact, and whether it is exploited or public. */
+function threatSummary(v: CvrfVulnerability): Pick<MsrcAdvisory, "severity" | "impact" | "exploited" | "publiclyDisclosed"> {
+  let severity: MsrcAdvisory["severity"] = "Unknown";
+  let impact = "";
+  let exploited = false;
+  let publiclyDisclosed = false;
+  for (const t of v.Threats ?? []) {
+    const desc = t.Description?.Value ?? "";
+    if (t.Type === 3) {
+      const s = normSeverity(desc);
+      if (SEVERITY_RANK[s] > SEVERITY_RANK[severity]) severity = s;
+    } else if (t.Type === 0 && !impact && desc) impact = desc;
+    else if (t.Type === 1) {
+      exploited ||= /Exploited\s*:\s*Yes/i.test(desc);
+      publiclyDisclosed ||= /Publicly Disclosed\s*:\s*Yes/i.test(desc);
+    }
+  }
+  return { severity, impact: impact || "Security update", exploited, publiclyDisclosed };
+}
+
+/** Turn one CVRF vulnerability into an advisory row. */
+function advisoryOf(v: CvrfVulnerability, productNames: Map<string, string>): MsrcAdvisory {
+  const cve = v.CVE!;
+  const productIds = new Set<string>();
+  for (const s of v.ProductStatuses ?? []) for (const id of s.ProductID ?? []) productIds.add(id);
+  for (const t of v.Threats ?? []) for (const id of t.ProductID ?? []) productIds.add(id);
+  const products = [...new Set([...productIds].map((id) => productNames.get(id)).filter((n): n is string => Boolean(n)))];
+  const scores = (v.CVSSScoreSets ?? []).map((s) => s.BaseScore).filter((n): n is number => typeof n === "number");
   return {
-    releaseId,
-    title: doc?.DocumentTitle?.Value ?? releaseId,
-    advisories
+    cve,
+    title: v.Title?.Value ?? cve,
+    ...threatSummary(v),
+    cvss: scores.length ? Math.max(...scores) : null,
+    products: products.slice(0, 12),
+    platforms: matchPlatforms(products),
+    remediationUrl: v.Remediations?.find((r) => typeof r.URL === "string" && r.URL.startsWith("https://"))?.URL
+      ?? `https://msrc.microsoft.com/update-guide/vulnerability/${encodeURIComponent(cve)}`,
+    publishedAt: v.RevisionHistory?.map((r) => r.Date).filter((d): d is string => Boolean(d)).sort().at(-1) ?? ""
   };
 }

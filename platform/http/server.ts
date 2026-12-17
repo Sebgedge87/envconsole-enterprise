@@ -200,6 +200,20 @@ function readBody(req: IncomingMessage): Promise<unknown> {
 
 const TYPES: Record<string, string> = { ".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8", ".svg": "image/svg+xml", ".png": "image/png", ".jpg": "image/jpeg", ".json": "application/json", ".ico": "image/x-icon" };
 
+/** One request's view: who is asking, what they can see and do, and the client they chose. */
+interface Scope {
+  who: { orgId: string; principal: Principal };
+  base: TenantContext;
+  store: OrgStore;
+  dir0: Directory;
+  access: AccessModel;
+  visible: string[];
+  clientId: string | undefined;
+  ctx: TenantContext;
+  directory: Directory;
+  entitled: Entitled;
+}
+
 /** Builds the server. Refuses to start when a manifest route has no handler or a handler no route. */
 export function createApiServer(o: ServerOptions): Server {
   const routes = new Set(o.registry.list().flatMap((m) => m.routes.map((r) => `${r.method} ${r.path}`)));
@@ -220,18 +234,15 @@ export function createApiServer(o: ServerOptions): Server {
     res.end(data);
   };
 
-  const api = async (req: IncomingMessage, res: ServerResponse, url: URL) => {
-    // A change sent from another site's page is refused (the browser always sends Origin on those).
-    const origin = req.headers.origin;
-    if (req.method !== "GET" && origin && origin !== `${o.hosted ? "https" : "http"}://${req.headers.host}`) throw new HttpError(403, "Changes must come from this site.");
+  /** Who is asking, what they can see, and the client they chose (the x-client header). */
+  const scopeOf = async (req: IncomingMessage): Promise<Scope> => {
     const who = await o.authenticate(req);
     if (!who) throw new HttpError(401, "Please sign in.");
     const base = checkContext({ orgId: who.orgId, principal: who.principal });
     const store = new OrgStore(o.backend, base);
     const dir0 = new Directory(store, base, o.events);
     const access = await dir0.accessModel();
-    const allClients = (await dir0.clients()).map((c) => c.id);
-    const visible = visibleClients(base, access, allClients);
+    const visible = visibleClients(base, access, (await dir0.clients()).map((c) => c.id));
     const wanted = req.headers["x-client"];
     let clientId: string | undefined;
     if (typeof wanted === "string" && wanted) {
@@ -241,188 +252,207 @@ export function createApiServer(o: ServerOptions): Server {
     const ctx: TenantContext = { ...base, ...(clientId ? { clientId } : {}) };
     const directory = new Directory(store, ctx, o.events);
     const entitled: Entitled = { org: await directory.plan(), client: clientId ? await directory.entitlement(clientId) : { clientId: "", addOns: [] } };
+    return { who, base, store, dir0, access, visible, clientId, ctx, directory, entitled };
+  };
 
-    if (req.method === "GET" && url.pathname === "/api/me") {
-      const clients = (await directory.clients()).filter((c) => visible.includes(c.id)).map((c) => ({ id: c.id, name: c.name, isTest: !!c.isTest, ...(can(base,access,"client.manage",c.id) && c.tenantId ? {tenantId:c.tenantId} : {}) }));
-      if (url.searchParams.get("overview") === "1") return send(res, 200, await overview(base, clients, directory, store, access, o.registry));
-      return send(res, 200, { hosted: !!o.hosted, canProbe: !!clientId && can(ctx, access,"client.manage") && o.registry.list().some(m=>m.id==="connectionreview") && !entitled.client.modulesOff?.includes("connectionreview"), principal: who.principal, orgId: who.orgId, isAdmin: can(ctx, access, "org.manage") || can(ctx, access, "client.manage"), clients, client: clientId ?? null, menu: o.registry.menu(ctx, access, entitled), branding: await directory.branding(), plan: entitled.org, modules: o.registry.list().map((m) => ({ id: m.id, name: m.name, group: moduleGroup(m), pages: m.pages.map((p) => p.title), jobs: m.jobs.length, reports: m.reports.length })), selfApprove: !!o.selfApprove });
-    }
+  /** The chosen client, for pages that read it: needs client.read. */
+  const readableClient = (s: Scope): string => {
+    if (!s.clientId) throw new HttpError(400, "Choose a client first.");
+    if (!can(s.ctx, s.access, "client.read")) throw new HttpError(403, "Needs the client.read permission.");
+    return s.clientId;
+  };
+  const hostOf = (a: string) => { try { return new URL(a).host.toLowerCase(); } catch { return a.toLowerCase(); } };
+  const clientName = async (s: Scope, id: string) => (await s.dir0.clients()).find((c) => c.id === id)?.name;
+  const attachment = (name: string) => ({ "content-disposition": `attachment; filename="${name.replace(/[^A-Za-z0-9._ -]/g, "_")}"` });
+  const XLSX = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
 
-    if (req.method === "GET" && url.pathname === "/api/overview/tiles") {
-      if (!clientId) throw new HttpError(400, "Choose a client first.");
-      if (!can(ctx, access, "client.read")) throw new HttpError(403, "Needs the client.read permission.");
-      return send(res, 200, await readTiles(o.registry, o.tiles ?? {}, { ...ctx, clientId }, access, entitled, store, await directory.environments(clientId)));
-    }
-
-    if (req.method === "GET" && url.pathname === "/api/overview/executive") {
-      const clients = (await directory.clients()).filter((c) => visible.includes(c.id)).map((c) => ({ id: c.id, name: c.name, isTest: !!c.isTest }));
-      const rows = await executive(base, clients, directory, store, access, o.registry, o.tiles ?? {});
-      if (url.searchParams.get("format") === "xlsx") {
-        const b = await directory.branding();
-        const file = executiveWorkbook(rows, (b.textColour ?? b.colour).slice(1));
-        return send(res, 200, file, "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", { "content-disposition": `attachment; filename="executive-dashboard-${new Date().toISOString().slice(0, 10)}.xlsx"` });
-      }
-      return send(res, 200, rows);
-    }
-
-    if (req.method === "GET" && url.pathname === "/api/overview/reports") {
-      if (!clientId) throw new HttpError(400, "Choose a client first.");
-      if (!can(ctx, access, "client.read")) throw new HttpError(403, "Needs the client.read permission.");
-      const environments = (await directory.environments(clientId)).map((e) => ({ id: e.id, name: e.name, kind: e.kind, production: e.production }));
-      return send(res, 200, { reports: o.registry.reports({ ...ctx, clientId }, access, entitled), environments });
-    }
-
+  /** Routes every signed-in person has, answered by the platform itself rather than a module. */
+  const builtIn: Record<string, (s: Scope, res: ServerResponse, url: URL) => Promise<void>> = {
+    "/api/me": async (s, res, url) => {
+      const clients = (await s.directory.clients()).filter((c) => s.visible.includes(c.id)).map((c) => ({ id: c.id, name: c.name, isTest: !!c.isTest, ...(can(s.base, s.access, "client.manage", c.id) && c.tenantId ? { tenantId: c.tenantId } : {}) }));
+      if (url.searchParams.get("overview") === "1") return send(res, 200, await overview(s.base, clients, s.directory, s.store, s.access, o.registry));
+      const canProbe = !!s.clientId && can(s.ctx, s.access, "client.manage") && o.registry.list().some((m) => m.id === "connectionreview") && !s.entitled.client.modulesOff?.includes("connectionreview");
+      return send(res, 200, { hosted: !!o.hosted, canProbe, principal: s.who.principal, orgId: s.who.orgId, isAdmin: can(s.ctx, s.access, "org.manage") || can(s.ctx, s.access, "client.manage"), clients, client: s.clientId ?? null, menu: o.registry.menu(s.ctx, s.access, s.entitled), branding: await s.directory.branding(), plan: s.entitled.org, modules: o.registry.list().map((m) => ({ id: m.id, name: m.name, group: moduleGroup(m), pages: m.pages.map((p) => p.title), jobs: m.jobs.length, reports: m.reports.length })), selfApprove: !!o.selfApprove });
+    },
+    "/api/overview/tiles": async (s, res) => {
+      const clientId = readableClient(s);
+      return send(res, 200, await readTiles(o.registry, o.tiles ?? {}, { ...s.ctx, clientId }, s.access, s.entitled, s.store, await s.directory.environments(clientId)));
+    },
+    "/api/overview/executive": async (s, res, url) => {
+      const clients = (await s.directory.clients()).filter((c) => s.visible.includes(c.id)).map((c) => ({ id: c.id, name: c.name, isTest: !!c.isTest }));
+      const rows = await executive(s.base, clients, s.directory, s.store, s.access, o.registry, o.tiles ?? {});
+      if (url.searchParams.get("format") !== "xlsx") return send(res, 200, rows);
+      const b = await s.directory.branding();
+      return send(res, 200, executiveWorkbook(rows, (b.textColour ?? b.colour).slice(1)), XLSX, attachment(`executive-dashboard-${new Date().toISOString().slice(0, 10)}.xlsx`));
+    },
+    "/api/overview/reports": async (s, res) => {
+      const clientId = readableClient(s);
+      const environments = (await s.directory.environments(clientId)).map((e) => ({ id: e.id, name: e.name, kind: e.kind, production: e.production }));
+      return send(res, 200, { reports: o.registry.reports({ ...s.ctx, clientId }, s.access, s.entitled), environments });
+    },
     // The function list with its routes, and the API calls each made to this client's systems (counts only).
-    if (req.method === "GET" && url.pathname === "/api/overview/apicalls") {
-      if (!clientId) throw new HttpError(400, "Choose a client first.");
-      if (!can(ctx, access, "client.read")) throw new HttpError(403, "Needs the client.read permission.");
+    "/api/overview/apicalls": async (s, res, url) => {
+      const clientId = readableClient(s);
       const days = Math.min(Math.max(Number(url.searchParams.get("days")) || 7, 1), 35);
-      const menu = o.registry.menu({ ...ctx, clientId }, access, entitled);
+      const menu = o.registry.menu({ ...s.ctx, clientId }, s.access, s.entitled);
       const functions = o.registry.list().filter((m) => menu.some((p) => p.module === m.id)).map((m) => ({
         module: m.id, name: m.name,
         pages: menu.filter((p) => p.module === m.id).map((p) => ({ route: p.route, title: p.title, ...(p.group ? { group: p.group } : {}) })),
         routes: m.routes.map((r) => ({ method: r.method, path: r.path, ...(r.changesClientSystem ? { changes: true } : {}) })),
         jobs: m.jobs.map((j) => ({ id: j.id, ...(j.name ? { name: j.name } : {}) }))
       }));
-      const hostOf = (a: string) => { try { return new URL(a).host.toLowerCase(); } catch { return a.toLowerCase(); } };
-      const environments = (await directory.environments(clientId)).map((e) => ({ id: e.id, name: e.name, kind: e.kind, production: e.production, host: hostOf(e.address) }));
-      const daysRead = await readCalls(store, clientId, days);
-      if (url.searchParams.get("format") === "xlsx") {
-        const envs = await directory.environments(clientId);
-        const chosen = envs.find((e) => e.id === url.searchParams.get("environment"));
-        const host = chosen ? hostOf(chosen.address) : undefined;
-        const clientName = (await dir0.clients()).find((c) => c.id === clientId)?.name;
-        const file = callsWorkbook({ ...(clientName ? { client: clientName } : {}), period: days === 1 ? "Today" : `The last ${days} days`, days: daysRead, functions,
-          hostName: (h) => environments.find((e) => e.host === h)?.name ?? h, ...(host ? { host } : {}), ...(chosen ? { environment: chosen.name } : {}) });
-        const name = formatClientFilename(`api-calls-${new Date().toISOString().slice(0, 10)}.xlsx`, clientName ?? clientId, new Date().toISOString().slice(0, 10));
-        return send(res, 200, file, "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", { "content-disposition": `attachment; filename="${name.replace(/[^A-Za-z0-9._ -]/g, "_")}"` });
-      }
-      return send(res, 200, { functions, days: daysRead, environments });
+      const envs = await s.directory.environments(clientId);
+      const environments = envs.map((e) => ({ id: e.id, name: e.name, kind: e.kind, production: e.production, host: hostOf(e.address) }));
+      const daysRead = await readCalls(s.store, clientId, days);
+      if (url.searchParams.get("format") !== "xlsx") return send(res, 200, { functions, days: daysRead, environments });
+      const chosen = envs.find((e) => e.id === url.searchParams.get("environment"));
+      const host = chosen ? hostOf(chosen.address) : undefined;
+      const name = await clientName(s, clientId);
+      const file = callsWorkbook({ ...(name ? { client: name } : {}), period: days === 1 ? "Today" : `The last ${days} days`, days: daysRead, functions,
+        hostName: (h) => environments.find((e) => e.host === h)?.name ?? h, ...(host ? { host } : {}), ...(chosen ? { environment: chosen.name } : {}) });
+      const today = new Date().toISOString().slice(0, 10);
+      return send(res, 200, file, XLSX, attachment(formatClientFilename(`api-calls-${today}.xlsx`, name ?? clientId, today)));
     }
+  };
 
-    const decision = o.registry.authorise(ctx, access, entitled, req.method ?? "GET", url.pathname);
-    if (decision.status === 404) throw new HttpError(404, "There's nothing here.");
-    if (decision.status === 403) {
-      await writeAudit(store, ctx, { what: `refused ${req.method} ${url.pathname}`, ...(clientId ? { clientId } : {}), result: "refused", detail: { why: decision.reason } });
-      throw new HttpError(403, decision.reason ?? "Not allowed.");
-    }
-    const handler = o.handlers[`${req.method} ${url.pathname}`] as RouteHandler;
-    const needClient = () => {
-      if (!clientId) throw new HttpError(400, "Choose a client first.");
-      return clientId;
+  const overrides = async (store: OrgStore) => JSON.parse((await store.getState("risk-overrides")) ?? "{}") as Record<string, Risk>;
+  const target = (env: Environment) => ({ id: env.id, name: env.name, production: env.production, ...(env.reasonRequired ? { reasonRequired: true } : {}) });
+  const changeOptions = async (s: Scope) => ({ store: s.store, access: s.access, featureOn: true, riskOverrides: await overrides(s.store), ...(o.events ? { events: o.events } : {}) });
+
+  /** Carries out an approved change once, as the person who asked: their permission is checked again, and their sign-in is used. */
+  const applyApproved = async (s: Scope, a: Approval): Promise<Approval> => {
+    const runner = findRunner(o.runners ?? {}, a.kind);
+    if (!runner || !a.parts?.length || !a.clientId) throw new HttpError(409, "This change cannot be applied. Ask for a new request.");
+    await claimForApply(s.store, a.id);
+    const asker: TenantContext = checkContext({ orgId: s.base.orgId, principal: a.requester ?? { id: a.requestedBy, kind: "staff" }, clientId: a.clientId });
+    const askerEntitlement = await s.directory.entitlement(a.clientId);
+    let hub: Promise<ConnectorHub> | undefined;
+    const systems = () => {
+      if (!o.connect) return Promise.reject(new HttpError(503, "Client systems can't be reached from here yet: sign-in isn't set up."));
+      hub ??= o.connect(asker, s.store, askerEntitlement);
+      return hub;
     };
-    const overrides = async () => JSON.parse((await store.getState("risk-overrides")) ?? "{}") as Record<string, Risk>;
-    const target = (env: Environment) => ({ id: env.id, name: env.name, production: env.production, ...(env.reasonRequired ? { reasonRequired: true } : {}) });
+    const envs = await s.directory.environments(a.clientId);
+    const reason = a.reason ? { reason: a.reason } : {};
+    const parts: ApprovalPart[] = [];
+    for (const part of a.parts) {
+      try {
+        const env = envs.find((e) => e.id === part.environmentId);
+        if (!env) throw new HttpError(404, "That environment is no longer one of this client's.");
+        const r = await runner({ ctx: asker, store: s.store, environment: env, systems, ...reason }, a.kind, part.items);
+        const out = await runChange({ ...(await changeOptions(s)), approvedBy: a.decidedBy ?? s.ctx.principal.id }, asker, r.kind, { target: target(env), items: r.items, ...reason, approvalId: a.id, preApproved: true }, r.writer);
+        const results = out.status === "applied" ? out.results : [];
+        await r.after?.(results);
+        parts.push({ ...part, status: results.length && results.every((x) => x.ok) ? "applied" : "failed", results });
+      } catch (e) {
+        parts.push({ ...part, status: "failed", error: safeMessage(e, log) });
+      }
+    }
+    if (hub) await recordCalls(s.store, a.clientId, { module: "changes", key: `change ${a.kind}` }, [await hub.catch(() => ({ calls: () => new Map<string, number>() }))]);
+    return recordApplied(s.store, a.id, parts);
+  };
+
+  /** What a module's handler is given: the request, and the platform's services scoped to this person and client. */
+  const routeCall = async (s: Scope, req: IncomingMessage, url: URL, hubs: ConnectorHub[]): Promise<RouteCall> => {
+    const needClient = () => {
+      if (!s.clientId) throw new HttpError(400, "Choose a client first.");
+      return s.clientId;
+    };
     const environment = async (id: string | null | undefined) => {
-      const env = id ? (await directory.environments(needClient())).find((e) => e.id === id) : undefined;
+      const env = id ? (await s.directory.environments(needClient())).find((e) => e.id === id) : undefined;
       if (!env) throw new HttpError(404, "That environment isn't one of this client's.");
       return env;
     };
-    // Every client-system call this request makes is counted for the API call meter.
-    const hubs: ConnectorHub[] = [];
-    const meterAfter = () => clientId && hubs.length ? recordCalls(store, clientId, { module: o.registry.route(req.method ?? "GET", url.pathname)?.module.id ?? "platform", key: `${req.method} ${url.pathname}` }, hubs) : Promise.resolve();
-    const answer = await handler({
-      ctx,
-      store,
-      directory,
-      access,
-      entitled,
+    const job = async (key: string) => (await listJobs(sched, s.store, needClient(), s.entitled)).find((j) => j.key === key);
+    return {
+      ctx: s.ctx, store: s.store, directory: s.directory, access: s.access, entitled: s.entitled,
       query: url.searchParams,
       body: await readBody(req),
       overview: async () => {
-        const id = needClient();
-        if (!can(ctx, access, "client.read")) throw new HttpError(403, "Needs the client.read permission.");
-        return readTiles(o.registry, o.tiles ?? {}, { ...ctx, clientId: id }, access, entitled, store, await directory.environments(id));
+        const id = readableClient(s);
+        return readTiles(o.registry, o.tiles ?? {}, { ...s.ctx, clientId: id }, s.access, s.entitled, s.store, await s.directory.environments(id));
       },
       environment,
       selfApprove: !!o.selfApprove,
       schedules: {
-        list: async () => listJobs(sched, store, needClient(), entitled),
-        set: async (key, s) => {
-          const cid = needClient();
-          if (!(await listJobs(sched, store, cid, entitled)).some((j) => j.key === key)) throw new HttpError(404, "There's no such job for this client.");
-          await saveSetting(store, cid, key, s);
+        list: async () => listJobs(sched, s.store, needClient(), s.entitled),
+        set: async (key, setting) => {
+          if (!(await job(key))) throw new HttpError(404, "There's no such job for this client.");
+          await saveSetting(s.store, needClient(), key, setting);
         },
         run: async (key) => {
-          const cid = needClient();
-          const job = (await listJobs(sched, store, cid, entitled)).find((j) => j.key === key);
-          if (!job) throw new HttpError(404, "There's no such job for this client.");
-          if (!job.available) throw new HttpError(400, "This job can't run in this build yet.");
-          return runJobNow(sched, store, cid, key);
+          const j = await job(key);
+          if (!j) throw new HttpError(404, "There's no such job for this client.");
+          if (!j.available) throw new HttpError(400, "This job can't run in this build yet.");
+          return runJobNow(sched, s.store, needClient(), key);
         }
       },
       systems: async () => {
         if (!o.connect) throw new HttpError(503, "Client systems can't be reached from here yet: sign-in isn't set up.");
-        const hub = await o.connect(ctx, store, entitled.client);
+        const hub = await o.connect(s.ctx, s.store, s.entitled.client);
         hubs.push(hub);
         return hub;
       },
       change: async (kind, r, writer) => {
         const env = await environment(r.environmentId);
-        return runChange({ store, access, featureOn: true, riskOverrides: await overrides(), ...(o.events ? { events: o.events } : {}) }, ctx, kind, { target: target(env), items: r.items, ...(r.reason ? { reason: r.reason } : {}) }, writer);
+        return runChange(await changeOptions(s), s.ctx, kind, { target: target(env), items: r.items, ...(r.reason ? { reason: r.reason } : {}) }, writer);
       },
       batch: async (kind, r) => {
         const targets = await Promise.all(r.changes.map(async (c) => ({ target: target(await environment(c.environmentId)), items: c.items })));
-        return runBatch({ store, access, featureOn: true, riskOverrides: await overrides(), ...(o.events ? { events: o.events } : {}) }, ctx, kind, { targets, ...(r.reason ? { reason: r.reason } : {}) });
+        return runBatch(await changeOptions(s), s.ctx, kind, { targets, ...(r.reason ? { reason: r.reason } : {}) });
       },
-      apply: async (a) => {
-        const runner = findRunner(o.runners ?? {}, a.kind);
-        if (!runner || !a.parts?.length || !a.clientId) throw new HttpError(409, "This change cannot be applied. Ask for a new request.");
-        await claimForApply(store, a.id);
-        // Carried out as the person who asked: their permission is checked again, and their sign-in is used.
-        const asker: TenantContext = checkContext({ orgId: base.orgId, principal: a.requester ?? { id: a.requestedBy, kind: "staff" }, clientId: a.clientId });
-        const askerEntitlement = await directory.entitlement(a.clientId);
-        let hub: Promise<ConnectorHub> | undefined;
-        const systems = () => {
-          if (!o.connect) return Promise.reject(new HttpError(503, "Client systems can't be reached from here yet: sign-in isn't set up."));
-          hub ??= o.connect(asker, store, askerEntitlement);
-          return hub;
-        };
-        const envs = await directory.environments(a.clientId);
-        const parts: ApprovalPart[] = [];
-        for (const part of a.parts) {
-          try {
-            const env = envs.find((e) => e.id === part.environmentId);
-            if (!env) throw new HttpError(404, "That environment is no longer one of this client's.");
-            const r = await runner({ ctx: asker, store, environment: env, systems, ...(a.reason ? { reason: a.reason } : {}) }, a.kind, part.items);
-            const out = await runChange({ store, access, featureOn: true, riskOverrides: await overrides(), approvedBy: a.decidedBy ?? ctx.principal.id, ...(o.events ? { events: o.events } : {}) }, asker, r.kind, { target: target(env), items: r.items, ...(a.reason ? { reason: a.reason } : {}), approvalId: a.id, preApproved: true }, r.writer);
-            const results = out.status === "applied" ? out.results : [];
-            await r.after?.(results);
-            parts.push({ ...part, status: results.length && results.every((x) => x.ok) ? "applied" : "failed", results });
-          } catch (e) {
-            parts.push({ ...part, status: "failed", error: safeMessage(e, log) });
-          }
-        }
-        if (hub) await recordCalls(store, a.clientId, { module: "changes", key: `change ${a.kind}` }, [await hub.catch(() => ({ calls: () => new Map<string, number>() }))]);
-        return recordApplied(store, a.id, parts);
-      }
-    }).finally(meterAfter);
-    if (!url.pathname.startsWith("/api/admin/audit") && (clientId || o.hosted)) {
-      const area = url.pathname.split("/").slice(0, 3).join("/");
-      const ak = `${ctx.orgId}|${ctx.principal.id}|${clientId ?? ""}|${area}`;
-      const nowMs = Date.now();
-      if (nowMs - (accessSeen.get(ak) ?? 0) > 15 * 60_000) {
-        if (accessSeen.size > 5000) accessSeen.clear();
-        accessSeen.set(ak, nowMs);
-        await writeAudit(store, ctx, { what: "console.access", ...(clientId ? { clientId } : {}), result: "ok", detail: { area, path: url.pathname, method: req.method ?? "GET", hosted: !!o.hosted } });
-      }
+      apply: (a) => applyApproved(s, a)
+    };
+  };
+
+  /** Notes that someone opened an area of the console, at most once every 15 minutes per area. */
+  const auditAccess = async (s: Scope, req: IncomingMessage, url: URL) => {
+    if (url.pathname.startsWith("/api/admin/audit") || (!s.clientId && !o.hosted)) return;
+    const area = url.pathname.split("/").slice(0, 3).join("/");
+    const ak = `${s.ctx.orgId}|${s.ctx.principal.id}|${s.clientId ?? ""}|${area}`;
+    const nowMs = Date.now();
+    if (nowMs - (accessSeen.get(ak) ?? 0) <= 15 * 60_000) return;
+    if (accessSeen.size > 5000) accessSeen.clear();
+    accessSeen.set(ak, nowMs);
+    await writeAudit(s.store, s.ctx, { what: "console.access", ...(s.clientId ? { clientId: s.clientId } : {}), result: "ok", detail: { area, path: url.pathname, method: req.method ?? "GET", hosted: !!o.hosted } });
+  };
+
+  /** Sends a handler's answer: JSON, or a file (Word and HTML reports branded, the name carrying the client). */
+  const sendAnswer = async (s: Scope, res: ServerResponse, answer: unknown) => {
+    if (!answer || typeof answer !== "object" || !("file" in answer) || !("type" in answer)) return send(res, 200, answer);
+    const f = answer as { file: string | Buffer; type: string; name?: string; status?: number; brand?: false };
+    // Word and HTML reports carry your logo, the client's logo and a "prepared for" line.
+    if (f.brand !== false && (f.status ?? 200) === 200) {
+      const b = await s.directory.branding();
+      const cl = s.clientId ? (await s.dir0.clients()).find((x) => x.id === s.clientId) : undefined;
+      f.file = brandReport(f.file, f.type, { productName: b.productName, colour: b.textColour ?? b.colour, ...(b.logo ? { logo: b.logo } : {}), ...(cl ? { clientName: cl.name } : {}), ...(cl?.logo ? { clientLogo: cl.logo } : {}) });
     }
-    if (answer && typeof answer === "object" && "file" in answer && "type" in answer) {
-      const f = answer as { file: string | Buffer; type: string; name?: string; status?: number; brand?: false };
-      // Word and HTML reports carry your logo, the client's logo and a "prepared for" line.
-      if (f.brand !== false && (f.status ?? 200) === 200) {
-        const b = await directory.branding();
-        const cl = clientId ? (await dir0.clients()).find((x) => x.id === clientId) : undefined;
-        f.file = brandReport(f.file, f.type, { productName: b.productName, colour: b.textColour ?? b.colour, ...(b.logo ? { logo: b.logo } : {}), ...(cl ? { clientName: cl.name } : {}), ...(cl?.logo ? { clientLogo: cl.logo } : {}) });
-      }
-      let outName = f.name;
-      if (outName && clientId) {
-        const clientName = (await dir0.clients()).find((cl) => cl.id === clientId)?.name ?? clientId;
-        outName = formatClientFilename(outName, clientName, new Date().toISOString().slice(0, 10));
-      }
-      return send(res, f.status ?? 200, f.file, f.type, outName ? { "content-disposition": `attachment; filename="${outName.replace(/[^A-Za-z0-9._ -]/g, "_")}"` } : {});
+    let outName = f.name;
+    if (outName && s.clientId) outName = formatClientFilename(outName, (await clientName(s, s.clientId)) ?? s.clientId, new Date().toISOString().slice(0, 10));
+    return send(res, f.status ?? 200, f.file, f.type, outName ? attachment(outName) : {});
+  };
+
+  const api = async (req: IncomingMessage, res: ServerResponse, url: URL) => {
+    // A change sent from another site's page is refused (the browser always sends Origin on those).
+    const origin = req.headers.origin;
+    if (req.method !== "GET" && origin && origin !== `${o.hosted ? "https" : "http"}://${req.headers.host}`) throw new HttpError(403, "Changes must come from this site.");
+    const s = await scopeOf(req);
+    const own = req.method === "GET" ? builtIn[url.pathname] : undefined;
+    if (own) return own(s, res, url);
+
+    const decision = o.registry.authorise(s.ctx, s.access, s.entitled, req.method ?? "GET", url.pathname);
+    if (decision.status === 404) throw new HttpError(404, "There's nothing here.");
+    if (decision.status === 403) {
+      await writeAudit(s.store, s.ctx, { what: `refused ${req.method} ${url.pathname}`, ...(s.clientId ? { clientId: s.clientId } : {}), result: "refused", detail: { why: decision.reason } });
+      throw new HttpError(403, decision.reason ?? "Not allowed.");
     }
-    return send(res, 200, answer);
+    const handler = o.handlers[`${req.method} ${url.pathname}`] as RouteHandler;
+    // Every client-system call this request makes is counted for the API call meter.
+    const hubs: ConnectorHub[] = [];
+    const meterAfter = () => s.clientId && hubs.length ? recordCalls(s.store, s.clientId, { module: o.registry.route(req.method ?? "GET", url.pathname)?.module.id ?? "platform", key: `${req.method} ${url.pathname}` }, hubs) : Promise.resolve();
+    const answer = await handler(await routeCall(s, req, url, hubs)).finally(meterAfter);
+    await auditAccess(s, req, url);
+    return sendAnswer(s, res, answer);
   };
 
   const files = async (res: ServerResponse, url: URL) => {

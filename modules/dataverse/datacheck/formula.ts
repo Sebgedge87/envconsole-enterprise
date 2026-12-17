@@ -134,58 +134,77 @@ function compare(a: Value, b: Value): number {
   return String(a).localeCompare(String(b));
 }
 
+/** Compares two values with =, !=, <, <=, > or >=. Blank equals blank; anything else blank compares false. */
+function comparison(op: string, a: Value, b: Value): boolean {
+  if (op === "=" || op === "!=") {
+    const eq = (blank(a) && blank(b)) || compare(a, b) === 0;
+    return op === "=" ? eq : !eq;
+  }
+  const c = compare(a, b);
+  if (Number.isNaN(c)) return false;
+  const tests: Record<string, (x: number) => boolean> = { "<": (x) => x < 0, "<=": (x) => x <= 0, ">": (x) => x > 0, ">=": (x) => x >= 0 };
+  return tests[op]!(c);
+}
+
+/** +, -, * or / on two values: a date plus or minus days, text joined with +, or numbers. Null when it can't be worked out. */
+function arithmetic(op: string, a: Value, b: Value): Value {
+  const da = asDate(a), nb = asNumber(b);
+  if (da && nb !== null && (op === "+" || op === "-")) return new Date(da.getTime() + (op === "+" ? nb : -nb) * DAY);
+  const isText = (v: Value) => typeof v === "string" && asNumber(v) === null;
+  if (op === "+" && (isText(a) || isText(b))) return `${a ?? ""}${b ?? ""}`;
+  const x = asNumber(a), y = asNumber(b);
+  if (x === null || y === null) return null;
+  if (op === "+") return x + y;
+  if (op === "-") return x - y;
+  if (op === "*") return x * y;
+  return y === 0 ? null : x / y;
+}
+
+/** A date moved by a number of units, or null when either isn't usable. */
+const shiftDate = (d: Value, k: Value, by: (d: Date, k: number) => Date): Value => {
+  const date = asDate(d), n = asNumber(k);
+  return date && n !== null ? by(date, n) : null;
+};
+
+/** What each function a formula can call works out, from its argument values. */
+const CALLS: Record<string, (a: Value[], now: Date) => Value> = {
+  today: (_, now) => new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate())),
+  adddays: (a) => shiftDate(a[0]!, a[1]!, (d, k) => new Date(d.getTime() + k * DAY)),
+  addmonths: (a) => shiftDate(a[0]!, a[1]!, addMonths),
+  addyears: (a) => shiftDate(a[0]!, a[1]!, (d, k) => addMonths(d, k * 12)),
+  daysbetween: (a) => { const d = asDate(a[0]!), e = asDate(a[1]!); return d && e ? Math.round((e.getTime() - d.getTime()) / DAY) : null; },
+  if: (a) => (a[0] ? a[1]! : a[2]!),
+  isblank: (a) => blank(a[0]!),
+  round: (a) => { const x = asNumber(a[0]!), d = asNumber(a[1] ?? 0) ?? 0; return x === null ? null : Math.round(x * 10 ** d) / 10 ** d; },
+  len: (a) => (a[0] === null ? 0 : String(a[0]).length),
+  lower: (a) => (a[0] === null ? null : String(a[0]).toLowerCase()),
+  coalesce: (a) => a.find((v) => !blank(v)) ?? null,
+  min: (a) => { const xs = numbers(a); return xs.length ? Math.min(...xs) : null; },
+  max: (a) => { const xs = numbers(a); return xs.length ? Math.max(...xs) : null; }
+};
+const numbers = (a: Value[]) => a.map(asNumber).filter((v): v is number => v !== null);
+const COMPARISONS = new Set(["=", "!=", "<", "<=", ">", ">="]);
+
 /** Works out a formula for one record. `get` returns a column's value. Pure apart from today(). */
 export function evaluate(n: Node, get: (column: string) => Value, now = new Date()): Value { // NOSONAR: a formula's result is text, a number, a date or yes/no by design
   const ev = (x: Node) => evaluate(x, get, now);
   switch (n.k) {
     case "lit": return n.v;
-    case "col": { const v: Value | undefined = get(n.name); return v ?? null; }
-    case "un": { const a = ev(n.a); if (n.op === "not") { return !a; } const x = asNumber(a); return x === null ? null : -x; }
+    case "col": return get(n.name) ?? null;
+    case "un": {
+      const a = ev(n.a);
+      if (n.op === "not") return !a;
+      const x = asNumber(a);
+      return x === null ? null : -x;
+    }
     case "bin": {
       if (n.op === "and") return !!ev(n.a) && !!ev(n.b);
       if (n.op === "or") return !!ev(n.a) || !!ev(n.b);
-      const a = ev(n.a), b = ev(n.b);
-      if (["=", "!=", "<", "<=", ">", ">="].includes(n.op)) {
-        if (n.op === "=" || n.op === "!=") { const eq = blank(a) && blank(b) ? true : compare(a, b) === 0; return n.op === "=" ? eq : !eq; }
-        const c = compare(a, b);
-        if (Number.isNaN(c)) return false;
-        if (n.op === "<") return c < 0;
-        if (n.op === "<=") return c <= 0;
-        if (n.op === ">") return c > 0;
-        return c >= 0;
-      }
-      const da = asDate(a), nb = asNumber(b);
-      if (da && nb !== null && (n.op === "+" || n.op === "-")) return new Date(da.getTime() + (n.op === "+" ? nb : -nb) * DAY);
-      if (n.op === "+" && (typeof a === "string" && asNumber(a) === null || typeof b === "string" && asNumber(b) === null)) return `${a ?? ""}${b ?? ""}`;
-      const x = asNumber(a), y = asNumber(b);
-      if (x === null || y === null) return null;
-      if (n.op === "+") return x + y;
-      if (n.op === "-") return x - y;
-      if (n.op === "*") return x * y;
-      if (y === 0) return null;
-      return x / y;
+      return COMPARISONS.has(n.op) ? comparison(n.op, ev(n.a), ev(n.b)) : arithmetic(n.op, ev(n.a), ev(n.b));
     }
     case "call": {
-      const a = n.args.map(ev);
-      switch (n.fn) {
-        case "today": return new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()));
-        case "adddays": { const d = asDate(a[0]!), k = asNumber(a[1]!); return d && k !== null ? new Date(d.getTime() + k * DAY) : null; }
-        case "addmonths": { const d = asDate(a[0]!), k = asNumber(a[1]!); return d && k !== null ? addMonths(d, k) : null; }
-        case "addyears": { const d = asDate(a[0]!), k = asNumber(a[1]!); return d && k !== null ? addMonths(d, k * 12) : null; }
-        case "daysbetween": { const d = asDate(a[0]!), e = asDate(a[1]!); return d && e ? Math.round((e.getTime() - d.getTime()) / DAY) : null; }
-        case "if": return a[0] ? a[1]! : a[2]!;
-        case "isblank": return blank(a[0]!);
-        case "round": { const x = asNumber(a[0]!), d = asNumber(a[1] ?? 0) ?? 0; return x === null ? null : Math.round(x * 10 ** d) / 10 ** d; }
-        case "len": return a[0] === null ? 0 : String(a[0]).length;
-        case "lower": return a[0] === null ? null : String(a[0]).toLowerCase();
-        case "coalesce": return a.find((v) => !blank(v)) ?? null;
-        case "min": case "max": { const xs = a.map(asNumber).filter((v): v is number => v !== null); if (xs.length) {
-          if (n.fn === "min") return Math.min(...xs);
-          return Math.max(...xs);
-        }
-        return null; }
-      }
-      return null;
+      const fn = Object.hasOwn(CALLS, n.fn) ? CALLS[n.fn] : undefined;
+      return fn ? fn(n.args.map(ev), now) : null;
     }
   }
 }

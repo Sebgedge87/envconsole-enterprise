@@ -83,70 +83,112 @@ export function checkFromJson(v: unknown): Check {
   const o = (v && typeof v === "object" ? v : {}) as Record<string, unknown>;
   const name = str(o.name, 100);
   if (!name) fail("Give the check a name, such as Membership renewal.");
-  const sets = (Array.isArray(o.sets) ? o.sets : []).slice(0, 10).map((x, i): DataSet => {
-    const s = (x ?? {}) as Record<string, unknown>;
-    const table = str(s.table, 100).toLowerCase();
-    if (!NAME.test(table)) fail(`Data set ${i + 1}: choose its table.`);
-    const fetchXml = str(s.fetchXml, 200000);
-    const odataFilter = str(s.odataFilter, 4000);
-    const p = s.process as Record<string, unknown> | undefined;
-    const kinds = ["flow", "workflow", "plugin", "customapi"];
-    return {
-      id: str(s.id, 40) || `s${i + 1}`,
-      table,
-      ...(fetchXml ? { fetchXml } : {}),
-      ...(!fetchXml && odataFilter ? { odataFilter } : {}),
-      ...(p && kinds.includes(String(p.kind)) ? { process: { kind: p.kind as "flow", id: str(p.id, 100), name: str(p.name, 200), ...(str(p.step) ? { step: str(p.step) } : {}) } } : {})
-    };
-  });
+  const sets = (Array.isArray(o.sets) ? o.sets : []).slice(0, 10).map(dataSetFromJson);
   if (!sets.length) fail("Add at least one data set: choose a process, or a table and FetchXML.");
-  const relations = (Array.isArray(o.relations) ? o.relations : []).slice(0, 10).map((x, i): Relation => {
-    const r = (x ?? {}) as Record<string, unknown>;
-    const rn = str(r.name, 40).toLowerCase(), table = str(r.table, 100).toLowerCase(), lookup = str(r.lookup, 100).toLowerCase();
-    if (!NAME.test(rn) || !NAME.test(table) || !NAME.test(lookup)) fail(`Related record ${i + 1}: give a short name, its table and the lookup column.`);
-    if (r.kind === "children") { const filter = str(r.filter, 1000); return { name: rn, kind: "children", table, lookup, ...(filter ? { filter } : {}) }; }
-    return { name: rn, kind: "parent", table, lookup };
-  });
+  const relations = (Array.isArray(o.relations) ? o.relations : []).slice(0, 10).map(relationFromJson);
   if (new Set(relations.map((r) => r.name)).size !== relations.length) fail("Each related record needs its own name.");
-  const sev = (s: unknown): Severity => (s === "warning" ? "warning" : "error");
-  const rules = (Array.isArray(o.rules) ? o.rules : []).slice(0, 100).map((x, i): Rule => {
-    const r = (x ?? {}) as Record<string, unknown>;
-    const base = { id: str(r.id, 40) || `r${i + 1}`, name: str(r.name, 120) || `Rule ${i + 1}`, severity: sev(r.severity) };
-    const where = `Rule "${base.name}"`;
-    const rel = () => { const n = str(r.relation, 40).toLowerCase(); if (!relations.some((x) => x.name === n)) { fail(`${where}: choose a related record.`); } return n; };
-    switch (r.kind) {
-      case "required": return { ...base, kind: "required", column: column(r.column, where, relations) };
-      case "format": {
-        const format = ["email", "phone", "postcode", "regex"].includes(String(r.format)) ? (r.format as "email" | "phone" | "postcode" | "regex") : fail(`${where}: choose a format.`);
-        const pattern = str(r.pattern, 300);
-        if (format === "regex") { if (!pattern) { fail(`${where}: give the pattern.`); } try { new RegExp(pattern); } catch { fail(`${where}: the pattern isn't valid.`); } }
-        return { ...base, kind: "format", column: column(r.column, where, relations), format, ...(format === "regex" ? { pattern } : {}) };
-      }
-      case "allowed": {
-        const values = (Array.isArray(r.values) ? r.values : String(r.values ?? "").split("\n")).map((x) => str(x)).filter(Boolean).slice(0, 200);
-        if (!values.length) fail(`${where}: list the allowed values.`);
-        return { ...base, kind: "allowed", column: column(r.column, where, relations), values };
-      }
-      case "range": { const min = num(r.min), max = num(r.max); if (min === undefined && max === undefined) { fail(`${where}: give a lowest or highest value.`); } return { ...base, kind: "range", column: column(r.column, where, relations), ...(min !== undefined ? { min } : {}), ...(max !== undefined ? { max } : {}) }; }
-      case "days": { const from = num(r.from), to = num(r.to); if (from === undefined && to === undefined) { fail(`${where}: give how many days from today.`); } return { ...base, kind: "days", column: column(r.column, where, relations), ...(from !== undefined ? { from } : {}), ...(to !== undefined ? { to } : {}) }; }
-      case "order": return { ...base, kind: "order", column: column(r.column, where, relations), after: column(r.after, where, relations) };
-      case "unique": { const cols = (Array.isArray(r.columns) ? r.columns : String(r.columns ?? "").split(/[,\n]/)).map((c) => column(c, where, relations)).slice(0, 5); if (!cols.length) { fail(`${where}: choose the columns.`); } return { ...base, kind: "unique", columns: cols }; }
-      case "exists": return { ...base, kind: "exists", relation: rel(), active: r.active !== false };
-      case "count": { const min = num(r.min), max = num(r.max); if (min === undefined && max === undefined) { fail(`${where}: give the fewest or most.`); } return { ...base, kind: "count", relation: rel(), ...(min !== undefined ? { min } : {}), ...(max !== undefined ? { max } : {}) }; }
-      case "formula": { const test = str(r.test, 500); try { parseFormula(test); } catch (e) { fail(`${where}: ${(e as Error).message}`); } return { ...base, kind: "formula", test }; }
+  const rules = (Array.isArray(o.rules) ? o.rules : []).slice(0, 100).map((x, i) => ruleFromJson(x, i, relations));
+  const derived = (Array.isArray(o.derived) ? o.derived : []).slice(0, 20).map(derivedFromJson);
+  const description = str(o.description, 500), environment = str(o.environment, 100);
+  return { id: str(o.id, 40), name, ...(description ? { description } : {}), ...(environment ? { environment } : {}), sets, relations, rules, derived };
+}
+
+const PROCESS_KINDS = ["flow", "workflow", "plugin", "customapi"];
+
+/** Reads one data set: its table, optional FetchXML or OData filter, and the process it belongs to. */
+function dataSetFromJson(x: unknown, i: number): DataSet {
+  const s = (x ?? {}) as Record<string, unknown>;
+  const table = str(s.table, 100).toLowerCase();
+  if (!NAME.test(table)) fail(`Data set ${i + 1}: choose its table.`);
+  const fetchXml = str(s.fetchXml, 200000);
+  const odataFilter = str(s.odataFilter, 4000);
+  const p = s.process as Record<string, unknown> | undefined;
+  const step = p ? str(p.step) : "";
+  const process = p && PROCESS_KINDS.includes(String(p.kind)) ? { process: { kind: p.kind as "flow", id: str(p.id, 100), name: str(p.name, 200), ...(step ? { step } : {}) } } : {};
+  return {
+    id: str(s.id, 40) || `s${i + 1}`,
+    table,
+    ...(fetchXml ? { fetchXml } : {}),
+    ...(!fetchXml && odataFilter ? { odataFilter } : {}),
+    ...process
+  };
+}
+
+/** Reads one related record: a parent lookup or a count of children. */
+function relationFromJson(x: unknown, i: number): Relation {
+  const r = (x ?? {}) as Record<string, unknown>;
+  const rn = str(r.name, 40).toLowerCase(), table = str(r.table, 100).toLowerCase(), lookup = str(r.lookup, 100).toLowerCase();
+  if (!NAME.test(rn) || !NAME.test(table) || !NAME.test(lookup)) fail(`Related record ${i + 1}: give a short name, its table and the lookup column.`);
+  if (r.kind !== "children") return { name: rn, kind: "parent", table, lookup };
+  const filter = str(r.filter, 1000);
+  return { name: rn, kind: "children", table, lookup, ...(filter ? { filter } : {}) };
+}
+
+const sev = (s: unknown): Severity => (s === "warning" ? "warning" : "error");
+
+/** Reads optional lower and upper bounds; at least one must be given. */
+function bounds<A extends string, B extends string>(r: Record<string, unknown>, a: A, b: B, missing: string): Partial<Record<A | B, number>> {
+  const lo = num(r[a]), hi = num(r[b]);
+  if (lo === undefined && hi === undefined) fail(missing);
+  return { ...(lo !== undefined ? { [a]: lo } : {}), ...(hi !== undefined ? { [b]: hi } : {}) } as Partial<Record<A | B, number>>;
+}
+
+/** Reads a list given as an array or as text split by the pattern. */
+const listOf = (v: unknown, split: RegExp | string): unknown[] => (Array.isArray(v) ? v : String(v ?? "").split(split));
+
+/** Reads a format rule, checking a custom pattern compiles. */
+function formatRule(r: Record<string, unknown>, where: string): { format: "email" | "phone" | "postcode" | "regex"; pattern?: string } {
+  const format = ["email", "phone", "postcode", "regex"].includes(String(r.format)) ? (r.format as "email" | "phone" | "postcode" | "regex") : fail(`${where}: choose a format.`);
+  if (format !== "regex") return { format };
+  const pattern = str(r.pattern, 300);
+  if (!pattern) fail(`${where}: give the pattern.`);
+  try { new RegExp(pattern); } catch { fail(`${where}: the pattern isn't valid.`); }
+  return { format, pattern };
+}
+
+/** Reads one rule and checks the columns and related records it names. */
+function ruleFromJson(x: unknown, i: number, relations: Relation[]): Rule {
+  const r = (x ?? {}) as Record<string, unknown>;
+  const base = { id: str(r.id, 40) || `r${i + 1}`, name: str(r.name, 120) || `Rule ${i + 1}`, severity: sev(r.severity) };
+  const where = `Rule "${base.name}"`;
+  const col = (v: unknown) => column(v, where, relations);
+  const rel = () => { const n = str(r.relation, 40).toLowerCase(); if (!relations.some((x) => x.name === n)) { fail(`${where}: choose a related record.`); } return n; };
+  switch (r.kind) {
+    case "required": return { ...base, kind: "required", column: col(r.column) };
+    case "format": return { ...base, kind: "format", column: col(r.column), ...formatRule(r, where) };
+    case "allowed": {
+      const values = listOf(r.values, "\n").map((x) => str(x)).filter(Boolean).slice(0, 200);
+      if (!values.length) fail(`${where}: list the allowed values.`);
+      return { ...base, kind: "allowed", column: col(r.column), values };
     }
-    return fail(`${where}: choose what it checks.`);
-  });
-  const derived = (Array.isArray(o.derived) ? o.derived : []).slice(0, 20).map((x, i): Derived => {
-    const d = (x ?? {}) as Record<string, unknown>;
-    const dn = str(d.name, 60);
-    if (!dn) fail(`Expected output ${i + 1}: give it a name.`);
-    const formula = str(d.formula, 500), check = str(d.check, 500), expectIn = str(d.expectIn, 100).toLowerCase();
-    try { parseFormula(formula); if (check) parseFormula(check); } catch (e) { fail(`Expected output "${dn}": ${(e as Error).message}`); }
-    if (expectIn && !NAME.test(expectIn)) fail(`Expected output "${dn}": the column to compare after the run must be a column of the table.`);
-    return { name: dn, formula, ...(check ? { check, severity: sev(d.severity) } : {}), ...(expectIn ? { expectIn } : {}) };
-  });
-  return { id: str(o.id, 40), name, ...(str(o.description, 500) ? { description: str(o.description, 500) } : {}), ...(str(o.environment, 100) ? { environment: str(o.environment, 100) } : {}), sets, relations, rules, derived };
+    case "range": return { ...base, kind: "range", column: col(r.column), ...bounds(r, "min", "max", `${where}: give a lowest or highest value.`) };
+    case "days": return { ...base, kind: "days", column: col(r.column), ...bounds(r, "from", "to", `${where}: give how many days from today.`) };
+    case "order": return { ...base, kind: "order", column: col(r.column), after: col(r.after) };
+    case "unique": {
+      const cols = listOf(r.columns, /[,\n]/).map(col).slice(0, 5);
+      if (!cols.length) fail(`${where}: choose the columns.`);
+      return { ...base, kind: "unique", columns: cols };
+    }
+    case "exists": return { ...base, kind: "exists", relation: rel(), active: r.active !== false };
+    case "count": return { ...base, kind: "count", relation: rel(), ...bounds(r, "min", "max", `${where}: give the fewest or most.`) };
+    case "formula": {
+      const test = str(r.test, 500);
+      try { parseFormula(test); } catch (e) { fail(`${where}: ${(e as Error).message}`); }
+      return { ...base, kind: "formula", test };
+    }
+  }
+  return fail(`${where}: choose what it checks.`);
+}
+
+/** Reads one expected output: a formula, an optional check of its value, and an optional column to compare after the run. */
+function derivedFromJson(x: unknown, i: number): Derived {
+  const d = (x ?? {}) as Record<string, unknown>;
+  const dn = str(d.name, 60);
+  if (!dn) fail(`Expected output ${i + 1}: give it a name.`);
+  const formula = str(d.formula, 500), check = str(d.check, 500), expectIn = str(d.expectIn, 100).toLowerCase();
+  try { parseFormula(formula); if (check) parseFormula(check); } catch (e) { fail(`Expected output "${dn}": ${(e as Error).message}`); }
+  if (expectIn && !NAME.test(expectIn)) fail(`Expected output "${dn}": the column to compare after the run must be a column of the table.`);
+  return { name: dn, formula, ...(check ? { check, severity: sev(d.severity) } : {}), ...(expectIn ? { expectIn } : {}) };
 }
 
 /** The columns of the checked table, and of each parent relation, that a check needs. Pure. */
@@ -226,111 +268,135 @@ export function derive(rec: Rec, derived: Derived[], now: Date): Record<string, 
   return out;
 }
 
+type RuleOf<K extends Rule["kind"]> = Extract<Rule, { kind: K }>;
+type RuleMeta = { id: string; name: string; severity: Severity };
+
+/** What a rule check needs while it runs over one data set. */
+interface RuleRun {
+  check: Check;
+  now: Date;
+  today: number;
+  dupes: Map<string, Map<string, number>>;
+  formula: (s: string) => Node;
+  hit: (rec: Rec, r: RuleMeta, detail: string, colName?: string, value?: Value) => void;
+}
+
+const isBlank = (v: Value) => v === null || v === "";
+const uniqueKey = (rec: Rec, columns: string[]) => JSON.stringify(columns.map((col) => String(valueOf(rec, col).v ?? "").trim().toLowerCase()));
+const FORMAT_NAMES: Record<string, string> = { regex: "value", postcode: "UK postcode" };
+
+/** How a count rule's expected range reads: "exactly 2", "1 to 3", "at most 3" or "at least 1". */
+function countRange(min?: number, max?: number): string {
+  if (min !== undefined && max !== undefined) return min === max ? `exactly ${min}` : `${min} to ${max}`;
+  if (max !== undefined) return `at most ${max}`;
+  return `at least ${min}`;
+}
+
+/** "3 days ago" or "in 3 days". */
+const daysText = (days: number) => (days < 0 ? `${-days} days ago` : `in ${days} days`);
+
+/** One checker per rule kind: each records an exception for the record when the rule fails. */
+const RULE_CHECKS: { [K in Rule["kind"]]: (rec: Rec, r: RuleOf<K>, run: RuleRun) => void } = {
+  required: (rec, r, run) => {
+    if (isBlank(valueOf(rec, r.column).v)) run.hit(rec, r, `${r.column} is empty.`, r.column);
+  },
+  format: (rec, r, run) => {
+    const { v } = valueOf(rec, r.column);
+    if (isBlank(v)) return;
+    const re = r.format === "regex" ? new RegExp(r.pattern!) : FORMATS[r.format];
+    if (!re.test(String(v).trim())) run.hit(rec, r, `${r.column} isn't a valid ${FORMAT_NAMES[r.format] ?? r.format}.`, r.column, v);
+  },
+  allowed: (rec, r, run) => {
+    const { v, label } = valueOf(rec, r.column);
+    if (isBlank(v)) return;
+    const same = (x: string, y: string | undefined) => y !== undefined && x.toLowerCase() === y.toLowerCase();
+    if (!r.values.some((x) => same(x, String(v)) || same(x, label))) run.hit(rec, r, `${r.column} is ${label ?? show(v)}, which isn't one of ${r.values.join(", ")}.`, r.column, label ?? v);
+  },
+  range: (rec, r, run) => {
+    const { v } = valueOf(rec, r.column);
+    if (isBlank(v)) return;
+    const x = typeof v === "number" ? v : Number(v);
+    if (Number.isNaN(x)) { run.hit(rec, r, `${r.column} isn't a number.`, r.column, v); return; }
+    if ((r.min !== undefined && x < r.min) || (r.max !== undefined && x > r.max)) run.hit(rec, r, `${r.column} is ${show(x)}, outside ${r.min ?? "…"} to ${r.max ?? "…"}.`, r.column, v);
+  },
+  days: (rec, r, run) => {
+    const { v } = valueOf(rec, r.column);
+    if (isBlank(v)) return;
+    const d = asDate(v);
+    if (!d) { run.hit(rec, r, `${r.column} isn't a date.`, r.column, v); return; }
+    const days = Math.floor((Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate()) - run.today) / DAY);
+    if ((r.from !== undefined && days < r.from) || (r.to !== undefined && days > r.to)) run.hit(rec, r, `${r.column} is ${show(d)}, ${daysText(days)}; expected ${r.from ?? "…"} to ${r.to ?? "…"} days from today.`, r.column, d);
+  },
+  order: (rec, r, run) => {
+    const a = asDate(valueOf(rec, r.column).v), b = asDate(valueOf(rec, r.after).v);
+    if (a && b && a.getTime() <= b.getTime()) run.hit(rec, r, `${r.column} (${show(a)}) isn't after ${r.after} (${show(b)}).`, r.column, a);
+  },
+  unique: (rec, r, run) => {
+    const n = run.dupes.get(r.id)?.get(uniqueKey(rec, r.columns)) ?? 0;
+    if (n > 1) run.hit(rec, r, `${n} records share the same ${r.columns.join(" and ")}.`, r.columns.join(", "), r.columns.map((col) => show(valueOf(rec, col).v)).join(", "));
+  },
+  exists: (rec, r, run) => {
+    const p = rec.parents[r.relation];
+    const rel = run.check.relations.find((x) => x.name === r.relation)!;
+    const lookup = rel.kind === "parent" ? rel.lookup : undefined;
+    if (!p) run.hit(rec, r, `No ${r.relation} (${lookup ?? rel.table}) is linked.`, lookup);
+    else if (r.active && typeof p.statecode === "number" && p.statecode !== 0) run.hit(rec, r, `The linked ${r.relation} is inactive.`, lookup);
+  },
+  count: (rec, r, run) => {
+    const n = rec.children[r.relation] ?? 0;
+    if ((r.min !== undefined && n < r.min) || (r.max !== undefined && n > r.max)) run.hit(rec, r, `Has ${n} ${r.relation}; expected ${countRange(r.min, r.max)}.`, undefined, n);
+  },
+  formula: (rec, r, run) => {
+    if (!evaluate(run.formula(r.test), (col) => valueOf(rec, col).v, run.now)) run.hit(rec, r, `Not true: ${r.test}.`);
+  }
+};
+
+/** Counts each unique rule's key across the data set, so duplicates can be found per record. */
+function countDuplicates(recs: Rec[], rules: Rule[]): Map<string, Map<string, number>> {
+  const dupes = new Map<string, Map<string, number>>();
+  for (const r of rules) {
+    if (r.kind !== "unique") continue;
+    const counts = new Map<string, number>();
+    for (const rec of recs) {
+      if (!r.columns.some((col) => String(valueOf(rec, col).v ?? "").trim())) continue;
+      const k = uniqueKey(rec, r.columns);
+      counts.set(k, (counts.get(k) ?? 0) + 1);
+    }
+    dupes.set(r.id, counts);
+  }
+  return dupes;
+}
+
+/** Checks a record's expected outputs against their checks. */
+function checkDerived(rec: Rec, out: Record<string, Value>, run: RuleRun): void {
+  for (const d of run.check.derived) {
+    if (!d.check) continue;
+    const v = out[d.name.toLowerCase()]!;
+    const get = (col: string): Value => {
+      if (col === "value") return v;
+      return col in out ? out[col]! : valueOf(rec, col).v;
+    };
+    if (!evaluate(run.formula(d.check), get, run.now)) run.hit(rec, { id: `d:${d.name}`, name: `Expected ${d.name}`, severity: d.severity ?? "error" }, `${d.name} would be ${show(v) || "empty"}; ${d.check} isn't true.`, d.name, v);
+  }
+}
+
 /** Runs every rule and expected-output check over the records of one data set. Pure apart from `now`. */
 export function evaluateRules(set: string, recs: Rec[], c: Check, now = new Date()): { exceptions: Exception[]; outputs: Record<string, Value>[] } {
   const exceptions: Exception[] = [];
-  const today = Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate());
   const parsed = new Map<string, Node>();
-  const formula = (s: string) => parsed.get(s) ?? (parsed.set(s, parseFormula(s)), parsed.get(s)!);
-  const hit = (rec: Rec, r: { id: string; name: string; severity: Severity }, detail: string, colName?: string, value: Value = null) =>
-    exceptions.push({ set, id: rec.id, name: rec.name, rule: r.id, ruleName: r.name, severity: r.severity, ...(colName ? { column: colName } : {}), value: show(value), detail });
-  // Duplicates are found across the whole data set first.
-  const dupes = new Map<string, Map<string, number>>();
-  for (const r of c.rules) if (r.kind === "unique") {
-    const counts = new Map<string, number>();
-    for (const rec of recs) { const vals = r.columns.map((col) => String(valueOf(rec, col).v ?? "").trim().toLowerCase()); const k = JSON.stringify(vals); if (vals.some(Boolean)) counts.set(k, (counts.get(k) ?? 0) + 1); }
-    dupes.set(r.id, counts);
-  }
+  const run: RuleRun = {
+    check: c, now,
+    today: Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()),
+    dupes: countDuplicates(recs, c.rules),
+    formula: (s) => { if (!parsed.has(s)) parsed.set(s, parseFormula(s)); return parsed.get(s)!; },
+    hit: (rec, r, detail, colName, value = null) =>
+      exceptions.push({ set, id: rec.id, name: rec.name, rule: r.id, ruleName: r.name, severity: r.severity, ...(colName ? { column: colName } : {}), value: show(value), detail })
+  };
   const outputs: Record<string, Value>[] = [];
   for (const rec of recs) {
-    for (const r of c.rules) {
-      switch (r.kind) {
-        case "required": { const { v } = valueOf(rec, r.column); if (v === null || v === "") { hit(rec, r, `${r.column} is empty.`, r.column); } break; }
-        case "format": {
-          const { v } = valueOf(rec, r.column);
-          if (v === null || v === "") break;
-          const re = r.format === "regex" ? new RegExp(r.pattern!) : FORMATS[r.format];
-          const textPart2 = () => {
-            if (r.format === "regex") return "value";
-            if (r.format === "postcode") return "UK postcode";
-            return r.format;
-          };
-          if (!re.test(String(v).trim())) hit(rec, r, `${r.column} isn't a valid ${textPart2()}.`, r.column, v);
-          break;
-        }
-        case "allowed": {
-          const { v, label } = valueOf(rec, r.column);
-          if (v === null || v === "") break;
-          const ok = r.values.some((x) => x.toLowerCase() === String(v).toLowerCase() || (label !== undefined && x.toLowerCase() === label.toLowerCase()));
-          if (!ok) hit(rec, r, `${r.column} is ${label ?? show(v)}, which isn't one of ${r.values.join(", ")}.`, r.column, label ?? v);
-          break;
-        }
-        case "range": {
-          const { v } = valueOf(rec, r.column);
-          if (v === null || v === "") break;
-          const x = typeof v === "number" ? v : Number(v);
-          if (Number.isNaN(x)) hit(rec, r, `${r.column} isn't a number.`, r.column, v);
-          else if ((r.min !== undefined && x < r.min) || (r.max !== undefined && x > r.max)) hit(rec, r, `${r.column} is ${show(x)}, outside ${r.min ?? "…"} to ${r.max ?? "…"}.`, r.column, v);
-          break;
-        }
-        case "days": {
-          const { v } = valueOf(rec, r.column);
-          if (v === null || v === "") break;
-          const d = asDate(v);
-          if (!d) { hit(rec, r, `${r.column} isn't a date.`, r.column, v); break; }
-          const days = Math.floor((Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate()) - today) / DAY);
-          if ((r.from !== undefined && days < r.from) || (r.to !== undefined && days > r.to)) hit(rec, r, `${r.column} is ${show(d)}, ${days < 0 ? (String(-days) + " days ago") : ("in " + days + " days")}; expected ${r.from ?? "…"} to ${r.to ?? "…"} days from today.`, r.column, d);
-          break;
-        }
-        case "order": {
-          const a = asDate(valueOf(rec, r.column).v), b = asDate(valueOf(rec, r.after).v);
-          if (a && b && a.getTime() <= b.getTime()) hit(rec, r, `${r.column} (${show(a)}) isn't after ${r.after} (${show(b)}).`, r.column, a);
-          break;
-        }
-        case "unique": {
-          const k = JSON.stringify(r.columns.map((col) => String(valueOf(rec, col).v ?? "").trim().toLowerCase()));
-          const n = dupes.get(r.id)?.get(k) ?? 0;
-          if (n > 1) hit(rec, r, `${n} records share the same ${r.columns.join(" and ")}.`, r.columns.join(", "), r.columns.map((col) => show(valueOf(rec, col).v)).join(", "));
-          break;
-        }
-        case "exists": {
-          const p = rec.parents[r.relation];
-          const rel = c.relations.find((x) => x.name === r.relation)!;
-          if (!p) hit(rec, r, `No ${r.relation} (${rel.kind === "parent" ? rel.lookup : rel.table}) is linked.`, rel.kind === "parent" ? rel.lookup : undefined);
-          else if (r.active && typeof p.statecode === "number" && p.statecode !== 0) hit(rec, r, `The linked ${r.relation} is inactive.`, rel.kind === "parent" ? rel.lookup : undefined);
-          break;
-        }
-        case "count": {
-          const n = rec.children[r.relation] ?? 0;
-          const textPart = () => {
-            if (r.min !== undefined && r.max !== undefined) {
-              if (r.min === r.max) return "exactly " + r.min;
-              return String(r.min) + " to " + r.max;
-            }
-            if (r.max !== undefined) return "at most " + r.max;
-            return "at least " + r.min;
-          };
-          if ((r.min !== undefined && n < r.min) || (r.max !== undefined && n > r.max)) hit(rec, r, `Has ${n} ${r.relation}; expected ${textPart()}.`, undefined, n);
-          break;
-        }
-        case "formula": {
-          const ok = evaluate(formula(r.test), (col) => valueOf(rec, col).v, now);
-          if (!ok) hit(rec, r, `Not true: ${r.test}.`);
-          break;
-        }
-      }
-    }
+    for (const r of c.rules) (RULE_CHECKS[r.kind] as (rec: Rec, r: Rule, run: RuleRun) => void)(rec, r, run);
     const out = derive(rec, c.derived, now);
-    for (const d of c.derived) {
-      if (!d.check) continue;
-      const v = out[d.name.toLowerCase()]!;
-      const ok = evaluate(formula(d.check), (col) => {
-        if (col === "value") return v;
-        if (col in out) return out[col]!;
-        return valueOf(rec, col).v;
-      }, now);
-      if (!ok) hit(rec, { id: `d:${d.name}`, name: `Expected ${d.name}`, severity: d.severity ?? "error" }, `${d.name} would be ${show(v) || "empty"}; ${d.check} isn't true.`, d.name, v);
-    }
+    checkDerived(rec, out, run);
     outputs.push(out);
   }
   return { exceptions, outputs };

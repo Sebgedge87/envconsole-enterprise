@@ -93,72 +93,95 @@ export function brandDocx(file: Buffer, b: ReportBrand): Buffer {
   try { files = zipFiles(file, () => true); } catch { return file; }
   const text = new Map(files.map((f) => [f.name, f.data]));
   const read = (n: string) => text.get(n)?.toString("utf8");
-  const write = (n: string, s: string | Buffer) => text.set(n, Buffer.isBuffer(s) ? s : Buffer.from(s, "utf8"));
-  let xml = read("word/document.xml"), relXml = read("word/_rels/document.xml.rels"), typeXml = read("[Content_Types].xml");
+  const xml = read("word/document.xml"), relXml = read("word/_rels/document.xml.rels"), typeXml = read("[Content_Types].xml");
   if (!xml || !relXml || !typeXml || xml.includes("<!--brand-->") || !/<w:body>/.test(xml)) return file;
+  const pkg: DocxPackage = { text, read, write: (n, v) => text.set(n, Buffer.isBuffer(v) ? v : Buffer.from(v, "utf8")), xml, relXml, typeXml };
   const colour = hex(b.colour);
-  const addImage = (p: Picture, n: number) => {
-    write(`word/media/brand${n}.${p.ext}`, p.data);
-    if (!new RegExp(`Extension="${p.ext}"`, "i").test(typeXml!)) typeXml = typeXml!.replace("</Types>", `<Default Extension="${p.ext}" ContentType="image/${p.ext}"/></Types>`);
-  };
-  const imageRel = (n: number, p: Picture) => `<Relationship Id="rIdBrand${n}" Type="${REL}/image" Target="media/brand${n}.${p.ext}"/>`;
 
   // Page header: your logo on the left, your name on the right, on every page.
   const mine = picture(b.logo);
-  if (mine) addImage(mine, 1);
+  if (mine) addImage(pkg, mine, 1);
   const headerPara = `<!--brand--><w:p><w:pPr><w:tabs><w:tab w:val="right" w:pos="9306"/></w:tabs><w:pBdr><w:bottom w:val="single" w:sz="6" w:space="4" w:color="${colour}"/></w:pBdr><w:spacing w:after="120"/></w:pPr>` +
     (mine ? drawing(mine, "rIdBrand1", 1) : "") +
     `<w:r><w:tab/></w:r><w:r><w:rPr><w:b/><w:color w:val="${colour}"/><w:sz w:val="18"/></w:rPr><w:t xml:space="preserve">${esc(b.productName)}</w:t></w:r></w:p>`;
-  const sects = [...xml.matchAll(/<w:sectPr\b[^>]*?(\/>|>[\s\S]*?<\/w:sectPr>)/g)].map((m) => m[0]);
-  if (!sects.length) { xml = xml.replace("</w:body>", "<w:sectPr></w:sectPr></w:body>"); sects.push("<w:sectPr></w:sectPr>"); }
-  const target = (rid: string) => new RegExp(`Id="${rid}"[^>]*Target="([^"]+)"|Target="([^"]+)"[^>]*Id="${rid}"`).exec(relXml!);
+  const sects = [...pkg.xml.matchAll(/<w:sectPr\b[^>]*?(\/>|>[\s\S]*?<\/w:sectPr>)/g)].map((m) => m[0]);
+  if (!sects.length) { pkg.xml = pkg.xml.replace("</w:body>", "<w:sectPr></w:sectPr></w:body>"); sects.push("<w:sectPr></w:sectPr>"); }
+  // Headers the document already has: put your line at the top of each.
+  for (const name of existingHeaders(pkg, sects)) brandHeaderPart(pkg, name, headerPara, mine);
+  addMissingHeaders(pkg, sects, headerPara, mine);
+
+  // Page 1: the client's logo and the "prepared for" line, at the top of the body.
+  const theirs = picture(b.clientLogo);
+  if (theirs) { addImage(pkg, theirs, 2); pkg.relXml = pkg.relXml.replace("</Relationships>", `${imageRel(2, theirs)}</Relationships>`); }
+  const band = `<!--brand-->` +
+    (theirs ? `<w:p><w:pPr><w:spacing w:after="80"/></w:pPr>${drawing(theirs, "rIdBrand2", 2)}</w:p>` : "") +
+    `<w:p><w:pPr><w:spacing w:after="240"/></w:pPr>` +
+    `<w:r><w:rPr><w:b/><w:color w:val="${colour}"/><w:sz w:val="20"/></w:rPr><w:t xml:space="preserve">${esc(line(b))}</w:t></w:r></w:p>`;
+  pkg.xml = withNamespaces(pkg.xml, "w:document").replace(/<w:body>/, `<w:body>${band}`);
+  pkg.write("word/document.xml", pkg.xml); pkg.write("word/_rels/document.xml.rels", pkg.relXml); pkg.write("[Content_Types].xml", pkg.typeXml);
+  return zipStore([...text.entries()]);
+}
+
+/** The parts of a Word file being branded: every file, plus the main document, its relationships and the content types. */
+interface DocxPackage {
+  text: Map<string, Buffer>;
+  read: (name: string) => string | undefined;
+  write: (name: string, value: string | Buffer) => void;
+  xml: string;
+  relXml: string;
+  typeXml: string;
+}
+
+const EMPTY_RELS = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"></Relationships>`;
+
+/** The relationship that points at a brand image. */
+const imageRel = (n: number, p: Picture) => `<Relationship Id="rIdBrand${n}" Type="${REL}/image" Target="media/brand${n}.${p.ext}"/>`;
+
+/** Store a brand image and make sure its file type is declared. */
+function addImage(pkg: DocxPackage, p: Picture, n: number): void {
+  pkg.write(`word/media/brand${n}.${p.ext}`, p.data);
+  if (!new RegExp(`Extension="${p.ext}"`, "i").test(pkg.typeXml)) pkg.typeXml = pkg.typeXml.replace("</Types>", `<Default Extension="${p.ext}" ContentType="image/${p.ext}"/></Types>`);
+}
+
+/** The default and first-page header parts the document's sections already use. */
+function existingHeaders(pkg: DocxPackage, sects: string[]): Set<string> {
+  const target = (rid: string) => new RegExp(`Id="${rid}"[^>]*Target="([^"]+)"|Target="([^"]+)"[^>]*Id="${rid}"`).exec(pkg.relXml);
   const existing = new Set<string>();
   for (const s of sects) for (const tag of s.matchAll(/<w:headerReference\b[^>]*>/g)) {
     const type = /\bw:type="([^"]+)"/.exec(tag[0])?.[1];
     const rid = /\br:id="([^"]+)"/.exec(tag[0])?.[1];
     if ((type !== "default" && type !== "first") || !rid) continue;
     const t = target(rid);
-    const name = t ? `word/${(t[1] ?? t[2])!.replace(/^\/?word\//, "")}` : "";
-    if (name && read(name)) existing.add(name);
+    const name = t ? "word/" + (t[1] ?? t[2])!.replace(/^\/?word\//, "") : "";
+    if (name && pkg.read(name)) existing.add(name);
   }
-  // Headers the document already has: put your line at the top of each.
-  for (const name of existing) {
-    let h = withNamespaces(read(name)!, "w:hdr");
-    if (h.includes("<!--brand-->")) continue;
-    h = h.replace(/(<w:hdr\b[^>]*>)/, `$1${headerPara}`);
-    write(name, h);
-    if (mine) {
-      const rn = name.replace(/^word\//, "word/_rels/") + ".rels";
-      const r = read(rn) ?? `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"></Relationships>`;
-      write(rn, r.replace("</Relationships>", `${imageRel(1, mine)}</Relationships>`));
-    }
-  }
-  // Sections with no default header (or no first-page header when the first page differs) get yours.
-  const needs = sects.map((s) => ({ s, def: !/<w:headerReference\b[^>]*w:type="default"/.test(s), first: /<w:titlePg\b/.test(s) && !/<w:headerReference\b[^>]*w:type="first"/.test(s) }));
-  if (needs.some((n) => n.def || n.first)) {
-    write("word/headerBrand.xml", `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:hdr xmlns:w="${NS_W}" xmlns:r="${NS_R}" xmlns:wp="${NS_WP}">${headerPara}</w:hdr>`);
-    if (mine) write("word/_rels/headerBrand.xml.rels", `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">${imageRel(1, mine)}</Relationships>`);
-    relXml = relXml.replace("</Relationships>", `<Relationship Id="rIdBrandHeader" Type="${REL}/header" Target="headerBrand.xml"/></Relationships>`);
-    typeXml = typeXml.replace("</Types>", `<Override PartName="/word/headerBrand.xml" ContentType="${HEADER_TYPE}"/></Types>`);
-    for (const { s, def, first } of needs) {
-      const refs = (def ? `<w:headerReference w:type="default" r:id="rIdBrandHeader"/>` : "") + (first ? `<w:headerReference w:type="first" r:id="rIdBrandHeader"/>` : "");
-      if (!refs) continue;
-      const next = s.endsWith("/>") ? s.replace(/\/>$/, `>${refs}</w:sectPr>`) : s.replace(/^(<w:sectPr\b[^>]*>)/, `$1${refs}`);
-      xml = xml.replace(s, next);
-    }
-  }
+  return existing;
+}
 
-  // Page 1: the client's logo and the "prepared for" line, at the top of the body.
-  const theirs = picture(b.clientLogo);
-  if (theirs) { addImage(theirs, 2); relXml = relXml.replace("</Relationships>", `${imageRel(2, theirs)}</Relationships>`); }
-  xml = withNamespaces(xml, "w:document");
-  const band = `<!--brand-->` +
-    (theirs ? `<w:p><w:pPr><w:spacing w:after="80"/></w:pPr>${drawing(theirs, "rIdBrand2", 2)}</w:p>` : "") +
-    `<w:p><w:pPr><w:spacing w:after="240"/></w:pPr>` +
-    `<w:r><w:rPr><w:b/><w:color w:val="${colour}"/><w:sz w:val="20"/></w:rPr><w:t xml:space="preserve">${esc(line(b))}</w:t></w:r></w:p>`;
-  xml = xml.replace(/<w:body>/, `<w:body>${band}`);
-  write("word/document.xml", xml); write("word/_rels/document.xml.rels", relXml); write("[Content_Types].xml", typeXml);
-  return zipStore([...text.entries()]);
+/** Put the brand line at the top of an existing header part, with the logo's relationship. */
+function brandHeaderPart(pkg: DocxPackage, name: string, headerPara: string, mine: Picture | undefined): void {
+  const h = withNamespaces(pkg.read(name)!, "w:hdr");
+  if (h.includes("<!--brand-->")) return;
+  pkg.write(name, h.replace(/(<w:hdr\b[^>]*>)/, `$1${headerPara}`));
+  if (!mine) return;
+  const rn = name.replace(/^word\//, "word/_rels/") + ".rels";
+  pkg.write(rn, (pkg.read(rn) ?? EMPTY_RELS).replace("</Relationships>", `${imageRel(1, mine)}</Relationships>`));
+}
+
+/** Sections with no default header (or no first-page header when the first page differs) get the brand header. */
+function addMissingHeaders(pkg: DocxPackage, sects: string[], headerPara: string, mine: Picture | undefined): void {
+  const needs = sects.map((s) => ({ s, def: !/<w:headerReference\b[^>]*w:type="default"/.test(s), first: /<w:titlePg\b/.test(s) && !/<w:headerReference\b[^>]*w:type="first"/.test(s) }));
+  if (!needs.some((n) => n.def || n.first)) return;
+  pkg.write("word/headerBrand.xml", `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:hdr xmlns:w="${NS_W}" xmlns:r="${NS_R}" xmlns:wp="${NS_WP}">${headerPara}</w:hdr>`);
+  if (mine) pkg.write("word/_rels/headerBrand.xml.rels", EMPTY_RELS.replace("</Relationships>", `${imageRel(1, mine)}</Relationships>`));
+  pkg.relXml = pkg.relXml.replace("</Relationships>", `<Relationship Id="rIdBrandHeader" Type="${REL}/header" Target="headerBrand.xml"/></Relationships>`);
+  pkg.typeXml = pkg.typeXml.replace("</Types>", `<Override PartName="/word/headerBrand.xml" ContentType="${HEADER_TYPE}"/></Types>`);
+  for (const { s, def, first } of needs) {
+    const refs = (def ? `<w:headerReference w:type="default" r:id="rIdBrandHeader"/>` : "") + (first ? `<w:headerReference w:type="first" r:id="rIdBrandHeader"/>` : "");
+    if (!refs) continue;
+    const next = s.endsWith("/>") ? s.replace(/\/>$/, `>${refs}</w:sectPr>`) : s.replace(/^(<w:sectPr\b[^>]*>)/, `$1${refs}`);
+    pkg.xml = pkg.xml.replace(s, next);
+  }
 }
 
 /** An HTML report with the brand band added at the top of its body. */

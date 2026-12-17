@@ -290,6 +290,51 @@ interface Found { part: Part; meta: TableMeta; rows: { id: string; fields: Part[
 
 const filled = (v: unknown) => v !== null && v !== undefined && v !== "";
 
+type Row = Record<string, unknown>;
+/** Rows read for one part, and whether a limit cut them short. */
+interface Read { raw: Row[]; capped: boolean }
+
+/** Read the starting record(s): by id, by FetchXML, or by email address. */
+async function startingRows(dv: Reader, req: Request, part: Part, meta: TableMeta, select: string): Promise<Read> {
+  const p = req.parent!;
+  if (p.id) return { raw: [await dv.get<Row>(meta.entitySet + "(" + p.id + ")?$select=" + select)], capped: false };
+  if (p.criteria !== undefined) {
+    const attrs = [meta.primaryId, ...part.fields.map((f) => f.name)].map((a) => "<attribute name=\"" + a + "\"/>").join("");
+    const xml = "<fetch count=\"" + (MAX_STARTING + 1) + "\" no-lock=\"true\"><entity name=\"" + meta.table + "\">" + attrs + p.criteria + "</entity></fetch>";
+    const raw = (await dv.get<{ value?: Row[] }>(meta.entitySet + "?fetchXml=" + encodeURIComponent(xml))).value ?? [];
+    if (!raw.length) throw new HttpError(404, "The FetchXML found no " + meta.display + " records in " + req.env.name + ".");
+    return raw.length > MAX_STARTING ? { raw: raw.slice(0, MAX_STARTING), capped: true } : { raw, capped: false };
+  }
+  const raw = await dv.all<Row>(meta.entitySet + "?$select=" + select + "&$filter=emailaddress1 eq '" + p.email!.replace(/'/g, "''") + "'", 10);
+  if (!raw.length) throw new HttpError(404, "No " + meta.display + " has that email address in " + req.env.name + ".");
+  if (raw.length > 1) throw new HttpError(400, raw.length + " " + meta.display + " records have that email address. Give the record's id instead.");
+  return { raw, capped: false };
+}
+
+/** Read related records for up to BATCH parents per request. */
+async function relatedRows(dv: Reader, part: Part, meta: TableMeta, select: string, parentIds: string[]): Promise<Read> {
+  const pids = parentIds.map((x) => assertGuid(x));
+  const raw: Row[] = [];
+  let capped = false;
+  for (let i = 0; i < pids.length; i += BATCH) {
+    const batch = pids.slice(i, i + BATCH);
+    const limit = PER_PARENT * batch.length;
+    const filter = "Microsoft.Dynamics.CRM.In(PropertyName='_" + part.lookup + "_value',PropertyValues=[" + batch.map((x) => "'" + x + "'").join(",") + "])";
+    const rows = await dv.all<Row>(meta.entitySet + "?$select=" + select + "&$filter=" + filter, limit + 1);
+    if (rows.length > limit) capped = true;
+    raw.push(...rows.slice(0, limit));
+  }
+  return { raw, capped };
+}
+
+/** Read the records for one part of the request. */
+async function readPart(dv: Reader, req: Request, part: Part, meta: TableMeta, idsByKey: Map<string, string[]>): Promise<Read> {
+  const select = [meta.primaryId, ...part.fields.map((f) => f.name)].join(",");
+  if (req.mode === "tables") return { raw: await dv.all<Row>(meta.entitySet + "?$select=" + select + "&$orderby=" + meta.primaryId, MAX_RECORDS * 4), capped: false };
+  if (!part.parentKey) return startingRows(dv, req, part, meta, select);
+  return relatedRows(dv, part, meta, select, idsByKey.get(part.parentKey) ?? []);
+}
+
 /** Reads the records a request covers (GET only) and works out which columns of each need changing. */
 async function collect(dv: Reader, req: Request): Promise<Found[]> {
   const out: Found[] = [];
@@ -297,50 +342,20 @@ async function collect(dv: Reader, req: Request): Promise<Found[]> {
   let total = 0;
   for (const part of req.parts) {
     const meta = await tableMeta(dv, part.table);
-    const select = [meta.primaryId, ...part.fields.map((f) => f.name)].join(",");
-    let raw: Record<string, unknown>[] = [];
-    let capped = false;
-    if (req.mode === "tables") {
-      raw = await dv.all<Record<string, unknown>>(`${meta.entitySet}?$select=${select}&$orderby=${meta.primaryId}`, MAX_RECORDS * 4);
-    } else if (!part.parentKey) {
-      const p = req.parent!;
-      if (p.id) raw = [await dv.get<Record<string, unknown>>(`${meta.entitySet}(${p.id})?$select=${select}`)];
-      else if (p.criteria !== undefined) {
-        const attrs = [meta.primaryId, ...part.fields.map((f) => f.name)].map((a) => `<attribute name="${a}"/>`).join("");
-        const xml = `<fetch count="${MAX_STARTING + 1}" no-lock="true"><entity name="${meta.table}">${attrs}${p.criteria}</entity></fetch>`;
-        raw = (await dv.get<{ value?: Record<string, unknown>[] }>(`${meta.entitySet}?fetchXml=${encodeURIComponent(xml)}`)).value ?? [];
-        if (!raw.length) throw new HttpError(404, `The FetchXML found no ${meta.display} records in ${req.env.name}.`);
-        if (raw.length > MAX_STARTING) { capped = true; raw = raw.slice(0, MAX_STARTING); }
-      } else {
-        raw = await dv.all<Record<string, unknown>>(`${meta.entitySet}?$select=${select}&$filter=emailaddress1 eq '${p.email!.replace(/'/g, "''")}'`, 10);
-        if (!raw.length) throw new HttpError(404, `No ${meta.display} has that email address in ${req.env.name}.`);
-        if (raw.length > 1) throw new HttpError(400, `${raw.length} ${meta.display} records have that email address. Give the record's id instead.`);
-      }
-    } else {
-      // Related records for up to BATCH parents per request.
-      const pids = (idsByKey.get(part.parentKey) ?? []).map((x) => assertGuid(x));
-      for (let i = 0; i < pids.length; i += BATCH) {
-        const batch = pids.slice(i, i + BATCH);
-        const limit = PER_PARENT * batch.length;
-        const filter = `Microsoft.Dynamics.CRM.In(PropertyName='_${part.lookup}_value',PropertyValues=[${batch.map((x) => "'" + x + "'").join(",")}])`;
-        const rows = await dv.all<Record<string, unknown>>(`${meta.entitySet}?$select=${select}&$filter=${filter}`, limit + 1);
-        if (rows.length > limit) capped = true;
-        raw.push(...rows.slice(0, limit));
-      }
-    }
+    const read = await readPart(dv, req, part, meta, idsByKey);
+    let capped = read.capped;
     const seen = new Set<string>();
     const rows: Found["rows"] = [];
     let skipped = 0;
-    for (const r of raw) {
+    for (const r of read.raw) {
       const id = String(r[meta.primaryId] ?? "");
       if (!id || seen.has(id)) continue;
       seen.add(id);
       // Skip columns already empty, anonymised by this tool, or already holding this seed's value.
       const todo = part.fields.filter((f) => filled(r[f.name]) && !looksDone(r[f.name]) && r[f.name] !== fakeValue(req.seed, meta.table, id, f.name, f.kind, f.max, req.style));
-      if (!todo.length) { skipped++; continue; }
-      if (total >= MAX_RECORDS) { capped = true; continue; }
-      rows.push({ id, fields: todo });
-      total++;
+      if (!todo.length) skipped++;
+      else if (total >= MAX_RECORDS) capped = true;
+      else { rows.push({ id, fields: todo }); total++; }
     }
     idsByKey.set(part.key, [...seen]);
     out.push({ part, meta, rows, skipped, capped, found: seen.size });

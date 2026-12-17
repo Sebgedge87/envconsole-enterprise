@@ -81,15 +81,8 @@ export function checkBundle(b: unknown): LegacyBundle {
   return x as LegacyBundle;
 }
 
-/** Imports a bundle into the organisation in `ctx`. With `dryRun`, reports what would happen and writes nothing. */
-export async function importLegacy(store: OrgStore, ctx: TenantContext, bundle: LegacyBundle, o: { dryRun?: boolean } = {}): Promise<ImportReport> {
-  const b = checkBundle(bundle);
-  const dir = new Directory(store, ctx);
-  const report: ImportReport = { clients: [], environments: [], records: { copied: 0, alreadyThere: 0 }, notes: [] };
-  const current=await dir.allEnvironments();
-  const usedEnvIds = new Set(current.map((e) => e.id));
-  const clientsByHost=new Map<string,string>();
-  // Reject ambiguous projects before creating any directory entries.
+/** Refuse a bundle whose project names would merge into one client, or whose tenant differs from an existing client's. */
+async function checkProjectNames(dir: Directory, b: LegacyBundle): Promise<void> {
   const projects=b.config.projects??[];
   const assigned=new Set(projects.flatMap(p=>p.environments.map(hostOf)));
   const projectNames=projects.map(p=>p.name);
@@ -104,6 +97,40 @@ export async function importLegacy(store: OrgStore, ctx: TenantContext, bundle: 
       throw new Error("Tenant mismatch for client "+id+".");
     ids.add(id);
   }
+}
+
+/** Where a legacy record goes in the new store, or undefined when its name can't be stored. */
+function recordTarget(collection: string, envByHost: Map<string, string>, clientsByHost: Map<string, string>): string | undefined {
+  const parts = collection.split("|");
+  const f = slug(parts[0] ?? "", "misc");
+  const host = parts.at(1);
+  if (host === undefined) return "legacy/" + f;
+  const h = host.toLowerCase();
+  const clientId = clientsByHost.get(h);
+  if (clientId && /^(monthly|process)\|[^|]+$|^changes\|[^|]+\|\d{4}-\d{2}$/.test(collection)) return legacyCollection(clientId, collection.replace(host, h));
+  if (clientId && /^perf\|[^|]+$/.test(collection)) return "client/" + clientId + "/usage-perf/" + envByHost.get(h);
+  if (envByHost.has(h)) return "legacy/" + f + "/" + envByHost.get(h);
+  return SEGMENT.test(host) ? "legacy/" + f + "/" + h : undefined;
+}
+
+/** In a dry run, whether a record would be copied (false when it, or an earlier one in the bundle, is already there). */
+async function wouldCopy(store: OrgStore, planned: Set<string>, target: string, id: string): Promise<boolean> {
+  const key = target + "/" + id;
+  const there = planned.has(key) || await store.getRecord(target, id) !== undefined;
+  planned.add(key);
+  return !there;
+}
+
+/** Imports a bundle into the organisation in `ctx`. With `dryRun`, reports what would happen and writes nothing. */
+export async function importLegacy(store: OrgStore, ctx: TenantContext, bundle: LegacyBundle, o: { dryRun?: boolean } = {}): Promise<ImportReport> {
+  const b = checkBundle(bundle);
+  const dir = new Directory(store, ctx);
+  const report: ImportReport = { clients: [], environments: [], records: { copied: 0, alreadyThere: 0 }, notes: [] };
+  const current=await dir.allEnvironments();
+  const usedEnvIds = new Set(current.map((e) => e.id));
+  const clientsByHost=new Map<string,string>();
+  // Reject ambiguous projects before creating any directory entries.
+  await checkProjectNames(dir, b);
   const envByHost = new Map<string, string>();
   const placed = new Set<string>();
 
@@ -165,32 +192,13 @@ export async function importLegacy(store: OrgStore, ctx: TenantContext, bundle: 
 
   const planned=new Set<string>();
   for (const r of b.records) {
-    const parts = r.collection.split("|");
-    const feature = parts[0] ?? "";
-    const host = parts.at(1);
-    const f = slug(feature, "misc");
-    let target;
-    if (host === undefined) target = `legacy/${f}`;
-    else if (envByHost.has(host.toLowerCase())) target = `legacy/${f}/${envByHost.get(host.toLowerCase())}`;
-    else if (SEGMENT.test(host)) target = `legacy/${f}/${host.toLowerCase()}`;
-    else target = undefined;
-    const clientId=host && clientsByHost.get(host.toLowerCase());
-    if (clientId && host && /^(monthly|process)\|[^|]+$|^changes\|[^|]+\|\d{4}-\d{2}$/.test(r.collection))
-      target=legacyCollection(clientId,r.collection.replace(host,host.toLowerCase()));
-    if (clientId && host && /^perf\|[^|]+$/.test(r.collection))
-      target="client/"+clientId+"/usage-perf/"+envByHost.get(host.toLowerCase());
+    const target = recordTarget(r.collection, envByHost, clientsByHost);
     if (!target || !SEGMENT.test(r.id)) {
       report.notes.push(`Record ${r.collection} / ${r.id} was left out: its name can't be stored.`);
       continue;
     }
-    if (o.dryRun) {
-      const key=target+"/"+r.id;
-      if (planned.has(key) || await store.getRecord(target,r.id)!==undefined) report.records.alreadyThere++;
-      else report.records.copied++;
-      planned.add(key);
-      continue;
-    }
-    if (await store.createRecord(target, r.id, r.data)) report.records.copied++;
+    const copied = o.dryRun ? await wouldCopy(store, planned, target, r.id) : await store.createRecord(target, r.id, r.data);
+    if (copied) report.records.copied++;
     else report.records.alreadyThere++;
   }
 

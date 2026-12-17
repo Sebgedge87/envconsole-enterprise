@@ -112,40 +112,35 @@ const PRIORITY_RANK: Record<CapacityRecommendation["priority"], number> = { high
 
 const fmtMb = (mb: number) => (mb >= 1024 ? `${(mb / 1024).toFixed(2)} GB` : `${Math.round(mb)} MB`);
 
-/** Build actionable storage-reduction recommendations from measured storage, allowances, table counts and environment sign-ins. */
-export function buildCapacityRecommendations(
-  environments: EnvStorageInput[],
-  tables: TableStorageInput[],
-  allowance?: TenantAllowance | null
-): CapacityRecommendation[] {
-  const out: CapacityRecommendation[] = [];
+type Recs = CapacityRecommendation[];
 
-  // 0. Tenant capacity overages (when Power Platform licensing allowance was read).
-  if (allowance) {
-    const checks: [keyof Pick<TenantAllowance, "database" | "file" | "log">, string, string][] = [
-      ["database", "Database", "Clean up system job history, remove unused non-production sandboxes or archive large tables before buying database add-ons."],
-      ["file", "File", "Offload old email and note attachments to SharePoint or Azure Blob Storage, or add file capacity add-ons."],
-      ["log", "Log", "Delete old audit partitions in Power Platform Admin Center (after exporting any required retention copy) and disable auditing on noisy tables."]
-    ];
-    for (const [key, label, action] of checks) {
-      const m = allowance[key];
-      if (m.remaining !== null && m.remaining < 0 && m.used !== null && m.total !== null) {
-        const over = Math.abs(m.remaining);
-        out.push({
-          id: `overage:${key}`,
-          priority: "high",
-          category: "Capacity overage",
-          environment: "Tenant",
-          reclaimableMb: over,
-          title: `${label} capacity is over allowance by ${fmtMb(over)}`,
-          detail: `Using ${fmtMb(m.used)} of ${fmtMb(m.total)} tenant ${label.toLowerCase()} allowance.`,
-          action
-        });
-      }
+/** 0. Tenant capacity overages (when the Power Platform licensing allowance was read). */
+function overageRecs(allowance: TenantAllowance, out: Recs): void {
+  const checks: [keyof Pick<TenantAllowance, "database" | "file" | "log">, string, string][] = [
+    ["database", "Database", "Clean up system job history, remove unused non-production sandboxes or archive large tables before buying database add-ons."],
+    ["file", "File", "Offload old email and note attachments to SharePoint or Azure Blob Storage, or add file capacity add-ons."],
+    ["log", "Log", "Delete old audit partitions in Power Platform Admin Center (after exporting any required retention copy) and disable auditing on noisy tables."]
+  ];
+  for (const [key, label, action] of checks) {
+    const m = allowance[key];
+    if (m.remaining !== null && m.remaining < 0 && m.used !== null && m.total !== null) {
+      const over = Math.abs(m.remaining);
+      out.push({
+        id: `overage:${key}`,
+        priority: "high",
+        category: "Capacity overage",
+        environment: "Tenant",
+        reclaimableMb: over,
+        title: `${label} capacity is over allowance by ${fmtMb(over)}`,
+        detail: `Using ${fmtMb(m.used)} of ${fmtMb(m.total)} tenant ${label.toLowerCase()} allowance.`,
+        action
+      });
     }
   }
+}
 
-  // 1. Unused non-production environments (no sign-in / activity in > 6 months).
+/** 1. Unused non-production environments (no sign-in or activity in over 6 months). */
+function unusedEnvironmentRecs(environments: EnvStorageInput[], out: Recs): void {
   for (const e of environments) {
     if (!isNonProduction(e.kind, e.name)) continue;
     if (e.signInSource === "unavailable") continue;
@@ -166,8 +161,10 @@ export function buildCapacityRecommendations(
       action: "Confirm with the environment owner, take a final backup if required, then delete or reset the environment in Power Platform Admin Center to reclaim capacity."
     });
   }
+}
 
-  // 2. High non-production share of tenant database storage.
+/** 2. A high non-production share of the tenant's database storage. */
+function nonProductionShareRecs(environments: EnvStorageInput[], out: Recs): void {
   const totalDb = environments.reduce((s, e) => s + (e.database ?? 0), 0);
   const nonProdEnvs = environments.filter((e) => isNonProduction(e.kind, e.name));
   const nonProdDb = nonProdEnvs.reduce((s, e) => s + (e.database ?? 0), 0);
@@ -184,8 +181,10 @@ export function buildCapacityRecommendations(
       action: "Use minimal copies (customisations and schema only) when refreshing DEV/UAT sandboxes instead of full production copies, and remove retired sandboxes."
     });
   }
+}
 
-  // 3. High environment log storage (>= 1 GB).
+/** 3. High environment log storage (1 GB or more). */
+function logStorageRecs(environments: EnvStorageInput[], out: Recs): void {
   for (const e of environments) {
     if (e.log !== null && e.log >= 1024) {
       out.push({
@@ -200,71 +199,72 @@ export function buildCapacityRecommendations(
       });
     }
   }
+}
 
-  // 4. Table-level recommendations (system job history, attachments/files, audit, large business tables).
-  const largeBusinessTables: TableStorageInput[] = [];
-  for (const t of tables) {
-    const db = t.database ?? 0;
-    const file = t.file ?? 0;
-    const log = t.log ?? 0;
-    const sumMb = t.measured ? db + file + log : null;
-    const recs = t.records ?? 0;
+/** 4. One table's recommendation (system job history, attachments and files, audit). True when the table was dealt with here. */
+function tableRec(t: TableStorageInput, out: Recs): boolean {
+  const db = t.database ?? 0;
+  const file = t.file ?? 0;
+  const log = t.log ?? 0;
+  const sumMb = t.measured ? db + file + log : null;
+  const recs = t.records ?? 0;
 
-    if (JOB_TABLES.has(t.table)) {
-      if ((sumMb !== null && sumMb >= 100) || recs >= 100_000) {
-        const isTrace = t.table === "plugintracelog";
-        out.push({
-          id: `jobs:${t.id}:${t.table}`,
-          priority: (sumMb !== null && sumMb >= 1024) || recs >= 500_000 ? "high" : "medium",
-          category: "System jobs & logs",
-          environment: t.environment,
-          reclaimableMb: sumMb,
-          title: `Clean up ${t.name} (${t.table}) in "${t.environment}"`,
-          detail: [sumMb !== null ? fmtMb(sumMb) + " measured" : null, recs ? `${recs.toLocaleString("en-GB")} records` : null].filter(Boolean).join(" · "),
-          action: isTrace
-            ? "Set Plug-in Trace Log to Exception or Off in System Settings and schedule a recurring bulk-deletion job for old trace logs."
-            : "Schedule or tighten a recurring bulk-deletion job for completed system jobs and workflow logs older than 30 days."
-        });
-      }
-      continue;
-    }
-
-    if (ATTACHMENT_TABLES.has(t.table)) {
-      if ((sumMb !== null && sumMb >= 250) || recs >= 50_000) {
-        out.push({
-          id: `files:${t.id}:${t.table}`,
-          priority: (sumMb !== null && sumMb >= 2048) || recs >= 250_000 ? "high" : "medium",
-          category: "Attachments & files",
-          environment: t.environment,
-          reclaimableMb: sumMb,
-          title: `Offload or archive ${t.name} (${t.table}) in "${t.environment}"`,
-          detail: [sumMb !== null ? fmtMb(sumMb) + " measured" : null, recs ? `${recs.toLocaleString("en-GB")} records` : null].filter(Boolean).join(" · "),
-          action: "Move historical email and note attachments to SharePoint or Azure Blob Storage and bulk-delete expired email attachments."
-        });
-      }
-      continue;
-    }
-
-    if (t.table === "audit" && sumMb !== null && sumMb >= 250) {
+  if (JOB_TABLES.has(t.table)) {
+    if ((sumMb !== null && sumMb >= 100) || recs >= 100_000) {
+      const isTrace = t.table === "plugintracelog";
       out.push({
-        id: `audit:${t.id}`,
-        priority: sumMb >= 2048 ? "high" : "medium",
-        category: "Audit & log storage",
+        id: `jobs:${t.id}:${t.table}`,
+        priority: (sumMb !== null && sumMb >= 1024) || recs >= 500_000 ? "high" : "medium",
+        category: "System jobs & logs",
         environment: t.environment,
         reclaimableMb: sumMb,
-        title: `Prune audit table in "${t.environment}" (${fmtMb(sumMb)})`,
-        detail: "Audit logs grow continuously until old partitions are deleted.",
-        action: "Archive old audit logs externally if required, then delete old audit partitions in Power Platform Admin Center."
+        title: `Clean up ${t.name} (${t.table}) in "${t.environment}"`,
+        detail: [sumMb !== null ? fmtMb(sumMb) + " measured" : null, recs ? `${recs.toLocaleString("en-GB")} records` : null].filter(Boolean).join(" · "),
+        action: isTrace
+          ? "Set Plug-in Trace Log to Exception or Off in System Settings and schedule a recurring bulk-deletion job for old trace logs."
+          : "Schedule or tighten a recurring bulk-deletion job for completed system jobs and workflow logs older than 30 days."
       });
-      continue;
     }
-
-    if (t.database !== null && t.database >= 1024) {
-      largeBusinessTables.push(t);
-    }
+    return true;
   }
 
-  [...largeBusinessTables]
+  if (ATTACHMENT_TABLES.has(t.table)) {
+    if ((sumMb !== null && sumMb >= 250) || recs >= 50_000) {
+      out.push({
+        id: `files:${t.id}:${t.table}`,
+        priority: (sumMb !== null && sumMb >= 2048) || recs >= 250_000 ? "high" : "medium",
+        category: "Attachments & files",
+        environment: t.environment,
+        reclaimableMb: sumMb,
+        title: `Offload or archive ${t.name} (${t.table}) in "${t.environment}"`,
+        detail: [sumMb !== null ? fmtMb(sumMb) + " measured" : null, recs ? `${recs.toLocaleString("en-GB")} records` : null].filter(Boolean).join(" · "),
+        action: "Move historical email and note attachments to SharePoint or Azure Blob Storage and bulk-delete expired email attachments."
+      });
+    }
+    return true;
+  }
+
+  if (t.table === "audit" && sumMb !== null && sumMb >= 250) {
+    out.push({
+      id: `audit:${t.id}`,
+      priority: sumMb >= 2048 ? "high" : "medium",
+      category: "Audit & log storage",
+      environment: t.environment,
+      reclaimableMb: sumMb,
+      title: `Prune audit table in "${t.environment}" (${fmtMb(sumMb)})`,
+      detail: "Audit logs grow continuously until old partitions are deleted.",
+      action: "Archive old audit logs externally if required, then delete old audit partitions in Power Platform Admin Center."
+    });
+    return true;
+  }
+
+  return false;
+}
+
+/** 5. The five largest business tables (1 GB or more), to archive or retain. */
+function largeTableRecs(tables: TableStorageInput[], out: Recs): void {
+  [...tables]
+    .filter((t) => t.database !== null && t.database >= 1024)
     .sort((a, b) => (b.database ?? 0) - (a.database ?? 0))
     .slice(0, 5)
     .forEach((t) => {
@@ -279,7 +279,20 @@ export function buildCapacityRecommendations(
         action: "Configure Dataverse long-term data retention policies to move inactive historical records out of expensive active database storage."
       });
     });
+}
 
+/** Build actionable storage-reduction recommendations from measured storage, allowances, table counts and environment sign-ins. */
+export function buildCapacityRecommendations(
+  environments: EnvStorageInput[],
+  tables: TableStorageInput[],
+  allowance?: TenantAllowance | null
+): CapacityRecommendation[] {
+  const out: Recs = [];
+  if (allowance) overageRecs(allowance, out);
+  unusedEnvironmentRecs(environments, out);
+  nonProductionShareRecs(environments, out);
+  logStorageRecs(environments, out);
+  largeTableRecs(tables.filter((t) => !tableRec(t, out)), out);
   return out.sort(
     (a, b) =>
       PRIORITY_RANK[b.priority] - PRIORITY_RANK[a.priority]
