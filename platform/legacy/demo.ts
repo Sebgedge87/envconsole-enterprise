@@ -60,6 +60,8 @@ export function demoTransport():FetchLike {
     }
     const forget=forgetDemo(u);
     if(forget)return Response.json(forget);
+    const roles=rolesDemo(u);
+    if(roles)return Response.json(roles);
     const match=/^example-(dev|uat|prod)\.crm11\.dynamics\.com$/.exec(u.hostname);
     if(match) u.hostname="example-"+match[1]+".example.invalid";
     try {
@@ -176,5 +178,37 @@ function forgetDemo(u:URL):unknown {
   if(p.endsWith("/contacts"))return {value:[{contactid:id(1),firstname:"Sam",lastname:"Example",emailaddress1:"sam@example.com",telephone1:"01632 960001",address1_city:"Exampleton",description:"Prefers email."}].concat(q.includes("$orderby")||q.includes("fetchXml")?[{contactid:id(2),firstname:"Alex",lastname:"Sample",emailaddress1:"alex@example.com",telephone1:"01632 960002",address1_city:"Sampleford",description:""}]:[])};
   if(p.endsWith("/incidents"))return {value:[{incidentid:id(11),title:"Order 1001 arrived damaged",description:"Sam rang about a damaged parcel."},{incidentid:id(12),title:"Change of address",description:"New address given by phone."}]};
   if(p.endsWith("/annotations"))return {value:q.includes(id(11))?[{annotationid:id(21),subject:"Call notes",notetext:"Spoke to Sam on 01632 960001."}]:[]};
+  return undefined;
+}
+
+const ROLE_TABLES:[string,string,boolean][]=[["account","Account",false],["contact","Contact",false],["lead","Lead",false],["opportunity","Opportunity",false],["incident","Case",false],["ex_order","Order",true]];
+const ROLE_ACTIONS=["Create","Read","Write","Delete","Append","AppendTo","Assign","Share"];
+const ROLE_MISC=["prvExportToExcel","prvBulkDelete","prvGoMobile","prvReadAuditSummary"];
+const privId=(t:number,a:number)=>"00000000-0000-4000-9000-"+String(t*10+a).padStart(12,"0");
+/** Fictional roles, each as a string of levels per table: one character per action, 0 none to 4 organisation. */
+const DEMO_ROLES:{id:number;name:string;managed:boolean;tables:Record<string,string>;misc:Record<string,number>}[]=[
+  {id:1,name:"System Administrator",managed:true,tables:Object.fromEntries(ROLE_TABLES.map(([t])=>[t,"44444444"])),misc:{prvExportToExcel:4,prvBulkDelete:4,prvGoMobile:4,prvReadAuditSummary:4}},
+  {id:2,name:"Salesperson",managed:true,tables:{account:"14111111",contact:"14111111",lead:"11111111",opportunity:"11111111"},misc:{prvExportToExcel:4,prvGoMobile:4}},
+  {id:3,name:"Field sales",managed:false,tables:{account:"24220211",contact:"24221211",opportunity:"22210211",ex_order:"02000000"},misc:{prvGoMobile:4}},
+  {id:4,name:"Service desk",managed:false,tables:{account:"04000400",contact:"34330433",incident:"34334444"},misc:{prvExportToExcel:4}},
+  {id:5,name:"ERP integration",managed:false,tables:{account:"44404400",contact:"44404400",ex_order:"44444444"},misc:{prvBulkDelete:4}}
+];
+const DEPTHS=["","Basic","Local","Deep","Global"];
+/** Fictional security roles and privileges for the role access report and role builder. */
+function rolesDemo(u:URL):unknown {
+  if(!/\.crm11\.dynamics\.com$/.test(u.hostname))return undefined;
+  const p=decodeURIComponent(u.pathname), q=decodeURIComponent(u.search);
+  if(p.endsWith("/EntityDefinitions") && q.includes("Privileges"))return {value:ROLE_TABLES.map(([t,d,c],ti)=>({LogicalName:t,DisplayName:{UserLocalizedLabel:{Label:d}},IsCustomEntity:c,IsIntersect:false,IsPrivate:false,Privileges:ROLE_ACTIONS.map((a,ai)=>({PrivilegeId:privId(ti,ai),Name:`prv${a}${t}`,PrivilegeType:a,CanBeBasic:true,CanBeLocal:true,CanBeDeep:true,CanBeGlobal:true}))}))};
+  if(p.endsWith("/privileges") && q.includes("canbebasic"))return {value:ROLE_MISC.map((n,i)=>({privilegeid:privId(90,i),name:n,canbebasic:false,canbelocal:false,canbedeep:false,canbeglobal:true}))};
+  if(p.endsWith("/businessunits") && q.includes("_parentbusinessunitid_value eq null"))return {value:[{businessunitid:id(900)}]};
+  if(p.endsWith("/roles") && q==="?$select=roleid,name,ismanaged&$filter=_parentroleid_value eq null")return {value:DEMO_ROLES.map((r)=>({roleid:id(700+r.id),name:r.name,ismanaged:r.managed}))};
+  const m=/RetrieveRolePrivilegesRole\(RoleId=([0-9a-f-]+)\)/.exec(p);
+  const role=m && DEMO_ROLES.find((r)=>id(700+r.id)===m[1]);
+  if(role){
+    const out:{PrivilegeId:string;Depth:string}[]=[];
+    ROLE_TABLES.forEach(([t],ti)=>[...(role.tables[t]??"")].forEach((ch,ai)=>{ if(ch!=="0") out.push({PrivilegeId:privId(ti,ai),Depth:DEPTHS[Number(ch)]!}); }));
+    ROLE_MISC.forEach((n,i)=>{ const d=role.misc[n]; if(d) out.push({PrivilegeId:privId(90,i),Depth:DEPTHS[d]!}); });
+    return {RolePrivileges:out};
+  }
   return undefined;
 }

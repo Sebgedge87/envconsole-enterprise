@@ -797,3 +797,4 @@ pre.trace { max-height: 280px; overflow: auto; white-space: pre-wrap; overflow-w
 .forget-examples dd { margin: 0; overflow-wrap: anywhere; }
 @media (max-width: 800px) { .forget-seed { grid-template-columns: minmax(0, 1fr); } .forget-examples dl { grid-template-columns: minmax(0, 1fr); } .forget-examples dd { margin-bottom: 6px; } }
 .forget-who { display: grid; gap: 12px; }
+.allows { display: block; min-width: 300px; }

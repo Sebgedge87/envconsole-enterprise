@@ -21,7 +21,7 @@ interface TeamDetail extends Omit<TeamInfo, "members"> { members: { name: string
 interface Plan { environment: MatrixEnv; targets: { id: string; kind: string; name: string; businessUnit: string; group?: boolean; isDefault?: boolean; current: string[]; add: { role: string; status: string }[]; remove: { role: string; status: string }[] }[]; problems: string[]; warnings: string[] }
 interface Past { id: string; at: string; actor: string; reason: string; kind: string; name: string; undoneAt?: string; changes: { op: string; role: string; target: string; ok: boolean }[] }
 
-const TABS = [{ value: "users", label: "People" }, { value: "roles", label: "Roles" }, { value: "teams", label: "Teams" }, { value: "change", label: "Change roles" }];
+const TABS = [{ value: "users", label: "People" }, { value: "roles", label: "Roles" }, { value: "teams", label: "Teams" }, { value: "access", label: "Access report" }, { value: "change", label: "Change roles" }];
 const when = (s: string) => s.slice(0, 16).replace("T", " ");
 const readable = (d?: Every<unknown>) => (d?.environments ?? []).filter((e) => !d?.errors[e.id]);
 const same = (lists: string[][]) => new Set(lists.map((l) => [...l].sort().join("|"))).size <= 1;
@@ -255,6 +255,62 @@ function Change({ me, client }: Pick<PageProps, "me" | "client">) {
   </>;
 }
 
+type Lvl = "n/a" | "None" | "User" | "Business unit" | "Parent: child business units" | "Organisation";
+const ACTS = ["Create", "Read", "Write", "Delete", "Append", "AppendTo", "Assign", "Share"] as const;
+const ACT_LABEL: Record<string, string> = { AppendTo: "Append To" };
+interface AccessRow { role: string; managed: boolean; table: string; name: string; custom: boolean; levels: Record<string, Lvl>; allows: string }
+interface AccessData { environment: string; at: string; roles: { name: string; managed: boolean; tables: Omit<AccessRow, "role" | "managed">[]; other: { privilege: string; name: string; level: Lvl; note?: string }[] }[] }
+const LV: Record<Lvl, [string, string]> = { "n/a": ["n/a", "d0"], None: ["–", "d0"], User: ["User", "d1"], "Business unit": ["BU", "d2"], "Parent: child business units": ["Parent", "d3"], Organisation: ["Org", "d4"] };
+const lvl = (l: Lvl) => <span className={`depth ${LV[l][1]}`} title={l}>{LV[l][0]}</span>;
+
+/** Role access report: what each role can do in each table, in plain words, on screen or as HTML or Excel. */
+function Access({ client }: { client: string }) {
+  const { env, picker } = useEnvironment(client);
+  const [which, setWhich] = useState("custom");
+  const [names, setNames] = useState("");
+  const [shown, setShown] = useState<AccessData>();
+  const sh = useAction();
+  const dl = useAction();
+  const roles = which === "pick" ? names.trim() : which;
+  const q = env ? `/api/security/access?environment=${env.id}&roles=${encodeURIComponent(roles)}` : "";
+  const ready = !!env && !!roles;
+  const rows: AccessRow[] = (shown?.roles ?? []).flatMap((r) => r.tables.map((t) => ({ ...t, role: r.name, managed: r.managed })));
+  const other = (shown?.roles ?? []).flatMap((r) => r.other.map((o) => ({ ...o, role: r.name })));
+  const cols: Column<AccessRow>[] = [
+    { key: "role", label: "Role", value: (r) => r.role },
+    { key: "table", label: "Table", value: (r) => r.name, render: (r) => <span>{r.name} <span className="tile-sub mono">{r.table}</span>{r.custom && <span className="chip">Custom</span>}</span> },
+    ...ACTS.map((a): Column<AccessRow> => ({ key: a, label: ACT_LABEL[a] ?? a, value: (r) => r.levels[a] ?? "None", render: (r) => lvl(r.levels[a] ?? "None") })),
+    { key: "allows", label: "What it allows", value: (r) => r.allows, render: (r) => <span className="allows">{r.allows}</span> }
+  ];
+  return <>
+    {picker}
+    <Section title="Role access report" sub="For each role, every table it reaches, the level for each action, and what that allows in plain words. Reads only.">
+      <Choice label="Roles" value={which} onChange={(v) => { setWhich(v); setShown(undefined); }} options={[{ value: "custom", label: "Custom roles" }, { value: "all", label: "Every role" }, { value: "pick", label: "Choose roles" }]} />
+      {which === "pick" && <Field label="Role names, one per line">
+        <Textarea className="table-list" rows={4} value={names} onChange={(_, d) => setNames(d.value)} placeholder={"Salesperson\nCustomer Service Representative"} />
+      </Field>}
+      <div className="row-form">
+        <Button appearance="primary" disabled={!ready || sh.busy} onClick={() => sh.run(async () => setShown(await api<AccessData>(q)), "Read.")}>{sh.busy ? "Reading…" : "Show"}</Button>
+        <Button icon={<ArrowDownload20Regular />} disabled={!ready || dl.busy} onClick={() => dl.run(() => download(`${q}&format=html`, "role-access.html"), "Downloaded.")}>HTML report</Button>
+        <Button icon={<ArrowDownload20Regular />} disabled={!ready || dl.busy} onClick={() => dl.run(() => download(`${q}&format=xlsx`, "role-access.xlsx"), "Downloaded.")}>Excel</Button>
+      </div>
+      {sh.note}{dl.note}
+      <p className="tile-sub">Levels: <b>User</b> their own records and ones shared with them · <b>BU</b> their business unit · <b>Parent</b> their business unit and the ones below it · <b>Org</b> every record.</p>
+    </Section>
+    {shown && <Section title={`${shown.roles.length} role${shown.roles.length === 1 ? "" : "s"} in ${shown.environment}`} sub={`${rows.length.toLocaleString()} role and table pairs.`} flush>
+      <DataTable rows={rows} columns={cols} label="Role access" rowKey={(r) => `${r.role}|${r.table}`} pageSize={50} empty="These roles reach no tables." />
+    </Section>}
+    {shown && other.length > 0 && <Section title="Other privileges" sub="Privileges that aren't for one table, such as Export to Excel." flush>
+      <DataTable rows={other} label="Other privileges" rowKey={(o) => `${o.role}|${o.privilege}`} pageSize={25} columns={[
+        { key: "role", label: "Role", value: (o) => o.role },
+        { key: "name", label: "Privilege", value: (o) => o.name, render: (o) => <span>{o.name} <span className="tile-sub mono">{o.privilege}</span></span> },
+        { key: "level", label: "Level", value: (o) => o.level, render: (o) => lvl(o.level) },
+        { key: "note", label: "Note", value: (o) => o.note ?? "", render: (o) => o.note ? <span className="chip warn">{o.note}</span> : null }
+      ]} />
+    </Section>}
+  </>;
+}
+
 /** The Security roles page. */
 export function SecurityRoles({ me, client }: PageProps) {
   const [tab, setTab] = useState("users");
@@ -262,6 +318,6 @@ export function SecurityRoles({ me, client }: PageProps) {
   return <section>
     <Head crumb={CRUMB} title="Security roles" lede="Who has which security role, what each role allows, and which teams give roles, in every environment side by side. Give or take away roles with a reason; every change is logged and can be undone." />
     <Choice label="View" value={tab} onChange={setTab} options={TABS} />
-    {tab === "users" ? <People me={me} /> : tab === "roles" ? <Roles /> : tab === "teams" ? <Teams me={me} /> : <Change me={me} client={client} />}
+    {tab === "users" ? <People me={me} /> : tab === "roles" ? <Roles /> : tab === "teams" ? <Teams me={me} /> : tab === "access" ? <Access client={client} /> : <Change me={me} client={client} />}
   </section>;
 }

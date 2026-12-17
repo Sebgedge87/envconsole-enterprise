@@ -11,7 +11,7 @@
 import { randomBytes } from "node:crypto";
 import { listRoles, listTeams, listUserRoles, rolePrivileges, teamDetail } from "../../../legacy/src/core/security.js";
 import { planAssign, type AssignKind, type AssignPlan, type AssignRequest } from "../../../legacy/src/core/roleassign.js";
-import { DATAVERSE, dataverseBase } from "../../../connectors/dataverse/index.js";
+import { DATAVERSE, dataverseBase, dataverseReader } from "../../../connectors/dataverse/index.js";
 import { GRAPH, graphReader } from "../../../connectors/graph/index.js";
 import { assertGuid, ConnectorError } from "../../../platform/connect/contract.js";
 import type { ConnectorHub } from "../../../platform/connect/hub.js";
@@ -27,6 +27,8 @@ import { HttpError } from "../../../platform/http/server.js";
 import type { ModuleManifest } from "../../../platform/kernel/manifest.js";
 import type { OrgStore } from "../../../platform/storage/store.js";
 import { everyDataverse } from "../shared/every.js";
+import { readCatalogue, rootRoles } from "../roles/builder.js";
+import { accessHtml, accessReport, accessWorkbook } from "./access.js";
 
 const F = "security-roles";
 const XLSX = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
@@ -48,6 +50,7 @@ export const SECURITY_MANIFEST: ModuleManifest = {
     { method: "GET", path: "/api/security/teams", permission: "security.read", feature: F },
     { method: "GET", path: "/api/security/team", permission: "security.read", feature: F },
     { method: "GET", path: "/api/security/privileges", permission: "security.read", feature: F },
+    { method: "GET", path: "/api/security/access", permission: "security.read", feature: F },
     { method: "GET", path: "/api/security/group", permission: "security.read", feature: F },
     { method: "POST", path: "/api/security/assign/plan", permission: "security.read", feature: F, changesClientSystem: false },
     { method: "POST", path: "/api/security/assign/apply", permission: "security.change", feature: F, changesClientSystem: true },
@@ -227,6 +230,32 @@ export const SECURITY_HANDLERS: Record<string, RouteHandler> = {
       const r = (await listRoles(client)).find((x) => x.name === role);
       return r ? rolePrivileges(client, r.id) : null;
     });
+  },
+  // Role access report: each role's tables, the level per action and what it allows, as JSON, HTML or Excel.
+  "GET /api/security/access": async (c) => {
+    const env = await dataverseEnv(c, c.query.get("environment"));
+    const which = (c.query.get("roles") ?? "custom").trim();
+    const dv = dataverseReader(env.address, (await c.systems()).use(DATAVERSE));
+    const [cat, all] = await Promise.all([readCatalogue(dv), rootRoles(dv)]);
+    let roles = [...all.values()];
+    if (which === "custom") roles = roles.filter((r) => !r.managed);
+    else if (which !== "all") {
+      const names = which.split("\n").map((n) => n.trim()).filter(Boolean);
+      if (!names.length || names.length > 100) throw new HttpError(400, "Choose 1 to 100 roles.");
+      const missing = names.filter((n) => !all.has(n.toLowerCase()));
+      if (missing.length) throw new HttpError(404, `There's no role called ${missing.map((n) => `"${n}"`).join(", ")} in ${env.name}.`);
+      roles = names.map((n) => all.get(n.toLowerCase())!);
+    }
+    if (roles.length > 300) roles = roles.slice(0, 300);
+    const report = await accessReport(dv, cat, roles, env.name);
+    const format = c.query.get("format");
+    const name = `role-access-${env.name}-${report.at.slice(0, 10)}`;
+    if (format === "html") {
+      const client = (await c.directory.clients()).find((x) => x.id === c.ctx.clientId)?.name;
+      return { file: accessHtml(report, { ...(client ? { client } : {}), preparedBy: c.ctx.principal.name }), type: "text/html; charset=utf-8", name: `${name}.html` };
+    }
+    if (format === "xlsx") return { file: accessWorkbook(report), type: XLSX, name: `${name}.xlsx` };
+    return report;
   },
   // Everyone in an Entra group, for teams linked to a group (Microsoft Graph, read only).
   "GET /api/security/group": async (c) => {
