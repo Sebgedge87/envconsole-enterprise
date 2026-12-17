@@ -4,7 +4,7 @@
  * roles from a team or person, through the change route, with the record and undo.
  * Content follows the original's public/pages/security.js and roleassign.js; the layout uses the Fluent kit.
  */
-import { Button, Checkbox, Field, Input, Textarea } from "@fluentui/react-components";
+import { Button, Checkbox, Combobox, Field, Input, Option, Textarea } from "@fluentui/react-components";
 import { ArrowDownload20Regular, ArrowUndo20Regular, Dismiss20Regular, Search20Regular } from "@fluentui/react-icons";
 import { useMemo, useState } from "react";
 import { api, download } from "./api.js";
@@ -264,16 +264,24 @@ const LV: Record<Lvl, [string, string]> = { "n/a": ["n/a", "d0"], None: ["–", 
 const lvl = (l: Lvl) => <span className={`depth ${LV[l][1]}`} title={l}>{LV[l][0]}</span>;
 
 /** Role access report: what each role can do in each table, in plain words, on screen or as HTML or Excel. */
+type RoleChoice = { name: string; builtIn: boolean; managed: boolean };
+
 function Access({ client }: { client: string }) {
   const { env, picker } = useEnvironment(client);
   const [which, setWhich] = useState("custom");
-  const [names, setNames] = useState("");
+  const [picked, setPicked] = useState<string[]>([]);
+  const [find, setFind] = useState("");
   const [shown, setShown] = useState<AccessData>();
   const sh = useAction();
   const dl = useAction();
-  const roles = which === "pick" ? names.trim() : which;
+  const list = useData<{ environment: string; roles: RoleChoice[] }>(env ? `/api/security/access/roles?environment=${env.id}` : null);
+  const all = list.data?.roles ?? [];
+  const custom = all.filter((r) => !r.builtIn).length;
+  const roles = which === "pick" ? picked.join("\n") : which;
   const q = env ? `/api/security/access?environment=${env.id}&roles=${encodeURIComponent(roles)}` : "";
   const ready = !!env && !!roles;
+  const matches = all.filter((r) => !find.trim() || r.name.toLowerCase().includes(find.trim().toLowerCase()));
+  const pick = (names: string[]) => { setPicked(names.slice(0, 100)); setShown(undefined); };
   const rows: AccessRow[] = (shown?.roles ?? []).flatMap((r) => r.tables.map((t) => ({ ...t, role: r.name, managed: r.managed })));
   const other = (shown?.roles ?? []).flatMap((r) => r.other.map((o) => ({ ...o, role: r.name })));
   const cols: Column<AccessRow>[] = [
@@ -285,10 +293,25 @@ function Access({ client }: { client: string }) {
   return <>
     {picker}
     <Section title="Role access report" sub="For each role, every table it reaches, the level for each action, and what that allows in plain words. Reads only.">
-      <Choice label="Roles" value={which} onChange={(v) => { setWhich(v); setShown(undefined); }} options={[{ value: "custom", label: "Custom roles" }, { value: "all", label: "Every role" }, { value: "pick", label: "Choose roles" }]} />
-      {which === "pick" && <Field label="Role names, one per line">
-        <Textarea className="table-list" rows={4} value={names} onChange={(_, d) => setNames(d.value)} placeholder={"Salesperson\nCustomer Service Representative"} />
-      </Field>}
+      <Choice label="Roles" value={which} onChange={(v) => { setWhich(v); setShown(undefined); }} options={[
+        { value: "custom", label: list.data ? `Custom roles (${custom})` : "Custom roles" },
+        { value: "all", label: list.data ? `Every role (${all.length})` : "Every role" },
+        { value: "pick", label: which === "pick" && picked.length ? `Choose roles (${picked.length})` : "Choose roles" }]} />
+      <p className="tile-sub">{which === "custom" ? "Roles your organisation made, including copies of Microsoft's. Leaves out Microsoft's built-in roles." : which === "all" ? "Microsoft's built-in roles and your own." : "Pick up to 100 roles."}</p>
+      {which === "pick" && <div className="role-pick">
+        <Field label="Roles" hint={list.loading ? "Reading the roles…" : list.error ? "Couldn't read the roles." : `${all.length} roles in ${list.data?.environment ?? "this environment"}.`}>
+          <Combobox multiselect freeform placeholder="Type to find a role" value={find} selectedOptions={picked}
+            onChange={(e) => setFind((e.target as HTMLInputElement).value)}
+            onOptionSelect={(_, d) => { pick(d.selectedOptions); setFind(""); }}>
+            {matches.map((r) => <Option key={r.name} value={r.name} text={r.name}>{r.name}{r.builtIn ? " · built-in" : ""}</Option>)}
+          </Combobox>
+        </Field>
+        <div className="row-form">
+          <Button size="small" disabled={!custom} onClick={() => pick(all.filter((r) => !r.builtIn).map((r) => r.name))}>All custom</Button>
+          <Button size="small" disabled={!picked.length} onClick={() => pick([])}>Clear</Button>
+        </div>
+        {picked.length > 0 && <div className="chips">{picked.map((n) => <Button key={n} size="small" appearance="subtle" icon={<Dismiss20Regular />} iconPosition="after" aria-label={`Remove ${n}`} onClick={() => pick(picked.filter((x) => x !== n))}>{n}</Button>)}</div>}
+      </div>}
       <div className="row-form">
         <Button appearance="primary" disabled={!ready || sh.busy} onClick={() => sh.run(async () => setShown(await api<AccessData>(q)), "Read.")}>{sh.busy ? "Reading…" : "Show"}</Button>
         <Button icon={<ArrowDownload20Regular />} disabled={!ready || dl.busy} onClick={() => dl.run(() => download(`${q}&format=html`, "role-access.html"), "Downloaded.")}>HTML report</Button>

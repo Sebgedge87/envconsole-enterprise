@@ -808,3 +808,10 @@ pre.trace { max-height: 280px; overflow: auto; white-space: pre-wrap; overflow-w
 b.tone-bad, span.tone-bad, p.tone-bad { color: var(--red); }
 b.tone-good { color: var(--good); }
 p.tone-warn { color: var(--text); border-left: 3px solid var(--amber); padding-left: 8px; }
+/* Role access report: role picker */
+.role-pick { display: grid; gap: 8px; max-width: 640px; }
+.role-pick .chips { display: flex; flex-wrap: wrap; gap: 4px; }
+/* Space between the parts of a card (fields, buttons, notes) where nothing else sets it. Zero specificity, so any class margin wins. */
+:where(.card:not(.flush)) > :where(* + *) { margin-top: 12px; }
+:where(.card:not(.flush)) > :where(.card-head + *) { margin-top: 0; }
+:where(.card) > :where(:last-child) { margin-bottom: 0; }

@@ -138,16 +138,17 @@ export function accessHtml(r: AccessReport, opts: { client?: string; preparedBy?
   const when = r.at.slice(0, 16).replace("T", " ");
   const key = ORDER.map((l) => `<li><span class="lv ${CLS[l]}">${SHORT[l]}</span> ${esc(LEVEL_MEANING[l as Exclude<Level, "None">].replace(/^./, (c) => c.toUpperCase()))}.</li>`).join("") + `<li><span class="lv l0">—</span> No access.</li><li><span class="lv na">n/a</span> The table has no such privilege.</li>`;
   const actions = ACTIONS.map((a) => `<li><b>${ACTION_LABEL[a]}</b>: ${esc(ACTION_MEANING[a])}</li>`).join("");
-  const toc = r.roles.map((x, i) => `<li><a href="#${slug(x.name, i)}">${esc(x.name)}</a> <span class="muted">${x.tables.length} tables</span></li>`).join("");
   const roles = r.roles.map((x, i) => {
     const rows = x.tables.map((t) => `<tr><th scope="row">${esc(t.name)}<div class="muted mono">${esc(t.table)}${t.custom ? " · custom" : ""}</div></th>${ACTIONS.map((a) => `<td><span class="lv ${CLS[t.levels[a]]}" title="${esc(t.levels[a])}">${SHORT[t.levels[a]]}</span></td>`).join("")}<td class="allows">${esc(t.allows)}</td></tr>`).join("");
     const other = x.other.length
       ? `<h3>Other privileges</h3><table class="other"><thead><tr><th>Privilege</th><th>Level</th><th>Note</th></tr></thead><tbody>${x.other.map((o) => `<tr><td>${esc(o.name)}<div class="muted mono">${esc(o.privilege)}</div></td><td><span class="lv ${CLS[o.level]}">${SHORT[o.level]}</span></td><td>${o.note ? `<span class="warn">${esc(o.note)}</span>` : ""}</td></tr>`).join("")}</tbody></table>`
       : "";
-    return `<section id="${slug(x.name, i)}"><h2>${esc(x.name)}${x.managed ? ' <span class="chip">Managed</span>' : ""}</h2>
-<p class="muted">${x.tables.length ? `Reaches ${x.tables.length} table${x.tables.length === 1 ? "" : "s"}.` : "Gives no access to any table."}</p>
+    const hi = x.other.filter((o) => o.note).length;
+    return `<details class="role" id="${slug(x.name, i)}"><summary><span class="name">${esc(x.name)}</span>${x.managed ? ' <span class="chip">Managed</span>' : ""}
+<span class="muted">${x.tables.length ? `${x.tables.length} table${x.tables.length === 1 ? "" : "s"}` : "no tables"}${x.other.length ? ` · ${x.other.length} other privilege${x.other.length === 1 ? "" : "s"}` : ""}${hi ? ` · <span class="warn">${hi} high-risk</span>` : ""}</span></summary>
+<div class="body">
 ${x.tables.length ? `<div class="scroll"><table class="grid"><thead><tr><th>Table</th>${ACTIONS.map((a) => `<th>${ACTION_LABEL[a]}</th>`).join("")}<th>What it allows</th></tr></thead><tbody>${rows}</tbody></table></div>` : ""}
-${other}</section>`;
+${other}</div></details>`;
   }).join("\n");
   return `<!doctype html><html lang="en-GB"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Role access · ${esc(r.environment)}</title>
@@ -157,17 +158,19 @@ ${other}</section>`;
 h1{font-size:30px;margin:0 0 4px}h2{font-size:22px;margin:40px 0 4px;padding-top:12px;border-top:2px solid var(--ink)}h3{font-size:16px;margin:20px 0 6px}
 .muted{color:var(--muted);font-size:13px}.mono{font-family:Consolas,monospace}.chip{font-size:12px;border:1px solid var(--line);border-radius:10px;padding:1px 8px;font-weight:400;vertical-align:middle}
 .key{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:8px 32px;margin:20px 0;padding:16px;background:var(--head);border-radius:6px}.key ul{margin:0;padding-left:0;list-style:none}.key li{margin:4px 0;font-size:13px}
-.toc{columns:3 220px;padding-left:18px}.scroll{overflow-x:auto}
+.scroll{overflow-x:auto}
+details.role{border:1px solid var(--line);border-radius:6px;margin:8px 0}details.role>summary{cursor:pointer;padding:10px 14px;display:flex;flex-wrap:wrap;gap:4px 12px;align-items:baseline}
+details.role>summary .name{font-size:17px;font-weight:600}details.role[open]>summary{border-bottom:1px solid var(--line);background:var(--head)}details.role .body{padding:4px 14px 14px}
 table{border-collapse:collapse;width:100%}th,td{border-bottom:1px solid var(--line);padding:6px 8px;text-align:left;vertical-align:top}thead th{background:var(--head);font-size:13px;white-space:nowrap;position:sticky;top:0}
 .grid td{text-align:center;white-space:nowrap}.grid td.allows{text-align:left;white-space:normal;min-width:260px}.grid tbody th{font-weight:600;min-width:160px}
 .lv{display:inline-block;min-width:46px;padding:1px 6px;border-radius:4px;font-size:12px;text-align:center;background:var(--l0)}.na{background:none;color:var(--muted)}.l1{background:var(--l1)}.l2{background:var(--l2)}.l3{background:var(--l3);color:#fff}.l4{background:var(--l4);color:#fff}
 .warn{color:var(--warn)}
-@media print{body{padding:0}h2{break-before:page}thead th{position:static}}
+@media print{body{padding:0}details.role[open]{break-before:page}thead th{position:static}}
 </style></head><body>
 <h1>Role access${opts.client ? ` · ${esc(opts.client)}` : ""}</h1>
 <p class="muted">Environment ${esc(r.environment)} · ${r.roles.length} role${r.roles.length === 1 ? "" : "s"} · read ${esc(when)} UTC${opts.preparedBy ? ` · prepared by ${esc(opts.preparedBy)}` : ""}</p>
 <div class="key"><div><h3>Levels</h3><ul>${key}</ul></div><div><h3>Actions</h3><ul>${actions}</ul></div></div>
-<h3>Roles</h3><ol class="toc">${toc}</ol>
+<h2>Roles</h2><p class="muted">Click a role to see its tables. To print every role, open each one first.</p>
 ${roles}
 </body></html>`;
 }

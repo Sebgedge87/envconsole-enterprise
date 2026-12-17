@@ -203,6 +203,7 @@ function rolesDemo(u:URL):unknown {
   if(p.endsWith("/EntityDefinitions") && q.includes("Privileges"))return {value:ROLE_TABLES.map(([t,d,c],ti)=>({LogicalName:t,DisplayName:{UserLocalizedLabel:{Label:d}},IsCustomEntity:c,IsIntersect:false,IsPrivate:false,Privileges:ROLE_ACTIONS.map((a,ai)=>({PrivilegeId:privId(ti,ai),Name:`prv${a}${t}`,PrivilegeType:a,CanBeBasic:true,CanBeLocal:true,CanBeDeep:true,CanBeGlobal:true}))}))};
   if(p.endsWith("/privileges") && q.includes("canbebasic"))return {value:ROLE_MISC.map((n,i)=>({privilegeid:privId(90,i),name:n,canbebasic:false,canbelocal:false,canbedeep:false,canbeglobal:true}))};
   if(p.endsWith("/businessunits") && q.includes("_parentbusinessunitid_value eq null"))return {value:[{businessunitid:id(900)}]};
+  if(p.endsWith("/roles") && q==="?$select=roleid&$filter=_parentroleid_value eq null and _roletemplateid_value ne null")return {value:DEMO_ROLES.filter((r)=>r.managed).map((r)=>({roleid:id(700+r.id)}))};
   if(p.endsWith("/roles") && q==="?$select=roleid,name,ismanaged&$filter=_parentroleid_value eq null")return {value:DEMO_ROLES.map((r)=>({roleid:id(700+r.id),name:r.name,ismanaged:r.managed}))};
   const m=/RetrieveRolePrivilegesRole\(RoleId=([0-9a-f-]+)\)/.exec(p);
   const role=m && DEMO_ROLES.find((r)=>id(700+r.id)===m[1]);
