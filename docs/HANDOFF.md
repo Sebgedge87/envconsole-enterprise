@@ -12,6 +12,10 @@ Health now reads existing Solution Checker jobs and issues, Power Platform Advis
 
 Updated 14 December 2026. Branch `claude/phase1-skeleton` (main moved to de44aaf at the owner’s request).
 
+## Finding pages (17 December 2026)
+
+Every page was already in a menu; the problem was finding them. Ctrl+K (`GoTo` in `apps/web/src/prefs.tsx`) now matches all words against page names, `SYNONYMS` (route → other words) and the page's help section (`helpText`/`searchHelp` in `help.tsx`), and lists matching help topics; results are ranked name, synonym, help text, help topic, with a note saying why. Menu groups (`Menu` in `main.tsx`) start folded with a count; choices are kept in `ece.navOpen`; the group with the open page is always open. The Power Platform menu went from about 2,000px to about 520px.
+
 ## Right to be forgotten (17 December 2026)
 
 `modules/dataverse/forget` (page `#/forget`, permissions `forget.read` and `forget.change`). One person (a parent record found by id or `emailaddress1`, then related tables through their lookups, two levels) or whole tables. Preview is GET only and returns counts and made-up values, never current values. Run goes through `c.change` with kind `forget.anonymise` (medium risk, reason always, approval in production, typed environment name, at most 5,000 records); runner `FORGET_RUNNER`. Items and audit entries hold table, record id, column names and the seed only; `fakeValue` derives each value from an HMAC of the seed, so approved runs write the same values. Not covered: Dataverse audit history and attachments. Email address text copies (activityparty `addressused`, email `sender`/`torecipients`) are deliberately left as they are; parties are lookups and follow the anonymised contact (owner's decision, 17 December 2026). Tests: `test/forget.test.ts`.

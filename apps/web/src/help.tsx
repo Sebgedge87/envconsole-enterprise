@@ -73,6 +73,19 @@ export function helpSummary(route: string): { topic: string; title: string; summ
   return { topic, title: s.title, summary: helpSummaryOf(s) };
 }
 
+/** The help text a page is explained in (lower case), so search can find a page by what it does. */
+export function helpText(route: string): string {
+  const topic = topics[route];
+  return (topic && sections.find((x) => x.id === topic)?.text) || "";
+}
+
+/** Help sections whose title or text holds every word, for search: id, title and whether the title matched. */
+export function searchHelp(words: string[]): { id: string; title: string; inTitle: boolean }[] {
+  return sections
+    .filter((s) => words.every((w) => s.text.includes(w)))
+    .map((s) => ({ id: s.id, title: s.title, inTitle: words.every((w) => s.title.toLowerCase().includes(w)) }));
+}
+
 /** Link the current page to the same heading anchors used by the original console. */
 export function helpLink(hash: string) {
   const topic = topics[hash.split("?")[0] ?? ""];

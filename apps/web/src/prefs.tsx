@@ -9,6 +9,7 @@ import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react"
 import { api, remember, remembered, type Me, type MenuPage } from "./api.js";
 import { Choice } from "./choice.js";
 import { Section } from "./kit.js";
+import { helpSummary, helpText, searchHelp } from "./help.js";
 
 /** Light, dark, or the same as Windows. */
 export type ThemeChoice = "system" | "light" | "slate" | "sepia" | "dark";
@@ -181,7 +182,28 @@ interface Hit {
   name: string;
   area: string;
   run: () => void;
+  /** Extra words a page is found by, and the text of its help section. */
+  words?: string;
+  help?: string;
+  /** Why it matched, when not by its name. */
+  why?: string;
 }
+
+/** Other words people use for a page, beyond its title and its help text. */
+const SYNONYMS: Record<string, string> = {
+  "#/forget": "gdpr erase erasure anonymise anonymize delete personal data pii subject access dsar",
+  "#/cascade": "bulk delete cascade restrict",
+  "#/governance": "dlp data policy policies data loss prevention",
+  "#/registrations": "app registration service principal guest secret",
+  "#/servicehealth": "outage incident microsoft status",
+  "#/vulnerabilities": "cve security patch msrc",
+  "#/health": "score checklist best practice",
+  "#/admin/approvals": "approve request waiting sign off",
+  "#/admin/audit": "audit log history who changed",
+  "#/admin/clients": "tenant customer connection",
+  "#/admin/branding": "logo colour color brand",
+  "#/me": "theme dark light colour pinned hidden pages appearance"
+};
 
 /**
  * Ctrl+K (or / when not typing): go to a page, client or environment, or pin this page, or change
@@ -220,8 +242,8 @@ export function GoTo({ me, client, onClient, open, setOpen }: { me: Me; client: 
     const text = q.trim().toLowerCase();
     if (!text) for (const r of p.recent) if (title(r)) out.push({ key: `recent:${r}`, name: title(r)!, area: "Recent", run: go(r) });
     out.push({ key: "page:#/", name: "Home", area: "All clients", run: go("#/") });
-    for (const x of pages) out.push({ key: `page:${x.route}`, name: x.title, area: x.group === "Admin" && x.route !== "#/admin/approvals" ? "Settings" : (x.group ?? "Pages"), run: go(x.route) });
-    out.push({ key: "page:#/me", name: "Your settings", area: "You", run: go("#/me") });
+    for (const x of pages) out.push({ key: `page:${x.route}`, name: x.title, area: x.group === "Admin" && x.route !== "#/admin/approvals" ? "Settings" : (x.group ?? "Pages"), run: go(x.route), words: SYNONYMS[x.route] ?? "", help: helpText(x.route) });
+    out.push({ key: "page:#/me", name: "Your settings", area: "You", run: go("#/me"), words: SYNONYMS["#/me"]!, help: helpText("#/me") });
     for (const c of me.clients) if (c.id !== client) out.push({ key: `client:${c.id}`, name: c.name, area: "Clients", run: () => onClient(c.id) });
     if (title("#/overview")) for (const e of envs.filter((x) => x.kind === "dataverse"))
       out.push({
@@ -236,7 +258,23 @@ export function GoTo({ me, client, onClient, open, setOpen }: { me: Me; client: 
     if (title(route)) out.push({ key: "pin", name: `${p.pinned.includes(route) ? "Unpin" : "Pin"} this page: ${title(route)}`, area: "Actions", run: () => togglePin(route) });
     for (const t of THEME_OPTIONS) if (t.value !== p.theme) out.push({ key: `theme:${t.value}`, name: `Theme: ${t.label}`, area: "Appearance", run: () => setPref("theme", t.value) });
     if (!text) return out.slice(0, 40);
-    return out.filter((h) => `${h.name} ${h.area}`.toLowerCase().includes(text)).slice(0, 40);
+    // Every word must match. Names first, then other words for the page, then its help text, then help sections.
+    const words = text.split(/\s+/).filter(Boolean);
+    const all = (s: string) => words.every((w) => s.includes(w));
+    const ranked: [number, Hit][] = [];
+    for (const h of out) {
+      const name = `${h.name} ${h.area}`.toLowerCase();
+      if (all(name)) ranked.push([name.startsWith(text) ? 0 : 1, h]);
+      else if (h.words && all(`${name} ${h.words}`)) ranked.push([2, { ...h, why: `Also called “${q.trim()}”` }]);
+      else if (h.help && text.length >= 3 && all(h.help)) ranked.push([3, { ...h, why: "Mentioned in its help" }]);
+    }
+    // A page already listed stands in for its own help section.
+    const shown = new Set(ranked.map(([, h]) => `help:${helpSummary(h.key.replace(/^page:/, ""))?.topic ?? ""}`));
+    if (text.length >= 3) for (const s of searchHelp(words)) {
+      const key = `help:${s.id}`;
+      if (!shown.has(key)) ranked.push([s.inTitle ? 2 : 4, { key, name: s.title, area: "Help", run: go(`#/help/${s.id}`), why: s.inTitle ? undefined : "Help topic" }]);
+    }
+    return ranked.sort((a, b) => a[0] - b[0]).map(([, h]) => h).slice(0, 40);
   }, [q, me, client, envs, p, route, onClient]);
   const pick = (h: Hit | undefined) => {
     if (!h) return;
@@ -268,7 +306,7 @@ export function GoTo({ me, client, onClient, open, setOpen }: { me: Me; client: 
           {hits.length === 0 && <li className="empty">Nothing matches “{q}”.</li>}
           {hits.map((h, i) => (
             <li key={h.key} id={`goto-${i}`} role="option" aria-selected={i === at} className={i === at ? "on" : ""} onMouseEnter={() => setAt(i)} onClick={() => pick(h)}>
-              <span>{h.name}</span>
+              <span>{h.name}{h.why && <span className="goto-why"> · {h.why}</span>}</span>
               <span className="goto-area">{h.area}</span>
             </li>
           ))}

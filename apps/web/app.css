@@ -779,3 +779,11 @@ pre.trace { max-height: 280px; overflow: auto; white-space: pre-wrap; overflow-w
 .forget-preview h3 { font-size: 15px; margin: 8px 0 2px; }
 .forget-preview td { vertical-align: top; overflow-wrap: anywhere; }
 .row-form .grow { flex: 1 1 260px; min-width: 0; }
+.goto-why { color: var(--text3); font-size: 12px; }
+.nav-fold { display: flex; align-items: center; gap: 6px; width: 100%; background: none; border: 0; font: inherit; font-size: 12px; font-weight: 600; color: var(--text2); cursor: pointer; padding: 6px 12px; text-align: left; border-radius: 6px; }
+.nav-fold:hover:not(:disabled) { background: var(--chip); }
+.nav-fold:disabled { cursor: default; }
+.nav-fold .chev { transition: transform .15s; flex: none; }
+.nav-fold[aria-expanded="true"] .chev { transform: rotate(90deg); }
+.nav-n { margin-left: auto; color: var(--text3); font-weight: 400; }
+@media (prefers-reduced-motion: reduce) { .nav-fold .chev { transition: none; } }
