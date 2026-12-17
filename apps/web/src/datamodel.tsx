@@ -107,7 +107,7 @@ function ModelDiagram({ tables, rels, focus, onFocus }: Readonly<{ tables: Model
           const on = !focus || r.from === focus || r.to === focus;
           return (
             <g key={r.schemaName} className={`dm-edge${r.type === "N:N" ? " nn" : ""}${on ? "" : " faded"}${focus && on ? " lit" : ""}`}>
-              <title>{`${label.get(r.from)} → ${label.get(r.to)}: ${r.type === "N:N" ? `many-to-many (${r.via})` : `lookup ${r.via}`}`}</title>
+              <title>{`${label.get(r.from)} → ${label.get(r.to)}: ${r.type === "N:N" ? ("many-to-many (" + r.via + ")") : ("lookup " + r.via)}`}</title>
               <path d={d} markerEnd={r.type === "1:N" ? "url(#dm-arrow)" : undefined} />
               {showLabels && on && <text x={lx} y={(y1 + y2) / 2 - 4} textAnchor="middle">{cut(r.type === "N:N" ? "N:N" : r.via, 22)}</text>}
             </g>
@@ -204,7 +204,7 @@ export function DataModel({ me, client }: Readonly<PageProps>) {
               <span className="tile-sub">From {file.name}:</span>
               {file.sheets.length > 1 && <Choice label="Sheet" value={file.sheet} list options={file.sheets.map((s) => ({ value: s.name, label: s.name }))} onChange={(v) => pickSheet(file, v)} />}
               <Choice label="Column with the table names" value={String(file.col)} list
-                options={Array.from({ length: Math.min(40, Math.max(...sh.rows.slice(0, 50).map((r) => r.length))) }, (_, i) => ({ value: String(i), label: `Column ${String.fromCharCode(65 + (i % 26))}${sh.rows[0]?.[i]?.trim() ? `: ${sh.rows[0][i]!.slice(0, 30)}` : ""}` }))}
+                options={Array.from({ length: Math.min(40, Math.max(...sh.rows.slice(0, 50).map((r) => r.length))) }, (_, i) => ({ value: String(i), label: `Column ${String.fromCharCode(65 + (i % 26))}${sh.rows[0]?.[i]?.trim() ? (": " + sh.rows[0][i]!.slice(0, 30)) : ""}` }))}
                 onChange={(v) => pickSheet(file, file.sheet, Number(v))} />
             </div>
           )}

@@ -112,7 +112,7 @@ export async function runReportFunction(r: Report, envIds: string[], names: Reco
 async function notReady(r: Report, ask: string | undefined, env: string): Promise<boolean> {
   if (!r.run?.ready) return false;
   try {
-    const j = await api<{ runs?: { incomplete?: boolean }[] }>(`${r.run.ready}${ask && env ? `?${ask}=${encodeURIComponent(env)}` : ""}`);
+    const j = await api<{ runs?: { incomplete?: boolean }[] }>(`${r.run.ready}${ask && env ? ("?" + ask + "=" + encodeURIComponent(env)) : ""}`);
     return Array.isArray(j.runs) && !j.runs.some((x) => !x.incomplete);
   } catch (e) {
     return e instanceof ApiError && e.status === 404;

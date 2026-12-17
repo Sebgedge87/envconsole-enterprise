@@ -154,7 +154,7 @@ export function WhatChanged({ me, client }: Readonly<PageProps>) {
             </div>
             {point && (
               <>
-                <p className="tile-sub">{point.solutions.managed} managed and {point.solutions.unmanaged} unmanaged solutions. {Object.entries(point.components).map(([k, c]) => `${KIND_WORDS[k] ?? k}: ${c.total - c.off} on${c.off ? `, ${c.off} off` : ""}`).join(". ")}.</p>
+                <p className="tile-sub">{point.solutions.managed} managed and {point.solutions.unmanaged} unmanaged solutions. {Object.entries(point.components).map(([k, c]) => `${KIND_WORDS[k] ?? k}: ${c.total - c.off} on${c.off ? (", " + c.off + " off") : ""}`).join(". ")}.</p>
                 {point !== timeline.at(-1) && <DataTable rows={point.changes} columns={DRIFT_COLUMNS} viewOwner={me} label="Snapshot changes" rowKey={(d) => `${d.kind}:${d.key}`} empty="Nothing changed since the snapshot before." />}
               </>
             )}

@@ -101,7 +101,7 @@ export class AzureTableBackend implements Backend {
   private static async fail(r: Response, what: string): Promise<never> {
     const text = await r.text().catch(() => "");
     const code = /"code"\s*:\s*"([^"]+)"/.exec(text)?.[1];
-    throw new TableError(r.status, `Azure Table storage refused to ${what} (${r.status}${code ? ` ${code}` : ""}).`);
+    throw new TableError(r.status, `Azure Table storage refused to ${what} (${r.status}${code ? (" " + code) : ""}).`);
   }
 
   /** Creates the table if it isn't there yet. */
@@ -154,7 +154,7 @@ export class AzureTableBackend implements Backend {
       const np = r.headers.get("x-ms-continuation-nextpartitionkey");
       const nr = r.headers.get("x-ms-continuation-nextrowkey");
       if (!np && !nr) return out;
-      next = `${np ? `&NextPartitionKey=${encodeURIComponent(np)}` : ""}${nr ? `&NextRowKey=${encodeURIComponent(nr)}` : ""}`;
+      next = `${np ? ("&NextPartitionKey=" + encodeURIComponent(np)) : ""}${nr ? ("&NextRowKey=" + encodeURIComponent(nr)) : ""}`;
     }
     return out;
   }

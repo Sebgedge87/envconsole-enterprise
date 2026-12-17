@@ -148,7 +148,7 @@ export function readableFailure(e: unknown): { status: number; error: string; fi
     return { status: 502, error: `${service} couldn't complete the read (${e2.status}).${said}` };
   }
   const cause = (e as { cause?: { code?: string } } | undefined)?.cause?.code;
-  if (e instanceof TypeError && /fetch failed/i.test(e.message)) return { status: 502, error: `Couldn't reach Microsoft${cause ? ` (${cause})` : ""}. Check this PC's internet connection or proxy, then try again.` };
+  if (e instanceof TypeError && /fetch failed/i.test(e.message)) return { status: 502, error: `Couldn't reach Microsoft${cause ? (" (" + cause + ")") : ""}. Check this PC's internet connection or proxy, then try again.` };
   if (e instanceof Error && e.name === "AbortError") return { status: 504, error: "Microsoft took too long to answer. Try again shortly." };
   return undefined;
 }

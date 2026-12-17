@@ -82,7 +82,7 @@ async function tokenRequest(authority: string, tenantId: string, form: Record<st
   const j = (await r.json().catch(() => ({}))) as { access_token?: string; expires_in?: number; error?: string; error_description?: string };
   if (!r.ok || !j.access_token) {
     const code = /AADSTS\d+/.exec(j.error_description ?? "")?.[0];
-    throw new SignInError(`Signing in to the client's tenant failed${code ? ` (${code})` : ""}: ${(j.error_description ?? j.error ?? `HTTP ${r.status}`).split("\r\n")[0]}`, code);
+    throw new SignInError(`Signing in to the client's tenant failed${code ? (" (" + code + ")") : ""}: ${(j.error_description ?? j.error ?? ("HTTP " + r.status)).split("\r\n")[0]}`, code);
   }
   return { token: j.access_token, expiresAt: now() + (j.expires_in ?? 3600) * 1000 };
 }

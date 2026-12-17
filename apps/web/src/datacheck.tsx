@@ -120,7 +120,7 @@ export function DataCheckPage({ me, client }: Readonly<PageProps>) {
     const q = p.queries.find((x) => x.fetchXml || x.odataFilter) ?? p.queries[0];
     set((x) => ({ ...x, name: x.name || p.name, sets: [...x.sets, { id: nid("s"), table: q?.table ?? p.table ?? "", mode: q?.fetchXml ? "fetchXml" : q?.odataFilter ? "filter" : "fetchXml", fetchXml: q?.fetchXml ?? (p.table ? `<fetch><entity name="${p.table}"><filter><condition attribute="statecode" operator="eq" value="0"/></filter></entity></fetch>` : ""), odataFilter: q?.odataFilter ?? "", process: { kind: p.kind, id: p.id, name: p.name, ...(q ? { step: q.step } : {}) } }] }));
   };
-  const procOptions = (procs.data?.processes ?? []).map((p) => ({ value: `${p.kind}:${p.id}`, label: `${KIND_LABEL[p.kind]} · ${p.name}${p.table ? ` · ${p.table}` : ""}${p.on ? "" : " (off)"}` }));
+  const procOptions = (procs.data?.processes ?? []).map((p) => ({ value: `${p.kind}:${p.id}`, label: `${KIND_LABEL[p.kind]} · ${p.name}${p.table ? (" · " + p.table) : ""}${p.on ? "" : " (off)"}` }));
 
   return <section>
     <Head crumb={CRUMB} title="Data checks" lede="Before a process runs, such as a membership renewal, check the records it will use: fields, related records and what it should produce. See the counts and exceptions here, or download an interactive HTML report or Excel. It only reads." />
@@ -266,7 +266,7 @@ function Results({ r }: Readonly<{ r: Result }>) {
   const outCols: Column<{ id: string; name: string; values: Record<string, string> }>[] = [{ key: "name", label: "Record", value: (o) => o.name }, ...r.derivedNames.map((n) => ({ key: n, label: n, value: (o: { values: Record<string, string> }) => o.values[n] ?? "" }))];
   const hist = [...r.history].reverse();
   return <>
-    <Section title={`Checked ${r.totals.records.toLocaleString()} records in ${r.environment}`} sub={`${when(r.at)} UTC${r.before ? ` · kept as before (${r.before.records.toLocaleString()} records)` : ""}${r.sets.some((s) => s.capped) ? " · some data sets stopped at 5,000 records" : ""}`}>
+    <Section title={`Checked ${r.totals.records.toLocaleString()} records in ${r.environment}`} sub={`${when(r.at)} UTC${r.before ? (" · kept as before (" + r.before.records.toLocaleString() + " records)") : ""}${r.sets.some((s) => s.capped) ? " · some data sets stopped at 5,000 records" : ""}`}>
       <div className="tiles cards">
         <div className="tile"><div className="tile-label">Passed</div><div className="tile-value tone-good">{r.totals.passed.toLocaleString()}</div><div className="tile-sub">No exceptions</div></div>
         <div className="tile"><div className="tile-label">Warnings only</div><div className={`tile-value tone-${r.totals.withWarnings ? "warn" : "good"}`}>{r.totals.withWarnings.toLocaleString()}</div><div className="tile-sub">Records to look at</div></div>

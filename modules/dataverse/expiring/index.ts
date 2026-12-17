@@ -147,7 +147,7 @@ export function trials(list: PPEnvironment[], consoleEnvs: Environment[], now: D
       ...(e.expiresAt ? { date: e.expiresAt } : {}), ...(days !== undefined ? { days } : {}),
       status: days === undefined ? (e.state === "Disabled" ? "expired" as const : "later" as const) : statusOf(days),
       stops: [mine ? `Everything in ${mine.name}: its apps, flows and data` : "Everything in the environment: its apps, flows and data"],
-      detail: `Trial${e.region ? ` in ${e.region}` : ""}. Convert it if it's still needed.`,
+      detail: `Trial${e.region ? (" in " + e.region) : ""}. Convert it if it's still needed.`,
       fix: { label: "Power Platform admin center", url: `https://admin.powerplatform.microsoft.com/manage/environments/environment/${e.id}/hub` }
     };
   });
@@ -248,7 +248,7 @@ export function dueReminders(r: ExpiringReport, sent: Set<string>, now = new Dat
   for (const it of r.items) {
     const whereParts = [it.environment, it.owner ? `made by ${it.owner}` : ""].filter(Boolean).join(", ");
     const where = whereParts ? ` (${whereParts})` : "";
-    const stops = it.stops.length ? ` Stops: ${it.stops.slice(0, 5).join("; ")}${it.stops.length > 5 ? ` and ${it.stops.length - 5} more` : ""}.` : "";
+    const stops = it.stops.length ? ` Stops: ${it.stops.slice(0, 5).join("; ")}${it.stops.length > 5 ? (" and " + (it.stops.length - 5) + " more") : ""}.` : "";
     if (it.status === "broken") {
       const id = `${it.key}|broken`;
       if (!sent.has(id)) out.push({ id, key: it.key, severity: "warning", title: `Connection not working: ${it.name}${where}`, detail: `${it.detail ?? ""}${stops}`.trim(), fix: it.fix, at: now.toISOString() });

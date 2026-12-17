@@ -305,7 +305,7 @@ function Results({ id, name, envs, me, onInspect }: Readonly<{ me: PageProps["me
                 const b = (await api<{ batch: HealthBatch | null }>("/api/health/batch")).batch;
                 if (!b || b.status === "running") return { done: false };
                 const failed = b.items.filter((i) => i.status === "error").length;
-                return { done: true, error: failed > 0, text: `Health check finished for ${b.items.length} environment${b.items.length === 1 ? "" : "s"}${failed ? ` · ${failed} failed` : ""}.` };
+                return { done: true, error: failed > 0, text: `Health check finished for ${b.items.length} environment${b.items.length === 1 ? "" : "s"}${failed ? (" · " + failed + " failed") : ""}.` };
               });
             }, "Multi-environment run queued on the server. You can close this tab and remaining environments will still finish.");
             return;

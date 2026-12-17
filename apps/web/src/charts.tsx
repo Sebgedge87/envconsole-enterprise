@@ -71,7 +71,7 @@ export function BarChart({ rows, label, format = plain, height }: Readonly<{ row
       label: { show: true, position: "right", color: t.text, fontSize: 12, formatter: (p: { value: number }) => format(p.value) } }]
   }), [JSON.stringify(sorted), label], !!rows.length);
   if (!rows.length) return <div className="chart-empty" style={{ height: height ?? 120 }}>Nothing to show yet.</div>;
-  return <div className="chart" role="img" aria-label={`${label}: ${sorted.map((r) => `${r.name} ${format(r.v)}`).join(", ")}`}>
+  return <div className="chart" role="img" aria-label={`${label}: ${sorted.map((r) => String(r.name) + " " + format(r.v)).join(", ")}`}>
     <div ref={host} style={{ height: height ?? Math.max(90, sorted.length * 30 + 10), width: "100%" }} />
   </div>;
 }
@@ -88,7 +88,7 @@ export function StackedColumns({ categories, series, label, format = plain, heig
       itemStyle: { color: t.tone(s.tone), borderColor: t.panel, borderWidth: 1, borderRadius: i === series.length - 1 ? [4, 4, 0, 0] : 0 } }))
   }), [JSON.stringify([categories, series]), label]);
   const total = series.reduce((n, s) => n + s.values.reduce((a, b) => a + b, 0), 0);
-  return <div className="chart" role="img" aria-label={`${label}: ${total} in all. ${series.map((s) => `${s.name} ${s.values.reduce((a, b) => a + b, 0)}`).join(", ")}`}>
+  return <div className="chart" role="img" aria-label={`${label}: ${total} in all. ${series.map((s) => String(s.name) + " " + s.values.reduce((a, b) => a + b, 0)).join(", ")}`}>
     <div ref={host} style={{ height, width: "100%" }} />
   </div>;
 }
@@ -105,7 +105,7 @@ export function DonutChart({ parts, label, format = plain, height = 200 }: Reado
       itemStyle: { borderColor: t.panel, borderWidth: 2 }, data: shown.map((p) => ({ name: p.name, value: p.v, itemStyle: { color: t.tone(p.tone) } })) }]
   }), [JSON.stringify(shown), label], !!total);
   if (!total) return <div className="chart-empty" style={{ height }}>Nothing to show yet.</div>;
-  return <div className="chart" role="img" aria-label={`${label}: ${shown.map((p) => `${p.name} ${format(p.v)}`).join(", ")}`}>
+  return <div className="chart" role="img" aria-label={`${label}: ${shown.map((p) => String(p.name) + " " + format(p.v)).join(", ")}`}>
     <div ref={host} style={{ height, width: "100%" }} />
   </div>;
 }
@@ -214,5 +214,5 @@ export function MultiLineChart({ series, label, format = plain, height = 220 }: 
       return { name: s.name, type: "line", connectNulls: true, showSymbol: xs.length <= 12, symbolSize: 8, lineStyle: { width: 2, color: colour }, itemStyle: { color: colour, borderColor: t.panel, borderWidth: 2 }, data: xs.map((x) => at.get(x) ?? null) };
     })
   }), [series, label]);
-  return <div ref={host} className="chart" role="img" aria-label={`${label}: ${series.map((s) => `${s.name} ${s.points.length ? format(s.points.at(-1)!.v) : "none"} latest`).join(", ")}`} style={{ height }} />;
+  return <div ref={host} className="chart" role="img" aria-label={`${label}: ${series.map((s) => String(s.name) + " " + (s.points.length ? format(s.points.at(-1)!.v) : "none") + " latest").join(", ")}`} style={{ height }} />;
 }

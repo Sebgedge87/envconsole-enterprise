@@ -100,7 +100,7 @@ export const WHATCHANGED_JOBS: Record<string, JobWork> = {
     for (const e of envs) {
       try {
         const r = await dailyChanges(legacyClient(e, { hub, connector: DATAVERSE }), legacyEnv(e), legacyStore(store, ctx));
-        lines.push(`${e.name}: ${r.since ? `${r.counts.total} change${r.counts.total === 1 ? "" : "s"}` : "first picture"}`);
+        lines.push(`${e.name}: ${r.since ? (String(r.counts.total) + " change" + (r.counts.total === 1 ? "" : "s")) : "first picture"}`);
       } catch (err) {
         failed.push(`${e.name}: ${(err as Error).message.split("\n")[0]}`);
       }

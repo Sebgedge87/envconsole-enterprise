@@ -641,7 +641,7 @@ function Parts({ a }: Readonly<{ a: ApprovalRow }>) {
                 {" "}
                 <span className={`dot ${p.status === "applied" ? "good" : "red"}`} aria-hidden="true" />
                 {p.status === "applied" ? "Applied" : "Failed"}
-                {p.error ? `: ${p.error}` : failed.length ? `: ${failed.slice(0, 3).map((r) => `${r.item}: ${r.error}`).join("; ")}${failed.length > 3 ? ` and ${failed.length - 3} more` : ""}` : ""}
+                {p.error ? `: ${p.error}` : failed.length ? `: ${failed.slice(0, 3).map((r) => String(r.item) + ": " + r.error).join("; ")}${failed.length > 3 ? (" and " + (failed.length - 3) + " more") : ""}` : ""}
               </>
             )}
           </li>

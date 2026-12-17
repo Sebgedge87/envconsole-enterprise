@@ -56,7 +56,7 @@ export function parseFormula(src: string): Node {
   const peek = () => t[p];
   const take = (want?: string) => {
     const x = t.at(p);
-    if (x === undefined || (want !== undefined && x.toLowerCase() !== want)) throw new Error(want ? `The formula expects "${want}"${x ? ` before "${x}"` : " at the end"}.` : "The formula ends too soon.");
+    if (x === undefined || (want !== undefined && x.toLowerCase() !== want)) throw new Error(want ? `The formula expects "${want}"${x ? (" before \"" + x + "\"") : " at the end"}.` : "The formula ends too soon.");
     p++;
     return x;
   };
@@ -82,7 +82,7 @@ export function parseFormula(src: string): Node {
       const args: Node[] = [];
       if (peek() !== ")") { args.push(or()); while (peek() === ",") { take(); args.push(or()); } }
       take(")");
-      if (args.length < spec[0] || args.length > spec[1]) throw new Error(`${x} takes ${spec[0] === spec[1] ? spec[0] : `${spec[0]} to ${spec[1]}`} value${spec[1] === 1 ? "" : "s"}.`);
+      if (args.length < spec[0] || args.length > spec[1]) throw new Error(`${x} takes ${spec[0] === spec[1] ? spec[0] : (String(spec[0]) + " to " + spec[1])} value${spec[1] === 1 ? "" : "s"}.`);
       return { k: "call", fn: low, args };
     }
     if (/^[-+*/(),=<>!]/.test(x)) throw new Error(`The formula has "${x}" where a value should be.`);

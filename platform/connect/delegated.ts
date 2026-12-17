@@ -154,7 +154,7 @@ async function tokenCall(tenantId: string, form: Record<string, string>, post: P
       : code === "AADSTS50011" ? " Add http://localhost as a Mobile and desktop redirect address on the app registration."
       : j.error === "invalid_grant" ? " Sign in again."
       : "";
-    throw new SignInError(`Microsoft refused the sign-in${code ? ` (${code})` : ""}.${hint}`, code ?? j.error);
+    throw new SignInError(`Microsoft refused the sign-in${code ? (" (" + code + ")") : ""}.${hint}`, code ?? j.error);
   }
   return j;
 }

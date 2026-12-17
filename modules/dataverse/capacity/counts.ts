@@ -16,7 +16,7 @@ export async function tableCounts(dataverse: Reader) {
   for (let i = 0; i < tables.length; i += 50) {
     const batch = tables.slice(i, i + 50);
     const r = await dataverse
-      .get<{ EntityRecordCountCollection?: { Keys?: string[]; Values?: number[] } }>(`RetrieveTotalRecordCount(EntityNames=@p)?@p=[${batch.map((t) => `'${t.LogicalName}'`).join(",")}]`)
+      .get<{ EntityRecordCountCollection?: { Keys?: string[]; Values?: number[] } }>(`RetrieveTotalRecordCount(EntityNames=@p)?@p=[${batch.map((t) => "'" + t.LogicalName + "'").join(",")}]`)
       .catch(() => ({}) as { EntityRecordCountCollection?: { Keys?: string[]; Values?: number[] } });
     const keys = r.EntityRecordCountCollection?.Keys ?? [];
     const values = r.EntityRecordCountCollection?.Values ?? [];

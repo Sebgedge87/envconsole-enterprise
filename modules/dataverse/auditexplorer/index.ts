@@ -153,7 +153,7 @@ export async function recordHistory(client: DataverseClient, ref: RecordRef, max
   try {
     const def = await client.get<{ EntitySetName: string; PrimaryNameAttribute?: string }>(`EntityDefinitions(LogicalName='${table}')?$select=EntitySetName,PrimaryNameAttribute`);
     const pick = [...new Set([...(def.PrimaryNameAttribute ? [def.PrimaryNameAttribute] : []), ...columns])].slice(0, 120);
-    const rec = await client.get<Record<string, unknown>>(`${def.EntitySetName}(${ref.id})${pick.length ? `?$select=${pick.join(",")}` : ""}`);
+    const rec = await client.get<Record<string, unknown>>(`${def.EntitySetName}(${ref.id})${pick.length ? ("?$select=" + pick.join(",")) : ""}`);
     now = {};
     for (const c of columns) {
       const v = rec[c] ?? rec[`_${c}_value`];
@@ -250,7 +250,7 @@ export const AUDITEXPLORER_HANDLERS: Record<string, RouteHandler> = {
     if (c.query.get("format") === "xlsx") {
       const rows = per.environments.flatMap((e) => (per.results[e.id]?.entries ?? []).map((entry) => ({ environment: e.name, entry })));
       const who = everyone ? "Everyone" : Object.values(per.results).find((r) => r?.person)?.person?.name ?? login;
-      return { file: activityWorkbook(`Audit: ${who}`, `${text}${table ? `, table ${table}` : ""}. Read ${new Date().toISOString().slice(0, 16).replace("T", " ")} UTC.`, rows), type: XLSX, name: `audit-${everyone ? "everyone" : "person"}-${new Date().toISOString().slice(0, 10)}.xlsx` };
+      return { file: activityWorkbook(`Audit: ${who}`, `${text}${table ? (", table " + table) : ""}. Read ${new Date().toISOString().slice(0, 16).replace("T", " ")} UTC.`, rows), type: XLSX, name: `audit-${everyone ? "everyone" : "person"}-${new Date().toISOString().slice(0, 10)}.xlsx` };
     }
     for (const r of Object.values(per.results)) if (r?.person) delete (r.person as Partial<Person>).id;
     return per;

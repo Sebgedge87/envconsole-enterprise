@@ -484,7 +484,7 @@ export const COMPONENTS_TILES: Record<string, TileWork> = {
     const today = snap.at.slice(0, 10) === now.toISOString().slice(0, 10) ? envs.reduce((n, e) => n + (snap.today?.[e.id] ?? 0), 0) : undefined;
     return {
       value: total,
-      sub: `Last 7 days${today !== undefined ? `, ${today} today` : ""}. Read ${snap.at.slice(0, 16).replace("T", " ")}.`,
+      sub: `Last 7 days${today !== undefined ? (", " + today + " today") : ""}. Read ${snap.at.slice(0, 16).replace("T", " ")}.`,
       tone: total ? "bad" : "good",
       parts: envs.map((e) => ({ name: e.name, v: snap.counts[e.id] ?? 0, tone: "bad" as const })),
       partsLabel: "Failed flow runs by environment, last 7 days"

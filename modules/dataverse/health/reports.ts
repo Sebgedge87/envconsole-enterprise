@@ -193,7 +193,7 @@ export function healthDocx(run: SavedRun, o: ReportDetails & { envName: string }
   if (o.branding) b.push({ kind: "p", runs: [{ text: o.branding.productName, bold: true, color: o.branding.colour.slice(1) }] });
   b.push(
     { kind: "h", level: 1, text: `Dataverse health check: ${o.client}` },
-    { kind: "p", runs: [`Environment ${o.envName}, checked ${when(run.at)} UTC${o.preparedBy ? `, prepared by ${o.preparedBy}` : ""}. The check only reads: nothing in the environment was changed.`] },
+    { kind: "p", runs: [`Environment ${o.envName}, checked ${when(run.at)} UTC${o.preparedBy ? (", prepared by " + o.preparedBy) : ""}. The check only reads: nothing in the environment was changed.`] },
     { kind: "h", level: 2, text: "Executive summary" },
     { kind: "table", header: ["Measure", "Result"], keyColumn: true, rows: [
       [["Health score"], [{ text: run.coverage.score === null ? "Not enough checks ran for a score" : `${run.coverage.score} out of 100`, bold: true }]],
@@ -290,7 +290,7 @@ export function healthHtml(run: SavedRun, o: ReportDetails & { envName: string }
   const hash = createHash("sha256").update(script).digest("base64");
   const colour = o.branding?.colour && /^#[0-9a-f]{6}$/i.test(o.branding.colour) ? o.branding.colour : "#184566";
   const filter = (key: string, label: string, values: string[]) =>
-    `<label>${label}<select id="${key}"><option value="">All</option>${[...new Set(values)].filter(Boolean).map(v => `<option>${esc(v)}</option>`).join("")}</select></label>`;
+    `<label>${label}<select id="${key}"><option value="">All</option>${[...new Set(values)].filter(Boolean).map(v => "<option>" + esc(v) + "</option>").join("")}</select></label>`;
   const note = (label: string, text?: string) => text ? `<p><b>${label}</b> ${esc(text)}</p>` : "";
   return `<!doctype html><html lang="en-GB"><meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'sha256-${hash}'; base-uri 'none'; form-action 'none'">
@@ -309,16 +309,13 @@ details{margin-top:10px}details div{border-top:1px solid #dee6ef;padding:8px 0}#
 <header>${esc(o.branding?.productName ?? "Admin Console")} · Dataverse health check
 <h1>${esc(o.client)}</h1><p>${esc(o.envName)} · ${esc(when(run.at))} UTC</p>${note("Prepared by", o.preparedBy)}</header>
 <aside><div>Score<strong>${run.coverage.score ?? "Unscored"}</strong></div><div>Checks run<strong>${run.coverage.ran} / ${run.coverage.total}</strong></div>
-${Object.entries(RATING).map(([k,v]) => `<div>${v}<strong>${rows.filter(f => f.rating === k).length}</strong></div>`).join("")}</aside>
+${Object.entries(RATING).map(([k,v]) => "<div>" + v + "<strong>" + rows.filter(f => f.rating === k).length + "</strong></div>").join("")}</aside>
 <p>${esc(changes(run))}</p><p>${esc(scopeNote(run))}</p>
 <p>Counts describe findings. One check may produce several findings. Supporting detail depends on what the run saved.</p>
 <section><div id="filters"><label>Search<input id="query" type="search" placeholder="Find a check"></label>
 ${filter("area","Area", rows.map(f => f.area))}${filter("rating","Rating",Object.values(RATING))}${filter("change","Change",rows.map(f => f.change ?? ""))}</div>
 <nav><button id="reset">Clear filters</button><button id="expand">Expand / collapse details</button><button id="print">Print / save PDF</button></nav></section>
 <p id="count" role="status"></p>
-${rows.map(f => `<article data-area="${esc(f.area)}" data-rating="${esc(RATING[f.rating]!)}" data-change="${esc(f.change ?? "")}">
-<small>${esc(f.area)} · ${esc(RATING[f.rating]!)} ${esc(f.change ?? "")}</small><h2>${esc(f.title)}</h2><p>${esc(said(f))}</p>
-<details><summary>Supporting detail</summary>${note("Check ID",f.id)}
-${f.notes.map(n => `<div>${note("Source", n.source)}${note("Observation",n.observation)}${note("Rating criteria",n.rule)}${note("Recommendation",n.advice)}${note("Effort",n.effort)}${note("Evidence examples counted",n.count?.toString())}</div>`).join("")}</details></article>`).join("")}
+${rows.map(f => "<article data-area=\"" + esc(f.area) + "\" data-rating=\"" + esc(RATING[f.rating]!) + "\" data-change=\"" + esc(f.change ?? "") + "\">\n<small>" + esc(f.area) + " · " + esc(RATING[f.rating]!) + " " + esc(f.change ?? "") + "</small><h2>" + esc(f.title) + "</h2><p>" + esc(said(f)) + "</p>\n<details><summary>Supporting detail</summary>" + note("Check ID",f.id) + "\n" + f.notes.map(n => "<div>" + note("Source", n.source) + note("Observation",n.observation) + note("Rating criteria",n.rule) + note("Recommendation",n.advice) + note("Effort",n.effort) + note("Evidence examples counted",n.count?.toString()) + "</div>").join("") + "</details></article>").join("")}
 <script>${script}</script></html>`;
 }

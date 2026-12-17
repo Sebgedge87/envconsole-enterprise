@@ -110,7 +110,7 @@ export const MONTHLY_JOBS: Record<string, JobWork> = {
     const hub = await systems();
     const lines: string[] = [];
     for (const e of envs) {
-      try { const a = await auditEnvironment(hub, store, ctx, e, month, now); lines.push(`${e.name}: done${a.errors.length ? ` (${a.errors.length} part${a.errors.length === 1 ? "" : "s"} missing)` : ""}`); }
+      try { const a = await auditEnvironment(hub, store, ctx, e, month, now); lines.push(`${e.name}: done${a.errors.length ? (" (" + a.errors.length + " part" + (a.errors.length === 1 ? "" : "s") + " missing)") : ""}`); }
       catch (err) { lines.push(`${e.name}: failed (${(err as Error).message.split("\n")[0]})`); }
     }
     return `${month}: ${lines.join("; ")}`;

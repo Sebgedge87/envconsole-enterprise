@@ -291,7 +291,7 @@ function Clients({ me, client, reload }: Readonly<PageProps>) {
         )}
       </State>
       </Section>
-      <Section title={`Environments${current ? ` of ${current.name}` : ""}`} sub="Rename an environment or mark it as production here. This changes the console's record only; nothing at Microsoft changes."
+      <Section title={`Environments${current ? (" of " + current.name) : ""}`} sub="Rename an environment or mark it as production here. This changes the console's record only; nothing at Microsoft changes."
         actions={client ? <Button icon={<Add20Regular />} onClick={() => { a.clear(); setForm("addEnv"); }}>Add environment</Button> : undefined}>
       {!client ? (
         <NeedClient me={me} />
@@ -531,7 +531,7 @@ function YourSignIn(_: Readonly<{ client: string }>) {
           <div className="stack-form">
             <p>
               <span className={`dot ${c.signedIn ? "good" : "grey"}`} aria-hidden="true" />
-              {c.signedIn ? (c.own ? `Signed in to this tenant${c.account ? ` as ${c.account}` : ""}.` : `Read with your sign-in${c.account ? ` as ${c.account}` : ""}. If this tenant asks for its own sign-in (for example multi-factor), sign in to it below.`) : tab.waiting ? "Waiting for the sign-in to finish in the other tab…" : "Not signed in. Sign in with Microsoft at the top of this page, or to this tenant on its own."}
+              {c.signedIn ? (c.own ? `Signed in to this tenant${c.account ? (" as " + c.account) : ""}.` : `Read with your sign-in${c.account ? (" as " + c.account) : ""}. If this tenant asks for its own sign-in (for example multi-factor), sign in to it below.`) : tab.waiting ? "Waiting for the sign-in to finish in the other tab…" : "Not signed in. Sign in with Microsoft at the top of this page, or to this tenant on its own."}
             </p>
             <div className="row-form">
               <Button appearance={c.signedIn ? "secondary" : "primary"} disabled={a.busy} onClick={() => a.run(() => tab.open({ forClient: true }), "A Microsoft sign-in has opened in a new tab. The tab will close after sign-in.")}>
@@ -1048,7 +1048,7 @@ function BrandingPage({ me, reload }: Readonly<PageProps>) {
             ))}
           </fieldset>
           <Field label="Or your own colour" validationState={ok ? "none" : "error"}
-            validationMessage={ok ? `Text on it: ${textOn === "#ffffff" ? "white" : "dark"} (${contrast(shown, textOn).toFixed(1)}:1).${buttons.toLowerCase() !== shown.toLowerCase() ? ` Buttons and links use the darker ${buttons} so they read on white.` : ""}` : "A colour looks like #1b3a5c."}>
+            validationMessage={ok ? `Text on it: ${textOn === "#ffffff" ? "white" : "dark"} (${contrast(shown, textOn).toFixed(1)}:1).${buttons.toLowerCase() !== shown.toLowerCase() ? (" Buttons and links use the darker " + buttons + " so they read on white.") : ""}` : "A colour looks like #1b3a5c."}>
             <div className="colour-pick">
               <input type="color" aria-label="Pick a colour" value={shown} onChange={(e) => setB({ ...b, colour: e.target.value })} />
               <Input value={b.colour} onChange={(_, d) => setB({ ...b, colour: d.value })} />

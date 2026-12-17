@@ -55,7 +55,7 @@ export const SP_REMOVE_GUEST_CHANGE: ChangeKind<SpGuestRemoveItem> = {
   permission: "sharepoint.change",
   alwaysReason: true,
   alwaysApproval: true,
-  describe: (item) => `${item.name}${item.email ? ` (${item.email})` : ""} from ${item.where}`
+  describe: (item) => `${item.name}${item.email ? (" (" + item.email + ")") : ""} from ${item.where}`
 };
 
 function safePath(raw: unknown): string {

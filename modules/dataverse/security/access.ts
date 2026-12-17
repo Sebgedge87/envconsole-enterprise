@@ -139,15 +139,15 @@ export function accessHtml(r: AccessReport, opts: { client?: string; preparedBy?
   const key = ORDER.map((l) => `<li><span class="lv ${CLS[l]}">${SHORT[l]}</span> ${esc(LEVEL_MEANING[l as Exclude<Level, "None">].replace(/^./, (c) => c.toUpperCase()))}.</li>`).join("") + `<li><span class="lv l0">—</span> No access.</li><li><span class="lv na">n/a</span> The table has no such privilege.</li>`;
   const actions = ACTIONS.map((a) => `<li><b>${ACTION_LABEL[a]}</b>: ${esc(ACTION_MEANING[a])}</li>`).join("");
   const roles = r.roles.map((x, i) => {
-    const rows = x.tables.map((t) => `<tr><th scope="row">${esc(t.name)}<div class="muted mono">${esc(t.table)}${t.custom ? " · custom" : ""}</div></th>${ACTIONS.map((a) => `<td><span class="lv ${CLS[t.levels[a]]}" title="${esc(t.levels[a])}">${SHORT[t.levels[a]]}</span></td>`).join("")}<td class="allows">${esc(t.allows)}</td></tr>`).join("");
+    const rows = x.tables.map((t) => `<tr><th scope="row">${esc(t.name)}<div class="muted mono">${esc(t.table)}${t.custom ? " · custom" : ""}</div></th>${ACTIONS.map((a) => "<td><span class=\"lv " + CLS[t.levels[a]] + "\" title=\"" + esc(t.levels[a]) + "\">" + SHORT[t.levels[a]] + "</span></td>").join("")}<td class="allows">${esc(t.allows)}</td></tr>`).join("");
     const other = x.other.length
-      ? `<h3>Other privileges</h3><table class="other"><thead><tr><th>Privilege</th><th>Level</th><th>Note</th></tr></thead><tbody>${x.other.map((o) => `<tr><td>${esc(o.name)}<div class="muted mono">${esc(o.privilege)}</div></td><td><span class="lv ${CLS[o.level]}">${SHORT[o.level]}</span></td><td>${o.note ? `<span class="warn">${esc(o.note)}</span>` : ""}</td></tr>`).join("")}</tbody></table>`
+      ? `<h3>Other privileges</h3><table class="other"><thead><tr><th>Privilege</th><th>Level</th><th>Note</th></tr></thead><tbody>${x.other.map((o) => "<tr><td>" + esc(o.name) + "<div class=\"muted mono\">" + esc(o.privilege) + "</div></td><td><span class=\"lv " + CLS[o.level] + "\">" + SHORT[o.level] + "</span></td><td>" + (o.note ? ("<span class=\"warn\">" + esc(o.note) + "</span>") : "") + "</td></tr>").join("")}</tbody></table>`
       : "";
     const hi = x.other.filter((o) => o.note).length;
     return `<details class="role" id="${slug(x.name, i)}"><summary><span class="name">${esc(x.name)}</span>${x.managed ? ' <span class="chip">Managed</span>' : ""}
-<span class="muted">${x.tables.length ? `${x.tables.length} table${x.tables.length === 1 ? "" : "s"}` : "no tables"}${x.other.length ? ` · ${x.other.length} other privilege${x.other.length === 1 ? "" : "s"}` : ""}${hi ? ` · <span class="warn">${hi} high-risk</span>` : ""}</span></summary>
+<span class="muted">${x.tables.length ? (String(x.tables.length) + " table" + (x.tables.length === 1 ? "" : "s")) : "no tables"}${x.other.length ? (" · " + x.other.length + " other privilege" + (x.other.length === 1 ? "" : "s")) : ""}${hi ? (" · <span class=\"warn\">" + hi + " high-risk</span>") : ""}</span></summary>
 <div class="body">
-${x.tables.length ? `<div class="scroll"><table class="grid"><thead><tr><th>Table</th>${ACTIONS.map((a) => `<th>${ACTION_LABEL[a]}</th>`).join("")}<th>What it allows</th></tr></thead><tbody>${rows}</tbody></table></div>` : ""}
+${x.tables.length ? ("<div class=\"scroll\"><table class=\"grid\"><thead><tr><th>Table</th>" + ACTIONS.map((a) => "<th>" + ACTION_LABEL[a] + "</th>").join("") + "<th>What it allows</th></tr></thead><tbody>" + rows + "</tbody></table></div>") : ""}
 ${other}</div></details>`;
   }).join("\n");
   return `<!doctype html><html lang="en-GB"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
@@ -167,8 +167,8 @@ table{border-collapse:collapse;width:100%}th,td{border-bottom:1px solid var(--li
 .warn{color:var(--warn)}
 @media print{body{padding:0}details.role[open]{break-before:page}thead th{position:static}}
 </style></head><body>
-<h1>Role access${opts.client ? ` · ${esc(opts.client)}` : ""}</h1>
-<p class="muted">Environment ${esc(r.environment)} · ${r.roles.length} role${r.roles.length === 1 ? "" : "s"} · read ${esc(when)} UTC${opts.preparedBy ? ` · prepared by ${esc(opts.preparedBy)}` : ""}</p>
+<h1>Role access${opts.client ? (" · " + esc(opts.client)) : ""}</h1>
+<p class="muted">Environment ${esc(r.environment)} · ${r.roles.length} role${r.roles.length === 1 ? "" : "s"} · read ${esc(when)} UTC${opts.preparedBy ? (" · prepared by " + esc(opts.preparedBy)) : ""}</p>
 <div class="key"><div><h3>Levels</h3><ul>${key}</ul></div><div><h3>Actions</h3><ul>${actions}</ul></div></div>
 <h2>Roles</h2><p class="muted">Click a role to see its tables. To print every role, open each one first.</p>
 ${roles}

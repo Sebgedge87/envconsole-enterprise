@@ -139,7 +139,7 @@ function assignWriter(hub: ConnectorHub, env: Environment, store: OrgStore, head
     const { set, nav } = item.targetKind === "team" ? { set: "teams", nav: "teamroles_association" } : { set: "systemusers", nav: "systemuserroles_association" };
     const entry = { ...item, ok: false } as AssignRecord["changes"][number];
     try {
-      if (item.op === "add") await w.send("POST", `${set}(${assertGuid(item.targetId)})/${nav}/$ref`, { "@odata.id": `${base.endsWith("/") ? base : `${base}/`}roles(${assertGuid(item.roleId)})` });
+      if (item.op === "add") await w.send("POST", `${set}(${assertGuid(item.targetId)})/${nav}/$ref`, { "@odata.id": `${base.endsWith("/") ? base : (String(base) + "/")}roles(${assertGuid(item.roleId)})` });
       else await w.send("DELETE", `${set}(${assertGuid(item.targetId)})/${nav}(${assertGuid(item.roleId)})/$ref`);
       entry.ok = true;
       return { before: item.op === "add" ? "without the role" : "with the role", after: item.op === "add" ? "with the role" : "without the role" };
@@ -217,7 +217,7 @@ export function assignWorkbook(r: AssignRecord): Buffer {
     name: "Role change",
     rows: [
       [{ v: "Security role change", s: "title" }],
-      [{ v: `${r.kind === "team" ? "Team" : "Person"} ${r.name} in ${r.environmentName}, ${r.at.slice(0, 16).replace("T", " ")} by ${r.actor}. Reason: ${r.reason}${r.undoneAt ? `. Undone ${r.undoneAt.slice(0, 16).replace("T", " ")}.` : ""}`, s: "muted" }],
+      [{ v: `${r.kind === "team" ? "Team" : "Person"} ${r.name} in ${r.environmentName}, ${r.at.slice(0, 16).replace("T", " ")} by ${r.actor}. Reason: ${r.reason}${r.undoneAt ? (". Undone " + r.undoneAt.slice(0, 16).replace("T", " ") + ".") : ""}`, s: "muted" }],
       [],
       ["Change", "Role", "Team or person", "Worked", "Error"].map(H),
       ...r.changes.map((x): XCell[] => [x.op === "add" ? "Given" : "Taken away", x.role, x.target, { v: x.ok ? "Yes" : "No", s: x.ok ? "green" : "red" }, x.error ?? ""])
@@ -266,7 +266,7 @@ export const SECURITY_HANDLERS: Record<string, RouteHandler> = {
       const names = which.split("\n").map((n) => n.trim()).filter(Boolean);
       if (!names.length || names.length > 100) throw new HttpError(400, "Choose 1 to 100 roles.");
       const missing = names.filter((n) => !all.has(n.toLowerCase()));
-      if (missing.length) throw new HttpError(404, `There's no role called ${missing.map((n) => `"${n}"`).join(", ")} in ${env.name}.`);
+      if (missing.length) throw new HttpError(404, `There's no role called ${missing.map((n) => "\"" + n + "\"").join(", ")} in ${env.name}.`);
       roles = names.map((n) => all.get(n.toLowerCase())!);
     }
     if (roles.length > 300) roles = roles.slice(0, 300);

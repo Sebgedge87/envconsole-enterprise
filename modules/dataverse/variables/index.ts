@@ -212,7 +212,7 @@ export const SET_VARIABLE: ChangeKind<SetItem> = {
   name: "Set environment variables",
   risk: "medium",
   permission: "variables.change",
-  describe: (i) => `${i.schemaName} = ${i.value.length > 60 ? `${i.value.slice(0, 57)}...` : i.value}`
+  describe: (i) => `${i.schemaName} = ${i.value.length > 60 ? (String(i.value.slice(0, 57)) + "...") : i.value}`
 };
 
 const short = (v: string | undefined) => (v === undefined ? null : v.length > 500 ? `${v.slice(0, 497)}...` : v);

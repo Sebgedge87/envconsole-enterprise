@@ -58,7 +58,7 @@ export const TABLE_AUDIT_CHANGE: ChangeKind<TableAuditChange> = {
   risk: "medium",
   permission: "health.change",
   alwaysReason: true,
-  describe: (item) => `${item.column ? `${item.table}.${item.column}` : item.table} → ${item.on ? "On" : "Off"}`
+  describe: (item) => `${item.column ? (String(item.table) + "." + item.column) : item.table} → ${item.on ? "On" : "Off"}`
 };
 
 /** Change kind for removing unmanaged layers (RemoveActiveCustomizations). */

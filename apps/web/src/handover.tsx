@@ -121,7 +121,7 @@ export function ConnectionHandover({ me, client }: Readonly<PageProps>) {
                       <td className="mono">{short(c.connectorName)}</td>
                       <td>{c.from.map((x) => x.displayName).join(", ")}</td>
                       <td>{c.choices.filter((x) => x.connected).length > 1
-                        ? <Choice label={`Connection for ${short(c.connectorName)}`} value={c.to?.name ?? ""} onChange={(v) => { const u = { ...use, [c.connector]: v }; setUse(u); look(u); }} options={c.choices.filter((x) => x.connected).map((x) => ({ value: x.name, label: `${x.displayName}${x.createdAt ? ` (${x.createdAt.slice(0, 10)})` : ""}` }))} />
+                        ? <Choice label={`Connection for ${short(c.connectorName)}`} value={c.to?.name ?? ""} onChange={(v) => { const u = { ...use, [c.connector]: v }; setUse(u); look(u); }} options={c.choices.filter((x) => x.connected).map((x) => ({ value: x.name, label: `${x.displayName}${x.createdAt ? (" (" + x.createdAt.slice(0, 10) + ")") : ""}` }))} />
                         : c.to ? c.to.displayName : <span className="chip warn">None: skipped</span>}</td>
                     </tr>
                   ))}</tbody>

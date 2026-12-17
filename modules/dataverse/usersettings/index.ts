@@ -234,7 +234,7 @@ export function settingsWorkbook(r: SettingsRecord): Buffer {
     name: "User settings",
     rows: [
       [{ v: "User settings change", s: "title" }],
-      [{ v: `${r.scope} in ${r.environmentName}, ${r.at.slice(0, 16).replace("T", " ")} by ${r.actor}. Reason: ${r.reason}${r.undoneAt ? `. Undone ${r.undoneAt.slice(0, 16).replace("T", " ")}.` : ""}`, s: "muted" }],
+      [{ v: `${r.scope} in ${r.environmentName}, ${r.at.slice(0, 16).replace("T", " ")} by ${r.actor}. Reason: ${r.reason}${r.undoneAt ? (". Undone " + r.undoneAt.slice(0, 16).replace("T", " ") + ".") : ""}`, s: "muted" }],
       [{ v: `Settings: ${describeSettings(r.target)}`, s: "muted" }],
       [],
       ["Person", "Sign-in", "Before", "After", "Worked", "Error"].map(H),

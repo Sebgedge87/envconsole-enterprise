@@ -221,7 +221,7 @@ export function useChange(path: string, done: () => void) {
     answer?.status === "applied" ? (
       <MessageBar intent={answer.results.every((r) => r.ok) ? "success" : "warning"} className="note">
         <MessageBarBody>
-          {answer.results.every((r) => r.ok) ? `Done: ${answer.results.length} change(s) made and logged.` : `Some didn't work: ${answer.results.filter((r) => !r.ok).map((r) => `${r.item}: ${r.error}`).join("; ")}`}
+          {answer.results.every((r) => r.ok) ? `Done: ${answer.results.length} change(s) made and logged.` : `Some didn't work: ${answer.results.filter((r) => !r.ok).map((r) => String(r.item) + ": " + r.error).join("; ")}`}
         </MessageBarBody>
       </MessageBar>
     ) : answer?.status === "approval-needed" ? (

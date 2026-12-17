@@ -162,7 +162,7 @@ export function buildCapacityRecommendations(
       environment: e.name,
       reclaimableMb: total,
       title: `Review unused ${e.kind || "non-production"} environment "${e.name}"`,
-      detail: `${ageText}${total !== null ? ` · using ${fmtMb(total)} total storage` : ""}.`,
+      detail: `${ageText}${total !== null ? (" · using " + fmtMb(total) + " total storage") : ""}.`,
       action: "Confirm with the environment owner, take a final backup if required, then delete or reset the environment in Power Platform Admin Center to reclaim capacity."
     });
   }
@@ -275,7 +275,7 @@ export function buildCapacityRecommendations(
         environment: t.environment,
         reclaimableMb: t.database,
         title: `Archive or retain ${t.name} (${t.table}) in "${t.environment}"`,
-        detail: `${fmtMb(t.database!)} database storage${t.records !== null ? ` · ${t.records.toLocaleString("en-GB")} records` : ""}.`,
+        detail: `${fmtMb(t.database!)} database storage${t.records !== null ? (" · " + t.records.toLocaleString("en-GB") + " records") : ""}.`,
         action: "Configure Dataverse long-term data retention policies to move inactive historical records out of expensive active database storage."
       });
     });

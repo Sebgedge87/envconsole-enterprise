@@ -201,7 +201,7 @@ export function ForgetPage({ me, client }: Readonly<PageProps>) {
         {look.note}
         {preview && (
           <Section title={`${preview.total.toLocaleString()} record${preview.total === 1 ? "" : "s"} to anonymise in ${preview.environment.name}`}
-            sub={`${mode === "person" && how === "fetchXml" && preview.starting !== undefined ? `The FetchXML found ${preview.starting.toLocaleString()} ${preview.tables[0]?.display ?? "record"} record${preview.starting === 1 ? "" : "s"}. ` : ""}Shows the made-up values only. Columns already empty or anonymised are left alone.`}
+            sub={`${mode === "person" && how === "fetchXml" && preview.starting !== undefined ? ("The FetchXML found " + preview.starting.toLocaleString() + " " + (preview.tables[0]?.display ?? "record") + " record" + (preview.starting === 1 ? "" : "s") + ". ") : ""}Shows the made-up values only. Columns already empty or anonymised are left alone.`}
             actions={<Button appearance="primary" icon={<PersonDelete20Regular />} disabled={!preview.total} onClick={() => { setAnswer(undefined); setConfirm(""); setAsking(true); }}>Anonymise…</Button>}>
             {preview.overLimit && <p className="banner warn">More than one run can take (5,000 records, 1,000 FetchXML matches, or 500 related records per record). This run covers the first ones; run it again for the rest.</p>}
             {preview.tables.map((t) => (
@@ -218,7 +218,7 @@ export function ForgetPage({ me, client }: Readonly<PageProps>) {
           </Section>
         )}
         {answer?.status === "approval-needed" && <p className="banner warn">Waiting for approval. Nothing has changed yet. Once someone else approves it on <a href="#/admin/approvals">Approvals</a>, it is carried out once.</p>}
-        {answer?.status === "applied" && <p className={`banner ${answer.results.every((r) => r.ok) ? "" : "bad"}`}>Anonymised {answer.results.filter((r) => r.ok).length} records. {answer.results.some((r) => !r.ok) ? `Didn't work: ${answer.results.filter((r) => !r.ok).slice(0, 5).map((r) => `${r.item}: ${r.error}`).join("; ")}` : "Each one is in the audit log, by column name only."}</p>}
+        {answer?.status === "applied" && <p className={`banner ${answer.results.every((r) => r.ok) ? "" : "bad"}`}>Anonymised {answer.results.filter((r) => r.ok).length} records. {answer.results.some((r) => !r.ok) ? `Didn't work: ${answer.results.filter((r) => !r.ok).slice(0, 5).map((r) => String(r.item) + ": " + r.error).join("; ")}` : "Each one is in the audit log, by column name only."}</p>}
         {asking && preview && env && (
           <ActionDialog title={`Anonymise ${preview.total.toLocaleString()} records in ${env.name}?`} close={() => setAsking(false)} busy={go.busy}
             actions={<Button appearance="primary" disabled={go.busy || !reason.trim() || (env.production && confirm.trim() !== env.name)} onClick={run}>{env.production ? "Ask for approval" : "Anonymise"}</Button>}>

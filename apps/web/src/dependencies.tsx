@@ -20,7 +20,7 @@ interface Report {
 }
 interface SolChoice { uniqueName: string; friendlyName: string; version: string; isManaged: boolean; microsoft: boolean }
 
-const full = (c: Comp) => `${c.parent ? `${c.parent}.` : ""}${c.name}`;
+const full = (c: Comp) => `${c.parent ? (String(c.parent) + ".") : ""}${c.name}`;
 const plural = (k: number, one: string, many = `${one}s`) => `${k} ${k === 1 ? one : many}`;
 const count = (list: NeedGroup[]) => list.reduce((t, g) => t + g.links.length, 0);
 

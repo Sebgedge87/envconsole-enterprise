@@ -97,7 +97,7 @@ function buildCapacityWord(d:Snapshot):Buffer {
   const e=d.environments, t=d.totals;
   const blocks:Block[]=[
     {kind:"h",level:1,text:`Tenant capacity report — ${d.client}`},
-    {kind:"p",runs:[`Collected ${d.at.slice(0,16).replace("T"," ")} UTC · ${e.length} environments${d.tenant?` · Tenant ${d.tenant}`:""}`]},
+    {kind:"p",runs:[`Collected ${d.at.slice(0,16).replace("T"," ")} UTC · ${e.length} environments${d.tenant?(" · Tenant " + d.tenant):""}`]},
     {kind:"p",runs:[`${display(t.total)} MB reported across database (${display(t.database)} MB), file (${display(t.file)} MB) and log (${display(t.log)} MB). ${display(t.records)} records counted.`]},
     {kind:"p",runs:[{text:note,italic:true}]},
     ...d.warnings.map((w):Block=>({kind:"p",runs:[{text:w,bold:true,color:"C50F1F"}]}))
@@ -151,7 +151,7 @@ function buildCapacityWord(d:Snapshot):Buffer {
     const size=(x:typeof rows[number])=>x.measured?(x.database??0)+(x.file??0)+(x.log??0):-1;
     rows.sort((a,b)=>size(b)-size(a)||(b.records??-1)-(a.records??-1));
     blocks.push({kind:"h",level:3,text:r.name});
-    blocks.push({kind:"p",runs:[`${r.id} · ${r.coverage}${r.updated?` · Storage updated ${r.updated}`:""}`]});
+    blocks.push({kind:"p",runs:[`${r.id} · ${r.coverage}${r.updated?(" · Storage updated " + r.updated):""}`]});
     if(rows.length){
       blocks.push({
         kind:"table",

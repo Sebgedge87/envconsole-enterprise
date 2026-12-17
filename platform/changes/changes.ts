@@ -124,7 +124,7 @@ export async function runChange<I>(
   if (!reason && (kind.alwaysReason || risk === "high" || req.target.reasonRequired)) return refuse("Give a reason for this change.", 400);
 
   if (!req.preApproved && (kind.alwaysApproval || needsApproval(risk, req.target))) {
-      const summary = `${kind.name} in ${req.target.name}: ${req.items.slice(0, 3).map(kind.describe).join("; ")}${req.items.length > 3 ? ` and ${req.items.length - 3} more` : ""}`;
+      const summary = `${kind.name} in ${req.target.name}: ${req.items.slice(0, 3).map(kind.describe).join("; ")}${req.items.length > 3 ? (" and " + (req.items.length - 3) + " more") : ""}`;
     const approval = await requestApproval(deps.store, ctx, { environmentId: req.target.id, environmentName: req.target.name, kind: kind.id, items: req.items, summary, ...(reason ? { reason } : {}) });
     await writeAudit(deps.store, ctx, { what: `change.${kind.id}`, clientId, environment: req.target.id, ...(reason ? { reason } : {}), result: "ok", detail: { approvalRequested: approval.id } });
     return { status: "approval-needed", approval };
@@ -190,7 +190,7 @@ export async function runBatch<I>(
   const parts: ApprovalPart[] = targets.map((t) => ({ environmentId: t.target.id, environmentName: t.target.name, items: t.items }));
   const count = targets.reduce((n, t) => n + t.items.length, 0);
   const names = targets.map((t) => t.target.name);
-  const summary = `${kind.name} in ${names.length === 1 ? names[0] : `${names.length} environments (${names.join(", ")})`}: ${count} item${count === 1 ? "" : "s"}, ${targets[0]!.items.slice(0, 2).map(kind.describe).join("; ")}${count > 2 ? " and more" : ""}`;
+  const summary = `${kind.name} in ${names.length === 1 ? names[0] : (String(names.length) + " environments (" + names.join(", ") + ")")}: ${count} item${count === 1 ? "" : "s"}, ${targets[0]!.items.slice(0, 2).map(kind.describe).join("; ")}${count > 2 ? " and more" : ""}`;
   const approval = await requestApproval(deps.store, ctx, { environmentId: targets[0]!.target.id, environmentName: targets[0]!.target.name, kind: kind.id, items: [], summary, ...(reason ? { reason } : {}), parts, batch: true });
   await writeAudit(deps.store, ctx, { what: `change.${kind.id}`, clientId, environment: targets[0]!.target.id, ...(reason ? { reason } : {}), result: "ok", detail: { approvalRequested: approval.id, batch: names } });
   return { status: "approval-needed", approval };

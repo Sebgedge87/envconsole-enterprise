@@ -157,7 +157,7 @@ export function enough(l: Pick<Licence, "spare">, needed: number): { ok: boolean
 /** Who uses a licence in this environment. */
 async function envUsers(client: ReturnType<typeof dataverseReader>) {
   const count = async (filter: string, groupBy?: string) => {
-    const fetch = `<fetch aggregate="true"><entity name="systemuser"><attribute name="systemuserid" alias="n" aggregate="count"/>${groupBy ? `<attribute name="${groupBy}" alias="g" groupby="true"/>` : ""}<filter>${filter}</filter></entity></fetch>`;
+    const fetch = `<fetch aggregate="true"><entity name="systemuser"><attribute name="systemuserid" alias="n" aggregate="count"/>${groupBy ? ("<attribute name=\"" + groupBy + "\" alias=\"g\" groupby=\"true\"/>") : ""}<filter>${filter}</filter></entity></fetch>`;
     return client.get<{ value: Record<string, unknown>[] }>(`systemusers?fetchXml=${encodeURIComponent(fetch)}`).then((r) => r.value);
   };
   const enabled = `<condition attribute="isdisabled" operator="eq" value="0"/><condition attribute="accessmode" operator="eq" value="0"/><condition attribute="applicationid" operator="null"/>`;

@@ -105,7 +105,7 @@ export function VulnerabilitiesPage({ me, client }: Readonly<PageProps>) {
   const [scope, setScope] = useState<"client" | "all" | Platform>("client");
   const [sevFilter, setSevFilter] = useState<"" | "Critical" | "Important" | "exploited">("");
 
-  const advUrl = `/api/vulnerabilities/advisories${release || refreshNonce ? `?${new URLSearchParams({ ...(release ? { release } : {}), ...(refreshNonce ? { refresh: "1", _n: String(refreshNonce) } : {}) }).toString()}` : ""}`;
+  const advUrl = `/api/vulnerabilities/advisories${release || refreshNonce ? ("?" + new URLSearchParams({ ...(release ? { release } : {}), ...(refreshNonce ? { refresh: "1", _n: String(refreshNonce) } : {}) }).toString()) : ""}`;
   const adv = useData<AdvisoriesAnswer>(advUrl);
   const disc = useData<DisclosuresAnswer>(client ? "/api/vulnerabilities/disclosures" : null);
 

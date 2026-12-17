@@ -300,7 +300,7 @@ export function localSignIn(o: { backend: Backend; orgId: string; principal: Pri
     try {
       const r = await finishSignIn(new OrgStore(o.backend, ctx), ctx, p, url.searchParams.get("code") ?? "", o.protector, { ...(o.fetch ? { fetch: o.fetch } : {}), now: now() });
       cache.clear();
-      return answer(200, "Signed in", `You're signed in${r.account ? ` as ${r.account}` : ""}. If this tab stays open, close it and return to the console.`);
+      return answer(200, "Signed in", `You're signed in${r.account ? (" as " + r.account) : ""}. If this tab stays open, close it and return to the console.`);
     } catch (e) {
       return answer(400, "Sign-in didn't finish", (e as Error).message);
     }

@@ -325,7 +325,7 @@ export const HANDOVER_APPLY: ChangeKind<HandoverItem> = {
   describe: (i) =>
     i.type === "reference"
       ? `Connection reference ${i.name}: point at ${i.to}'s ${i.connector} connection`
-      : `Flow ${i.name}: ${[i.swaps.length ? `use ${i.to}'s connections` : i.restart ? "turn off and on for the new connection" : "", i.ownerId ? `owner becomes ${i.to}` : ""].filter(Boolean).join("; ") || "no change"}`
+      : `Flow ${i.name}: ${[i.swaps.length ? ("use " + i.to + "'s connections") : i.restart ? "turn off and on for the new connection" : "", i.ownerId ? ("owner becomes " + i.to) : ""].filter(Boolean).join("; ") || "no change"}`
 };
 
 /** Undoing a handover: the same rules. */
@@ -548,7 +548,7 @@ export function handoverWorkbook(s: HandoverSnapshot): Buffer {
   const H = (t: string): XCell => ({ v: t, s: "head" });
   const rows: XCell[][] = [
     [{ v: "Connection handover", s: "title" }],
-    [{ v: `${s.from} to ${s.to} in ${s.environmentName}, ${s.at.slice(0, 16).replace("T", " ")} by ${s.actor}. Reason: ${s.reason}${s.undoneAt ? `. Undone ${s.undoneAt.slice(0, 16).replace("T", " ")}.` : ""}`, s: "muted" }],
+    [{ v: `${s.from} to ${s.to} in ${s.environmentName}, ${s.at.slice(0, 16).replace("T", " ")} by ${s.actor}. Reason: ${s.reason}${s.undoneAt ? (". Undone " + s.undoneAt.slice(0, 16).replace("T", " ") + ".") : ""}`, s: "muted" }],
     [],
     ["Kind", "Name", "Connector", "Before", "After", "Worked", "Error"].map(H),
     ...s.entries.map((e): XCell[] => [

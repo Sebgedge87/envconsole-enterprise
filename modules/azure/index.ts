@@ -235,7 +235,7 @@ export const AZURE_HANDLERS:Record<string,RouteHandler> = {
         env: deps.envName,
         severity: i.status === "expired" ? "critical" : "warning",
         category: "Azure · Key Vault",
-        title: `${i.owner ? `${i.owner} / ` : ""}${i.name} (${i.kind}) ${i.status === "expired" ? "has expired" : "expires soon"}`,
+        title: `${i.owner ? (String(i.owner) + " / ") : ""}${i.name} (${i.kind}) ${i.status === "expired" ? "has expired" : "expires soon"}`,
         detail: i.date ? `Expiry date: ${i.date.slice(0, 10)}` : "Check Key Vault expiry.",
         at: new Date().toISOString()
       }));

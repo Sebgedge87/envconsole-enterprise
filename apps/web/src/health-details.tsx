@@ -354,7 +354,7 @@ export function BuildChecklist({ id }: Readonly<{ id: string }>) {
 
   const t = data?.totals;
   return <>
-    <Section title={data?.checklistName ?? "Standard environment build"} sub={`Automatic checks read Dataverse only; fixes go through the change route and wait for approval. Manual confirmations are saved for this client, environment and checklist version${data?.version ? ` (v${data.version})` : ""}.`}
+    <Section title={data?.checklistName ?? "Standard environment build"} sub={`Automatic checks read Dataverse only; fixes go through the change route and wait for approval. Manual confirmations are saved for this client, environment and checklist version${data?.version ? (" (v" + data.version + ")") : ""}.`}
       actions={<>
         <Button disabled={dl.busy} onClick={() => dl.run(() => download(path + "&format=html", `checklist-${templateId}.html`), "Downloaded.")}>Export HTML</Button>
         <Button disabled={dl.busy} onClick={() => dl.run(() => download(path + "&format=csv", `checklist-${templateId}.csv`), "Downloaded.")}>Export CSV</Button>

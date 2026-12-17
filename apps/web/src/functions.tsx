@@ -94,11 +94,11 @@ export function FunctionsPage({ me, client }: Readonly<PageProps>) {
     <div className="row-form fn-filters">
       <div><span className="fn-filter-label">Period</span><Choice label="Period" value={days} onChange={setDays} options={PERIODS} /></div>
       <div><span className="fn-filter-label">Environment</span><Choice label="Environment" value={env} onChange={setEnv} options={[{ value: "all", label: "All" }, ...(data?.environments ?? []).map((e) => ({ value: e.id, label: e.name }))]} /></div>
-      <div><span className="fn-filter-label">Download</span><Button icon={<ArrowDownload20Regular />} disabled={dl.busy || !data} onClick={() => dl.run(() => download(`/api/overview/apicalls?days=${days}&format=xlsx${env === "all" ? "" : `&environment=${encodeURIComponent(env)}`}`, "api-calls.xlsx"), "Downloaded.")}>Excel</Button></div>
+      <div><span className="fn-filter-label">Download</span><Button icon={<ArrowDownload20Regular />} disabled={dl.busy || !data} onClick={() => dl.run(() => download(`/api/overview/apicalls?days=${days}&format=xlsx${env === "all" ? "" : ("&environment=" + encodeURIComponent(env))}`, "api-calls.xlsx"), "Downloaded.")}>Excel</Button></div>
     </div>
     {dl.note}
     <State loading={loading} error={error}>
-      <Section title={total ? `${n(total)} API calls ${days === "1" ? "today" : `in the last ${period}`}` : "No API calls counted yet"} sub="Every request the console sent to Microsoft for this client: reads, changes and retries. Counting started with this version, so older runs aren't included.">
+      <Section title={total ? `${n(total)} API calls ${days === "1" ? "today" : ("in the last " + period)}` : "No API calls counted yet"} sub="Every request the console sent to Microsoft for this client: reads, changes and retries. Counting started with this version, so older runs aren't included.">
         <div className="tiles cards">
           <div className="tile"><div className="tile-label">API calls</div><div className="tile-value">{n(total)}</div><div className="tile-sub">{used.length} of {rows.length} functions made calls</div></div>
           <div className="tile"><div className="tile-label">Busiest function</div><div className="tile-value fn-small">{top ? top.title : "—"}</div><div className="tile-sub">{top ? `${n(top.calls)} calls, ${n(Math.round(top.calls / Math.max(top.runs, 1)))} per run` : "Nothing run yet"}</div></div>

@@ -105,7 +105,7 @@ function Reports({ envId }: Readonly<{ envId: string }>) {
   const [from, setFrom] = useState(ymd(new Date(today.getFullYear(), today.getMonth() - 1, today.getDate())));
   const [to, setTo] = useState(ymd(today));
   const get = (period: string, format: "xlsx" | "zip", range?: string) =>
-    file.run(() => download(`/api/supportview/report?env=${envId}&period=${period}&format=${format}${range ? `&range=${encodeURIComponent(range)}` : ""}`, `configuration-${period}.${format}`), "Downloaded.");
+    file.run(() => download(`/api/supportview/report?env=${envId}&period=${period}&format=${format}${range ? ("&range=" + encodeURIComponent(range)) : ""}`, `configuration-${period}.${format}`), "Downloaded.");
   const custom = (format: "xlsx" | "zip") => {
     const [fy, fm, fd] = from.split("-").map(Number);
     const [ty, tm, td] = to.split("-").map(Number);
@@ -178,7 +178,7 @@ export function SupportView({ me, client }: Readonly<PageProps>) {
               <p className="tile-sub">Last snapshot {when(l.capturedAt)}, with failures since {when(l.since)}. Solution membership shows which solution a component came in; it isn't a technical dependency.</p>
               {errors.length > 0 && <p className="tile-sub matrix-note" role="status">Some parts couldn't be read: {errors.map(([k, v]) => `${k}: ${v}`).join("; ")}</p>}
               <Section title={tab === "attention" ? "Needs attention" : tab === "changes" ? "Changes" : "Incident patterns"} flush
-                sub={tab === "attention" ? (noRules ? "Nothing is flagged until there is an approved list or an expected configuration. Set them under Approved list." : `Checked against the approved list${l.expectedAt ? ` and the expected configuration of ${when(l.expectedAt)}` : ""}.`)
+                sub={tab === "attention" ? (noRules ? "Nothing is flagged until there is an approved list or an expected configuration. Set them under Approved list." : `Checked against the approved list${l.expectedAt ? (" and the expected configuration of " + when(l.expectedAt)) : ""}.`)
                   : tab === "changes" ? (l.previousAt ? `Since ${when(l.previousAt)}. Who is shown where Dataverse records it; tables and columns don't record who changed them.` : "This is the first snapshot. Changes show from the next one.")
                     : "Failures per component over the last month: flows, plug-ins and background jobs. Recurring failures point at a component that needs a fix rather than a retry."}
                 actions={<div className="pills" role="tablist" aria-label="View">

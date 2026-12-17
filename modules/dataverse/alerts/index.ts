@@ -105,7 +105,7 @@ export const ALERTS_JOBS: Record<string, JobWork> = {
     const check = await checkAlerts(await systems(), store, ctx.clientId!, environments, 24, now);
     let posted = 0;
     try { posted = await postNew(store, ctx, ctx.clientId!, check, now); } catch (e) { return `${check.alerts.length} alerts; couldn't post to Teams (${(e as Error).message.split("\n")[0]})`; }
-    return `${check.alerts.length} alert${check.alerts.length === 1 ? "" : "s"}${posted ? `, ${posted} posted to Teams` : ""}`;
+    return `${check.alerts.length} alert${check.alerts.length === 1 ? "" : "s"}${posted ? (", " + posted + " posted to Teams") : ""}`;
   }
 };
 

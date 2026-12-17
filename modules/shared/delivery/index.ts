@@ -151,7 +151,7 @@ export async function deliverDue(o: { store: OrgStore; clientId: string; clientN
     const r = await deliver({ ...o, delivery: d, ...(s.webhook ? { webhook: s.webhook } : {}), logId });
     if (r.ok) made++; else failed++;
   }
-  return made || failed ? `${made} report${made === 1 ? "" : "s"} delivered${failed ? `, ${failed} failed` : ""}` : "Nothing due.";
+  return made || failed ? `${made} report${made === 1 ? "" : "s"} delivered${failed ? (", " + failed + " failed") : ""}` : "Nothing due.";
 }
 
 const need = (id: string | null | undefined) => { if (!id) { throw new HttpError(400, "Choose a client first."); } return id; };

@@ -24,7 +24,7 @@ export function Choice({ value, options, onChange, label, size, className, place
   const current = options.find((o) => o.value === value);
   if (!list && options.length <= MAX_PILLS && !options.some((o) => o.group))
     return (
-      <div role="radiogroup" className={`pills${className ? ` ${className}` : ""}`} aria-label={label} aria-labelledby={label ? undefined : field["aria-labelledby"]} aria-describedby={field["aria-describedby"]} id={field.id}>
+      <div role="radiogroup" className={`pills${className ? (" " + className) : ""}`} aria-label={label} aria-labelledby={label ? undefined : field["aria-labelledby"]} aria-describedby={field["aria-describedby"]} id={field.id}>
         {options.map((o) => (
           <Button key={o.value} role="radio" aria-checked={o.value === value} size={size ?? "medium"} appearance={o.value === value ? "primary" : "secondary"} onClick={() => onChange(o.value)}>
             {o.label}

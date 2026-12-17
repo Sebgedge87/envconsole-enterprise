@@ -120,7 +120,7 @@ export async function listProcesses(dv: DvReader): Promise<{ processes: Process[
     const message = String((s.sdkmessageid as Obj | undefined)?.name ?? "");
     const table = String((s.sdkmessagefilterid as Obj | undefined)?.primaryobjecttypecode ?? "").toLowerCase();
     const cols = typeof s.filteringattributes === "string" && s.filteringattributes ? s.filteringattributes.split(",").map((c) => c.trim()) : undefined;
-    out.push({ kind: "plugin", id: String(s.sdkmessageprocessingstepid), name: String(s.name), on: s.statecode === 0, ...(table && table !== "none" ? { table } : {}), trigger: `${message}${table && table !== "none" ? ` of ${table}` : ""}${cols ? ` (${cols.join(", ")})` : ""}`, queries: table && table !== "none" && cols ? [{ step: "Filtering columns", table, columns: cols }] : [] });
+    out.push({ kind: "plugin", id: String(s.sdkmessageprocessingstepid), name: String(s.name), on: s.statecode === 0, ...(table && table !== "none" ? { table } : {}), trigger: `${message}${table && table !== "none" ? (" of " + table) : ""}${cols ? (" (" + cols.join(", ") + ")") : ""}`, queries: table && table !== "none" && cols ? [{ step: "Filtering columns", table, columns: cols }] : [] });
   }
   for (const a of apis) {
     const table = String(a.boundentitylogicalname ?? "").toLowerCase();

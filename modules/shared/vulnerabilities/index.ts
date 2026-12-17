@@ -172,7 +172,7 @@ export const VULNERABILITIES_HANDLERS: Record<string, RouteHandler> = {
           severity: a.exploited || a.severity === "Critical" ? "critical" : "warning",
           category: "Security · MSRC",
           title: `${a.cve} (${a.severity}${a.exploited ? ", exploited" : ""}): ${a.title}`,
-          detail: `${a.impact}${a.cvss !== null ? ` · CVSS ${a.cvss.toFixed(1)}` : ""}. ${a.remediationUrl}`,
+          detail: `${a.impact}${a.cvss !== null ? (" · CVSS " + a.cvss.toFixed(1)) : ""}. ${a.remediationUrl}`,
           at: release!.fetchedAt
         }));
       await c.store.putRecord(`client/${c.ctx.clientId}/alerts/external`, "msrc-advisories", alertRows);

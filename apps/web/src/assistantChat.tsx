@@ -89,7 +89,7 @@ export function AssistantChat() {
   const preset = presets[provider];
   return <>
     <Section title="Model-backed chat"
-      sub={s ? `Connected to ${presets[s.provider]?.label ?? s.provider}${s.model ? ` (${s.model})` : ""}. Every tool call is read-only and filtered by your permissions.` : "Connect an AI model (Claude, Azure OpenAI, OpenAI, local Ollama or Copilot Studio) to ask natural-language questions over your read-only tools."}
+      sub={s ? `Connected to ${presets[s.provider]?.label ?? s.provider}${s.model ? (" (" + s.model + ")") : ""}. Every tool call is read-only and filtered by your permissions.` : "Connect an AI model (Claude, Azure OpenAI, OpenAI, local Ollama or Copilot Studio) to ask natural-language questions over your read-only tools."}
       actions={<>
         {cfg.data?.canManage && <Button onClick={openSettings}>{cfg.data.configured ? "Configure AI provider" : "Set up AI provider"}</Button>}
         {!!turns.length && <Button onClick={() => setTurns([])}>Clear chat</Button>}

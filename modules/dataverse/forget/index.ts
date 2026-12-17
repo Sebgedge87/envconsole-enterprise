@@ -314,7 +314,7 @@ async function collect(dv: Reader, req: Request): Promise<Found[]> {
       for (let i = 0; i < pids.length; i += BATCH) {
         const batch = pids.slice(i, i + BATCH);
         const limit = PER_PARENT * batch.length;
-        const filter = `Microsoft.Dynamics.CRM.In(PropertyName='_${part.lookup}_value',PropertyValues=[${batch.map((x) => `'${x}'`).join(",")}])`;
+        const filter = `Microsoft.Dynamics.CRM.In(PropertyName='_${part.lookup}_value',PropertyValues=[${batch.map((x) => "'" + x + "'").join(",")}])`;
         const rows = await dv.all<Record<string, unknown>>(`${meta.entitySet}?$select=${select}&$filter=${filter}`, limit + 1);
         if (rows.length > limit) capped = true;
         raw.push(...rows.slice(0, limit));

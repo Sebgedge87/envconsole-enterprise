@@ -401,7 +401,7 @@ export function EnvCompare({ me, client }: Readonly<PageProps>) {
   const B = b || envs.find((e) => e.id !== A)?.id || "";
   const all = sections.data?.sections ?? [];
   const picked = chosen ?? new Set(all.map((s) => s.id));
-  const q = `a=${A}&b=${B}${picked.size === all.length ? "" : `&sections=${[...picked].join(",")}`}`;
+  const q = `a=${A}&b=${B}${picked.size === all.length ? "" : ("&sections=" + [...picked].join(","))}`;
   const r = ask ? result.data : undefined;
   const reset = () => setAsk(null);
   const what = { onlyA: `Only in ${r?.a}`, onlyB: `Only in ${r?.b}`, different: "Different" };
@@ -451,7 +451,7 @@ export function EnvCompare({ me, client }: Readonly<PageProps>) {
                   const rows = s.differences.filter((d) => show === "all" || d.kind === show);
                   return (
                     <div id={`ec-${s.id}`} key={s.id}>
-                      <Section title={s.name} sub={[s.error ? `Couldn't be read: ${s.error}` : s.differences.length ? n(s.differences.length, "difference") : "The same in both", s.counts ? `${r.a}: ${s.counts.a} · ${r.b}: ${s.counts.b}${s.same != null ? ` · ${s.same} the same` : ""}` : "", s.note ?? ""].filter(Boolean).join(". ")} flush>
+                      <Section title={s.name} sub={[s.error ? `Couldn't be read: ${s.error}` : s.differences.length ? n(s.differences.length, "difference") : "The same in both", s.counts ? `${r.a}: ${s.counts.a} · ${r.b}: ${s.counts.b}${s.same != null ? (" · " + s.same + " the same") : ""}` : "", s.note ?? ""].filter(Boolean).join(". ")} flush>
                         {!s.error && s.differences.length > 0 && <DataTable rows={rows} columns={columns} viewOwner={me} label={s.name} rowKey={(d) => `${d.kind}:${d.group}:${d.name}`} empty="None of this kind." />}
                       </Section>
                     </div>
@@ -551,7 +551,7 @@ export function SolutionCompare({ me, client }: Readonly<PageProps>) {
                 </Section>
                 {sel && (
                   <div id="sc-diff">
-                    <Section title={sel.name} sub={`${sel.typeName}${sel.parent ? ` · ${sel.parent}` : ""}. Red lines are only in ${r.a.env}, green only in ${r.b.env}.`} actions={<Button size="small" onClick={() => setSel(null)}>Close</Button>}>
+                    <Section title={sel.name} sub={`${sel.typeName}${sel.parent ? (" · " + sel.parent) : ""}. Red lines are only in ${r.a.env}, green only in ${r.b.env}.`} actions={<Button size="small" onClick={() => setSel(null)}>Close</Button>}>
                       {(sel.layerA || sel.layerB) && <p className="tile-sub">Someone changed this directly in {sel.layerA ? r.a.env : r.b.env}, which is managed. That hides what the next import brings. Removing the change will be offered through Approvals.</p>}
                       <State loading={diff.loading} error={diff.error}>
                         {diff.data && (diff.data.tooLarge ? <p>These definitions are too large to show line by line, but they are different.</p>
@@ -593,7 +593,7 @@ export function ReadinessPage({ me, client }: Readonly<PageProps>) {
   const result = useData<Readiness>(ask);
   if (!client) return <NeedClient me={me} />;
   const r = ask ? result.data : undefined;
-  const q = `env=${E}${S && solution ? `&source=${S}&solution=${encodeURIComponent(solution)}` : ""}`;
+  const q = `env=${E}${S && solution ? ("&source=" + S + "&solution=" + encodeURIComponent(solution)) : ""}`;
   const opts = envs.map((e) => ({ value: e.id, label: e.name }));
   const columns: Column<Finding>[] = [
     { key: "severity", label: "Result", value: (f) => ["blocked", "warning", "info"].indexOf(f.severity).toString(), render: (f) => <span className={`chip${SEVERITY[f.severity]?.[1] ?? ""}`}>{SEVERITY[f.severity]?.[0] ?? f.severity}</span> },

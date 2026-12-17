@@ -107,7 +107,7 @@ function plainFilter(f: string, where: string): string {
 }
 const ids = (rows: Record<string, unknown>[], k: string) => [...new Set(rows.map((r) => r[k]).filter((x): x is string => typeof x === "string"))];
 const batches = <T,>(xs: T[]) => Array.from({ length: Math.ceil(xs.length / BATCH) }, (_, i) => xs.slice(i * BATCH, i * BATCH + BATCH));
-const inList = (prop: string, xs: string[]) => `Microsoft.Dynamics.CRM.In(PropertyName='${prop}',PropertyValues=[${xs.map((x) => `'${x.replace(/[^0-9a-f-]/gi, "")}'`).join(",")}])`;
+const inList = (prop: string, xs: string[]) => `Microsoft.Dynamics.CRM.In(PropertyName='${prop}',PropertyValues=[${xs.map((x) => "'" + x.replace(/[^0-9a-f-]/gi, "") + "'").join(",")}])`;
 
 /** Reads a data set's records, and their related records, as the check needs them. Reads only. */
 async function readSet(dv: Reader, set: DataSet, check: Check, cache: Map<string, Meta>, only?: string[]): Promise<{ meta: Meta; recs: Rec[]; capped: boolean }> {
@@ -123,7 +123,7 @@ async function readSet(dv: Reader, set: DataSet, check: Check, cache: Map<string
   } else if (set.fetchXml) {
     let criteria: string;
     try { criteria = fetchCriteria(set.fetchXml, m.table); } catch (e) { throw new HttpError(400, `${m.display}: ${(e as Error).message}.`); }
-    const xml = `<fetch count="${MAX_RECORDS}" no-lock="true"><entity name="${m.table}">${cols.map((c) => `<attribute name="${c}"/>`).join("")}${criteria}</entity></fetch>`;
+    const xml = `<fetch count="${MAX_RECORDS}" no-lock="true"><entity name="${m.table}">${cols.map((c) => "<attribute name=\"" + c + "\"/>").join("")}${criteria}</entity></fetch>`;
     const r = await dv.get<{ value?: Record<string, unknown>[]; "@Microsoft.Dynamics.CRM.morerecords"?: boolean }>(`${m.entitySet}?fetchXml=${encodeURIComponent(xml)}`);
     rows = r.value ?? [];
     capped = r["@Microsoft.Dynamics.CRM.morerecords"] === true;
@@ -148,9 +148,9 @@ async function readSet(dv: Reader, set: DataSet, check: Check, cache: Map<string
     } else {
       if (!rm.attrs.has(rel.lookup)) throw new HttpError(400, `Related record ${rel.name}: ${rm.display} has no lookup called ${rel.lookup}.`);
       const counts = new Map<string, number>();
-      const extra = rel.filter ? ` and (${plainFilter(rel.filter, `Related record ${rel.name}`)})` : "";
+      const extra = rel.filter ? ` and (${plainFilter(rel.filter, "Related record " + rel.name)})` : "";
       for (const b of batches(recs.map((r) => r.id))) {
-        const rowsC = await dv.all<Record<string, unknown>>(`${rm.entitySet}?$select=_${rel.lookup}_value&$filter=${encodeURIComponent(inList(`_${rel.lookup}_value`, b) + extra)}`, BATCH * 500);
+        const rowsC = await dv.all<Record<string, unknown>>(`${rm.entitySet}?$select=_${rel.lookup}_value&$filter=${encodeURIComponent(inList("_" + rel.lookup + "_value", b) + extra)}`, BATCH * 500);
         for (const x of rowsC) { const id = String(x[`_${rel.lookup}_value`] ?? ""); counts.set(id, (counts.get(id) ?? 0) + 1); }
       }
       for (const rec of recs) rec.children[rel.name] = counts.get(rec.id) ?? 0;
@@ -196,14 +196,14 @@ export interface RunSummary { at: string; by: string; environment: string; recor
 export function describeRule(r: Check["rules"][number]): string {
   switch (r.kind) {
     case "required": return `${r.column} is filled in`;
-    case "format": return `${r.column} is a valid ${r.format === "regex" ? `match for ${r.pattern}` : r.format === "postcode" ? "UK postcode" : r.format}`;
+    case "format": return `${r.column} is a valid ${r.format === "regex" ? ("match for " + r.pattern) : r.format === "postcode" ? "UK postcode" : r.format}`;
     case "allowed": return `${r.column} is one of ${r.values.join(", ")}`;
     case "range": return `${r.column} is between ${r.min ?? "…"} and ${r.max ?? "…"}`;
     case "days": return `${r.column} is ${r.from ?? "…"} to ${r.to ?? "…"} days from today`;
     case "order": return `${r.column} is after ${r.after}`;
     case "unique": return `No two records share ${r.columns.join(" and ")}`;
     case "exists": return `A ${r.relation} is linked${r.active ? " and active" : ""}`;
-    case "count": return `Has ${r.min !== undefined && r.max !== undefined ? `${r.min} to ${r.max}` : r.max !== undefined ? `at most ${r.max}` : `at least ${r.min}`} ${r.relation}`;
+    case "count": return `Has ${r.min !== undefined && r.max !== undefined ? (String(r.min) + " to " + r.max) : r.max !== undefined ? ("at most " + r.max) : ("at least " + r.min)} ${r.relation}`;
     case "formula": return r.test;
   }
 }
@@ -241,7 +241,7 @@ async function run(c: RouteCall, e: Environment, check: Check): Promise<{ result
     const warns = new Set(exceptions.filter((x) => x.severity === "warning" && !errs.has(x.id)).map((x) => x.id));
     sets.push({
       id: set.id,
-      label: set.process ? `${set.process.name}${set.process.step ? ` · ${set.process.step}` : ""}` : m.display,
+      label: set.process ? `${set.process.name}${set.process.step ? (" · " + set.process.step) : ""}` : m.display,
       table: m.table,
       display: m.display,
       total: recs.length,

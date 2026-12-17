@@ -79,7 +79,7 @@ function toRows(d: AllComponents | undefined): Row[] {
 function about(r: Row): JSX.Element {
   const i = r.first;
   const who = i.kind === "plugin" ? `Runs as ${i.runsAs ?? "the calling user"}` : i.owner ? `Owner ${i.owner}` : "";
-  const changed = i.modifiedBy || i.modifiedOn ? `changed${i.modifiedBy ? ` by ${i.modifiedBy}` : ""}${i.modifiedOn ? ` ${day(i.modifiedOn)}` : ""}` : "";
+  const changed = i.modifiedBy || i.modifiedOn ? `changed${i.modifiedBy ? (" by " + i.modifiedBy) : ""}${i.modifiedOn ? (" " + day(i.modifiedOn)) : ""}` : "";
   const off = Object.values(r.cells).some((c) => c.ownerDisabled);
   return (
     <div className="tile-sub">
@@ -238,7 +238,7 @@ function WholeEnvironment({ envs, done }: Readonly<{ envs: MatrixEnv[]; done: ()
       {plan && (
         <ActionDialog title={`${verb(plan.mode)} in ${plan.env.name}`} busy={busy} close={() => setPlan(null)}>
           {!plan.items.length ? (
-            <p>Nothing to change in {plan.env.name}{plan.mode === "restore" ? `: ${plan.alreadyOn ?? 0} already back on${plan.gone ? `, ${plan.gone} no longer there` : ""}.` : `: everything is already ${plan.mode}.`}</p>
+            <p>Nothing to change in {plan.env.name}{plan.mode === "restore" ? `: ${plan.alreadyOn ?? 0} already back on${plan.gone ? (", " + plan.gone + " no longer there") : ""}.` : `: everything is already ${plan.mode}.`}</p>
           ) : (
             <>
               <h3 className="h3">

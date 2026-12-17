@@ -56,12 +56,12 @@ export function callsWorkbook(o: { client?: string; period: string; days: { date
   }
   const list = [...rows.values()].sort((a, b) => b.calls - a.calls || a.title.localeCompare(b.title));
   const total = list.reduce((a, r) => a + r.calls, 0);
-  const scope = `${o.period}${o.environment ? `, ${o.environment} only` : ""}`;
+  const scope = `${o.period}${o.environment ? (", " + o.environment + " only") : ""}`;
   return buildXlsx([
     {
       name: "Summary",
       rows: [
-        [{ v: `API calls${o.client ? ` · ${o.client}` : ""}`, s: "title" }],
+        [{ v: `API calls${o.client ? (" · " + o.client) : ""}`, s: "title" }],
         [{ v: `${scope}. Every request the console sent to Microsoft for this client: reads, changes and retries. Counts only.`, s: "muted" }],
         [],
         ["API calls", { v: total, s: "num" }],

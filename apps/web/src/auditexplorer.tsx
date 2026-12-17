@@ -103,9 +103,9 @@ function ActivityTab({ me, client, everyone }: Pick<PageProps, "me" | "client"> 
   const go = useAction();
   const dl = useAction();
   const since = period === "dates" ? `${from}..${to}` : period;
-  const query = () => `${everyone ? "everyone=1" : `login=${encodeURIComponent(person!.login)}`}&since=${encodeURIComponent(since)}&environments=${chosen.join(",")}${table.trim() ? `&table=${encodeURIComponent(table.trim())}` : ""}`;
+  const query = () => `${everyone ? "everyone=1" : ("login=" + encodeURIComponent(person!.login))}&since=${encodeURIComponent(since)}&environments=${chosen.join(",")}${table.trim() ? ("&table=" + encodeURIComponent(table.trim())) : ""}`;
   const run = () => go.run(async () => {
-    const [a, j] = await Promise.all([api<Every<Activity | null>>(`/api/auditexplorer/activity?${query()}`), api<Every<Job[]>>(`/api/auditexplorer/jobs?${everyone ? "" : `login=${encodeURIComponent(person!.login)}&`}since=${encodeURIComponent(since)}&environments=${chosen.join(",")}`)]);
+    const [a, j] = await Promise.all([api<Every<Activity | null>>(`/api/auditexplorer/activity?${query()}`), api<Every<Job[]>>(`/api/auditexplorer/jobs?${everyone ? "" : ("login=" + encodeURIComponent(person!.login) + "&")}since=${encodeURIComponent(since)}&environments=${chosen.join(",")}`)]);
     setData(a); setJobs(j); setCat("");
   }, "");
   const envName = (id: string) => data?.environments.find((e) => e.id === id)?.name ?? id;
@@ -148,7 +148,7 @@ function ActivityTab({ me, client, everyone }: Pick<PageProps, "me" | "client"> 
       <div className="tiles">
         {CATS.filter(([k]) => k !== "other" || counts.other).map(([k, label]) => <button key={k} type="button" className={`tile tile-button${cat === k ? " on" : ""}`} aria-pressed={cat === k} onClick={() => setCat(cat === k ? "" : k)}><div className="tile-label">{label}</div><div className="tile-value">{counts[k] ?? 0}</div></button>)}
       </div>
-      <Section title={`${shown.length} entries${cat ? `: ${CAT[cat as Category].label.toLowerCase()}` : ""}`} sub="Newest first. Choose a tile to show one kind. Through means a plug-in or integration acted for the person." flush>
+      <Section title={`${shown.length} entries${cat ? (": " + CAT[cat as Category].label.toLowerCase()) : ""}`} sub="Newest first. Choose a tile to show one kind. Through means a plug-in or integration acted for the person." flush>
         <div className="pad row-form"><Button size="small" icon={<ArrowDownload20Regular />} disabled={dl.busy} onClick={() => dl.run(() => download(`/api/auditexplorer/activity?${query()}&format=xlsx`, "audit.xlsx"), "Downloaded.")}>Download Excel</Button>{dl.note}</div>
         <DataTable rows={shown} columns={cols} viewOwner={me} label="Audit activity" rowKey={(e) => e.env + e.id} initialSort={{ key: "at", desc: true }} empty="Nothing in the audit log for this period. Auditing may be off in the environment or for the table." />
       </Section>

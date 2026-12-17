@@ -264,7 +264,7 @@ export function evaluateRules(set: string, recs: Rec[], c: Check, now = new Date
           const d = asDate(v);
           if (!d) { hit(rec, r, `${r.column} isn't a date.`, r.column, v); break; }
           const days = Math.floor((Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate()) - today) / DAY);
-          if ((r.from !== undefined && days < r.from) || (r.to !== undefined && days > r.to)) hit(rec, r, `${r.column} is ${show(d)}, ${days < 0 ? `${-days} days ago` : `in ${days} days`}; expected ${r.from ?? "…"} to ${r.to ?? "…"} days from today.`, r.column, d);
+          if ((r.from !== undefined && days < r.from) || (r.to !== undefined && days > r.to)) hit(rec, r, `${r.column} is ${show(d)}, ${days < 0 ? (String(-days) + " days ago") : ("in " + days + " days")}; expected ${r.from ?? "…"} to ${r.to ?? "…"} days from today.`, r.column, d);
           break;
         }
         case "order": {
@@ -287,7 +287,7 @@ export function evaluateRules(set: string, recs: Rec[], c: Check, now = new Date
         }
         case "count": {
           const n = rec.children[r.relation] ?? 0;
-          if ((r.min !== undefined && n < r.min) || (r.max !== undefined && n > r.max)) hit(rec, r, `Has ${n} ${r.relation}; expected ${r.min !== undefined && r.max !== undefined ? (r.min === r.max ? `exactly ${r.min}` : `${r.min} to ${r.max}`) : r.max !== undefined ? `at most ${r.max}` : `at least ${r.min}`}.`, undefined, n);
+          if ((r.min !== undefined && n < r.min) || (r.max !== undefined && n > r.max)) hit(rec, r, `Has ${n} ${r.relation}; expected ${r.min !== undefined && r.max !== undefined ? (r.min === r.max ? ("exactly " + r.min) : (String(r.min) + " to " + r.max)) : r.max !== undefined ? ("at most " + r.max) : ("at least " + r.min)}.`, undefined, n);
           break;
         }
         case "formula": {

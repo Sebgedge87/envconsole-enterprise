@@ -168,7 +168,7 @@ const advisor = source(["microsoft.advisor-and-managed-environments"], "Power Pl
   const prodNotManaged = Boolean(notManaged && context.env?.production);
   const govSummary = snap.governance
     ? (snap.governance.managed
-      ? `Managed Environment enabled (${snap.governance.protectionLevel}${snap.governance.solutionCheckerMode ? `, Solution Checker: ${snap.governance.solutionCheckerMode}` : ""}).`
+      ? `Managed Environment enabled (${snap.governance.protectionLevel}${snap.governance.solutionCheckerMode ? (", Solution Checker: " + snap.governance.solutionCheckerMode) : ""}).`
       : `Managed Environment is not enabled (${snap.governance.protectionLevel}).`)
     : "Managed Environment status was not returned.";
   const recSummary = active.length
