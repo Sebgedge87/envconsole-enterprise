@@ -82,6 +82,8 @@ export interface HandoverPerson {
   email?: string;
   /** Their Entra object id, which connections record as their creator. Never sent to the page. */
   aadId?: string;
+  /** An application user (a service principal). Its login is then its app (client) id. */
+  app?: true;
 }
 
 /** The short name of a connector from its id, e.g. shared_office365. */
@@ -124,21 +126,35 @@ async function listConnections(r: Reader): Promise<PowerConnection[]> {
   }
 }
 
-/** A person in the environment by sign-in name. Reads only. */
+const GUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const USER_SELECT = "systemuserid,fullname,domainname,internalemailaddress,azureactivedirectoryobjectid,applicationid";
+
+/**
+ * A person in the environment by sign-in name, or a service principal (application user) by its app
+ * (client) id or its name. Reads only.
+ */
 async function findPerson(dv: Reader, login: string, envName: string): Promise<HandoverPerson> {
   const want = login.trim();
-  if (!want || want.length > 320) throw new HttpError(400, "Give the person's sign-in name (for example sam@example.com).");
-  const r = await dv.get<{ value: Record<string, unknown>[] }>(
-    `systemusers?$select=systemuserid,fullname,domainname,internalemailaddress,azureactivedirectoryobjectid&$filter=domainname eq ${odataValue(want)}&$top=1`
-  );
-  const u = r.value?.[0];
-  if (!u) throw new HttpError(400, `There's no user ${want} in ${envName}.`);
+  if (!want || want.length > 320) throw new HttpError(400, "Give the person's sign-in name (for example sam@example.com), or a service principal's app (client) id.");
+  const find = async (filter: string, top = 1) =>
+    (await dv.get<{ value: Record<string, unknown>[] }>(`systemusers?$select=${USER_SELECT}&$filter=${filter}&$top=${top}`)).value ?? [];
+  let rows = GUID.test(want)
+    ? await find(`applicationid eq ${want.toLowerCase()}`)
+    : await find(`domainname eq ${odataValue(want)}`);
+  if (!rows.length && !GUID.test(want)) {
+    rows = await find(`fullname eq ${odataValue(want)} and applicationid ne null`, 2);
+    if (rows.length > 1) throw new HttpError(400, `Several application users are called ${want} in ${envName}. Give the app (client) id instead.`);
+  }
+  const u = rows[0];
+  if (!u) throw new HttpError(400, `There's no user or application user ${want} in ${envName}.`);
+  const appId = typeof u.applicationid === "string" && u.applicationid ? u.applicationid.toLowerCase() : undefined;
   return {
     id: String(u.systemuserid).toLowerCase(),
     name: String(u.fullname ?? want),
-    login: String(u.domainname ?? want),
+    login: appId ?? String(u.domainname ?? want),
     ...(typeof u.internalemailaddress === "string" ? { email: u.internalemailaddress } : {}),
-    ...(typeof u.azureactivedirectoryobjectid === "string" ? { aadId: u.azureactivedirectoryobjectid.toLowerCase() } : {})
+    ...(typeof u.azureactivedirectoryobjectid === "string" ? { aadId: u.azureactivedirectoryobjectid.toLowerCase() } : {}),
+    ...(appId ? { app: true as const } : {})
   };
 }
 
@@ -195,12 +211,14 @@ const connView = (c: PowerConnection): ConnView => ({ name: c.name, displayName:
 export interface HandoverPlan {
   environment: { id: string; name: string; production: boolean; reasonRequired?: boolean };
   from: { id: string; name: string; login: string };
-  to: { id: string; name: string; login: string };
+  to: { id: string; name: string; login: string; app?: true };
   connectors: { connector: string; connectorName: string; from: ConnView[]; to?: ConnView; choices: ConnView[] }[];
   references: { id: string; logicalName: string; displayName: string; connector: string; from: string; to?: string; flows: { id: string; name: string }[] }[];
   flows: { id: string; name: string; on: boolean; swaps: { key: string; connector: string; from: string; to?: string }[] }[];
   /** Flows that use a reference being changed (turned off and on again, if chosen). */
   referenceFlows: { id: string; name: string; on: boolean }[];
+  /** Flows the person handing over owns: their owner changes too, if chosen. */
+  owned: { id: string; name: string; on: boolean }[];
   /** Connectors the other account has no working connection for: their items are skipped. */
   missing: string[];
   /** More flows than MAX_FLOWS: some may be missing. */
@@ -259,11 +277,12 @@ export function buildPlan(
   return {
     environment: { id: env.id, name: env.name, production: env.production, ...(env.reasonRequired ? { reasonRequired: true } : {}) },
     from: { id: from.id, name: from.name, login: from.login },
-    to: { id: to.id, name: to.name, login: to.login },
+    to: { id: to.id, name: to.name, login: to.login, ...(to.app ? { app: true as const } : {}) },
     connectors,
     references,
     flows: flowChanges,
     referenceFlows: flows.filter((f) => usingRefs.has(f.id)).map((f) => ({ id: f.id, name: f.name, on: f.on })),
+    owned: flows.filter((f) => f.ownerId === from.id).map((f) => ({ id: f.id, name: f.name, on: f.on })),
     missing: connectors.filter((c) => !c.to).map((c) => c.connectorName),
     ...(flows.length >= MAX_FLOWS ? { capped: true } : {})
   };
@@ -509,6 +528,9 @@ export function itemsFor(plan: HandoverPlan, id: string, o: { restart: boolean; 
   }
   if (o.restart || o.owner)
     for (const f of plan.referenceFlows) if (!flows.has(f.id)) flows.set(f.id, { type: "flow", ...who, id: f.id, name: f.name, swaps: [], restart: o.restart && f.on, ...(o.owner ? { ownerId: plan.to.id } : {}) });
+  // Every flow the person owns changes owner too, even one that uses none of their connections.
+  if (o.owner)
+    for (const f of plan.owned ?? []) if (!flows.has(f.id)) flows.set(f.id, { type: "flow", ...who, id: f.id, name: f.name, swaps: [], restart: false, ownerId: plan.to.id });
   return [...refs, ...flows.values()];
 }
 

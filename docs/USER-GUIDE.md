@@ -275,6 +275,10 @@ The page lists each connector the person made a connection for, and the other ac
 
 **Solution flows** move through their connection references: one change moves every flow that uses the reference. **Flows outside solutions** are turned off, given the other account's connections and turned back on. Tick whether to turn solution flows off and on again so they pick up the new connection, and whether the other account should also own the flows. Give a reason and choose **Hand over**. It goes through the change route: it needs the **Hand flows over** permission, waits for approval in production, and logs every step in the audit log.
 
+**To a service principal:** in **Account taking over**, type the app (client) id or the application user's name instead of a sign-in name. The check marks it as a service principal. Most connectors can't use a connection made by an app, so those connectors are skipped; tick **Also make … the owner** to move the flows to the app, and they keep running on the connections they use now. If two application users share a name, give the app id.
+
+**Also make … the owner** changes the owner of every flow the person handing over owns, as well as the flows that use their connections. The **Owned by** tile shows how many.
+
 **Handovers made here** lists earlier handovers. **Download** saves a handover's record as an Excel file. **Undo** puts the connection references, and the flows' definitions, owners and on/off state, back as they were; it needs a reason too.
 
 ## Security roles

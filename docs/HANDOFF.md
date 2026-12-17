@@ -12,6 +12,10 @@ Health now reads existing Solution Checker jobs and issues, Power Platform Advis
 
 Updated 14 December 2026. Branch `claude/phase1-skeleton` (main moved to de44aaf at the owner’s request).
 
+## Handover to a service principal (17 December 2026)
+
+`findPerson` in `modules/dataverse/handover` also finds application users: by `applicationid` when given a GUID, else by `domainname`, then by `fullname` among application users (two matches refused). An app's `login` is its app id, so apply and undo plan again against the same record. The plan has `to.app` and `owned` (flows whose owner is the person handing over); with the owner option every owned flow gets an owner-only item. Tests: the "service principal" block in `test/handover.test.ts`.
+
 ## Finding pages (17 December 2026)
 
 Every page was already in a menu; the problem was finding them. Ctrl+K (`GoTo` in `apps/web/src/prefs.tsx`) now matches all words against page names, `SYNONYMS` (route → other words) and the page's help section (`helpText`/`searchHelp` in `help.tsx`), and lists matching help topics; results are ranked name, synonym, help text, help topic, with a note saying why. Menu groups (`Menu` in `main.tsx`) start folded with a count; choices are kept in `ece.navOpen`; the group with the open page is always open. The Power Platform menu went from about 2,000px to about 520px.

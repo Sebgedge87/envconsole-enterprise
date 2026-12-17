@@ -120,3 +120,51 @@ describe("connection handover", () => {
     assert.deepEqual(items, [{ type: "flow", handover: "h1", from: "sam@example.com", to: "flows@example.com", id: SOL_FLOW, name: "Solution flow", swaps: [], restart: false, ownerId: SVC }]);
   });
 });
+
+describe("connection handover to a service principal", () => {
+  const APP_ID = "dddddddd-0000-0000-0000-0000000000a1";
+  const APP_USER = "aaaaaaaa-0000-0000-0000-0000000000a1";
+  const OWNED = "cccccccc-0000-0000-0000-0000000000a1";
+  const ownedDef = JSON.stringify({ properties: { connectionReferences: { shared_sql: { connectionName: "someone-else-sql" } } } });
+  const appUser = { systemuserid: APP_USER, fullname: "Flow App", domainname: "flowapp@example.invalid", applicationid: APP_ID, azureactivedirectoryobjectid: "eeeeeeee-0000-0000-0000-0000000000a1" };
+  const ms = fakeMicrosoft([
+    ["GET", /systemusers\?.*domainname eq 'sam/, 200, { value: [{ systemuserid: SAM, fullname: "Sam Example", domainname: "sam@example.com" }] }],
+    ["GET", new RegExp(`systemusers\\?.*applicationid eq ${APP_ID}`), 200, { value: [appUser] }],
+    ["GET", /systemusers\?.*fullname eq 'Flow%20App'|systemusers\?.*fullname eq 'Flow App'/, 200, { value: [appUser] }],
+    ["GET", /systemusers\?.*fullname eq 'Twin/, 200, { value: [appUser, { ...appUser, systemuserid: SVC }] }],
+    ["GET", /systemusers\?/, 200, { value: [] }],
+    ["GET", /RetrieveCurrentOrganization/, 200, { Detail: { EnvironmentId: "env-1" } }],
+    ["GET", /api\.powerapps\.com\/.*\/environments\/env-1\/connections\?/, 200, { value: [conn("sam-sql", SQL, "sam@example.com")] }],
+    ["GET", /connectionreferences\?/, 200, { value: [] }],
+    ["GET", new RegExp(`workflows\\(${OWNED}\\)`), 200, { name: "Owned flow", statecode: 1, clientdata: ownedDef, _ownerid_value: SAM }],
+    ["GET", /workflows\?/, 200, { value: [{ workflowid: OWNED, name: "Owned flow", statecode: 1, clientdata: ownedDef, _ownerid_value: SAM }] }],
+    ["PATCH", /./, 204, undefined]
+  ] as any);
+  let s: Awaited<ReturnType<typeof moduleServer>>;
+  before(async () => { s = await moduleServer([{ manifest: HANDOVER_MANIFEST, handlers: HANDOVER_HANDLERS, runners: { "handover.": HANDOVER_RUNNER } }], ms); });
+  after(() => s.close());
+
+  it("finds an application user by app id or by name, and refuses an ambiguous name", async () => {
+    for (const to of [APP_ID, APP_ID.toUpperCase(), "Flow App"]) {
+      const r = await s.call("/api/handover/plan", "vic", { method: "POST", body: { environment: "dev", from: "sam@example.com", to } });
+      assert.equal(r.status, 200, JSON.stringify(r.json));
+      assert.deepEqual(r.json.to, { id: APP_USER, name: "Flow App", login: APP_ID, app: true });
+      assert.deepEqual(r.json.missing, ["shared_sql"]);
+      assert.deepEqual(r.json.owned.map((f: { name: string }) => f.name), ["Owned flow"]);
+    }
+    assert.ok(ms.sent.some((x) => x.url.includes(`applicationid eq ${APP_ID}`)));
+    const twin = await s.call("/api/handover/plan", "vic", { method: "POST", body: { environment: "dev", from: "sam@example.com", to: "Twin" } });
+    assert.equal(twin.status, 400);
+    assert.match(twin.json.error, /app \(client\) id/);
+  });
+
+  it("makes the app the owner of every flow the person owns, with no connection changes", async () => {
+    const none = await s.call("/api/handover/apply", "con", { method: "POST", body: { environment: "dev", from: "sam@example.com", to: APP_ID, reason: "Sam is leaving" } });
+    assert.equal(none.json.status, "nothing-to-change", JSON.stringify(none.json));
+    const r = await s.call("/api/handover/apply", "con", { method: "POST", body: { environment: "dev", from: "sam@example.com", to: APP_ID, owner: true, reason: "Sam is leaving" } });
+    assert.equal(r.json.status, "applied", JSON.stringify(r.json));
+    const w = ms.sent.filter((x) => x.method === "PATCH");
+    assert.deepEqual(w.map((x) => x.body), [{ "ownerid@odata.bind": `/systemusers(${APP_USER})` }]);
+    assert.ok(w[0]!.url.endsWith(`workflows(${OWNED})`));
+  });
+});

@@ -18,11 +18,12 @@ interface Conn { name: string; displayName: string; connected: boolean; createdA
 interface Plan {
   environment: { id: string; name: string; production: boolean; reasonRequired?: boolean };
   from: { name: string; login: string };
-  to: { name: string; login: string };
+  to: { name: string; login: string; app?: true };
   connectors: { connector: string; connectorName: string; from: Conn[]; to?: Conn; choices: Conn[] }[];
   references: { id: string; logicalName: string; displayName: string; connector: string; from: string; to?: string; flows: { id: string; name: string }[] }[];
   flows: { id: string; name: string; on: boolean; swaps: { key: string; connector: string; from: string; to?: string }[] }[];
   referenceFlows: { id: string; name: string; on: boolean }[];
+  owned?: { id: string; name: string; on: boolean }[];
   missing: string[];
   capped?: boolean;
 }
@@ -91,7 +92,7 @@ export function ConnectionHandover({ me, client }: PageProps) {
       <Head crumb={CRUMB} title="Connection handover" lede="Move one person's cloud flows onto another account's connections, for example when they leave. Solution flows move through their connection references; flows outside solutions are changed one by one." />
       <State loading={loading} error={error} empty={!env && "This client has no Dataverse environments yet."}>
         {picker}
-        <Section title="Who" sub="Reading every connection needs the Power Platform administrator role, or Environment Admin here. Connections can't be made for another account: the account taking over makes its own first (Power Automate › Connections), then they appear here.">
+        <Section title="Who" sub="Reading every connection needs the Power Platform administrator role, or Environment Admin here. Connections can't be made for another account: the account taking over makes its own first (Power Automate › Connections), then they appear here. To hand over to a service principal, type its app (client) id or application user name.">
           <form className="row-form wrap" onSubmit={(e) => { e.preventDefault(); if (from.trim() && to.trim()) look({}); }}>
             <Field label="Person handing over"><Input id="ho-from" value={from} onChange={(_, d) => setFrom(d.value)} placeholder="sam@example.com" autoComplete="off" /></Field>
             <Field label="Account taking over"><Input id="ho-to" value={to} onChange={(_, d) => setTo(d.value)} placeholder="flows@example.com" autoComplete="off" /></Field>
@@ -105,9 +106,11 @@ export function ConnectionHandover({ me, client }: PageProps) {
               <div className="tile"><div className="tile-label">Connectors</div><div className="tile-value">{p.connectors.length}</div><div className="tile-sub">{p.from.name} made connections for</div></div>
               <div className="tile"><div className="tile-label">Connection references</div><div className="tile-value">{p.references.length}</div><div className="tile-sub">solution flows: {p.references.reduce((n, r) => n + r.flows.length, 0)}</div></div>
               <div className="tile"><div className="tile-label">Flows outside solutions</div><div className="tile-value">{p.flows.length}</div></div>
+              <div className="tile"><div className="tile-label">Owned by {p.from.name}</div><div className="tile-value">{p.owned?.length ?? 0}</div><div className="tile-sub">cloud flows</div></div>
               <div className="tile"><div className="tile-label">Skipped</div><div className={`tile-value${p.missing.length ? " bad" : ""}`}>{p.missing.length}</div><div className="tile-sub">no connection for {p.to.name}</div></div>
             </div>
-            {p.missing.length > 0 && <p className="banner warn" role="status">Skipped (no connection for {p.to.login}): {p.missing.map(short).join(", ")}. Ask {p.to.name} to make a connection for each in Power Automate, then check again.</p>}
+            {p.to.app && <p className="banner" role="status"><span className="chip info">Service principal</span> {p.to.name} is an application user. Most connectors can't use a connection made by an app, so those are skipped. Tick <strong>Also make {p.to.name} the owner</strong> to move the flows to it; they keep running on the connections they use now.</p>}
+            {p.missing.length > 0 && !p.to.app && <p className="banner warn" role="status">Skipped (no connection for {p.to.login}): {p.missing.map(short).join(", ")}. Ask {p.to.name} to make a connection for each in Power Automate, then check again.</p>}
             {p.capped && <p className="tile-sub">Only the first 2,000 cloud flows were read; some may be missing.</p>}
             <Section title="Connectors" flush sub={`${p.from.name}'s connections, and the one of ${p.to.name}'s that will be used.`}>
               {p.connectors.length === 0 ? <p className="empty pad">{p.from.name} hasn't made any connections in {p.environment.name}.</p> : (
@@ -135,7 +138,7 @@ export function ConnectionHandover({ me, client }: PageProps) {
               {!canChange ? <p className="tile-sub">You can check a handover, but handing flows over needs the Hand flows over permission.</p> : (
                 <>
                   <Checkbox label="Turn the solution flows using a changed connection reference off and on again, so they pick up the new connection" checked={restart} onChange={(_, d) => setRestart(!!d.checked)} />
-                  <Checkbox label={`Also make ${p.to.name} the owner of these flows`} checked={owner} onChange={(_, d) => setOwner(!!d.checked)} />
+                  <Checkbox label={`Also make ${p.to.name} the owner of these flows and of every flow ${p.from.name} owns (${p.owned?.length ?? 0})`} checked={owner} onChange={(_, d) => setOwner(!!d.checked)} />
                   <Reason value={reason} onChange={setReason} production={p.environment.production} />
                   <div className="row-form">
                     <Button appearance="primary" icon={<PersonSwap20Regular />} disabled={apply.busy || reason.trim().length < 3 || (!moving && !owner)}
