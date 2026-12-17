@@ -362,3 +362,4 @@ It would become a new function on the list of 54, probably shared across platfor
 - Data check unique rule keys are now `JSON.stringify` of the values (no control character).
 - `.sonarcloud.properties` added (sources, tests, exclusions), as in the original.
 - Access report: **Select all** / **Select shown (N)** ticks every role matching the filter.
+- `docs/admin-console-functions-and-api-calls.pptx`: one slide per function, saying what it does and how many API calls it makes when opened. The counts were measured in the demo (fictional data, three Dataverse environments) by opening each menu page and reading `/api/overview/apicalls`. Rebuild it after functions change.
