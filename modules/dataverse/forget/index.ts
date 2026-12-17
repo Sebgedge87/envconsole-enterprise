@@ -16,12 +16,17 @@ import type { RouteCall, RouteHandler } from "../../../platform/http/server.js";
 import { HttpError } from "../../../platform/http/server.js";
 import type { ModuleManifest } from "../../../platform/kernel/manifest.js";
 import { DATAVERSE, dataverseBase, dataverseReader } from "../../../connectors/dataverse/index.js";
+import { fetchCriteria } from "../../../legacy/src/core/cascade.js";
 
 const F = "forget";
 /** Records one change may anonymise; run again for more. */
 export const MAX_RECORDS = 5000;
 /** Records read per related table for one parent record. */
 const PER_PARENT = 500;
+/** Starting records one FetchXML run may take; run again for more. */
+export const MAX_STARTING = 1000;
+/** Parent ids per request when reading related records. */
+const BATCH = 50;
 
 /** The module's manifest. */
 export const FORGET_MANIFEST: ModuleManifest = {
@@ -38,6 +43,8 @@ export const FORGET_MANIFEST: ModuleManifest = {
     { method: "GET", path: "/api/forget/tables", permission: "forget.read", feature: F },
     { method: "GET", path: "/api/forget/fields", permission: "forget.read", feature: F },
     { method: "GET", path: "/api/forget/related", permission: "forget.read", feature: F },
+    { method: "GET", path: "/api/forget/examples", permission: "forget.read", feature: F },
+    { method: "GET", path: "/api/forget/seeds", permission: "forget.read", feature: F },
     { method: "POST", path: "/api/forget/preview", permission: "forget.read", feature: F, changesClientSystem: false },
     { method: "POST", path: "/api/forget/run", permission: "forget.change", feature: F, changesClientSystem: true }
   ],
@@ -51,13 +58,19 @@ export const FORGET_MANIFEST: ModuleManifest = {
 /** How a column is anonymised. */
 export type FieldKind = "email" | "phone" | "name" | "text" | "memo" | "date" | "number";
 
-/** One record to anonymise. Holds no personal data: names of columns only, and the seed. */
+/** How the made-up values look: marked as made up, realistic but fictional, or emptied. */
+export type Style = "marked" | "realistic" | "blank";
+const STYLES = new Set<Style>(["marked", "realistic", "blank"]);
+
+/** One record to anonymise. Holds no personal data: names of columns only, the seed and the style. */
 export interface ForgetItem {
   table: string;
   entitySet: string;
   id: string;
   fields: { name: string; kind: FieldKind; max?: number }[];
   seed: string;
+  /** Missing on items stored before styles existed: marked. */
+  style?: Style;
 }
 
 /** The change kind: medium risk, so production always waits for approval; a reason every time. */
@@ -73,14 +86,36 @@ export const FORGET: ChangeKind<ForgetItem> = {
 
 const PREFIXES = ["anon-", "Anon ", "Removed ", "+00 0000 "];
 
+const FIRST = ["Alex", "Sam", "Jamie", "Morgan", "Taylor", "Jordan", "Casey", "Robin", "Charlie", "Avery", "Riley", "Quinn", "Rowan", "Frankie", "Ellis", "Harper", "Kai", "Logan", "Reese", "Sasha"];
+const LAST = ["Example", "Sample", "Placeholder", "Fictional", "Madeup", "Testwood", "Ashby", "Brookfield", "Calder", "Dunmore", "Elmstead", "Fairhurst", "Greystone", "Hollins", "Kingsley", "Marlow", "Northcote", "Penrose", "Rydal", "Westbury"];
+const TOWNS = ["Exampleton", "Sampleford", "Testbury", "Placeholder Bay", "Mockley", "Fictonshire", "Demoville", "Dummington"];
+
 /**
- * The made-up value for one column of one record. The same seed always gives the same value, and a
- * different seed a different one. Fits the column's maximum length.
+ * The made-up value for one column of one record. The same seed and style always give the same value,
+ * and a different seed a different one. Fits the column's maximum length.
  */
-export function fakeValue(seed: string, table: string, id: string, field: string, kind: FieldKind, max?: number): string | null {
+export function fakeValue(seed: string, table: string, id: string, field: string, kind: FieldKind, max?: number, style: Style = "marked"): string | null {
+  if (style === "blank") return null;
   const h = createHmac("sha256", seed).update(`${table}|${id.toLowerCase()}|${field}`).digest("hex");
+  // The person's own names come from the record's id, so first name, surname and email agree.
+  const p = createHmac("sha256", seed).update(`${table}|${id.toLowerCase()}`).digest();
   const digits = BigInt("0x" + h.slice(0, 12)).toString().padStart(6, "0").slice(-6);
   const fit = (v: string) => (max && v.length > max ? v.slice(0, max) : v);
+  const f = field.toLowerCase();
+  if (style === "realistic") {
+    const first = FIRST[p[0]! % FIRST.length]!, last = LAST[p[1]! % LAST.length]!;
+    switch (kind) {
+      case "email": return fit(`${first}.${last}.${h.slice(0, 4)}@example.invalid`.toLowerCase());
+      case "phone": return fit(`+44 7700 900${digits.slice(-3)}`);
+      case "name": return fit(/^(firstname|middlename|nickname|yomifirstname|yomimiddlename)$/.test(f) ? first : /^(lastname|yomilastname)$/.test(f) ? last : `${first} ${last}`);
+      case "text":
+        if (/line\d$/.test(f)) return fit(`${(p[2]! % 98) + 1} Example Road`);
+        if (/city$/.test(f)) return fit(TOWNS[p[3]! % TOWNS.length]!);
+        if (/postalcode$/.test(f)) return fit("ZZ99 9ZZ");
+        return fit(`Removed ${h.slice(0, 6)}`);
+      default: break;
+    }
+  }
   switch (kind) {
     case "email": return fit(`anon-${h.slice(0, 8)}@example.invalid`);
     case "phone": return fit(`+00 0000 ${digits}`);
@@ -165,16 +200,28 @@ async function fields(dv: Reader, table: string) {
 
 /** One table in a request: its columns, and (person mode) how it hangs off another table in the request. */
 interface Part { key: string; table: string; fields: { name: string; kind: FieldKind; max?: number }[]; parentKey?: string; lookup?: string }
-interface Request { env: Environment; mode: "person" | "tables"; parent?: { table: string; id?: string; email?: string }; parts: Part[]; seed: string }
+interface Request { env: Environment; mode: "person" | "tables"; parent?: { table: string; id?: string; email?: string; criteria?: string }; parts: Part[]; seed: string; style: Style }
 
 const KINDS = new Set<FieldKind>(["email", "phone", "name", "text", "memo", "date", "number"]);
+
+function seedOf(v: unknown): string {
+  const seed = typeof v === "string" ? v.trim() : "";
+  if (seed.length < 8 || seed.length > 200) throw new HttpError(400, "Give a seed of 8 to 200 characters.");
+  return seed;
+}
+
+function styleOf(v: unknown): Style {
+  if (v === undefined || v === null || v === "") return "marked";
+  if (!STYLES.has(v as Style)) throw new HttpError(400, 'The style is "marked", "realistic" or "blank".');
+  return v as Style;
+}
 
 function parseRequest(body: unknown, env: Environment): Request {
   const b = (body ?? {}) as Record<string, unknown>;
   const mode = b.mode === "tables" ? "tables" : b.mode === "person" ? "person" : undefined;
   if (!mode) throw new HttpError(400, 'Choose "person" or "tables".');
-  const seed = typeof b.seed === "string" ? b.seed.trim() : "";
-  if (seed.length < 8 || seed.length > 200) throw new HttpError(400, "Give a seed of 8 to 200 characters.");
+  const seed = seedOf(b.seed);
+  const style = styleOf(b.style);
   if (!Array.isArray(b.tables) || !b.tables.length || b.tables.length > 30) throw new HttpError(400, "Choose 1 to 30 tables.");
   const keys = new Set<string>();
   const parts: Part[] = b.tables.map((raw, i) => {
@@ -204,17 +251,24 @@ function parseRequest(body: unknown, env: Environment): Request {
     const p = (b.parent ?? {}) as Record<string, unknown>;
     const table = logical(p.table);
     if (table !== parts[0]!.table) throw new HttpError(400, "The first table must be the person's own table.");
-    const id = typeof p.id === "string" && p.id.trim() ? assertGuid(p.id.trim()) : undefined;
+    const id = typeof p.id === "string" && p.id.trim() ? assertGuid(guidOf(p.id)) : undefined;
     const email = typeof p.email === "string" && p.email.trim() ? p.email.trim() : undefined;
-    if (!id && !email) throw new HttpError(400, "Give the record's id or email address.");
+    const fetchXml = typeof p.fetchXml === "string" && p.fetchXml.trim() ? p.fetchXml.trim() : undefined;
+    if (!id && !email && !fetchXml) throw new HttpError(400, "Give the record's id or email address, or FetchXML that finds the records.");
     if (email && !/^[^\s@'"]{1,64}@[^\s@'"]{1,190}$/.test(email)) throw new HttpError(400, "That doesn't look like an email address.");
-    parent = { table, ...(id ? { id } : {}), ...(email ? { email } : {}) };
+    let criteria: string | undefined;
+    if (fetchXml && !id && !email) {
+      if (fetchXml.length > 200_000) throw new HttpError(400, "The FetchXML is too long.");
+      // Only its filters and links are kept: we choose the columns, so values never leave the server.
+      try { criteria = fetchCriteria(fetchXml, table); } catch (e) { throw new HttpError(400, `${(e as Error).message}.`); }
+    }
+    parent = { table, ...(id ? { id } : {}), ...(email ? { email } : {}), ...(criteria !== undefined ? { criteria } : {}) };
   }
-  return { env, mode, ...(parent ? { parent } : {}), parts, seed };
+  return { env, mode, ...(parent ? { parent } : {}), parts, seed, style };
 }
 
 /** What a read found for one table. Values stay on the server; only ids, column names and counts leave. */
-interface Found { part: Part; meta: TableMeta; rows: { id: string; fields: Part["fields"] }[]; skipped: number; capped: boolean }
+interface Found { part: Part; meta: TableMeta; rows: { id: string; fields: Part["fields"] }[]; skipped: number; capped: boolean; found: number }
 
 const filled = (v: unknown) => v !== null && v !== undefined && v !== "";
 
@@ -233,16 +287,27 @@ async function collect(dv: Reader, req: Request): Promise<Found[]> {
     } else if (!part.parentKey) {
       const p = req.parent!;
       if (p.id) raw = [await dv.get<Record<string, unknown>>(`${meta.entitySet}(${p.id})?$select=${select}`)];
-      else {
+      else if (p.criteria !== undefined) {
+        const attrs = [meta.primaryId, ...part.fields.map((f) => f.name)].map((a) => `<attribute name="${a}"/>`).join("");
+        const xml = `<fetch count="${MAX_STARTING + 1}" no-lock="true"><entity name="${meta.table}">${attrs}${p.criteria}</entity></fetch>`;
+        raw = (await dv.get<{ value?: Record<string, unknown>[] }>(`${meta.entitySet}?fetchXml=${encodeURIComponent(xml)}`)).value ?? [];
+        if (!raw.length) throw new HttpError(404, `The FetchXML found no ${meta.display} records in ${req.env.name}.`);
+        if (raw.length > MAX_STARTING) { capped = true; raw = raw.slice(0, MAX_STARTING); }
+      } else {
         raw = await dv.all<Record<string, unknown>>(`${meta.entitySet}?$select=${select}&$filter=emailaddress1 eq '${p.email!.replace(/'/g, "''")}'`, 10);
         if (!raw.length) throw new HttpError(404, `No ${meta.display} has that email address in ${req.env.name}.`);
         if (raw.length > 1) throw new HttpError(400, `${raw.length} ${meta.display} records have that email address. Give the record's id instead.`);
       }
     } else {
-      for (const pid of idsByKey.get(part.parentKey) ?? []) {
-        const rows = await dv.all<Record<string, unknown>>(`${meta.entitySet}?$select=${select}&$filter=_${part.lookup}_value eq ${assertGuid(pid)}`, PER_PARENT + 1);
-        if (rows.length > PER_PARENT) capped = true;
-        raw.push(...rows.slice(0, PER_PARENT));
+      // Related records for up to BATCH parents per request.
+      const pids = (idsByKey.get(part.parentKey) ?? []).map((x) => assertGuid(x));
+      for (let i = 0; i < pids.length; i += BATCH) {
+        const batch = pids.slice(i, i + BATCH);
+        const limit = PER_PARENT * batch.length;
+        const filter = `Microsoft.Dynamics.CRM.In(PropertyName='_${part.lookup}_value',PropertyValues=[${batch.map((x) => `'${x}'`).join(",")}])`;
+        const rows = await dv.all<Record<string, unknown>>(`${meta.entitySet}?$select=${select}&$filter=${filter}`, limit + 1);
+        if (rows.length > limit) capped = true;
+        raw.push(...rows.slice(0, limit));
       }
     }
     const seen = new Set<string>();
@@ -252,24 +317,25 @@ async function collect(dv: Reader, req: Request): Promise<Found[]> {
       const id = String(r[meta.primaryId] ?? "");
       if (!id || seen.has(id)) continue;
       seen.add(id);
-      const todo = part.fields.filter((f) => filled(r[f.name]) && !looksDone(r[f.name]));
+      // Skip columns already empty, anonymised by this tool, or already holding this seed's value.
+      const todo = part.fields.filter((f) => filled(r[f.name]) && !looksDone(r[f.name]) && r[f.name] !== fakeValue(req.seed, meta.table, id, f.name, f.kind, f.max, req.style));
       if (!todo.length) { skipped++; continue; }
       if (total >= MAX_RECORDS) { capped = true; continue; }
       rows.push({ id, fields: todo });
       total++;
     }
     idsByKey.set(part.key, [...seen]);
-    out.push({ part, meta, rows, skipped, capped });
+    out.push({ part, meta, rows, skipped, capped, found: seen.size });
   }
   return out;
 }
 
-const itemsOf = (found: Found[], seed: string): ForgetItem[] =>
-  found.flatMap((f) => f.rows.map((r) => ({ table: f.meta.table, entitySet: f.meta.entitySet, id: r.id, fields: r.fields, seed })));
+const itemsOf = (found: Found[], seed: string, style: Style): ForgetItem[] =>
+  found.flatMap((f) => f.rows.map((r) => ({ table: f.meta.table, entitySet: f.meta.entitySet, id: r.id, fields: r.fields, seed, style })));
 
 /** The PATCH body for one record: made-up values for its columns. */
 export function patchBody(i: ForgetItem): Record<string, string | null> {
-  return Object.fromEntries(i.fields.map((f) => [f.name, fakeValue(i.seed, i.table, i.id, f.name, f.kind, f.max)]));
+  return Object.fromEntries(i.fields.map((f) => [f.name, fakeValue(i.seed, i.table, i.id, f.name, f.kind, f.max, i.style ?? "marked")]));
 }
 
 function writerFor(hub: Awaited<ReturnType<RouteCall["systems"]>>, env: Environment) {
@@ -289,6 +355,26 @@ export const FORGET_RUNNER: ChangeRunner = async (call, kindId, items) => {
   return { kind: FORGET as ChangeKind<unknown>, items, writer: (item, _signal, ticket) => write(item as ForgetItem, ticket) };
 };
 
+/** A seed used before, so it can be picked again. Seeds hold no personal data. */
+export interface SeedUse { seed: string; style: Style; at: string; environment: string; records: number; by: string }
+
+const seedsKey = (clientId: string) => `client/${clientId}/forget/seeds`;
+
+async function seeds(c: RouteCall): Promise<SeedUse[]> {
+  const clientId = c.ctx.clientId;
+  if (!clientId) return [];
+  try { return JSON.parse((await c.store.getState(seedsKey(clientId))) ?? "[]") as SeedUse[]; } catch { return []; }
+}
+
+async function keepSeed(c: RouteCall, use: SeedUse): Promise<void> {
+  if (!c.ctx.clientId) return;
+  const rest = (await seeds(c)).filter((x) => !(x.seed === use.seed && x.style === use.style));
+  await c.store.putState(seedsKey(c.ctx.clientId), JSON.stringify([use, ...rest].slice(0, 20)));
+}
+
+const EXAMPLE_ID = "00000000-0000-0000-0000-000000000001";
+const EXAMPLES: [string, FieldKind][] = [["firstname", "name"], ["lastname", "name"], ["emailaddress1", "email"], ["telephone1", "phone"], ["address1_line1", "text"], ["address1_city", "text"], ["description", "memo"], ["birthdate", "date"]];
+
 /** The module's route handlers. */
 export const FORGET_HANDLERS: Record<string, RouteHandler> = {
   "GET /api/forget/tables": async (c) => {
@@ -298,6 +384,13 @@ export const FORGET_HANDLERS: Record<string, RouteHandler> = {
     );
     return { tables: rows.filter((t) => t.EntitySetName).map((t) => ({ table: t.LogicalName, display: label(t.DisplayName, t.LogicalName), activity: !!t.IsActivity })).sort((a, b) => a.display.localeCompare(b.display)) };
   },
+  // What a seed and style make, for one made-up contact. Reads nothing from Microsoft.
+  "GET /api/forget/examples": async (c) => {
+    const seed = seedOf(c.query.get("seed"));
+    const style = styleOf(c.query.get("style"));
+    return { examples: EXAMPLES.map(([column, kind]) => ({ column, kind, value: fakeValue(seed, "contact", EXAMPLE_ID, column, kind, undefined, style) })) };
+  },
+  "GET /api/forget/seeds": async (c) => ({ seeds: await seeds(c) }),
   "GET /api/forget/fields": async (c) => {
     const dv = await reader(c, await dataverseEnv(c, c.query.get("environment")));
     return { fields: await fields(dv, logical(c.query.get("table"))) };
@@ -326,12 +419,13 @@ export const FORGET_HANDLERS: Record<string, RouteHandler> = {
     return {
       environment: { id: env.id, name: env.name, production: env.production },
       total,
+      starting: found[0]?.found ?? 0,
       overLimit: found.some((f) => f.capped),
       tables: found.map((f) => ({
         key: f.part.key, table: f.meta.table, display: f.meta.display, records: f.rows.length, alreadyDone: f.skipped, capped: f.capped,
         columns: f.part.fields.map((fl) => ({ name: fl.name, kind: fl.kind, records: f.rows.filter((r) => r.fields.some((x) => x.name === fl.name)).length })),
         // Made-up values only: current values never leave the server.
-        sample: f.rows.slice(0, 5).map((r) => ({ id: r.id, after: patchBody({ table: f.meta.table, entitySet: f.meta.entitySet, id: r.id, fields: r.fields, seed: req.seed }) }))
+        sample: f.rows.slice(0, 5).map((r) => ({ id: r.id, after: patchBody({ table: f.meta.table, entitySet: f.meta.entitySet, id: r.id, fields: r.fields, seed: req.seed, style: req.style }) }))
       }))
     };
   },
@@ -340,9 +434,17 @@ export const FORGET_HANDLERS: Record<string, RouteHandler> = {
     const env = await dataverseEnv(c, b.environment);
     if (env.production && (b.confirm ?? "").trim() !== env.name) throw new HttpError(400, `Type ${env.name} to confirm anonymising data in production.`);
     const req = parseRequest(c.body, env);
-    const items = itemsOf(await collect(await reader(c, env), req), req.seed);
+    const items = itemsOf(await collect(await reader(c, env), req), req.seed, req.style);
     if (!items.length) throw new HttpError(400, "Nothing to anonymise: the chosen columns are empty or already anonymised.");
     const write = writerFor(await c.systems(), env);
-    return c.change(FORGET, { environmentId: env.id, items, ...(b.reason ? { reason: b.reason } : {}) }, (item, _signal, ticket) => write(item, ticket));
+    const result = await c.change(FORGET, { environmentId: env.id, items, ...(b.reason ? { reason: b.reason } : {}) }, (item, _signal, ticket) => write(item, ticket));
+    await keepSeed(c, { seed: req.seed, style: req.style, at: new Date().toISOString(), environment: env.name, records: items.length, by: c.ctx.principal.name ?? c.ctx.principal.id });
+    return result;
   }
 };
+
+/** Picks the record GUID out of a bare GUID, one in braces, or a pasted record link (`...&id=<guid>` or `(<guid>)`). */
+export function guidOf(text: string): string {
+  const m = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/i.exec(/[?&]id=([^&#]+)/i.exec(text)?.[1] ? decodeURIComponent(/[?&]id=([^&#]+)/i.exec(text)![1]!) : text);
+  return (m?.[0] ?? text.trim()).toLowerCase();
+}

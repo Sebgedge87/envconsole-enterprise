@@ -3,7 +3,7 @@
  * tick the columns that hold personal data, give a seed, preview, then anonymise through the change
  * route. The preview shows made-up values only; current values never reach the browser.
  */
-import { Button, Checkbox, Field, Input } from "@fluentui/react-components";
+import { Button, Checkbox, Field, Input, Textarea } from "@fluentui/react-components";
 import { Add20Regular, ArrowShuffle20Regular, Delete20Regular, Eye20Regular, PersonDelete20Regular } from "@fluentui/react-icons";
 import { useEffect, useState } from "react";
 import { api } from "./api.js";
@@ -18,9 +18,16 @@ const CRUMB = "Dataverse & Power Platform";
 type Kind = "email" | "phone" | "name" | "text" | "memo" | "date" | "number";
 interface FieldInfo { name: string; display: string; kind: Kind; max?: number; suggested: boolean }
 interface Part { key: string; table: string; parentKey?: string; lookup?: string; fields?: Record<string, { kind: Kind; max?: number }> }
+type Style = "marked" | "realistic" | "blank";
+interface SeedUse { seed: string; style: Style; at: string; environment: string; records: number; by: string }
+const STYLES: { value: Style; label: string; hint: string }[] = [
+  { value: "marked", label: "Marked", hint: "Easy to spot as anonymised: Anon 3ee83d, anon-…@example.invalid, +00 0000 …" },
+  { value: "realistic", label: "Realistic", hint: "Fictional but lifelike: names from a made-up list, …@example.invalid, +44 7700 900… (a range kept for drama)." },
+  { value: "blank", label: "Blank", hint: "Every ticked column is emptied." }
+];
 interface Related { relationship: string; table: string; lookup: string }
 interface Preview {
-  environment: { id: string; name: string; production: boolean }; total: number; overLimit: boolean;
+  environment: { id: string; name: string; production: boolean }; total: number; starting?: number; overLimit: boolean;
   tables: { key: string; table: string; display: string; records: number; alreadyDone: number; capped: boolean; columns: { name: string; kind: Kind; records: number }[]; sample: { id: string; after: Record<string, string | null> }[] }[];
 }
 
@@ -79,6 +86,30 @@ function PartCard({ part, parts, env, person, tables, update, remove, add }: {
   );
 }
 
+/** What the seed and style make, for one made-up contact, updating as they change. */
+function Examples({ seed, style }: { seed: string; style: Style }) {
+  const [shown, setShown] = useState<{ column: string; value: string | null }[]>();
+  const [error, setError] = useState("");
+  const ok = seed.trim().length >= 8;
+  useEffect(() => {
+    if (!ok) return setShown(undefined);
+    let live = true;
+    const t = setTimeout(() => {
+      api<{ examples: { column: string; value: string | null }[] }>(`/api/forget/examples?seed=${encodeURIComponent(seed.trim())}&style=${style}`)
+        .then((r) => { if (live) { setShown(r.examples); setError(""); } }, (e) => live && setError((e as Error).message));
+    }, 300);
+    return () => { live = false; clearTimeout(t); };
+  }, [seed, style, ok]);
+  if (!ok) return <p className="tile-sub">Give 8 or more characters to see examples.</p>;
+  if (error) return <p className="tile-sub">{error}</p>;
+  return (
+    <div className="forget-examples" aria-label="Examples for this seed">
+      <div className="tile-sub">For example, a contact would get:</div>
+      <dl>{(shown ?? []).map((x) => <div key={x.column}><dt className="mono">{x.column}</dt><dd>{x.value === null ? <em>empty</em> : x.value === "" ? <em>cleared</em> : x.value}</dd></div>)}</dl>
+    </div>
+  );
+}
+
 /** The Right to be forgotten page. */
 export function ForgetPage({ me, client }: PageProps) {
   const { env, picker, loading, error } = useEnvironment(client);
@@ -86,7 +117,9 @@ export function ForgetPage({ me, client }: PageProps) {
   const names = new Map((tables.data?.tables ?? []).map((t) => [t.table, t.display]));
   const [mode, setMode] = useState<"person" | "tables">("person");
   const [parts, setParts] = useState<Part[]>([]);
-  const [how, setHow] = useState<"email" | "id">("email");
+  const [how, setHow] = useState<"email" | "id" | "fetchXml">("email");
+  const [style, setStyle] = useState<Style>("marked");
+  const used = useData<{ seeds: SeedUse[] }>(client ? "/api/forget/seeds" : null);
   const [who, setWho] = useState("");
   const [seed, setSeed] = useState(newSeed);
   const [preview, setPreview] = useState<Preview>();
@@ -97,10 +130,10 @@ export function ForgetPage({ me, client }: PageProps) {
   const look = useAction();
   const go = useAction();
   useEffect(() => { setParts([]); setPreview(undefined); setAnswer(undefined); }, [env?.id, mode]);
-  useEffect(() => setPreview(undefined), [parts, who, how, seed]);
+  useEffect(() => setPreview(undefined), [parts, who, how, seed, style]);
   if (!client) return <NeedClient me={me} />;
   const body = () => ({
-    mode, environment: env!.id, seed,
+    mode, environment: env!.id, seed, style,
     ...(mode === "person" ? { parent: { table: parts[0]?.table, [how]: who.trim() } } : {}),
     tables: parts.map((p) => ({ key: p.key, table: p.table, ...(p.parentKey ? { parentKey: p.parentKey, lookup: p.lookup } : {}), fields: Object.entries(p.fields ?? {}).map(([name, f]) => ({ name, ...f })) }))
   });
@@ -126,20 +159,34 @@ export function ForgetPage({ me, client }: PageProps) {
           <State loading={tables.loading && !tables.data} error={tables.error}>
             {mode === "person" && !parts.length && <Labelled label="The person's table" value="" list placeholder="Contact, lead, account…" onChange={(t) => add({ key: "p0", table: t })} options={tableOptions} />}
             {mode === "person" && parts.length > 0 && (
-              <div className="row-form">
-                <Choice label="Find them by" value={how} onChange={(v) => setHow(v as typeof how)} options={[{ value: "email", label: "Email address" }, { value: "id", label: "Record id" }]} />
-                <Field label={how === "email" ? "Email address (emailaddress1)" : "Record id (GUID)"} className="grow">
-                  <Input value={who} onChange={(_, d) => setWho(d.value)} placeholder={how === "email" ? "sam@example.com" : "00000000-0000-0000-0000-000000000000"} />
-                </Field>
+              <div className={how === "fetchXml" ? "forget-who" : "row-form"}>
+                <Choice label="Find them by" value={how} onChange={(v) => { setHow(v as typeof how); setWho(""); }} options={[{ value: "email", label: "Email address" }, { value: "id", label: "Record GUID" }, { value: "fetchXml", label: "FetchXML" }]} />
+                {how === "fetchXml"
+                  ? <Field label={`FetchXML for ${names.get(parts[0]!.table) ?? parts[0]!.table}`} hint="Its filters choose the records; columns and sorting are ignored. Up to 1,000 records per run: run again for more." className="grow">
+                      <Textarea className="table-list" rows={6} value={who} onChange={(_, d) => setWho(d.value)} placeholder={`<fetch><entity name="${parts[0]!.table}"><filter><condition attribute="statecode" operator="eq" value="1"/><condition attribute="modifiedon" operator="olderthan-x-years" value="7"/></filter></entity></fetch>`} />
+                    </Field>
+                  : <Field label={how === "email" ? "Email address (emailaddress1)" : "Record GUID, or paste the record's link"} className="grow">
+                      <Input value={who} onChange={(_, d) => setWho(d.value)} placeholder={how === "email" ? "sam@example.com" : "00000000-0000-0000-0000-000000000000"} />
+                    </Field>}
               </div>
             )}
             {mode === "tables" && <Labelled label="Add a table" value="" list placeholder="Type to find a table" onChange={(t) => !parts.some((p) => p.table === t) && add({ key: `p${++counter}`, table: t })} options={tableOptions} />}
           </State>
-          <div className="row-form">
-            <Field label="Seed" hint="The same seed gives the same made-up values. Keep it if you may need to repeat a run." className="grow">
-              <Input value={seed} onChange={(_, d) => setSeed(d.value)} className="mono" />
-            </Field>
-            <Button icon={<ArrowShuffle20Regular />} onClick={() => setSeed(newSeed())}>Generate</Button>
+          <div className="forget-seed">
+            <div>
+              <Choice label="Made-up values" value={style} onChange={(v) => setStyle(v as Style)} options={STYLES.map(({ value, label }) => ({ value, label }))} />
+              <p className="tile-sub">{STYLES.find((x) => x.value === style)!.hint}</p>
+              <Labelled label="Earlier seeds" value="" list placeholder={(used.data?.seeds ?? []).length ? "Use a seed from an earlier run" : "No earlier seeds yet"}
+                onChange={(v) => { const u = used.data?.seeds[Number(v)]; if (u) { setSeed(u.seed); setStyle(u.style); } }}
+                options={(used.data?.seeds ?? []).map((u, i) => ({ value: String(i), label: `${u.seed} · ${STYLES.find((x) => x.value === u.style)?.label ?? u.style} · ${u.environment} · ${u.records.toLocaleString()} records · ${new Date(u.at).toLocaleDateString(undefined, { day: "numeric", month: "short" })}` }))} />
+              <div className="row-form">
+                <Field label="Seed" hint="The same seed and style give the same made-up values. Keep it if you may need to repeat a run." className="grow">
+                  <Input value={seed} onChange={(_, d) => setSeed(d.value)} className="mono" />
+                </Field>
+                <Button icon={<ArrowShuffle20Regular />} onClick={() => setSeed(newSeed())}>Generate</Button>
+              </div>
+            </div>
+            <Examples seed={seed} style={style} />
           </div>
         </Section>
         {env && parts.map((p) => (
@@ -154,9 +201,9 @@ export function ForgetPage({ me, client }: PageProps) {
         {look.note}
         {preview && (
           <Section title={`${preview.total.toLocaleString()} record${preview.total === 1 ? "" : "s"} to anonymise in ${preview.environment.name}`}
-            sub="Shows the made-up values only. Columns already empty or anonymised are left alone."
+            sub={`${mode === "person" && how === "fetchXml" && preview.starting !== undefined ? `The FetchXML found ${preview.starting.toLocaleString()} ${preview.tables[0]?.display ?? "record"} record${preview.starting === 1 ? "" : "s"}. ` : ""}Shows the made-up values only. Columns already empty or anonymised are left alone.`}
             actions={<Button appearance="primary" icon={<PersonDelete20Regular />} disabled={!preview.total} onClick={() => { setAnswer(undefined); setConfirm(""); setAsking(true); }}>Anonymise…</Button>}>
-            {preview.overLimit && <p className="banner warn">More than 5,000 records (or 500 per related table for one record). This run covers the first ones; run it again for the rest.</p>}
+            {preview.overLimit && <p className="banner warn">More than one run can take (5,000 records, 1,000 FetchXML matches, or 500 related records per record). This run covers the first ones; run it again for the rest.</p>}
             {preview.tables.map((t) => (
               <div key={t.key} className="forget-preview">
                 <h3>{t.display} <span className="tile-sub mono">{t.table}</span></h3>

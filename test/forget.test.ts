@@ -1,13 +1,14 @@
 /** Right to be forgotten: preview without personal data, anonymise through the change route, audit without personal data. */
 import assert from "node:assert/strict";
 import { after, before, describe, it } from "node:test";
-import { FORGET_HANDLERS, FORGET_MANIFEST, FORGET_RUNNER, fakeValue, fieldKind } from "../modules/dataverse/forget/index.js";
+import { FORGET_HANDLERS, FORGET_MANIFEST, FORGET_RUNNER, MAX_STARTING, fakeValue, guidOf, fieldKind } from "../modules/dataverse/forget/index.js";
 import { fakeMicrosoft, moduleServer, type FakeRoute } from "./modulekit.js";
 
 const C1 = "11111111-0000-0000-0000-00000000000c";
 const K1 = "22222222-0000-0000-0000-000000000001";
 const K2 = "22222222-0000-0000-0000-000000000002";
 const N1 = "33333333-0000-0000-0000-000000000001";
+const C2 = "11111111-0000-0000-0000-00000000000e";
 const EMAIL = "sam@example.com";
 
 const meta = (table: string, set: string, pk: string): FakeRoute => ["GET", new RegExp(`EntityDefinitions\\(LogicalName='${table}'\\)\\?`), 200, { LogicalName: table, EntitySetName: set, PrimaryIdAttribute: pk, DisplayName: { UserLocalizedLabel: { Label: table } } }];
@@ -17,9 +18,11 @@ describe("right to be forgotten", () => {
     meta("contact", "contacts", "contactid"),
     meta("incident", "incidents", "incidentid"),
     meta("annotation", "annotations", "annotationid"),
+    ["GET", /contacts\?fetchXml=.*nomatch/, 200, { value: [] }],
+    ["GET", /contacts\?fetchXml=/, 200, { value: [{ contactid: C1, firstname: "Sam", emailaddress1: EMAIL }, { contactid: C2, firstname: "Alex", emailaddress1: "alex@example.com" }] }],
     ["GET", /contacts\?.*emailaddress1 eq/, 200, { value: [{ contactid: C1, firstname: "Sam", lastname: "Example", emailaddress1: EMAIL, telephone1: "01234 567890" }] }],
-    ["GET", /incidents\?.*_customerid_value eq/, 200, { value: [{ incidentid: K1, description: "Sam rang about the order" }, { incidentid: K2, description: "" }] }],
-    ["GET", /annotations\?.*_objectid_value eq/, 200, { value: [{ annotationid: N1, notetext: "Call Sam on 01234 567890", subject: "Anon 123456" }] }],
+    ["GET", /incidents\?.*_customerid_value/, 200, { value: [{ incidentid: K1, description: "Sam rang about the order" }, { incidentid: K2, description: "" }] }],
+    ["GET", /annotations\?.*_objectid_value/, 200, { value: [{ annotationid: N1, notetext: "Call Sam on 01234 567890", subject: "Anon 123456" }] }],
     ["GET", /contacts\?\$select=contactid.*\$orderby/, 200, { value: [{ contactid: C1, firstname: "Sam", emailaddress1: EMAIL }, { contactid: "11111111-0000-0000-0000-00000000000d", firstname: "Anon abcdef", emailaddress1: "anon-1@example.invalid" }] }],
     ["GET", /EntityDefinitions\(LogicalName='contact'\)\/Attributes\?/, 200, { value: [
       { LogicalName: "firstname", AttributeType: "String", IsValidForUpdate: true }, { LogicalName: "emailaddress1", AttributeType: "String", IsValidForUpdate: true },
@@ -119,5 +122,74 @@ describe("right to be forgotten", () => {
     assert.deepEqual([r.json.tables[0].records, r.json.tables[0].alreadyDone], [1, 1]);
     for (const body of [{ ...person("dev"), seed: "short" }, { ...person("dev"), mode: "x" }, { ...person("dev"), parent: { table: "contact" } }, { mode: "tables", environment: "dev", seed: "seed-one-123", tables: [{ table: "Contact;drop", fields: [{ name: "a", kind: "name" }] }] }])
       assert.equal((await s.call("/api/forget/preview", "vic", { method: "POST", body })).status, 400);
+  });
+
+  it("makes realistic or blank values from the same seed, fitting the column", () => {
+    const a = fakeValue("seed-one-123", "contact", C1, "emailaddress1", "email", undefined, "realistic");
+    assert.equal(a, fakeValue("seed-one-123", "contact", C1, "emailaddress1", "email", undefined, "realistic"));
+    assert.match(a!, /^[a-z]+\.[a-z]+\.[0-9a-f]{4}@example\.invalid$/);
+    assert.match(fakeValue("seed-one-123", "contact", C1, "telephone1", "phone", undefined, "realistic")!, /^\+44 7700 900\d{3}$/);
+    const first = fakeValue("seed-one-123", "contact", C1, "firstname", "name", undefined, "realistic")!;
+    assert.ok(a!.startsWith(first.toLowerCase() + "."), "the email uses the same made-up first name");
+    assert.equal(fakeValue("seed-one-123", "contact", C1, "firstname", "name", 3, "realistic")!.length <= 3, true);
+    assert.equal(fakeValue("seed-one-123", "contact", C1, "address1_postalcode", "text", undefined, "realistic"), "ZZ99 9ZZ");
+    assert.equal(fakeValue("seed-one-123", "contact", C1, "firstname", "name", undefined, "blank"), null);
+  });
+
+  it("shows examples for a seed and style without reading Microsoft", async () => {
+    const before = ms.sent.length;
+    const a = await s.call("/api/forget/examples?seed=seed-one-123&style=marked", "vic");
+    const b = await s.call("/api/forget/examples?seed=seed-one-123&style=marked", "vic");
+    const c = await s.call("/api/forget/examples?seed=seed-one-123&style=realistic", "vic");
+    assert.equal(a.status, 200, JSON.stringify(a.json));
+    assert.deepEqual(a.json, b.json);
+    assert.notDeepEqual(a.json, c.json);
+    assert.ok(a.json.examples.some((x: { column: string }) => x.column === "emailaddress1"));
+    assert.equal(ms.sent.length, before);
+    assert.equal((await s.call("/api/forget/examples?seed=short", "vic")).status, 400);
+    assert.equal((await s.call("/api/forget/examples?seed=seed-one-123&style=loud", "vic")).status, 400);
+  });
+
+  it("finds the starting records with FetchXML, keeping only its filters, and reads related records in one batch", async () => {
+    const fetchXml = '<fetch><entity name="contact"><attribute name="fullname"/><order attribute="lastname"/><filter><condition attribute="statecode" operator="eq" value="1"/></filter></entity></fetch>';
+    const body = { ...person("dev"), parent: { table: "contact", fetchXml } };
+    const mark = ms.sent.length;
+    const r = await s.call("/api/forget/preview", "vic", { method: "POST", body });
+    assert.equal(r.status, 200, JSON.stringify(r.json));
+    assert.equal(r.json.starting, 2);
+    const asked = ms.sent.slice(mark).map((x) => decodeURIComponent(x.url));
+    const q = asked.find((u) => u.includes("contacts?fetchXml="))!;
+    assert.ok(q.includes('<condition attribute="statecode" operator="eq" value="1"/>'));
+    assert.ok(!q.includes("fullname") && !q.includes("<order"), q);
+    assert.ok(q.includes(`count="${MAX_STARTING + 1}"`));
+    const cases = asked.filter((u) => u.includes("incidents?"));
+    assert.equal(cases.length, 1);
+    assert.ok(cases[0]!.includes(`In(PropertyName='_customerid_value',PropertyValues=['${C1}','${C2}'])`), cases[0]);
+    assert.equal(JSON.stringify(r.json).includes(EMAIL), false);
+    const other = { ...body, parent: { table: "contact", fetchXml: '<fetch><entity name="account"></entity></fetch>' } };
+    assert.equal((await s.call("/api/forget/preview", "vic", { method: "POST", body: other })).status, 400);
+    const cdata = { ...body, parent: { table: "contact", fetchXml: '<fetch><entity name="contact"><![CDATA[x]]></entity></fetch>' } };
+    assert.equal((await s.call("/api/forget/preview", "vic", { method: "POST", body: cdata })).status, 400);
+    const none = { ...body, parent: { table: "contact", fetchXml: '<fetch><entity name="contact"><filter><condition attribute="lastname" operator="eq" value="nomatch"/></filter></entity></fetch>' } };
+    assert.equal((await s.call("/api/forget/preview", "vic", { method: "POST", body: none })).status, 404);
+  });
+
+  it("anonymises with realistic values and remembers the seed", async () => {
+    const mark = ms.sent.length;
+    const r = await s.call("/api/forget/run", "con", { method: "POST", body: { ...person("dev"), seed: "seed-real-789", style: "realistic", reason: "Erasure request 44" } });
+    assert.equal(r.json.status, "applied", JSON.stringify(r.json));
+    const contact = ms.sent.slice(mark).find((x) => x.method === "PATCH" && x.url.includes("/contacts("))!.body as Record<string, string>;
+    assert.match(contact.emailaddress1!, /^[a-z]+\.[a-z]+\.[0-9a-f]{4}@example\.invalid$/);
+    assert.match(contact.telephone1!, /^\+44 7700 900\d{3}$/);
+    const seeds = (await s.call("/api/forget/seeds", "vic")).json.seeds;
+    assert.deepEqual([seeds[0].seed, seeds[0].style, seeds[0].environment, seeds[0].records], ["seed-real-789", "realistic", "DEV", 3]);
+    assert.equal((await s.call("/api/forget/preview", "vic", { method: "POST", body: { ...person("dev"), style: "loud" } })).status, 400);
+  });
+
+  it("takes a record GUID bare, in braces or inside a record link", () => {
+    assert.equal(guidOf(C1.toUpperCase()), C1);
+    assert.equal(guidOf(`{${C1}}`), C1);
+    assert.equal(guidOf(`https://org.crm.dynamics.com/main.aspx?appid=${C2}&pagetype=entityrecord&etn=contact&id=${C1}`), C1);
+    assert.equal(guidOf(`https://org.crm.dynamics.com/api/data/v9.2/contacts(${C1})`), C1);
   });
 });

@@ -789,3 +789,11 @@ pre.trace { max-height: 280px; overflow: auto; white-space: pre-wrap; overflow-w
 @media (prefers-reduced-motion: reduce) { .nav-fold .chev { transition: none; } }
 /* The search box keeps one size and sits centred in the space between the brand and the switchers. */
 .top .searchbtn { width: min(100%, 420px); justify-self: center; }
+.forget-seed { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 16px 32px; align-items: start; margin-top: 12px; }
+.forget-examples { border: 1px solid var(--line); border-radius: 8px; padding: 12px 14px; background: var(--panel); }
+.forget-examples dl { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 4px 16px; margin: 8px 0 0; }
+.forget-examples dl > div { display: contents; }
+.forget-examples dt { font-size: 12px; color: var(--text2); }
+.forget-examples dd { margin: 0; overflow-wrap: anywhere; }
+@media (max-width: 800px) { .forget-seed { grid-template-columns: minmax(0, 1fr); } .forget-examples dl { grid-template-columns: minmax(0, 1fr); } .forget-examples dd { margin-bottom: 6px; } }
+.forget-who { display: grid; gap: 12px; }
