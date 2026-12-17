@@ -1,12 +1,13 @@
 import { Button, Input, Popover, PopoverSurface, PopoverTrigger } from "@fluentui/react-components";
-import { ArrowSwap20Regular, Checkmark16Regular, ChevronDown16Regular, Key20Regular, Search20Regular } from "@fluentui/react-icons";
+import { ArrowSwap20Regular, Checkmark16Regular, ChevronDown16Regular, Search20Regular } from "@fluentui/react-icons";
 import { useEffect, useState } from "react";
 import { api, remembered, type Me } from "./api.js";
 import { ActionDialog } from "./dialog.js";
 import { State, useAction, useData } from "./pages.js";
 
 interface Props {me:Me; value:string; onChange:(id:string)=>void}
-export function ClientSwitcher({me,value,onChange,reload}:Props & {reload:()=>void}) {
+/** The tenant switcher in the top bar: a compact button that opens a searchable drop-down. */
+export function ClientSwitcher({me,value,onChange}:Props) {
   const [open,show]=useState(false);
   const selected=me.clients.find(c=>c.id===value);
   const name=selected?.name??"All clients";
@@ -21,7 +22,6 @@ export function ClientSwitcher({me,value,onChange,reload}:Props & {reload:()=>vo
         <ClientList me={me} value={value} onChange={id=>{show(false);if(id!==value) onChange(id);}} close={()=>show(false)}/>
       </PopoverSurface>
     </Popover>
-    {me.selfApprove && me.modules.some(m=>m.id==="signin") && <SignIn key={value} reload={reload} name={selected?.name} admin={me.menu.some(p=>p.route==="#/admin/clients")}/>}
   </>;
 }
 
@@ -56,13 +56,15 @@ function ClientList({me,value,onChange,close}:Props & {close:()=>void}) {
 }
 
 interface Status {account?:string; signedIn:boolean;client?:{connected:boolean;tenantId?:string;account?:string;signedIn:boolean;own:boolean;at?:string}}
-function SignIn({name,admin,reload}:{reload:()=>void;name?:string;admin:boolean}) {
+/** Whether the person can sign in to Microsoft from the console (local mode with the sign-in module). */
+export const canSignIn=(me:Me)=>!!me.selfApprove && me.modules.some(m=>m.id==="signin");
+
+/** Microsoft sign-in for the console and the selected client's tenant, opened from your menu. */
+export function SignInDialog({name,admin,reload,close}:{reload:()=>void;name?:string;admin:boolean;close:()=>void}) {
   const {data,loading,error,again}=useData<Status>("/api/signin/status");
-  const [open,show]=useState(false);
   const [waiting,wait]=useState<Window>();
   const action=useAction();
   const c=data?.client;
-  const signed=c?.connected?c.signedIn:data?.signedIn;
   useEffect(()=>{
     if(!waiting)return;
     const refresh=()=>{again();reload();wait(undefined);action.clear();};
@@ -82,9 +84,7 @@ function SignIn({name,admin,reload}:{reload:()=>void;name?:string;admin:boolean}
     } catch(e) {tab.close();throw e;}
   },"Finish signing in with Microsoft in the new tab.");
   return <>
-    <Button className="client-signin" icon={<Key20Regular/>} aria-haspopup="dialog" appearance={signed?"secondary":"primary"}
-      onClick={()=>{again();show(true);}}>{signed?"Account":"Sign in"}</Button>
-    {open && <ActionDialog title="Microsoft sign-in" close={()=>show(false)}>
+    <ActionDialog title="Microsoft sign-in" close={close}>
       <State loading={loading} error={error}>
         {name && <strong>{name}</strong>}
         {c?.connected && <>
@@ -96,10 +96,10 @@ function SignIn({name,admin,reload}:{reload:()=>void;name?:string;admin:boolean}
         {data?.account && <span>Default account · {data.account}</span>}
         <Button appearance={c?.connected?"secondary":"primary"} disabled={action.busy} onClick={()=>start(false)}>
           {data?.signedIn?"Switch Microsoft account":"Sign in with Microsoft"}</Button>
-        {admin && <a href="#/admin/clients" onClick={()=>show(false)}>Find clients and manage connections</a>}
+        {admin && <a href="#/admin/clients" onClick={close}>Find clients and manage connections</a>}
         {action.note}
         <Button appearance="subtle" onClick={()=>{action.clear();again();}}>Refresh sign-in status</Button>
       </State>
-    </ActionDialog>}
+    </ActionDialog>
   </>;
 }

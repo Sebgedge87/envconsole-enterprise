@@ -89,6 +89,14 @@ export class OrgStore {
     await this.backend.delete(this.orgId, this.recordKey(collection, id));
   }
 
+  /** Removes every record and piece of state under `path/` (for example "env/acme"). Returns how many went. */
+  async deleteUnder(path: string): Promise<number> {
+    assertPath(path, "path");
+    const keys = [...(await this.backend.list(this.orgId, `rec/${path}/`)), ...(await this.backend.list(this.orgId, `state/${path}/`))];
+    for (const k of keys) await this.backend.delete(this.orgId, k);
+    return keys.length;
+  }
+
   /** Reads a piece of state, or undefined. */
   async getState(key: string): Promise<string | undefined> {
     assertPath(key, "state key");

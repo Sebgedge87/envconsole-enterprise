@@ -5,6 +5,8 @@
  * audited). Every response carries the security headers; unexpected errors return a reference id
  * and are logged, never the error text.
  */
+import { SignInError } from "../connect/tokens.js";
+import { legacyReadFailure } from "../legacy/readErrors.js";
 import { brandReport } from "../documents/brand.js";
 import { randomUUID } from "node:crypto";
 import { overview } from "./overview.js";
@@ -116,9 +118,36 @@ export interface ServerOptions {
 /** A message that is safe to record on an approval: known errors say why, anything else gets a reference. */
 function safeMessage(e: unknown, log: (ref: string, error: unknown) => void): string {
   if (e instanceof HttpError || e instanceof ChangeRefused || e instanceof ApprovalError || e instanceof EnvironmentBusyError || e instanceof ConnectorError || e instanceof DirectoryError) return e.message;
+  const plain = readableFailure(e);
+  if (plain) return plain.error;
   const ref = randomUUID().slice(0, 8);
   log(ref, e);
   return `Something went wrong. Reference ${ref}.`;
+}
+
+/**
+ * Microsoft read and sign-in failures in plain words, with an HTTP status and what to do. Undefined for
+ * anything else (which keeps its reference number).
+ */
+export function readableFailure(e: unknown): { status: number; error: string; fix?: string } | undefined {
+  if (e instanceof SignInError) return { status: 502, error: e.message, fix: "Open your menu (your name, top right) and choose Microsoft account… to sign in again." };
+  const read = legacyReadFailure(e);
+  if (read) {
+    const { service } = read;
+    const e2 = read;
+    const detail = e2.message.replace(/^[^:]*\(\d+\):\s*/, "").trim();
+    const said = detail && detail !== "no details" ? ` Microsoft said: ${detail}` : "";
+    if (e2.status === 401) return { status: 502, error: `${service} didn't accept the sign-in for this tenant.${said}`, fix: "Sign in to this tenant again from your menu, or check the client's connection under Clients." };
+    if (e2.status === 403) return { status: 502, error: `${service} refused the read: the account or app doesn't have permission.${said}`, fix: service === "Business Central" ? "Give the signed-in account the D365 Administrator or Business Central administrator role (or grant the app admin consent), then try again." : "Give the account SharePoint administrator or site access (or grant the app Sites.Read.All consent), then try again." };
+    if (e2.status === 404) return { status: 404, error: `${service} couldn't find that. It may have been renamed or removed.${said}` };
+    if (e2.status === 429) return { status: 429, error: `${service} is busy and asked us to slow down. Try again in a minute.` };
+    if (e2.status >= 500) return { status: 502, error: `${service} had a problem on Microsoft's side (${e2.status}). Try again shortly.${said}` };
+    return { status: 502, error: `${service} couldn't complete the read (${e2.status}).${said}` };
+  }
+  const cause = (e as { cause?: { code?: string } } | undefined)?.cause?.code;
+  if (e instanceof TypeError && /fetch failed/i.test(e.message)) return { status: 502, error: `Couldn't reach Microsoft${cause ? ` (${cause})` : ""}. Check this PC's internet connection or proxy, then try again.` };
+  if (e instanceof Error && e.name === "AbortError") return { status: 504, error: "Microsoft took too long to answer. Try again shortly." };
+  return undefined;
 }
 
 const MAX_BODY = 1_000_000;
@@ -382,6 +411,8 @@ export function createApiServer(o: ServerOptions): Server {
         : e instanceof ConnectorError ? (e.kind === "refused" || e.kind === "bad-request" ? 400 : e.kind === "not-found" ? 404 : e.kind === "busy" ? 429 : 502)
         : 0;
       if (known) return send(res, known, { error: (e as Error).message, ...(e instanceof ConnectorError && e.fix ? { fix: e.fix } : {}) });
+      const plain = readableFailure(e);
+      if (plain) return send(res, plain.status, { error: plain.error, ...(plain.fix ? { fix: plain.fix } : {}) });
       const ref = randomUUID().slice(0, 8);
       log(ref, e);
       send(res, 500, { error: `Something went wrong. Reference ${ref}.` });

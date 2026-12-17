@@ -1,4 +1,4 @@
-import { ProgressDialog } from "./progress.js";
+import { ProgressDialog, notify, watchUntilDone } from "./progress.js";
 import { Advisor, Checker, Auditing, UnmanagedLayers, BuildChecklist, SynapseLink } from "./health-details.js";
 import { HealthDownload } from "./health-download.js";
 import { ActionDialog, useReview } from "./dialog.js";
@@ -278,7 +278,9 @@ function Results({ id, name, envs, me, onInspect }: { me: PageProps["me"]; id: s
     return () => clearInterval(timer);
   }, [running, again, batchData.again]);
   useEffect(() => {
-    if (prevBatchRunning.current && !batchRunning) again();
+    if (prevBatchRunning.current && !batchRunning) {
+      again();
+    }
     prevBatchRunning.current = batchRunning;
   }, [batchRunning, again]);
   const result = data?.runs.find((r) => r.id === selected) ?? data?.runs[0];
@@ -297,6 +299,12 @@ function Results({ id, name, envs, me, onInspect }: { me: PageProps["me"]; id: s
               stop.clear();
               await api("/api/health/batch", { method: "POST", body: { environments: targets.map((t) => t.id), checks } });
               batchData.again();
+              watchUntilDone("health-batch", "#/health", async () => {
+                const b = (await api<{ batch: HealthBatch | null }>("/api/health/batch")).batch;
+                if (!b || b.status === "running") return { done: false };
+                const failed = b.items.filter((i) => i.status === "error").length;
+                return { done: true, error: failed > 0, text: `Health check finished for ${b.items.length} environment${b.items.length === 1 ? "" : "s"}${failed ? ` · ${failed} failed` : ""}.` };
+              });
             }, "Multi-environment run queued on the server. You can close this tab and remaining environments will still finish.");
             return;
           }
@@ -305,6 +313,10 @@ function Results({ id, name, envs, me, onInspect }: { me: PageProps["me"]; id: s
             select("");
             try {
               await api("/api/health/run" + query, { method: "POST", body: { checks } });
+              if (!location.hash.startsWith("#/health")) notify("Health check finished.", "success", "#/health");
+            } catch (e) {
+              if (!location.hash.startsWith("#/health")) notify(`Health check failed: ${e instanceof Error ? e.message : "it stopped"}`, "error", "#/health");
+              throw e;
             } finally {
               again();
             }

@@ -6,6 +6,7 @@
 import { cancelApproval, decideApproval, listApprovals } from "../changes/approvals.js";
 import { ITEM_LIMITS, type Risk } from "../changes/changes.js";
 import { verifyAudit, writeAudit, type AuditEntry } from "../audit/audit.js";
+import { forgetTenant } from "../connect/delegated.js";
 import { ConnectionError, getConnection, saveConnection, type Connection, type ConnectorState } from "../connect/connections.js";
 import { DirectoryError, type Environment } from "../directory/directory.js";
 import { placesUsed, type ClientEntitlement } from "../entitlements/entitlements.js";
@@ -30,6 +31,7 @@ export const ADMIN_MANIFEST: ModuleManifest = {
     get("clients", "client.read"),
     change("POST", "clients", "client.create"),
     change("PATCH", "clients", "client.manage"),
+    change("DELETE", "clients", "client.create"),
     get("environments", "client.read"),
     change("POST", "environments", "client.manage"),
     change("PATCH", "environments", "client.manage"),
@@ -172,6 +174,15 @@ export const ADMIN_HANDLERS: Record<string, RouteHandler> = {
       ...(typeof b.contact === "string" ? { contact: b.contact } : {}),
       ...(typeof b.isTest === "boolean" ? { isTest: b.isTest } : {})
     });
+  },
+  // Deletes the client from the console and forgets your own sign-in to its tenant. Client systems are not touched.
+  "DELETE /api/admin/clients": async ({ ctx, directory, store, body }) => {
+    const id = needClient(ctx.clientId);
+    if (obj(body).confirm !== id) throw new HttpError(400, "Type the client's id to confirm.");
+    const tenant = (await getConnection(store, id))?.tenantId ?? (await directory.client(id))?.tenantId;
+    const out = await directory.removeClient(id);
+    const signedOut = tenant ? await forgetTenant(store, ctx, ctx.principal.id, tenant) : false;
+    return { ...out, signedOut };
   },
   "GET /api/admin/environments": async ({ ctx, directory }) => directory.environments(needClient(ctx.clientId)),
   "PATCH /api/admin/environments": async ({ ctx, directory, body }) => {

@@ -313,3 +313,7 @@ It would become a new function on the list of 54, probably shared across platfor
 - The client switcher is now labelled "Switch tenant".
 - With branding level Header, your name and the menu icon use the automatic text colour (`--on-brand`).
 - The tenant switcher is now a compact button (⇄ client name, chevron) that opens an anchored drop-down with search, not a modal. Your menu uses the same chevron icon. On a brand header, hover and open states use a tint of the bar text colour so names stay readable.
+- Microsoft sign-in moved from the top bar into your menu ("Microsoft account…"). The area switcher (Power Platform, Tenant, Business Central, SharePoint, Azure, Assistant & MCP) is back as a compact drop-down next to the tenant switcher.
+- Clients: deleting a client (edit dialog, type its id to confirm) removes its environments, connection, access, entitlement and all kept data (`OrgStore.deleteUnder`), and forgets your own sign-in to its tenant (`forgetTenant`). The audit trail is kept. Found tenants with more than 4 environments are listed full width in columns.
+- Errors from Business Central, SharePoint/Graph, Microsoft sign-in and network failures are explained in plain words with a fix (`readableFailure` in platform/http/server.ts) instead of "Something went wrong".
+- Toasts (bottom-right, `Toasts` in progress.tsx): finished report runs, downloads and health checks, with Open to go back to the page. `watchUntilDone` keeps checking server-side work after you leave its page.

@@ -71,7 +71,10 @@ export async function api<T>(path: string, init: { method?: string; body?: unkno
   } catch {
     data = text;
   }
-  if (!r.ok) throw new ApiError(r.status, (data as { error?: string } | undefined)?.error ?? `The console answered ${r.status}.`);
+  if (!r.ok) {
+    const d = data as { error?: string; fix?: string } | undefined;
+    throw new ApiError(r.status, (d?.error ?? `The console answered ${r.status}.`) + (d?.fix ? ` ${d.fix}` : ""));
+  }
   return data as T;
 }
 
@@ -80,7 +83,7 @@ export async function downloadFile(path: string, fallbackName: string, post?: un
   const c = client ?? currentClient;
   const headers: Record<string, string> = c ? { "x-client": c } : {};
   const r = await fetch(path, post === undefined ? { headers } : { method: "POST", headers: { ...headers, "content-type": "application/json" }, body: JSON.stringify(post) });
-  if (!r.ok) throw new ApiError(r.status, ((await r.json().catch(() => ({}))) as { error?: string }).error ?? "The download failed.");
+  if (!r.ok) { const d = (await r.json().catch(() => ({}))) as { error?: string; fix?: string }; throw new ApiError(r.status, (d.error ?? "The download failed.") + (d.fix ? ` ${d.fix}` : "")); }
   const filename = /filename="([^"]+)"/.exec(r.headers.get("content-disposition") ?? "")?.[1] ?? fallbackName;
   const url = URL.createObjectURL(await r.blob());
   const a = document.createElement("a");

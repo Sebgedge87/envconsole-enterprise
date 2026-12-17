@@ -1,8 +1,9 @@
 import { Button, Dialog, DialogActions, DialogBody, DialogContent, DialogSurface, DialogTitle, MessageBar, MessageBarActions, MessageBarBody, ProgressBar } from "@fluentui/react-components";
 import { useEffect, useState, useSyncExternalStore } from "react";
+import { Dismiss16Regular } from "@fluentui/react-icons";
 
-type Task = { id?: string; title: string; detail?: string; done?: number; total?: number; started: number; hidden?: boolean };
-type Notice = { id: string; intent: "success" | "error"; text: string; url?: string; filename?: string };
+type Task = { id?: string; title: string; detail?: string; done?: number; total?: number; started: number; hidden?: boolean; route?: string };
+type Notice = { id: string; intent: "success" | "error" | "info"; text: string; url?: string; filename?: string; route?: string };
 
 let pending: Task[] = [];
 let notices: Notice[] = [];
@@ -32,7 +33,7 @@ export function useProgress(active: boolean, title: string) {
 /** Start or update a named background task that stays visible across page navigation. */
 export function startTrackedTask(id: string, title: string, detail?: string, started?: number) {
   const existing = pending.find((t) => t.id === id);
-  const next: Task = { id, title, detail, started: started ?? existing?.started ?? Date.now(), hidden: existing?.hidden ?? false };
+  const next: Task = { id, title, detail, started: started ?? existing?.started ?? Date.now(), hidden: existing?.hidden ?? false, route: existing?.route ?? (typeof location === "undefined" ? undefined : location.hash || "#/") };
   update(existing ? pending.map((t) => (t.id === id ? next : t)) : [...pending, next]);
 }
 
@@ -42,23 +43,55 @@ export function updateTrackedTask(id: string, patch: { detail?: string; done?: n
   update(pending.map((t) => (t.id === id ? { ...t, ...patch } : t)));
 }
 
-/** Remove a completed or failed tracked background task. */
-export function finishTrackedTask(id: string) {
-  if (!pending.some((t) => t.id === id)) return;
+/**
+ * Remove a completed or failed tracked background task, and say so in a toast with a link back to the
+ * page it started on. `silent` when another notice (such as a download) already covers it.
+ */
+export function finishTrackedTask(id: string, outcome: { error?: string; silent?: boolean } = {}) {
+  const task = pending.find((t) => t.id === id);
+  if (!task) return;
   update(pending.filter((t) => t.id !== id));
+  if (outcome.silent) return;
+  const name = task.title.replace(/: running$/, "");
+  notify(outcome.error ? `${name} failed: ${outcome.error}` : `${name} finished.`, outcome.error ? "error" : "success", task.route);
+}
+
+const watching = new Set<string>();
+/**
+ * Keeps checking server-side work after you leave its page, then shows a toast with an Open button.
+ * `poll` says whether it is done and what to say. One watcher per id.
+ */
+export function watchUntilDone(id: string, route: string, poll: () => Promise<{ done: boolean; text?: string; error?: boolean }>, every = 3000) {
+  if (watching.has(id)) return;
+  watching.add(id);
+  const tick = async () => {
+    let r: { done: boolean; text?: string; error?: boolean };
+    try { r = await poll(); } catch { r = { done: false }; }
+    if (!r.done) { setTimeout(() => void tick(), every); return; }
+    watching.delete(id);
+    if (r.text) notify(r.text, r.error ? "error" : "success", route);
+  };
+  setTimeout(() => void tick(), every);
+}
+
+/** Show a toast in the corner of every page, optionally with an Open button to a page. */
+export function notify(text: string, intent: Notice["intent"] = "success", route?: string) {
+  const id = String(Date.now()) + "-" + Math.random().toString(36).slice(2, 6);
+  notices = [...notices, { id, intent, text, ...(route ? { route } : {}) }].slice(-5);
+  emit();
 }
 
 /** Show a cross-page banner when a background download completes, with a button to save it again. */
 export function notifyDownloadReady(label: string, filename: string, url: string) {
   const id = String(Date.now()) + "-" + Math.random().toString(36).slice(2, 6);
-  notices = [...notices, { id, intent: "success", text: `${label} is ready and has started downloading.`, filename, url }];
+  notices = [...notices, { id, intent: "success" as const, text: `${label} is ready and has started downloading.`, filename, url }].slice(-5);
   emit();
 }
 
 /** Show a cross-page error banner if a background download fails. */
 export function notifyDownloadError(label: string, message: string) {
   const id = String(Date.now()) + "-" + Math.random().toString(36).slice(2, 6);
-  notices = [...notices, { id, intent: "error", text: `${label}: ${message}` }];
+  notices = [...notices, { id, intent: "error" as const, text: `${label}: ${message}` }].slice(-5);
   emit();
 }
 
@@ -118,12 +151,11 @@ export function PendingWork() {
   />;
 }
 
-/** Cross-page banners for hidden background jobs and completed report downloads. */
+/** Cross-page banners for hidden background jobs that are still running. */
 export function ReadyDownloads() {
   const tasks = useSyncExternalStore(subscribe, () => pending);
-  const items = useSyncExternalStore(subscribe, () => notices);
   const hidden = tasks.filter((t) => t.id && t.hidden);
-  if (!hidden.length && !items.length) return null;
+  if (!hidden.length) return null;
   return <>
     {hidden.map((t) => (
       <MessageBar key={t.id} intent="info">
@@ -135,14 +167,26 @@ export function ReadyDownloads() {
         </MessageBarActions>
       </MessageBar>
     ))}
+  </>;
+}
+
+/** Toasts in the bottom corner of every page: finished runs, reports and downloads, with Open and Dismiss. */
+export function Toasts() {
+  const items = useSyncExternalStore(subscribe, () => notices);
+  useEffect(() => {
+    const timers = items.filter((n) => n.intent !== "error" && !n.url).map((n) => setTimeout(() => dismissNotice(n.id), 15000));
+    return () => timers.forEach(clearTimeout);
+  }, [items]);
+  if (!items.length) return null;
+  return <div className="toasts" role="region" aria-label="Notifications">
     {items.map((n) => (
-      <MessageBar key={n.id} intent={n.intent}>
+      <MessageBar key={n.id} intent={n.intent} className="toast" layout="multiline">
         <MessageBarBody>{n.text}</MessageBarBody>
-        <MessageBarActions>
+        <MessageBarActions containerAction={<Button size="small" appearance="transparent" aria-label="Dismiss" icon={<Dismiss16Regular />} onClick={() => dismissNotice(n.id)} />}>
+          {n.route && n.route !== location.hash && <Button size="small" appearance="primary" onClick={() => { location.hash = n.route!; dismissNotice(n.id); }}>Open</Button>}
           {n.url && n.filename && <Button size="small" appearance="primary" onClick={() => triggerSave(n.url!, n.filename!)}>Download again</Button>}
-          <Button size="small" appearance="subtle" onClick={() => dismissNotice(n.id)}>Dismiss</Button>
         </MessageBarActions>
       </MessageBar>
     ))}
-  </>;
+  </div>;
 }

@@ -56,7 +56,7 @@ async function downloadTenantCapacity(format: string, formatLabel: string): Prom
       }
     }
     if (status.status === "error") {
-      finishTrackedTask(taskId);
+      finishTrackedTask(taskId, { silent: true });
       notifyDownloadError(title, status.error ?? "Collection failed.");
       return;
     }
@@ -64,10 +64,10 @@ async function downloadTenantCapacity(format: string, formatLabel: string): Prom
     updateTrackedTask(taskId, { detail: `Building ${formatLabel} file…`, done: undefined, total: undefined });
     const fileUrl = snap ? `/api/capacity/tenant?snapshot=${encodeURIComponent(snap)}&format=${encodeURIComponent(format)}` : `/api/capacity/tenant?format=${encodeURIComponent(format)}`;
     const { url, filename } = await downloadFile(fileUrl, `tenant-capacity.${ext}`, undefined, client);
-    finishTrackedTask(taskId);
+    finishTrackedTask(taskId, { silent: true });
     notifyDownloadReady(title, filename, url);
   } catch (e) {
-    finishTrackedTask(taskId);
+    finishTrackedTask(taskId, { silent: true });
     notifyDownloadError(title, e instanceof Error ? e.message : "The download failed.");
   }
 }
@@ -101,8 +101,10 @@ export async function runReportFunction(r: Report, envIds: string[], names: Reco
         j = await api(run.poll);
       }
     }
-  } finally {
     finishTrackedTask(id);
+  } catch (e) {
+    finishTrackedTask(id, { error: e instanceof Error ? e.message : "It stopped." });
+    throw e;
   }
 }
 

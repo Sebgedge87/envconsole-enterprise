@@ -125,6 +125,26 @@ export class Directory {
     return next;
   }
 
+  /**
+   * Deletes a client from the console: its environments, connection, access for it, entitlement and
+   * everything kept for it. Nothing in the client's own systems changes. The audit trail is kept. Audited.
+   */
+  async removeClient(id: string): Promise<{ environments: number; kept: number }> {
+    assertId(id, "client");
+    const c = await this.store.getRecord<Client>("client", id);
+    if (!c) throw new DirectoryError("There's no such client.");
+    const environments = (await this.environments(id)).length;
+    let kept = await this.store.deleteUnder(`env/${id}`);
+    kept += await this.store.deleteUnder(`client/${id}`);
+    for (const r of await this.store.listRecords<Assignment>("assign")) if (r.data.clientId === id) await this.store.deleteRecord("assign", r.id);
+    await this.store.deleteRecord("connection", id);
+    await this.store.deleteRecord("entitlement", id);
+    await this.store.deleteRecord("client", id);
+    await this.audit("client.removed", { name: c.name, environments }, id);
+    await this.events?.publish(this.ctx.orgId, "client.removed", { clientId: id });
+    return { environments, kept: Math.max(0, kept - environments) };
+  }
+
   /** A client's environments. */
   async environments(clientId: string): Promise<Environment[]> {
     assertId(clientId, "client");

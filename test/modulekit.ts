@@ -86,11 +86,11 @@ export async function moduleServer(modules: { manifest: ModuleManifest; handlers
   });
   await new Promise<void>((done) => server.listen(0, "127.0.0.1", done));
   const base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
-  const call = async (path: string, who = "alex", init: { method?: string; body?: unknown } = {}) => {
+  const call = async (path: string, who = "alex", init: { method?: string; body?: unknown; client?: string } = {}) => {
     const raw = Buffer.isBuffer(init.body);
     const r = await fetch(base + path, {
       method: init.method ?? "GET",
-      headers: { "x-test-user": who, "x-client": "acme", ...(init.body !== undefined ? { "content-type": raw ? "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" : "application/json" } : {}) },
+      headers: { "x-test-user": who, "x-client": init.client ?? "acme", ...(init.body !== undefined ? { "content-type": raw ? "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" : "application/json" } : {}) },
       ...(init.body !== undefined ? { body: raw ? new Uint8Array(init.body as Buffer) : JSON.stringify(init.body) } : {})
     });
     if (!(r.headers.get("content-type") ?? "").match(/json|text/)) return { status: r.status, json: undefined as any, bytes: Buffer.from(await r.arrayBuffer()), headers: r.headers };

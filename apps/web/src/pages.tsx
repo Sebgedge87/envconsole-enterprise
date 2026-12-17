@@ -154,6 +154,21 @@ function Clients({ me, client, reload }: PageProps) {
   const [edit, setEdit] = useState<Client | null>(null);
   const [clientFilter, setClientFilter] = useState("");
   const [envFilter, setEnvFilter] = useState("");
+  const [confirmDelete, setConfirmDelete] = useState<string | null>(null);
+  const deleteClient = async () => {
+    if (!edit) return;
+    const name = edit.name;
+    let out: { environments: number; signedOut: boolean } | undefined;
+    await a.run(async () => { out = await api<{ environments: number; signedOut: boolean }>("/api/admin/clients", { method: "DELETE", body: { confirm: edit.id }, client: edit.id }); }, "");
+    if (out) {
+      setEdit(null); setConfirmDelete(null);
+      try { localStorage.setItem("ece.recentClients", JSON.stringify((JSON.parse(localStorage.getItem("ece.recentClients") ?? "[]") as string[]).filter((x) => x !== edit.id))); } catch { /* Ignore. */ }
+      list.again();
+      if (client === edit.id) location.hash = "#/admin/clients";
+      reload();
+      a.run(async () => undefined, `${name} deleted: ${out.environments} environment${out.environments === 1 ? "" : "s"} and kept data removed${out.signedOut ? ", and its sign-in forgotten" : ""}.`);
+    }
+  };
   const saveClient = async (e: FormEvent) => {
     e.preventDefault();
     if (!edit) return;
@@ -213,7 +228,7 @@ function Clients({ me, client, reload }: PageProps) {
         </Button>
       </form>
       </ActionDialog>}
-      {edit && <ActionDialog title={`Edit ${list.data?.find((c) => c.id === edit.id)?.name ?? "client"}`} busy={a.busy} close={() => setEdit(null)}>
+      {edit && <ActionDialog title={`Edit ${list.data?.find((c) => c.id === edit.id)?.name ?? "client"}`} busy={a.busy} close={() => { setEdit(null); setConfirmDelete(null); }}>
         {a.note}
         <form className="stack-form" onSubmit={saveClient}>
           <div className="client-logo-row">
@@ -229,6 +244,20 @@ function Clients({ me, client, reload }: PageProps) {
           <p className="tile-sub">Changes the console's own record only. The id ({edit.id}) stays the same.</p>
           <Button appearance="primary" type="submit" disabled={!edit.name.trim() || a.busy}>Save</Button>
         </form>
+        <div className="danger-zone">
+          {confirmDelete === null ? (
+            <Button appearance="subtle" icon={<Delete20Regular />} onClick={() => setConfirmDelete("")}>Delete this client…</Button>
+          ) : (
+            <>
+              <p><strong>Delete {edit.name}?</strong> This removes its environments, connection, access and everything the console keeps for it, and forgets your sign-in to its tenant. Nothing changes in the client's own systems. The audit trail is kept.</p>
+              <Field label={`Type ${edit.id} to confirm`}><Input value={confirmDelete} onChange={(_, d) => setConfirmDelete(d.value)} /></Field>
+              <div className="row-form">
+                <Button className="danger" appearance="primary" icon={<Delete20Regular />} disabled={confirmDelete.trim() !== edit.id || a.busy} onClick={() => void deleteClient()}>Delete client</Button>
+                <Button onClick={() => setConfirmDelete(null)}>Keep it</Button>
+              </div>
+            </>
+          )}
+        </div>
       </ActionDialog>}
       <State loading={list.loading} error={list.error} empty={list.data?.length === 0 && "No clients yet."}>
         <div className="dt-bar">
@@ -681,7 +710,7 @@ function FindClients({ reload, onAdded }: { reload: () => void; onAdded: () => v
               const fresh = visible.filter((e) => !e.added);
               const selected = fresh.filter((e) => p.envs[e.url]?.on).length;
               return (
-                <div key={t.tenantId} className="tenant">
+                <div key={t.tenantId} className={t.environments.length > 4 ? "tenant wide" : "tenant"}>
                   <div className="tenant-head">
                     <Checkbox
                       checked={fresh.length ? (selected === fresh.length || (selected ? "mixed" : false)) : p.on}

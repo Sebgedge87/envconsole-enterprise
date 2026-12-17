@@ -1,4 +1,4 @@
-import { PendingWork, ReadyDownloads } from "./progress.js";
+import { PendingWork, ReadyDownloads, Toasts } from "./progress.js";
 import { Help, helpLink } from "./help.js";
 import { Reports } from "./reports.js";
 import { AllPages } from "./allpages.js";
@@ -7,8 +7,8 @@ import { AllPages } from "./allpages.js";
  * pages the person may open, for features the client has), and one white panel for the page.
  * Fluent UI React v9 for controls; the soft shell look from design direction 01.
  */
-import { Button, FluentProvider, MessageBar, MessageBarBody, OverlayDrawer, DrawerBody, DrawerHeader, DrawerHeaderTitle, Spinner } from "@fluentui/react-components";
-import { Alert20Regular, MailArrowForward20Regular, Globe20Regular, Warning20Regular, QuestionCircle20Regular, DocumentArrowDown20Regular, HeartPulse20Regular, Pin20Regular, Search20Regular, ArrowLeft20Regular, Apps20Regular, Settings20Regular, Checkmark20Regular, DataUsage20Regular, Key20Regular, Flow20Regular, Braces20Regular, PersonLock20Regular, Building20Regular, Dismiss20Regular, History20Regular, Home20Regular, Navigation20Regular, PaintBrush20Regular, People20Regular, Receipt20Regular, ShieldPerson20Regular, Document20Regular, Clock20Regular, Pulse20Regular, Box20Regular, AppGeneric20Regular, ArrowSwap20Regular, BranchCompare20Regular, Rocket20Regular, CalendarLtr20Regular, CalendarClock20Regular, DatabaseSearch20Regular, BranchFork20Regular, DatabaseLink20Regular, DeleteDismiss20Regular, PersonSwap20Regular, ShieldKeyhole20Regular, PersonSettings20Regular, DocumentSearch20Regular, Gauge20Regular, CalendarError20Regular } from "@fluentui/react-icons";
+import { Menu as WorkspaceMenu, MenuTrigger, MenuPopover, MenuList, MenuItemRadio, Button, FluentProvider, MessageBar, MessageBarBody, OverlayDrawer, DrawerBody, DrawerHeader, DrawerHeaderTitle, Spinner } from "@fluentui/react-components";
+import { Alert20Regular, MailArrowForward20Regular, Globe20Regular, Warning20Regular, QuestionCircle20Regular, DocumentArrowDown20Regular, HeartPulse20Regular, Pin20Regular, Search20Regular, ArrowLeft20Regular, Apps20Regular, Settings20Regular, Checkmark20Regular, DataUsage20Regular, Key20Regular, Flow20Regular, Braces20Regular, PersonLock20Regular, Building20Regular, Dismiss20Regular, History20Regular, Home20Regular, Navigation20Regular, PaintBrush20Regular, People20Regular, Receipt20Regular, ShieldPerson20Regular, Document20Regular, Clock20Regular, Pulse20Regular, Box20Regular, AppGeneric20Regular, ArrowSwap20Regular, BranchCompare20Regular, Rocket20Regular, CalendarLtr20Regular, CalendarClock20Regular, DatabaseSearch20Regular, BranchFork20Regular, DatabaseLink20Regular, DeleteDismiss20Regular, PersonSwap20Regular, ShieldKeyhole20Regular, PersonSettings20Regular, DocumentSearch20Regular, Gauge20Regular, CalendarError20Regular, AppsList20Regular, ChevronDown16Regular } from "@fluentui/react-icons";
 import { StrictMode, useCallback, useEffect, useMemo, useState, type ReactElement } from "react";
 import { createRoot } from "react-dom/client";
 import { api, ApiError, currentClientId, remember, remembered, setClient, type Me, type MenuPage } from "./api.js";
@@ -301,7 +301,6 @@ function App() {
   // Everything else the person can open, so nothing is only behind the workspace switch or the profile menu.
   const more = [
     { route: "#/pages", title: "All pages", icon: <Apps20Regular /> },
-    ...workspaces.filter((w) => w.label !== workspace).map((w) => ({ route: w.value, title: w.label, icon: <ArrowSwap20Regular /> })),
     ...(settingsPages[0] ? [{ route: settingsPages[0].route, title: "Settings", icon: <Settings20Regular /> }] : [])
   ];
   const changeClient = (id: string) => {
@@ -319,6 +318,7 @@ function App() {
   return (
     <FluentProvider theme={brandThemes(b.colour)[prefs.theme === "slate" || prefs.theme === "sepia" ? prefs.theme : dark ? "dark" : "light"]} style={{ ["--brand" as string]: b.colour, ["--on-brand" as string]: onBrand(b.colour), ["--link" as string]: prefs.theme === "slate" ? "color-mix(in srgb, " + b.colour + " 18%, white)" : prefs.theme === "sepia" ? "color-mix(in srgb, " + b.colour + " 70%, black)" : accentFor(b.colour, dark) }}>
       <PendingWork/>
+      <Toasts/>
       <div className={`shell lvl-${b.level}`}>
       <a className="skip" href="#main">Skip to the page</a>
       <header className="top">
@@ -333,9 +333,20 @@ function App() {
           <kbd>Ctrl K</kbd>
         </button>
         <div className="workspace-controls">
-          <ClientSwitcher me={me} value={client} onChange={changeClient} reload={()=>void load(client)} />
+          <ClientSwitcher me={me} value={client} onChange={changeClient} />
+          {client && workspaces.length > 1 && <WorkspaceMenu checkedValues={{ workspace: [workspace] }} positioning="below-end">
+            <MenuTrigger disableButtonEnhancement>
+              <button type="button" className="tenantbtn workspacebtn" aria-label={`Area: ${workspace}. Switch area`} title="Switch area">
+                <AppsList20Regular aria-hidden="true" /><span className="tenant-name">{workspace}</span><ChevronDown16Regular aria-hidden="true" className="chev" />
+              </button>
+            </MenuTrigger>
+            <MenuPopover><MenuList aria-label="Areas">
+              {workspaces.map(w => <MenuItemRadio key={w.value} name="workspace" value={w.label}
+                onClick={() => { setDrawer(false); location.hash = w.value; }}>{w.label}</MenuItemRadio>)}
+            </MenuList></MenuPopover>
+          </WorkspaceMenu>}
         </div>
-        <PersonMenu me={me} on={hash === "#/me"} canSignOut={me.menu.some((p) => p.route === "#/admin/clients")} />
+        <PersonMenu me={me} on={hash === "#/me"} canSignOut={me.menu.some((p) => p.route === "#/admin/clients")} clientName={me.clients.find((c) => c.id === client)?.name} clientKey={client} reload={() => void load(client)} />
         <GoTo me={me} client={client} onClient={changeClient} open={goTo} setOpen={setGoTo} />
       </header>
       <div className="body">

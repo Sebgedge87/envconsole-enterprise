@@ -3,9 +3,10 @@
  * with who you're signed in as, light or dark, Your settings, Help, sign out and the version running.
  */
 import { Button, Dialog, DialogActions, DialogBody, DialogContent, DialogSurface, DialogTitle, Menu, MenuDivider, MenuGroup, MenuGroupHeader, MenuItem, MenuItemLink, MenuItemRadio, MenuList, MenuPopover, MenuTrigger, Tooltip } from "@fluentui/react-components";
-import { Settings20Regular, QuestionCircle20Regular, Person20Regular, SignOut20Regular, ChevronDown16Regular } from "@fluentui/react-icons";
+import { Settings20Regular, QuestionCircle20Regular, Person20Regular, SignOut20Regular, ChevronDown16Regular, Key20Regular } from "@fluentui/react-icons";
 import { useState } from "react";
 import { api, type Me } from "./api.js";
+import { SignInDialog, canSignIn } from "./clientAccess.js";
 import { THEME_OPTIONS, setPref, usePrefs, type ThemeChoice } from "./prefs.js";
 
 declare const __VERSION__: string | undefined;
@@ -33,7 +34,8 @@ function SettingsMenu({ me }: { me: Me }) {
 }
 
 /** The button and its menu. */
-export function PersonMenu({ me, on, canSignOut }: { me: Me; on: boolean; canSignOut: boolean }) {
+export function PersonMenu({ me, on, canSignOut, clientName, clientKey, reload }: { me: Me; on: boolean; canSignOut: boolean; clientName?: string; clientKey?: string; reload?: () => void }) {
+  const [account, setAccount] = useState(false);
   const prefs = usePrefs();
   const [confirm, setConfirm] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -79,6 +81,7 @@ export function PersonMenu({ me, on, canSignOut }: { me: Me; on: boolean; canSig
               ))}
             </MenuGroup>
             <MenuDivider />
+            {canSignIn(me) && <MenuItem icon={<Key20Regular />} onClick={() => setAccount(true)}>{signedIn ? "Microsoft account…" : "Sign in with Microsoft…"}</MenuItem>}
             <MenuItemLink href="#/me" icon={<Person20Regular />}>Your settings</MenuItemLink>
             <SettingsMenu me={me} />
             <MenuItemLink href="#/help" icon={<QuestionCircle20Regular />}>Help</MenuItemLink>
@@ -89,6 +92,7 @@ export function PersonMenu({ me, on, canSignOut }: { me: Me; on: boolean; canSig
           </MenuList>
         </MenuPopover>
       </Menu>
+      {account && <SignInDialog key={clientKey} name={clientName} admin={me.menu.some((p) => p.route === "#/admin/clients")} reload={reload ?? (() => location.reload())} close={() => setAccount(false)} />}
       <Dialog open={confirm} onOpenChange={(_, d) => setConfirm(d.open)}>
         <DialogSurface className="action-dialog">
           <DialogBody>

@@ -211,6 +211,26 @@ export async function signInStatus(store: OrgStore, principalId: string, tenantI
   return s ? { at: s.saved.at, own: s.own, ...(s.saved.account ? { account: s.saved.account } : {}) } : undefined;
 }
 
+/**
+ * Forgets one tenant's own sign-in for a person and drops it from their account index. The home
+ * sign-in is kept (it is the person's Microsoft account, not the tenant's). Audited when something went.
+ */
+export async function forgetTenant(store: OrgStore, ctx: TenantContext, principalId: string, tenant: string): Promise<boolean> {
+  const idx = await readIndex(store, principalId);
+  if (!idx || !tenant) return false;
+  const tid = (GUID_RE.test(tenant) ? tenant : idx.aliases[tenant.toLowerCase()] ?? "").toLowerCase();
+  if (!tid || tid === idx.home) return false;
+  await store.deleteState(tenantKey(tid, principalId));
+  await store.mutateState(accountKey(principalId), (prev) => {
+    const next = JSON.parse(prev ?? JSON.stringify(idx)) as AccountIndex;
+    next.tenants = next.tenants.filter((t) => t !== tid);
+    for (const [k, v] of Object.entries(next.aliases)) if (v === tid) delete next.aliases[k];
+    return JSON.stringify(next);
+  });
+  await writeAudit(store, ctx, { what: "connection.signed-out", result: "ok", detail: { tenantId: tid } });
+  return true;
+}
+
 /** Forgets all of a person's sign-ins (audited). */
 export async function signOut(store: OrgStore, ctx: TenantContext, principalId: string): Promise<void> {
   const idx = await readIndex(store, principalId);
