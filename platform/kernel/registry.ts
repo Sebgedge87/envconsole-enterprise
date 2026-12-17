@@ -103,7 +103,8 @@ export class ModuleRegistry {
     }).map((r) => {
       // Offer the run only to people allowed to run it.
       const run = r.run ? m.routes.find((x) => x.method === "POST" && x.path === r.run!.route) : undefined;
-      const { run: _, ...rest } = r;
+      const rest = { ...r };
+      delete rest.run;
       return { ...rest, ...(r.run && run && this.featureOn(m.id, run.feature, e) && can(ctx, access, run.permission) ? { run: r.run } : {}), module: m.id };
     }));
   }

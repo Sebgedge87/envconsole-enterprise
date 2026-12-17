@@ -30,8 +30,8 @@ export function parseRules(v: unknown, known: Set<string>): HealthRule[] {
   return v.map((r: Record<string, unknown>) => {
     const check = typeof r?.check === "string" ? r.check : "";
     if (!known.has(check)) throw new HttpError(400, `There's no check called ${check || "(blank)"}.`);
-    const bad = (x: unknown): Bad => { if (x !== "amber" && x !== "red") throw new HttpError(400, "A rule's rating is amber or red."); return x; };
-    const num = (x: unknown, hi: number) => { if (typeof x !== "number" || !Number.isFinite(x) || x < 0 || x > hi) throw new HttpError(400, `A number must be 0 to ${hi}.`); return Math.round(x); };
+    const bad = (x: unknown): Bad => { if (x !== "amber" && x !== "red") { throw new HttpError(400, "A rule's rating is amber or red."); } return x; };
+    const num = (x: unknown, hi: number) => { if (typeof x !== "number" || !Number.isFinite(x) || x < 0 || x > hi) { throw new HttpError(400, `A number must be 0 to ${hi}.`); } return Math.round(x); };
     if (r.kind === "off") return { check, kind: "off" };
     if (r.kind === "at-least") return { check, kind: "at-least", rating: bad(r.rating) };
     if (r.kind === "points") return { check, kind: "points", red: num(r.red, 100), amber: num(r.amber, 100) };
@@ -81,7 +81,7 @@ export function applyRules(findings: RuledFinding[], rules: HealthRule[], model:
   for (const r of rules) {
     const ids = new Set(sources(r.check));
     if (r.kind === "points") { overrides[r.check] = { red: r.red, amber: r.amber }; continue; }
-    if (r.kind === "off") { off.add(r.check); for (const f of out) if (ids.has(f.id)) { f.ruledFrom = f.ruledFrom ?? f.rating; f.rule = `Changed by rule: ${ruleText(r)}.`; } continue; }
+    if (r.kind === "off") { off.add(r.check); for (const f of out) { if (ids.has(f.id)) { f.ruledFrom = f.ruledFrom ?? f.rating; f.rule = `Changed by rule: ${ruleText(r)}.`; } } continue; }
     for (const f of out) {
       if (!ids.has(f.id) || f.rating === "not-run") continue;
       const wanted = r.kind === "at-least" ? true : (f.support ?? []).reduce((n, s) => n + (s.count ?? 0), 0) > r.over;

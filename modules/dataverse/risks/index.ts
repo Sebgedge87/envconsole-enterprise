@@ -53,7 +53,7 @@ const AREAS = ["Security", "Platform", "Architecture", "Integration", "Code", "D
 const col = (clientId: string) => `client/${clientId}/risks`;
 const rid = (id: string) => id.replace(/[^A-Za-z0-9-]/g, "_").slice(0, 120);
 const who = (c: RouteCall) => c.ctx.principal.name ?? c.ctx.principal.id;
-const need = (id: string | null | undefined) => { if (!id) throw new HttpError(400, "Choose a client first."); return id; };
+const need = (id: string | null | undefined) => { if (!id) { throw new HttpError(400, "Choose a client first."); } return id; };
 /** Red, amber or green from a 5 × 5 score, as the original's matrix rates it. */
 const rate = (i: number, l: number) => (i * l >= 15 ? "Red" : i * l >= 6 ? "Amber" : "Green");
 
@@ -134,9 +134,9 @@ export const RISKS_HANDLERS: Record<string, RouteHandler> = {
     if (!was) throw new HttpError(404, "There's no such item.");
     const next: RiskItem = { ...was };
     for (const k of ["resolution", "concerns", "approach", "owner"] as const) if (typeof b[k] === "string") next[k] = (b[k] as string).trim().slice(0, 2000);
-    if (typeof b.status === "string") { if (!STATUS.includes(b.status)) throw new HttpError(400, `Status must be one of ${STATUS.join(", ")}.`); next.status = b.status; }
+    if (typeof b.status === "string") { if (!STATUS.includes(b.status)) { throw new HttpError(400, `Status must be one of ${STATUS.join(", ")}.`); } next.status = b.status; }
     if (b.golive === "Yes" || b.golive === "No") next.golive = b.golive;
-    for (const k of ["impact", "likelihood"] as const) if (b[k] !== undefined) { const v = Number(b[k]); if (!(v >= 1 && v <= 5)) throw new HttpError(400, `${k} must be 1 to 5.`); next[k] = Math.round(v); }
+    for (const k of ["impact", "likelihood"] as const) if (b[k] !== undefined) { const v = Number(b[k]); if (!(v >= 1 && v <= 5)) { throw new HttpError(400, `${k} must be 1 to 5.`); } next[k] = Math.round(v); }
     next.rag = rate(next.impact, next.likelihood);
     next.updatedAt = new Date().toISOString();
     next.updatedBy = who(c);

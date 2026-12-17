@@ -1,4 +1,5 @@
 import { useProgress } from "./progress.js";
+import { trimChar } from "./text.js";
 import { ConnectionReview } from "./serviceHealth.js";
 import { ActionDialog, useReview } from "./dialog.js";
 /** Home and the admin pages. Each reads and writes through the admin module's API routes. */
@@ -112,7 +113,7 @@ const day = (iso: string) => new Date(iso).toLocaleDateString(undefined, { day: 
 const when = (iso: string) => `${day(iso)}, ${new Date(iso).toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" })}`;
 const KINDS: Record<string, string> = { dataverse: "Dataverse", "business-central": "Business Central", sharepoint: "SharePoint site", azure: "Azure subscription" };
 const initials = (name: string) => name.split(/\s+/).filter(Boolean).map((w: string) => w[0]).join("").slice(0, 2).toUpperCase() || "EC";
-const slug = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 60);
+const slug = (s: string) => trimChar(s.toLowerCase().replace(/[^a-z0-9]+/g, "-"), "-").slice(0, 60);
 
 interface Client {
   id: string;
@@ -235,7 +236,7 @@ function Clients({ me, client, reload }: PageProps) {
             <ClientMark c={edit} />
             <div className="row-form">
               <Button icon={<ArrowUpload20Regular />} onClick={(e) => (e.currentTarget.nextElementSibling as HTMLInputElement).click()}>Upload logo</Button><input type="file" accept="image/png,image/jpeg,image/svg+xml" hidden aria-label="Logo file" onChange={(e) => { const f = e.target.files?.[0]; if (f) readLogo(f).then((logo) => setEdit({ ...edit, logo }), (err: Error) => a.run(() => Promise.reject(err))); }} />
-              {edit.logo && <Button appearance="subtle" onClick={() => { const { logo: _, ...rest } = edit; setEdit(rest); }}>Remove logo</Button>}
+              {edit.logo && <Button appearance="subtle" onClick={() => { const rest = { ...edit }; delete rest.logo; setEdit(rest); }}>Remove logo</Button>}
             </div>
           </div>
           <Field label="Client name" required><Input value={edit.name} onChange={(_, d) => setEdit({ ...edit, name: d.value })} /></Field>

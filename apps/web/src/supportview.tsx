@@ -76,7 +76,7 @@ function ApprovedEditor({ latest, approved, save, cancel, busy }: { latest: Late
   const [pubs, setPubs] = useState(new Set(approved.publishers));
   const [baseline, setBaseline] = useState<"keep" | "latest" | "">(approved.baselineId ? "keep" : "");
   const publishers = [...new Map(latest.solutions.map((s) => [s.publisher, s.publisherName])).entries()].sort((a, b) => a[1].localeCompare(b[1]));
-  const flip = (set: Set<string>, v: string, on: boolean, put: (s: Set<string>) => void) => { const n = new Set(set); if (on) n.add(v); else n.delete(v); put(n); };
+  const flip = (set: Set<string>, v: string, on: boolean, put: (s: Set<string>) => void) => { const n = new Set(set); if (on) n.add(v); else { n.delete(v); } put(n); };
   return (
     <div className="approved-editor">
       <h3>Publishers</h3>

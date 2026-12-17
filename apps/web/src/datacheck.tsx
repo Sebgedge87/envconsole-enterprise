@@ -134,7 +134,7 @@ export function DataCheckPage({ me, client }: PageProps) {
               { key: "sets", label: "Processes", value: (c) => c.sets.map((s) => s.process?.name ?? s.table).join(", ") },
               { key: "last", label: "Last run", value: (c) => c.last?.at ?? "", render: (c) => c.last ? <span>{when(c.last.at)} · {c.last.environment} · {c.last.records.toLocaleString()} records, <b className={c.last.withErrors ? "tone-bad" : "tone-good"}>{c.last.withErrors.toLocaleString()} with errors</b></span> : <span className="tile-sub">Not run</span> },
               { key: "before", label: "Before kept", value: (c) => c.before?.at ?? "", render: (c) => c.before ? `${when(c.before.at)} (${c.before.records.toLocaleString()})` : "" },
-              ...(canManage ? [{ key: "del", label: "", value: () => "", render: (c: Saved) => <Button size="small" icon={<Delete20Regular />} onClick={() => act.run(async () => { await api("/api/datacheck/checks/delete", { method: "POST", body: { id: c.id } }); if (d.id === c.id) setD(empty()); saved.again(); }, "Deleted.")}>Delete</Button> }] : [])
+              ...(canManage ? [{ key: "del", label: "", value: () => "", render: (c: Saved) => <Button size="small" icon={<Delete20Regular />} onClick={() => act.run(async () => { await api("/api/datacheck/checks/delete", { method: "POST", body: { id: c.id } }); if (d.id === c.id) { setD(empty()); } saved.again(); }, "Deleted.")}>Delete</Button> }] : [])
             ] as Column<Saved>[]} />
         </State>
       </Section>

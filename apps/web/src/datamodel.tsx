@@ -45,10 +45,10 @@ function parseCsv(text: string): string[][] {
   let row: string[] = [], cell = "", quoted = false;
   for (let i = 0; i < text.length; i++) {
     const ch = text[i]!;
-    if (quoted) { if (ch === '"' && text[i + 1] === '"') { cell += '"'; i++; } else if (ch === '"') quoted = false; else cell += ch; continue; }
+    if (quoted) { if (ch === '"' && text[i + 1] === '"') { cell += '"'; i++; } else if (ch === '"') { quoted = false; } else { cell += ch; } continue; }
     if (ch === '"') quoted = true;
     else if (ch === "," || ch === ";" || ch === "\t") { row.push(cell); cell = ""; }
-    else if (ch === "\n" || ch === "\r") { if (ch === "\r" && text[i + 1] === "\n") i++; row.push(cell); rows.push(row); row = []; cell = ""; }
+    else if (ch === "\n" || ch === "\r") { if (ch === "\r" && text[i + 1] === "\n") { i++; } row.push(cell); rows.push(row); row = []; cell = ""; }
     else cell += ch;
   }
   if (cell || row.length) { row.push(cell); rows.push(row); }
@@ -93,7 +93,7 @@ function ModelDiagram({ tables, rels, focus, onFocus }: { tables: ModelTable[]; 
           const forward = b.x > a.x, same = b.x === a.x;
           // Forward: right side to left side. Same column: out of the right side and back, bowed by the distance. Backwards: left side to right side.
           const x1 = forward || same ? a.x + W : a.x, y1 = a.y + H / 2;
-          const x2 = forward ? b.x : same ? b.x + W : b.x + W, y2 = b.y + H / 2;
+          const x2 = forward ? b.x : b.x + W, y2 = b.y + H / 2;
           const bow = Math.min(GX - 20, 30 + Math.abs(y2 - y1) / 4);
           const d = forward ? `M${x1},${y1} C${x1 + GX / 2},${y1} ${x2 - GX / 2},${y2} ${x2},${y2}`
             : same ? `M${x1},${y1} C${x1 + bow},${y1} ${x2 + bow},${y2} ${x2},${y2}`

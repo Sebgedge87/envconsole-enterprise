@@ -5,6 +5,7 @@
  * - Fully offline Power BI Desktop project (.pbip ZIP) with GB/MB measures, Allowances & Recommendations
  * - Self-contained offline interactive HTML BI report (.html)
  */
+import { trimChar } from "../../../platform/kernel/text.js";
 import { buildDocx, type Block } from "../../../legacy/src/core/docx.js";
 import { svgToPng } from "../../../legacy/src/core/reportcharts.js";
 import { staticProject } from "../../../platform/documents/powerbi.js";
@@ -165,7 +166,7 @@ function buildCapacityWord(d:Snapshot):Buffer {
 
 /** Build a downloadable tenant capacity file in Word, Excel, Power BI, HTML BI or CSV template format. */
 export function capacityFile(d:Snapshot,format:string){
-  const clientSlug=(d.client||"client").replace(/[^A-Za-z0-9]+/g,"-").replace(/^-+|-+$/g,"")||"client";
+  const clientSlug=trimChar((d.client||"client").replace(/[^A-Za-z0-9]+/g,"-"),"-")||"client";
   const base=`${clientSlug}-${d.at.slice(0,10)}-tenant-capacity`;
   const e=d.environments,t=d.totals;
   if(format==="template"){

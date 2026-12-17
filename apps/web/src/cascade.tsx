@@ -56,7 +56,7 @@ function CascadeTree({ r, hideEmpty }: { r: Report; hideEmpty: boolean }) {
         <tr key={key} className={c.effect === "blocks" && c.count ? "row-bad" : ""}>
           <td style={{ paddingLeft: 12 + level * 20 }}>
             {kids.length
-              ? <button type="button" className="fold" aria-expanded={!shut} aria-label={`${shut ? "Show" : "Hide"} what's under ${c.displayName}`} onClick={() => { const n2 = new Set(folded); if (shut) n2.delete(key); else n2.add(key); setFolded(n2); }}>{shut ? "▸" : "▾"}</button>
+              ? <button type="button" className="fold" aria-expanded={!shut} aria-label={`${shut ? "Show" : "Hide"} what's under ${c.displayName}`} onClick={() => { const n2 = new Set(folded); if (shut) n2.delete(key); else { n2.add(key); } setFolded(n2); }}>{shut ? "▸" : "▾"}</button>
               : <span className="fold" aria-hidden="true">└</span>}
             <strong>{c.displayName}</strong> <span className="tile-sub mono">{c.table}</span>
             {shut && <span className="tile-sub"> · {kids.length} more beneath</span>}

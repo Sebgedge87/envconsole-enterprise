@@ -35,8 +35,8 @@ export type ChangeRunner = (call: ReplayCall, kindId: string, items: unknown[]) 
 
 /** The runner for a change kind: the one whose prefix is the longest match, or undefined. */
 export function findRunner(runners: Record<string, ChangeRunner>, kindId: string): ChangeRunner | undefined {
-  const prefix = Object.keys(runners)
+  const prefix: string | undefined = Object.keys(runners)
     .filter((p) => kindId.startsWith(p))
-    .sort((a, b) => b.length - a.length)[0];
+    .sort((a, b) => b.length - a.length).at(0);
   return prefix === undefined ? undefined : runners[prefix];
 }

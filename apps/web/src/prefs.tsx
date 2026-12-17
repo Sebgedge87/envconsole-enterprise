@@ -279,7 +279,7 @@ export function GoTo({ me, client, onClient, open, setOpen }: { me: Me; client: 
       const key = `help:${s.id}`;
       if (!shown.has(key)) ranked.push([s.inTitle ? 2 : 4, { key, name: s.title, area: "Help", run: go(`#/help/${s.id}`), why: s.inTitle ? undefined : "Help topic" }]);
     }
-    return ranked.sort((a, b) => a[0] - b[0]).map(([, h]) => h).slice(0, 40);
+    return [...ranked].sort((a, b) => a[0] - b[0]).map(([, h]) => h).slice(0, 40);
   }, [q, me, client, envs, p, route, onClient]);
   const pick = (h: Hit | undefined) => {
     if (!h) return;
@@ -289,7 +289,7 @@ export function GoTo({ me, client, onClient, open, setOpen }: { me: Me; client: 
   const key = (e: KeyboardEvent) => {
     if (e.key === "ArrowDown") (e.preventDefault(), setAt((a) => Math.min(hits.length - 1, a + 1)));
     else if (e.key === "ArrowUp") (e.preventDefault(), setAt((a) => Math.max(0, a - 1)));
-    else if (e.key === "Enter") (e.preventDefault(), pick(hits[at]));
+    else if (e.key === "Enter") { e.preventDefault(); pick(hits[at]); }
   };
   return (
     <Dialog open={open} onOpenChange={(_, d) => setOpen(d.open)}>

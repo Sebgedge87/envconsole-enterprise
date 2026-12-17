@@ -18,7 +18,7 @@ export async function comparison(c:RouteCall,area:"bc"|"sharepoint",target:strin
     if(!can(c.ctx,c.access,permission))throw new HttpError(403,"Capture permission required.");
     let rows:Observation[];
     try{rows=await capture();}
-    catch(e){if(e instanceof HttpError)throw e;throw new HttpError(422,"Incomplete read. No snapshot saved. Check access to all required sources.");}
+    catch(e){if(e instanceof HttpError) {throw e; }throw new HttpError(422,"Incomplete read. No snapshot saved. Check access to all required sources.");}
     if(new Set(rows.map(r=>r.key)).size!==rows.length || rows.some(r=>!r.key||!r.subject||!r.value))
       throw new HttpError(422,"Incomplete or ambiguous data. No snapshot saved.");
     const at=new Date().toISOString(),id=Date.now()+"-"+randomUUID();

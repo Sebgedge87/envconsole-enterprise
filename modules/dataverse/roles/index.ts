@@ -6,6 +6,7 @@
  * changed, and managed roles only with break-glass. A snapshot of each role is kept before it's
  * changed, so the change can be undone. Ported from the current console's rolechanges.ts.
  */
+import { randomBytes } from "node:crypto";
 import { assertGuid, type Reader } from "../../../platform/connect/contract.js";
 import type { ConnectorHub } from "../../../platform/connect/hub.js";
 import { isDeepStrictEqual } from "node:util";
@@ -193,7 +194,7 @@ const allowList = (v: unknown) => (Array.isArray(v) ? v.filter((x): x is string 
 
 function roleWriter(hub: ConnectorHub, store: OrgStore, env: Environment, actor: string, reason: string, catalogue: Catalogue, solution?: string) {
   const dv = dataverseReader(env.address, hub.use(DATAVERSE));
-  const snapshot: RoleSnapshot = { id: `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`, environmentId: env.id, at: new Date().toISOString(), actor: actor, reason: reason.trim().slice(0, 500), ...(solution ? { solution } : {}), roles: [] };
+  const snapshot: RoleSnapshot = { id: `${Date.now().toString(36)}-${randomBytes(4).toString("hex")}`, environmentId: env.id, at: new Date().toISOString(), actor: actor, reason: reason.trim().slice(0, 500), ...(solution ? { solution } : {}), roles: [] };
   const save = () => store.putRecord(snapshots(env), snapshot.id, snapshot);
   const writer: Writer<RolePlan> = async (plan, _signal, ticket) => {
     const w = hub.writer(ticket, DATAVERSE, dataverseBase(env.address));

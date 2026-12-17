@@ -110,7 +110,7 @@ function ActivityTab({ me, client, everyone }: Pick<PageProps, "me" | "client"> 
   }, "");
   const envName = (id: string) => data?.environments.find((e) => e.id === id)?.name ?? id;
   const rows = useMemo(() => (data ? Object.entries(data.results).flatMap(([env, r]) => (r?.entries ?? []).map((e) => ({ ...e, env }))) : []), [data]);
-  const counts = useMemo(() => { const c: Partial<Record<Category, number>> = {}; for (const r of rows) c[r.category] = (c[r.category] ?? 0) + 1; return c; }, [rows]);
+  const counts = useMemo(() => { const c: Partial<Record<Category, number>> = {}; for (const r of rows) { c[r.category] = (c[r.category] ?? 0) + 1; } return c; }, [rows]);
   const shown = cat ? rows.filter((r) => r.category === cat) : rows;
   const cols: Column<Entry & { env: string }>[] = [
     { key: "at", label: "When", value: (e) => e.at, render: (e) => <span className="nowrap">{when(e.at)}</span> },

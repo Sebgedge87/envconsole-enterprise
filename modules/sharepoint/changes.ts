@@ -3,6 +3,7 @@
  * route and approval runner. Every write goes through the connector's ticketed writer with an audit
  * entry per item.
  */
+import { trimChar } from "../../platform/kernel/text.js";
 import { GRAPH, graphReader } from "../../connectors/graph/index.js";
 import { SHAREPOINT, siteReader } from "../../connectors/sharepoint/index.js";
 import type { ChangeKind, Writer } from "../../platform/changes/changes.js";
@@ -106,7 +107,7 @@ export function parseSpGuestRemovals(input: unknown, siteId: string): SpGuestRem
 
 function siteApiBase(siteUrl: string): string {
   const u = new URL(siteUrl);
-  const path = u.pathname.replace(/\/+$/, "");
+  const path = trimChar(u.pathname, "/", "end");
   if (!/^(\/(sites|teams)\/[A-Za-z0-9._-]+)?$/.test(path)) throw new HttpError(400, "That isn't a SharePoint site address.");
   return `${u.origin}${path}/_api/`;
 }

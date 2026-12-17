@@ -79,7 +79,7 @@ export function describeAccess(levels: Partial<Record<Action, Cell>>): string {
 
 /** A privilege name such as prvExportToExcel as words: "Export to Excel". Pure. */
 export function privilegeWords(name: string): string {
-  const words = name.replace(/^prv/i, "").replace(/([a-z0-9])([A-Z])/g, "$1 $2").replace(/([A-Z]+)([A-Z][a-z])/g, "$1 $2").trim();
+  const words = name.replace(/^prv/i, "").replace(/([a-z0-9])([A-Z])/g, "$1 $2").replace(/([A-Z]{1,40})([A-Z][a-z])/g, "$1 $2").trim();
   return words ? words[0]!.toUpperCase() + words.slice(1).replace(/ (To|Of|On|For|And|In|By|A|The) /g, (m) => m.toLowerCase()) : name;
 }
 

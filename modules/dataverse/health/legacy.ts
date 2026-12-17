@@ -38,7 +38,7 @@ export function fromLegacy(id: string, title: string, list: LegacyFinding[]): Fi
     ...(f.recommendation ? { advice: f.recommendation } : {}),
     ...(f.effort ? { effort: ({ S: "Small", M: "Medium", L: "Large" })[f.effort] + (f.quickWin ? " · quick win" : "") } : {})
   }));
-  for (const _ of errors) support.push({ observation: "A related rule could not run.", rule: "", source: title, count: 0 });
+  for (let i = 0; i < errors.length; i++) support.push({ observation: "A related rule could not run.", rule: "", source: title, count: 0 });
   return { id, title, rating, detail: lines.join(" ").slice(0, 2000), support };
 }
 

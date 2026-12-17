@@ -4,6 +4,7 @@
  * the app's own permissions (client credentials, with a secret or a certificate) for scheduled reads,
  * or on behalf of the signed-in person, so they only see what their own account can see.
  */
+import { trimChar } from "../kernel/text.js";
 import { createHash, createPrivateKey, createSign, randomUUID, X509Certificate } from "node:crypto";
 import type { TenantContext } from "../tenancy/context.js";
 import type { TokenSource } from "./contract.js";
@@ -71,7 +72,7 @@ export class TokenCache {
 type Post = (url: string, init: { method: "POST"; headers: Record<string, string>; body: string }) => Promise<Response>;
 
 const TENANT = /^[A-Za-z0-9.-]{1,100}$/;
-const scopeFor = (resource: string) => `${resource.replace(/\/+$/, "")}/.default`;
+const scopeFor = (resource: string) => `${trimChar(resource, "/", "end")}/.default`;
 const b64url = (b: Buffer | string) => Buffer.from(b).toString("base64url");
 
 async function tokenRequest(authority: string, tenantId: string, form: Record<string, string>, post: Post, now: () => number): Promise<TokenGrant> {

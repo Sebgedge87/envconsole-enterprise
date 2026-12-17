@@ -41,7 +41,7 @@ export const REGISTRATIONS_HANDLERS:Record<string,RouteHandler> = {
       if (!path.startsWith("/v1.0/applications?")) throw new HttpError(502,"Unexpected application page.");
       return graph.get(path.slice("/v1.0/".length));
     },new Date(),used);
-    return {unavailable,items:items.sort((a,b)=>(a.days ?? Infinity)-(b.days ?? Infinity))};
+    return {unavailable,items:[...items].sort((a,b)=>(a.days ?? Infinity)-(b.days ?? Infinity))};
   },
   "GET /api/registrations/guests":async c=>{
     const reader = graphReader((await c.systems()).use(GRAPH));

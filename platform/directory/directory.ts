@@ -66,7 +66,7 @@ export class DirectoryError extends Error {}
 export function contrastWithWhite(hex: string): number {
   const m = /^#([0-9a-f]{6})$/i.exec(hex);
   if (!m) throw new DirectoryError("A colour must look like #1b3a5c.");
-  const n = parseInt(m[1] as string, 16);
+  const n = Number.parseInt(m[1] as string, 16);
   const lin = (c: number) => {
     const s = c / 255;
     return s <= 0.03928 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4;
@@ -268,7 +268,9 @@ export class Directory {
    * and text and buttons on white use the colour darkened as far as needed (textOnLight).
    */
   async setBranding(input: Branding): Promise<void> {
-    const { textColour: _t, onBrand: _o, ...b } = input;
+    const b = { ...input };
+    delete b.textColour;
+    delete b.onBrand;
     contrastWithWhite(b.colour); // checks the format
     if (!["tinted", "header", "neutral"].includes(b.level)) throw new DirectoryError("The colour level is tinted, header or neutral.");
     if (b.logo && !/^data:image\/(png|svg\+xml);base64,[A-Za-z0-9+/=]+$/.test(b.logo)) throw new DirectoryError("The logo must be a PNG or SVG.");

@@ -21,7 +21,7 @@ interface Step { name: string; status: string; start?: string; end?: string; err
 
 const when = (s?: string) => (s ? new Date(s).toLocaleString("en-GB", { dateStyle: "short", timeStyle: "medium" }) : "");
 const tone = (s: string) => (/fail/i.test(s) ? "bad" : /succe/i.test(s) ? "good" : /run|wait/i.test(s) ? "warn" : "");
-const failed = <T,>(x: T | { error: string }): x is { error: string } => typeof x === "object" && x !== null && "error" in x && typeof (x as { error: unknown }).error === "string" && !("runs" in x) && !("logs" in x);
+const failed = <T,>(x: T | { error: string }): x is { error: string } => typeof x === "object" && !!x && "error" in x && typeof (x as { error: unknown }).error === "string" && !("runs" in x) && !("logs" in x);
 
 /** The Record investigation page. */
 export function InvestigatePage(p: PageProps) {

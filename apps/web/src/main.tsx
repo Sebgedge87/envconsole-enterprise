@@ -167,7 +167,7 @@ function Menu({ pages, hash, settings, onPick, more = [] }: { pages: MenuPage[];
   const waiting = useWaiting(pages.some((p) => p.route === "#/admin/approvals"), hash);
   const [folds, setFold] = useFolds();
   const item = (r: string, title: string, icon: ReactElement) => (
-    <a key={r} href={r} className={`nav-item${route === r ? " on" : ""}`} aria-current={route === r ? "page" : undefined} onClick={() => { if (route === r) toTop(); onPick?.(); }}>
+    <a key={r} href={r} className={`nav-item${route === r ? " on" : ""}`} aria-current={route === r ? "page" : undefined} onClick={() => { if (route === r) { toTop(); } onPick?.(); }}>
       {icon}
       <span>{title}</span>
       {r === "#/admin/approvals" && waiting > 0 && (

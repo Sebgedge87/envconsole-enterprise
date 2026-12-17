@@ -75,7 +75,7 @@ export interface RecordRef {
  */
 export function parseRecordLink(text: string): RecordRef | undefined {
   const t = text.trim();
-  const plain = /^([a-z0-9_]{1,128})\s*[:/ ]\s*\{?([0-9a-f-]{36})\}?$/i.exec(t);
+  const plain = /^([a-z0-9_]{1,128})\s{0,10}[:/ ]\s{0,10}\{?([0-9a-f-]{36})\}?$/i.exec(t);
   if (plain && GUID.test(plain[2]!)) return { table: plain[1]!.toLowerCase(), id: plain[2]!.toLowerCase() };
   let url: URL;
   try {

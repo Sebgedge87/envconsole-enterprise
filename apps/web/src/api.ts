@@ -103,7 +103,7 @@ export async function download(path: string, fallbackName: string, post?: unknow
 export function contrastWithWhite(hex: string): number {
   const m = /^#?([0-9a-f]{6})$/i.exec(hex.trim());
   if (!m) return 0;
-  const n = parseInt(m[1] as string, 16);
+  const n = Number.parseInt(m[1] as string, 16);
   const lin = (c: number) => {
     const s = c / 255;
     return s <= 0.03928 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4;

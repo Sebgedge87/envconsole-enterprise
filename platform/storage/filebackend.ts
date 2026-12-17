@@ -73,7 +73,7 @@ export class FileBackend implements Backend {
       }
     };
     await walk(base);
-    return out.sort();
+    return out.sort((a, b) => (a < b ? -1 : a > b ? 1 : 0));
   }
 
   private file(partition: string, key: string): string {

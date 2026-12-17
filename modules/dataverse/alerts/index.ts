@@ -141,7 +141,7 @@ export const ALERTS_TILES: Record<string, TileWork> = {
   }
 };
 
-const need = (id: string | null | undefined) => { if (!id) throw new HttpError(400, "Choose a client first."); return id; };
+const need = (id: string | null | undefined) => { if (!id) { throw new HttpError(400, "Choose a client first."); } return id; };
 
 /** The module's route handlers. */
 export const ALERTS_HANDLERS: Record<string, RouteHandler> = {

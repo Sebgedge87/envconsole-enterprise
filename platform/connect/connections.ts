@@ -4,6 +4,7 @@
  * live in the organisation's Key Vault; a connection only names them, and they're never shown back.
  * The connection check probes each connector and records connected, needs consent or missing permission.
  */
+import { trimChar } from "../kernel/text.js";
 import { writeAudit } from "../audit/audit.js";
 import type { EventBus } from "../kernel/events.js";
 import type { OrgStore } from "../storage/store.js";
@@ -136,7 +137,7 @@ export async function checkConnection(store: OrgStore, ctx: TenantContext, clien
 
 /** Reads secrets from an Azure Key Vault with a token for https://vault.azure.net (GET only). */
 export function keyVaultSecrets(o: { vaultUrl: string; token: () => Promise<string>; fetch?: typeof fetch }): SecretStore {
-  const base = o.vaultUrl.replace(/\/+$/, "");
+  const base = trimChar(o.vaultUrl, "/", "end");
   if (!/^https:\/\/[a-z0-9-]+\.vault\.(azure\.net|usgovcloudapi\.net|azure\.cn)$/i.test(base)) throw new ConnectionError("The Key Vault address should look like https://example.vault.azure.net.");
   const f = o.fetch ?? fetch;
   return {

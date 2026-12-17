@@ -406,7 +406,7 @@ export const FORGET_HANDLERS: Record<string, RouteHandler> = {
     return {
       related: rels
         .filter((r) => LOGICAL.test(r.ReferencingEntity) && LOGICAL.test(r.ReferencingAttribute) && !/^(asyncoperation|bulkdeletefailure|duplicaterecord|principalobjectattributeaccess|processsession|syncerror|userentityinstancedata|mailboxtrackingfolder|postfollow|postregarding|postrole)$/.test(r.ReferencingEntity))
-        .filter((r) => { const k = `${r.ReferencingEntity}|${r.ReferencingAttribute}`; if (seen.has(k)) return false; seen.add(k); return true; })
+        .filter((r) => { const k = `${r.ReferencingEntity}|${r.ReferencingAttribute}`; if (seen.has(k)) { return false; } seen.add(k); return true; })
         .map((r) => ({ relationship: r.SchemaName, table: r.ReferencingEntity, lookup: r.ReferencingAttribute }))
         .sort((a, b) => a.table.localeCompare(b.table) || a.lookup.localeCompare(b.lookup))
     };

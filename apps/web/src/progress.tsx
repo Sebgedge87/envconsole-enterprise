@@ -76,21 +76,21 @@ export function watchUntilDone(id: string, route: string, poll: () => Promise<{ 
 
 /** Show a toast in the corner of every page, optionally with an Open button to a page. */
 export function notify(text: string, intent: Notice["intent"] = "success", route?: string) {
-  const id = String(Date.now()) + "-" + Math.random().toString(36).slice(2, 6);
+  const id = String(Date.now()) + "-" + crypto.getRandomValues(new Uint32Array(1))[0]!.toString(36).slice(0, 4);
   notices = [...notices, { id, intent, text, ...(route ? { route } : {}) }].slice(-5);
   emit();
 }
 
 /** Show a cross-page banner when a background download completes, with a button to save it again. */
 export function notifyDownloadReady(label: string, filename: string, url: string) {
-  const id = String(Date.now()) + "-" + Math.random().toString(36).slice(2, 6);
+  const id = String(Date.now()) + "-" + crypto.getRandomValues(new Uint32Array(1))[0]!.toString(36).slice(0, 4);
   notices = [...notices, { id, intent: "success" as const, text: `${label} is ready and has started downloading.`, filename, url }].slice(-5);
   emit();
 }
 
 /** Show a cross-page error banner if a background download fails. */
 export function notifyDownloadError(label: string, message: string) {
-  const id = String(Date.now()) + "-" + Math.random().toString(36).slice(2, 6);
+  const id = String(Date.now()) + "-" + crypto.getRandomValues(new Uint32Array(1))[0]!.toString(36).slice(0, 4);
   notices = [...notices, { id, intent: "error" as const, text: `${label}: ${message}` }].slice(-5);
   emit();
 }

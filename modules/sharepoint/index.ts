@@ -1,4 +1,5 @@
 import { comparison } from "../../platform/storage/comparison.js";
+import { trimChar } from "../../platform/kernel/text.js";
 import { accessSnapshot } from "./history.js";
 import { clientReport } from "../../platform/legacy/clientReport.js";
 import { createHash } from "node:crypto";
@@ -55,9 +56,9 @@ async function selected(c:RouteCall) {
 
 async function registeredSiteEnv(c: RouteCall, siteUrl: string) {
   if (!c.ctx.clientId) return undefined;
-  const want = siteUrl.replace(/\/+$/, "").toLowerCase();
+  const want = trimChar(siteUrl, "/", "end").toLowerCase();
   return (await c.directory.environments(c.ctx.clientId)).find(
-    (e) => e.kind === "sharepoint" && e.address.replace(/\/+$/, "").toLowerCase() === want
+    (e) => e.kind === "sharepoint" && trimChar(e.address, "/", "end").toLowerCase() === want
   );
 }
 

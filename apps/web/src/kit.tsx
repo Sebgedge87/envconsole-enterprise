@@ -375,7 +375,7 @@ export function EnvPills({ envs, chosen, onChange, label = "Environments" }: { e
   return (
     <div className="env-buttons pills" role="group" aria-label={label}>
       {envs.map((e) => (
-        <Button key={e.id} size="small" appearance={chosen.has(e.id) ? "primary" : "secondary"} aria-pressed={chosen.has(e.id)} onClick={() => { const n = new Set(chosen); if (n.has(e.id)) n.delete(e.id); else n.add(e.id); onChange(n); }}>
+        <Button key={e.id} size="small" appearance={chosen.has(e.id) ? "primary" : "secondary"} aria-pressed={chosen.has(e.id)} onClick={() => { const n = new Set(chosen); if (n.has(e.id)) n.delete(e.id); else { n.add(e.id); } onChange(n); }}>
           <span className="env-dot" style={{ background: `var(${envTint(e.id)})` }} aria-hidden="true" />
           {e.name}
           {e.production && <span className="prod-dot" title="Production" aria-label="(production)" />}

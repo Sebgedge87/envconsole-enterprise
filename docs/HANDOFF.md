@@ -354,3 +354,11 @@ It would become a new function on the list of 54, probably shared across platfor
 - Web: `apps/web/src/functions.tsx` at `#/functions` (bottom of the menu, Ctrl+K, help topic `functions-and-api-calls`). `helpSummaryOf` now prefers a sentence saying what a page does over "Open …"/"Under …" (All pages benefits too).
 - `?format=xlsx[&environment=<id>]` on the same route returns a workbook from `platform/connect/meterreport.ts` (`callsWorkbook`, pure).
 - Tests: `test/roleaccess.test.ts` checks the meter and the workbook end to end.
+
+## SonarQube-style clean-up (17 December 2026)
+- Ran eslint-plugin-sonarjs (recommended) over apps, platform, modules and connectors, following the original console's SonarCloud fixes. Bug, security and reliability findings are cleared; style smells (nested conditionals, read-only props, nested template literals, cognitive complexity) are left.
+- Slow regexes replaced: `trimChar` in `platform/kernel/text.ts` and `apps/web/src/text.ts` (loop, no regex), bounded quantifiers, `sentencesOf` in help.tsx.
+- Sorts have compare functions and copy first (`[...x].sort`); `Math.random` replaced by `crypto` (`getRandomValues`, `randomBytes`); `Number.parseInt/parseFloat/isNaN`; `.at()` where a value may be missing; braces on multi-line `if`s; nested assignments and unused code removed.
+- Data check unique rule keys are now `JSON.stringify` of the values (no control character).
+- `.sonarcloud.properties` added (sources, tests, exclusions), as in the original.
+- Access report: **Select all** / **Select shown (N)** ticks every role matching the filter.

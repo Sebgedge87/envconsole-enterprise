@@ -50,7 +50,7 @@ export function parseFormula(src: string): Node {
   let p = 0;
   const peek = () => t[p];
   const take = (want?: string) => {
-    const x = t[p];
+    const x = t.at(p);
     if (x === undefined || (want !== undefined && x.toLowerCase() !== want)) throw new Error(want ? `The formula expects "${want}"${x ? ` before "${x}"` : " at the end"}.` : "The formula ends too soon.");
     p++;
     return x;
@@ -125,8 +125,8 @@ export function evaluate(n: Node, get: (column: string) => Value, now = new Date
   const ev = (x: Node) => evaluate(x, get, now);
   switch (n.k) {
     case "lit": return n.v;
-    case "col": { const v = get(n.name); return v === undefined ? null : v; }
-    case "un": { const a = ev(n.a); if (n.op === "not") return !a; const x = asNumber(a); return x === null ? null : -x; }
+    case "col": { const v: Value | undefined = get(n.name); return v ?? null; }
+    case "un": { const a = ev(n.a); if (n.op === "not") { return !a; } const x = asNumber(a); return x === null ? null : -x; }
     case "bin": {
       if (n.op === "and") return !!ev(n.a) && !!ev(n.b);
       if (n.op === "or") return !!ev(n.a) || !!ev(n.b);

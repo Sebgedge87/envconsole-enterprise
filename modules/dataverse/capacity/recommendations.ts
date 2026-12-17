@@ -264,7 +264,7 @@ export function buildCapacityRecommendations(
     }
   }
 
-  largeBusinessTables
+  [...largeBusinessTables]
     .sort((a, b) => (b.database ?? 0) - (a.database ?? 0))
     .slice(0, 5)
     .forEach((t) => {

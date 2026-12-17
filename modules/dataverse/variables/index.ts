@@ -177,8 +177,18 @@ export function usedBy(flows: { name: string; clientdata?: string | null }[], sc
   const patterns = schemaNames.map((n) => [n, new RegExp(`(^|[^A-Za-z0-9_])${n.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}([^A-Za-z0-9_]|$)`)] as const);
   for (const f of flows) {
     const cd = f.clientdata ?? "";
-    for (const e of flowEntries(cd)) if (e.referenceLogicalName) (refs[e.referenceLogicalName] ??= []).includes(f.name) || refs[e.referenceLogicalName]!.push(f.name);
-    for (const [n, re] of patterns) if (re.test(cd)) (vars[n] ??= []).push(f.name);
+    for (const e of flowEntries(cd)) {
+          if (!e.referenceLogicalName) continue;
+          const list = refs[e.referenceLogicalName] ?? [];
+          refs[e.referenceLogicalName] = list;
+          if (!list.includes(f.name)) list.push(f.name);
+        }
+    for (const [n, re] of patterns) {
+          if (!re.test(cd)) continue;
+          const list = vars[n] ?? [];
+          vars[n] = list;
+          list.push(f.name);
+        }
   }
   return { refs, vars };
 }

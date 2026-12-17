@@ -20,7 +20,7 @@ const HEX = /^#?([0-9a-f]{6})$/i;
 export function rgb(hex: string): [number, number, number] | undefined {
   const m = HEX.exec(hex.trim());
   if (!m) return undefined;
-  const n = parseInt(m[1] as string, 16);
+  const n = Number.parseInt(m[1] as string, 16);
   return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
 }
 

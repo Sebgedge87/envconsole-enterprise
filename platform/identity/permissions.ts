@@ -89,7 +89,7 @@ export function can(ctx: TenantContext, model: AccessModel, permission: string, 
 /** The clients a person can see: every client for an organisation-wide `client.read`, else those assigned. */
 export function visibleClients(ctx: TenantContext, model: AccessModel, allClients: string[]): string[] {
   // With no client, only organisation-wide assignments can grant client.read.
-  if (can({ ...ctx, clientId: undefined }, model, "client.read", undefined)) return [...allClients];
+  if (can({ ...ctx, clientId: undefined }, model, "client.read")) return [...allClients];
   const mine = new Set(model.assignments.filter((a) => (a.principal === ctx.principal.id || ctx.principal.groups?.includes(a.principal)) && a.clientId && (ctx.principal.kind !== "contact" || model.roles.some(r=>r.id===a.roleId && r.clientOnly))).map((a) => a.clientId as string));
   return allClients.filter((c) => mine.has(c));
 }

@@ -73,7 +73,7 @@ function RunDashboard({ report: r, slot, onSlot, source, select }: { source: str
   const totals = r.totals;
   const successful = r.flows.runs.filter(x => x.status === "succeeded").length;
   const durations = r.flows.runs.filter(x => x.durationMs != null && x.durationMs >= 0);
-  const p95 = (values: number[]) => values.sort((a,b) => a-b)[Math.ceil(.95 * values.length) - 1];
+  const p95 = (values: number[]) => [...values].sort((a,b) => a-b)[Math.ceil(.95 * values.length) - 1];
   const latency = p95(durations.map(x => x.durationMs!));
   const dailyLatency = r.daily.flatMap(d => {
     const v = p95(durations.filter(x => x.start.slice(0,10) === d.day).map(x => x.durationMs!));
@@ -253,7 +253,7 @@ export function Solutions({ me, client }: PageProps) {
             {shownPubs.map((p) => {
               const k = key(p.publisher);
               return (
-                <Button key={k} size="small" appearance={pubs.has(k) ? "primary" : "secondary"} aria-pressed={pubs.has(k)} onClick={() => { const n = new Set(pubs); if (n.has(k)) n.delete(k); else n.add(k); setPubs(n); }}>
+                <Button key={k} size="small" appearance={pubs.has(k) ? "primary" : "secondary"} aria-pressed={pubs.has(k)} onClick={() => { const n = new Set(pubs); if (n.has(k)) n.delete(k); else { n.add(k); } setPubs(n); }}>
                   {p.publisher.friendlyName || k} <span className="tile-sub">&nbsp;{p.count}</span>
                 </Button>
               );
@@ -418,11 +418,11 @@ export function EnvCompare({ me, client }: PageProps) {
       <Head crumb={CRUMB} title="Environment compare" lede="Two environments side by side on everything the console reads: settings, Microsoft and model-driven apps, solutions, processes on or off, the data model column by column, security roles, environment variables, connection references and Power Pages. Read only." />
       <State loading={loading || sections.loading} error={error || sections.error} empty={envs.length < 2 && "Add a second Dataverse environment to this client to compare."}>
         <Section title="What to compare">
-          <Labelled label="Compare" value={A} onChange={(v) => { setA(v); if (v === B) setB(envs.find((e) => e.id !== v)?.id ?? ""); reset(); }} options={opts} />
+          <Labelled label="Compare" value={A} onChange={(v) => { setA(v); if (v === B) { setB(envs.find((e) => e.id !== v)?.id ?? ""); } reset(); }} options={opts} />
           <Labelled label="With" value={B} onChange={(v) => { setB(v); reset(); }} options={opts.filter((o) => o.value !== A)} />
           <div className="checks inline-checks" role="group" aria-label="Sections">
             {all.map((s) => (
-              <Checkbox key={s.id} label={s.name} checked={picked.has(s.id)} onChange={(_, d) => { const n = new Set(picked); if (d.checked) n.add(s.id); else n.delete(s.id); setChosen(n); reset(); }} />
+              <Checkbox key={s.id} label={s.name} checked={picked.has(s.id)} onChange={(_, d) => { const n = new Set(picked); if (d.checked) n.add(s.id); else { n.delete(s.id); } setChosen(n); reset(); }} />
             ))}
           </div>
           <div className="row-form">
@@ -515,7 +515,7 @@ export function SolutionCompare({ me, client }: PageProps) {
       <Head crumb={CRUMB} title="Solution compare" lede="Compares every component of a solution between two environments: what is missing, what differs, and what was changed directly in a managed environment. Read only." />
       <State loading={loading} error={error} empty={envs.length < 2 && "Add a second Dataverse environment to this client to compare."}>
         <Section title="What to compare">
-          <Labelled label="From" value={A} onChange={(v) => { setA(v); if (v === B) setB(envs.find((e) => e.id !== v)?.id ?? ""); reset(); }} options={opts} />
+          <Labelled label="From" value={A} onChange={(v) => { setA(v); if (v === B) { setB(envs.find((e) => e.id !== v)?.id ?? ""); } reset(); }} options={opts} />
           <Labelled label="To" value={B} onChange={(v) => { setB(v); reset(); }} options={opts.filter((o) => o.value !== A)} />
           <Labelled label="Solution" value={solution} onChange={(v) => { setSolution(v); reset(); }} options={solOpts} placeholder={sols.loading ? "Loading solutions…" : "Choose a solution…"} />
           <Checkbox label="Include Microsoft solutions in the list" checked={ms} onChange={(_, d) => setMs(!!d.checked)} />
@@ -606,7 +606,7 @@ export function ReadinessPage({ me, client }: PageProps) {
       <Head crumb={CRUMB} title="Deployment readiness" lede="Read-only checks for missing connections, environment variables and unmanaged changes, and optionally a solution from a source environment. Microsoft still checks everything again during import." />
       <State loading={loading} error={error} empty={!envs.length && "Add a Dataverse environment to this client first."}>
         <Section title="What to check">
-          <Labelled label="Environment to deploy to" value={E} onChange={(v) => { setEnv(v); if (v === S) setSource(""); setAsk(null); }} options={opts} />
+          <Labelled label="Environment to deploy to" value={E} onChange={(v) => { setEnv(v); if (v === S) { setSource(""); } setAsk(null); }} options={opts} />
           <Labelled label="Compare with a solution from (optional)" value={S} onChange={(v) => { setSource(v); setSolution(""); setAsk(null); }} options={[{ value: "", label: "No source" }, ...opts.filter((o) => o.value !== E)]} />
           {S && <Labelled label="Solution" value={solution} onChange={(v) => { setSolution(v); setAsk(null); }} options={(sols.data?.solutions ?? []).filter((s) => !s.microsoft).map((s) => ({ value: s.uniqueName, label: `${s.friendlyName} ${s.version}` }))} placeholder={sols.loading ? "Loading solutions…" : "Choose a solution…"} />}
           {sols.error && <p className="tile-sub">Solutions couldn't be listed: {sols.error}</p>}

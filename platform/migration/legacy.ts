@@ -9,6 +9,7 @@
  *
  * It never overwrites: running it twice adds nothing the second time. Everything it does is audited.
  */
+import { trimChar } from "../kernel/text.js";
 import { legacyCollection } from "../legacy/bridge.js";
 import { writeAudit } from "../audit/audit.js";
 import { Directory, type Environment } from "../directory/directory.js";
@@ -40,7 +41,7 @@ const SEGMENT = /^[A-Za-z0-9][A-Za-z0-9._-]{0,199}$/;
 
 /** Turns a name into an id: lower case letters, digits and dashes. */
 export function slug(name: string, fallback = "item"): string {
-  const s = name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 60);
+  const s = trimChar(name.toLowerCase().replace(/[^a-z0-9]+/g, "-"), "-").slice(0, 60);
   return s || fallback;
 }
 
@@ -122,7 +123,8 @@ export async function importLegacy(store: OrgStore, ctx: TenantContext, bundle: 
       report.environments.push({ id: existing.id, clientId, name: e.name, created: false });
       return existing.id;
     }
-    for (let n = 2; usedEnvIds.has(id); n++) id = base+"-"+n;
+    let n = 2;
+    while (usedEnvIds.has(id)) id = base+"-"+(n++);
     usedEnvIds.add(id);
     report.environments.push({ id, clientId, name: e.name, created: true });
     if (!o.dryRun) await dir.addEnvironment({ ...e, id, clientId });
@@ -163,7 +165,9 @@ export async function importLegacy(store: OrgStore, ctx: TenantContext, bundle: 
 
   const planned=new Set<string>();
   for (const r of b.records) {
-    const [feature = "", host] = r.collection.split("|");
+    const parts = r.collection.split("|");
+    const feature = parts[0] ?? "";
+    const host = parts.at(1);
     const f = slug(feature, "misc");
     let target = host === undefined ? `legacy/${f}` : envByHost.has(host.toLowerCase()) ? `legacy/${f}/${envByHost.get(host.toLowerCase())}` : SEGMENT.test(host) ? `legacy/${f}/${host.toLowerCase()}` : undefined;
     const clientId=host && clientsByHost.get(host.toLowerCase());

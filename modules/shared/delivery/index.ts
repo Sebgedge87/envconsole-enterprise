@@ -154,7 +154,7 @@ export async function deliverDue(o: { store: OrgStore; clientId: string; clientN
   return made || failed ? `${made} report${made === 1 ? "" : "s"} delivered${failed ? `, ${failed} failed` : ""}` : "Nothing due.";
 }
 
-const need = (id: string | null | undefined) => { if (!id) throw new HttpError(400, "Choose a client first."); return id; };
+const need = (id: string | null | undefined) => { if (!id) { throw new HttpError(400, "Choose a client first."); } return id; };
 const int = (v: unknown, lo: number, hi: number, what: string) => {
   if (typeof v !== "number" || !Number.isInteger(v) || v < lo || v > hi) throw new HttpError(400, `${what} must be ${lo} to ${hi}.`);
   return v;
@@ -195,7 +195,7 @@ export const DELIVERY_HANDLERS: Record<string, RouteHandler> = {
     await store.mutateState(key(clientId, "settings"), (prev) => {
       const s: Settings = prev ? (JSON.parse(prev) as Settings) : { deliveries: [] };
       const at = s.deliveries.findIndex((x) => x.id === id);
-      if (at >= 0) s.deliveries[at] = d; else { if (s.deliveries.length >= 50) throw new HttpError(400, "A client can have up to 50 deliveries."); s.deliveries.push(d); }
+      if (at >= 0) s.deliveries[at] = d; else { if (s.deliveries.length >= 50) { throw new HttpError(400, "A client can have up to 50 deliveries."); } s.deliveries.push(d); }
       return JSON.stringify(s);
     });
     await writeAudit(store, ctx, { what: "delivery.saved", clientId, result: "ok", detail: { id, name: d.name, frequency: d.frequency, folder: !!d.folder, teams: d.teams } });

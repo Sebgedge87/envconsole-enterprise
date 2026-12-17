@@ -6,6 +6,7 @@
  * Values are split over several properties (V0, V1, …) because one string property holds at most 64 KB;
  * an entity holds 1 MB, so a value is capped at MAX_VALUE_CHARS. Writes use ETags for conditional updates.
  */
+import { trimChar } from "../kernel/text.js";
 import { createHmac } from "node:crypto";
 import type { Backend } from "./store.js";
 
@@ -66,7 +67,7 @@ export class AzureTableBackend implements Backend {
 
   constructor(private readonly o: AzureTableOptions) {
     this.f = o.fetch ?? fetch;
-    this.base = o.endpoint.replace(/\/+$/, "");
+    this.base = trimChar(o.endpoint, "/", "end");
     if (!/^[A-Za-z][A-Za-z0-9]{2,62}$/.test(o.table)) throw new TableError(400, "Table names are 3 to 63 letters and digits, starting with a letter.");
   }
 
@@ -77,7 +78,7 @@ export class AzureTableBackend implements Backend {
     else {
       // Shared Key Lite for the Table service: date and the canonical resource (without the query).
       // The canonical resource is "/" + account + the request's path (Azurite's path already starts with the account).
-      const path = new URL(this.base).pathname.replace(/\/+$/, "");
+      const path = trimChar(new URL(this.base).pathname, "/", "end");
       const canonical = `/${this.o.auth.account}${path}/${resource.split("?")[0]}`;
       const sig = createHmac("sha256", Buffer.from(this.o.auth.key, "base64")).update(`${date}\n${canonical}`, "utf8").digest("base64");
       h.authorization = `SharedKeyLite ${this.o.auth.account}:${sig}`;

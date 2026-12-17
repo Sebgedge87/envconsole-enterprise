@@ -151,7 +151,10 @@ export class MemoryBackend implements Backend {
   /** Writes a value, conditionally when `ifMatch` is given. */
   async put(partition: string, key: string, value: string, ifMatch?: string | null): Promise<boolean> {
     let p = this.data.get(partition);
-    if (!p) this.data.set(partition, (p = new Map()));
+    if (!p) {
+      p = new Map();
+      this.data.set(partition, p);
+    }
     const cur = p.get(key);
     if (ifMatch !== undefined && (ifMatch === null ? cur !== undefined : cur?.etag !== ifMatch)) return false;
     p.set(key, { value, etag: String(++this.n) });
@@ -165,6 +168,6 @@ export class MemoryBackend implements Backend {
 
   /** Lists keys with a prefix. */
   async list(partition: string, prefix: string): Promise<string[]> {
-    return [...(this.data.get(partition)?.keys() ?? [])].filter((k) => k.startsWith(prefix)).sort();
+    return [...(this.data.get(partition)?.keys() ?? [])].filter((k) => k.startsWith(prefix)).sort((a, b) => (a < b ? -1 : a > b ? 1 : 0));
   }
 }

@@ -235,7 +235,7 @@ function FailureHistory({ tiles }: { tiles: ModuleTile[] }) {
   const sources = tiles.filter(t => t.id === "runs/failures" || t.id === "jobs/failures");
   if (!sources.length) return null;
   const rows = sources.flatMap(t => t.failures ?? []);
-  const dates = [...new Set(rows.map(r => r.at.slice(0,10)))].sort().reverse();
+  const dates = [...new Set(rows.map(r => r.at.slice(0,10)))].sort((a, b) => (a < b ? 1 : a > b ? -1 : 0));
   return <>
     {dates.map(date => <FailureCharts key={date} rows={rows.filter(r => r.at.startsWith(date))} />)}
     <p className="muted">For daily charts, open the seven-day view in {sources.map((t,i) =>

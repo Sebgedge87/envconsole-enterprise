@@ -24,7 +24,7 @@ interface Past { id: string; at: string; actor: string; reason: string; kind: st
 const TABS = [{ value: "users", label: "People" }, { value: "roles", label: "Roles" }, { value: "teams", label: "Teams" }, { value: "access", label: "Access report" }, { value: "change", label: "Change roles" }];
 const when = (s: string) => s.slice(0, 16).replace("T", " ");
 const readable = (d?: Every<unknown>) => (d?.environments ?? []).filter((e) => !d?.errors[e.id]);
-const same = (lists: string[][]) => new Set(lists.map((l) => [...l].sort().join("|"))).size <= 1;
+const same = (lists: string[][]) => new Set(lists.map((l) => [...l].sort((a, b) => (a < b ? -1 : a > b ? 1 : 0)).join("|"))).size <= 1;
 const DEPTH: Record<string, [string, string]> = { User: ["User", "d1"], "Business unit": ["BU", "d2"], "Parent: child BUs": ["Parent", "d3"], Organization: ["Org", "d4"] };
 const depth = (d?: string) => (d ? <span className={`depth ${DEPTH[d]?.[1] ?? ""}`} title={d}>{DEPTH[d]?.[0] ?? d}</span> : <span className="depth d0" title="None">–</span>);
 
@@ -193,7 +193,7 @@ function Change({ me, client }: Pick<PageProps, "me" | "client">) {
   const lines = (s: string) => s.split(/[\n,]/).map((x) => x.trim()).filter(Boolean);
   const chosen = picked.length ? picked : envs.map((e) => e.id);
   const body = { kind, name: name.trim(), add: lines(add), remove: lines(remove) };
-  const allRoles = [...new Set(envs.flatMap((e) => (roles.data?.results[e.id] ?? []).map((r) => r.name)))].sort();
+  const allRoles = [...new Set(envs.flatMap((e) => (roles.data?.results[e.id] ?? []).map((r) => r.name)))].sort((a, b) => a.localeCompare(b));
   const canChange = roles.data?.canChange ?? false;
   const past: Column<Past>[] = [
     { key: "at", label: "When", value: (p) => p.at, render: (p) => <span className="nowrap">{when(p.at)}</span> },
@@ -309,6 +309,7 @@ function Access({ client }: { client: string }) {
           {!matches.length && <p className="tile-sub">{list.loading ? "Reading the roles…" : "No roles match."}</p>}
         </div>
         <div className="row-form">
+          <Button size="small" disabled={!matches.length || matches.every((r) => picked.includes(r.name))} onClick={() => pick([...new Set([...picked, ...matches.map((r) => r.name)])])}>{find.trim() ? `Select shown (${matches.length})` : "Select all"}</Button>
           <Button size="small" disabled={!custom} onClick={() => pick(all.filter((r) => !r.builtIn).map((r) => r.name))}>All custom</Button>
           <Button size="small" disabled={!picked.length} onClick={() => pick([])}>Clear</Button>
         </div>

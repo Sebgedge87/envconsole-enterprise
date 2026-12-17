@@ -305,7 +305,7 @@ function columnOf(cellRef: string): number {
 function cellValue(attrs: Record<string, string>, inner: string, shared: string[]): string | number | boolean | null {
   if (attrs.t === "b") return elements(inner, "v")[0]?.inner === "1";
   if (!attrs.t || attrs.t === "n") {
-    const v = elements(inner, "v")[0]?.inner;
+    const v = elements(inner, "v").at(0)?.inner;
     if (v === undefined || v.trim() === "") return null;
     const n = Number(v);
     return Number.isFinite(n) ? n : unescapeXml(v);

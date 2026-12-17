@@ -9,6 +9,7 @@
  * are due (60, 30, 14, 7 and 1 days before, and once past); the Alerts area posts them.
  * App registration secrets move to the Tenant area, and Key Vault and Azure alerts to the Azure area.
  */
+import { trimChar } from "../../../platform/kernel/text.js";
 import { REMINDER_DAYS, reminderStep, SOON_DAYS } from "../../../legacy/src/core/expiring.js";
 import { DATAVERSE, dataverseReader } from "../../../connectors/dataverse/index.js";
 import { adminReader, connectionsReader, POWER_AUTOMATE } from "../../../connectors/power-automate/index.js";
@@ -127,7 +128,7 @@ export function toPPEnvironment(raw: Record<string, unknown>): PPEnvironment | u
     id: name,
     name: p.displayName || name,
     type: p.environmentSku ?? (p.isDefault ? "Default" : "Unknown"),
-    ...(p.linkedEnvironmentMetadata?.instanceUrl ? { url: String(p.linkedEnvironmentMetadata.instanceUrl).replace(/\/+$/, "") } : {}),
+    ...(p.linkedEnvironmentMetadata?.instanceUrl ? { url: trimChar(String(p.linkedEnvironmentMetadata.instanceUrl), "/", "end") } : {}),
     ...(p.azureRegion || p.location ? { region: p.azureRegion || p.location } : {}),
     ...(p.states?.runtime?.id ? { state: p.states.runtime.id } : {}),
     ...(by.userPrincipalName || by.email || by.displayName ? { createdBy: by.userPrincipalName || by.email || by.displayName } : {}),

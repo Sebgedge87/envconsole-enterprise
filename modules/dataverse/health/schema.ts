@@ -9,7 +9,8 @@ async function tables(reader: Reader, context: RunContext) {
   if (context.tables) return context.tables;
   const rows = await list<{ LogicalName: string }>(reader, "EntityDefinitions?$select=LogicalName&$filter=IsCustomEntity eq true");
   if (rows.some((r) => !r.LogicalName || !identifier.test(r.LogicalName))) throw new Error("Invalid logical name");
-  return context.tables = rows.map((r) => r.LogicalName).filter((n) => /^[a-z0-9]+_/i.test(n) && !msPrefix.test(n));
+  context.tables = rows.map((r) => r.LogicalName).filter((n) => /^[a-z0-9]+_/i.test(n) && !msPrefix.test(n));
+  return context.tables;
 }
 
 // Finish the current batch before starting another or releasing the job.

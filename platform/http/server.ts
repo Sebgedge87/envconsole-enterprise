@@ -5,6 +5,7 @@
  * audited). Every response carries the security headers; unexpected errors return a reference id
  * and are logged, never the error text.
  */
+import { trimChar } from "../kernel/text.js";
 import { SignInError } from "../connect/tokens.js";
 import { legacyReadFailure } from "../legacy/readErrors.js";
 import { brandReport } from "../documents/brand.js";
@@ -371,7 +372,8 @@ export function createApiServer(o: ServerOptions): Server {
         let hub: Promise<ConnectorHub> | undefined;
         const systems = () => {
           if (!o.connect) return Promise.reject(new HttpError(503, "Client systems can't be reached from here yet: sign-in isn't set up."));
-          return (hub ??= o.connect(asker, store, askerEntitlement));
+          hub ??= o.connect(asker, store, askerEntitlement);
+          return hub;
         };
         const envs = await directory.environments(a.clientId);
         const parts: ApprovalPart[] = [];
@@ -460,16 +462,15 @@ export function createApiServer(o: ServerOptions): Server {
 export function formatClientFilename(rawName: string, clientName: string, fallbackDate: string): string {
   const ext = extname(rawName);
   const rawStem = ext ? rawName.slice(0, -ext.length) : rawName;
-  const clientSlug = clientName.replace(/[^A-Za-z0-9]+/g, "-").replace(/^-+|-+$/g, "") || "Client";
+  const clientSlug = trimChar(clientName.replace(/[^A-Za-z0-9]+/g, "-"), "-") || "Client";
   // Extract YYYY-MM-DD date if present, and strip full timestamps (e.g. 2026-12-16T21-01-02Z or 2026-12-16_210102) or bare dates from the stem.
   const dateMatch = /(\d{4}-\d{2}-\d{2})/.exec(rawStem);
   const date = dateMatch ? dateMatch[1]! : fallbackDate;
-  let stem = rawStem
+  let stem = trimChar(rawStem
     .replace(/\d{4}-\d{2}-\d{2}[T_ -]?\d{2}[:._-]?\d{2}(?:[:._-]?\d{2})?Z?/gi, "")
     .replace(/\d{4}-\d{2}-\d{2}/g, "")
     .replace(/[^A-Za-z0-9._-]+/g, "-")
-    .replace(/-+/g, "-")
-    .replace(/^-+|-+$/g, "");
+    .replace(/-+/g, "-"), "-");
   // Avoid duplicating the client prefix if the module already included it.
   if (stem.toLowerCase() === clientSlug.toLowerCase()) stem = "";
   else if (stem.toLowerCase().startsWith(clientSlug.toLowerCase() + "-")) stem = stem.slice(clientSlug.length + 1);

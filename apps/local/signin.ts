@@ -5,6 +5,7 @@
  * sign-in. The refresh token is kept encrypted with a key file in the data folder. See
  * platform/connect/delegated.ts and platform/connect/discovery.ts.
  */
+import { trimChar } from "../../platform/kernel/text.js";
 import { localKeyProtector } from "../../platform/legacy/bridge.js";
 import { renameSync, unlinkSync, mkdirSync, readFileSync, writeFileSync, chmodSync, existsSync } from "node:fs";
 import { join } from "node:path";
@@ -100,9 +101,10 @@ const html = (title: string, text: string) => {
 
 /** A short id from a name, not yet in `taken`. */
 function slug(name: string, taken: Set<string>): string {
-  const base = name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 40) || "client";
+  const base = trimChar(name.toLowerCase().replace(/[^a-z0-9]+/g, "-"), "-").slice(0, 40) || "client";
   let id = base;
-  for (let n = 2; taken.has(id); n++) id = `${base}-${n}`;
+  let n = 2;
+    while (taken.has(id)) id = `${base}-${n++}`;
   taken.add(id);
   return id;
 }

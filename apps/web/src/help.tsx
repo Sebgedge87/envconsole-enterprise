@@ -102,7 +102,7 @@ const sections = guide.replace(/\r/g, "").split(/^## /m).slice(1).map((part) => 
 
 // Keep the shipped Markdown as text. Never insert raw HTML.
 function inline(text: string) {
-  return text.split(/(\*\*[^*]+\*\*|`[^`]+`|\[[^\]]+\]\([^)\s]+\))/g).map((part, i) => {
+  return text.split(/(\*\*[^*]{1,300}\*\*|`[^`]{1,300}`|\[[^\]]{1,300}\]\([^)\s]{1,500}\))/g).map((part, i) => {
     if (part.startsWith("**")) return <strong key={i}>{part.slice(2, -2)}</strong>;
     if (part.startsWith("`")) return <code key={i}>{part.slice(1, -1)}</code>;
     const link = /^\[([^\]]+)\]\(([^)]+)\)$/.exec(part);
@@ -205,12 +205,30 @@ export function Help({ me }: PageProps) {
 }
 
 /** The first sentence of a topic, as its one-line summary. */
+/** Splits text into sentences at ".", "!" or "?" followed by a space or the end, without a regular expression. */
+function sentencesOf(text: string): string[] {
+  const out: string[] = [];
+  let start = 0;
+  for (let i = 0; i < text.length; i++) {
+    const ch = text[i];
+    if ((ch === "." || ch === "!" || ch === "?") && (i + 1 === text.length || text[i + 1] === " ")) {
+      out.push(text.slice(start, i + 1));
+      start = i + 1;
+    }
+  }
+  if (start < text.length) out.push(text.slice(start));
+  return out;
+}
+
 function helpSummaryOf(s: { lines: string[] }): string {
   const lines = s.lines.map((l) => l.trim()).filter((l) => l && !l.startsWith("#") && !l.startsWith("|") && !l.startsWith("<!--")).slice(0, 4);
-  const plain = (l: string) => l.replace(/^- /, "").replace(/\*\*|`/g, "").replace(/\[([^\]]+)\]\([^)]+\)/g, "$1");
-  const sentences = lines.flatMap((l) => plain(l).match(/[^.!?]+[.!?]+(?=\s|$)|[^.!?]+$/g) ?? []).map((x) => x.trim()).filter(Boolean);
+  const plain = (l: string) => l.replace(/^- /, "").replace(/\*\*|`/g, "").replace(/\[([^\]]{1,300})\]\([^)]{1,500}\)/g, "$1");
+  const sentences = lines.flatMap((l) => sentencesOf(plain(l))).map((x) => x.trim()).filter(Boolean);
   // Prefer a sentence saying what the page does over one saying where to find it ("Open …", "Under Tenant, …").
   const where = /^(open|choose|go to|under|in|from|select)\b/i;
   const about = sentences.find((x) => !where.test(x) && x.length > 25) ?? sentences.find((x) => x.length > 25 && !/^open\b/i.test(x)) ?? sentences[0] ?? "";
-  return about.length > 220 ? `${about.slice(0, 217).replace(/\s+\S*$/, "")}…` : about;
+  if (about.length <= 220) return about;
+  const cut = about.slice(0, 217);
+  const space = cut.lastIndexOf(" ");
+  return `${(space > 0 ? cut.slice(0, space) : cut).trimEnd()}…`;
 }

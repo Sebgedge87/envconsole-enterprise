@@ -78,8 +78,9 @@ export async function readSolutions(c: RouteCall): Promise<{ environments: EnvHe
 export function solutionsCsv(envs: EnvHead[], rows: SolutionRow[]): string {
   const head = ["Solution", "Unique name", "Publisher", ...envs.map((e) => e.name)];
   const body = rows.map((r) => [r.friendlyName, r.uniqueName, r.publisher.friendlyName, ...envs.map((e) => {
+    if (!Object.hasOwn(r.versions, e.id)) return "Not read";
     const v = r.versions[e.id];
-    return v === undefined ? "Not read" : v === null ? "" : `${v.version} (${v.isManaged ? "managed" : "unmanaged"})`;
+    return !v ? "" : `${v.version} (${v.isManaged ? "managed" : "unmanaged"})`;
   })]);
   return [head, ...body].map((r) => r.map((x) => csvCell(x)).join(",")).join("\r\n");
 }

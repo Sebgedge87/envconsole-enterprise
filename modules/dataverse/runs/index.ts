@@ -112,7 +112,7 @@ export async function readRuns(c: RouteCall, now = new Date()): Promise<RunRepor
   }
   if (!until && days === 7) {
     const groups: Record<string, Record<string, number>> = {};
-    if (!until && report.flows.available && report.flows.runs.length < 2000) groups["Cloud flows"] = failureDays(now);
+    if (report.flows.available && report.flows.runs.length < 2000) groups["Cloud flows"] = failureDays(now);
     if (!report.plugins.error && report.plugins.setting !== "off" && report.plugins.logs.length < 2000 &&
         (report.plugins.setting || report.plugins.logs.length)) groups["Plug-ins"] = failureDays(now);
     for (const p of report.daily) {

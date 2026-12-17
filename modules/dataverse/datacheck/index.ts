@@ -133,7 +133,7 @@ async function readSet(dv: Reader, set: DataSet, check: Check, cache: Map<string
     if (rows.length > MAX_RECORDS) { rows = rows.slice(0, MAX_RECORDS); capped = true; }
   }
   const seen = new Set<string>();
-  rows = rows.filter((r) => { const id = String(r[m.pk] ?? ""); if (!id || seen.has(id)) return false; seen.add(id); return true; });
+  rows = rows.filter((r) => { const id = String(r[m.pk] ?? ""); if (!id || seen.has(id)) { return false; } seen.add(id); return true; });
   const recs: Rec[] = rows.map((r) => ({ id: String(r[m.pk]), name: m.name ? String(r[m.name] ?? "") : "", row: r, parents: {}, children: {} }));
   for (const rel of check.relations) {
     const rm = await meta(dv, rel.table, cache);
@@ -316,7 +316,7 @@ export const DATACHECK_HANDLERS: Record<string, RouteHandler> = {
   "GET /api/datacheck/checks": async (c) => {
     const checks = await loadChecks(c);
     const out = [];
-    for (const ch of checks) out.push({ ...ch, last: (await loadRuns(c, ch.id))[0] ?? null, before: await c.store.getState(key(c, `before/${ch.id}`)).then((b) => { if (!b) return null; const x = JSON.parse(b) as Before; return Date.parse(x.at) > Date.now() - BEFORE_DAYS * 86400000 ? { at: x.at, records: Object.keys(x.records).length, environment: x.environment } : null; }) });
+    for (const ch of checks) out.push({ ...ch, last: (await loadRuns(c, ch.id))[0] ?? null, before: await c.store.getState(key(c, `before/${ch.id}`)).then((b) => { if (!b) { return null; } const x = JSON.parse(b) as Before; return Date.parse(x.at) > Date.now() - BEFORE_DAYS * 86400000 ? { at: x.at, records: Object.keys(x.records).length, environment: x.environment } : null; }) });
     return { checks: out, canManage: can(c.ctx, c.access, "datacheck.change") };
   },
   "POST /api/datacheck/checks": async (c) => {
@@ -368,7 +368,7 @@ export const DATACHECK_HANDLERS: Record<string, RouteHandler> = {
         const records: Before["records"] = {};
         for (const set of check.sets) {
           const got = recsBySet.get(set.id)!;
-          const cols = [...neededColumns(check).main].sort();
+          const cols = [...neededColumns(check).main].sort((a, b) => (a < b ? -1 : a > b ? 1 : 0));
           const now = new Date(result.at);
           for (const rec of got.recs) {
             const out = derive(rec, check.derived, now);
@@ -399,7 +399,7 @@ export const DATACHECK_HANDLERS: Record<string, RouteHandler> = {
     const e = await env(c, before.environment);
     const dv = await reader(c, e);
     const cache = new Map<string, Meta>();
-    const cols = [...neededColumns(check).main].sort();
+    const cols = [...neededColumns(check).main].sort((a, b) => (a < b ? -1 : a > b ? 1 : 0));
     const rows: CompareResult["rows"] = [];
     const expected = new Map(check.derived.filter((d) => d.expectIn).map((d) => [d.name, { name: d.name, column: d.expectIn!, met: 0, missed: 0 }]));
     let stillMatched = 0;

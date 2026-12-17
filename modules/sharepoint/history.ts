@@ -64,5 +64,5 @@ export async function accessSnapshot(read:SpRead,site:SpSite):Promise<Observatio
   }
   for(const l of r.links)add("Sharing link",l.library+"/"+l.path,l.scope,l.roles+(l.expires?" until "+l.expires:""));
   for(const p of r.outside)add("External recipient",p.library+"/"+p.path,p.email||p.name,"Shared");
-  return [...entries].map(([key,{subject,category,roles}])=>({key,subject,category,value:roles.sort().join(", ")}));
+  return [...entries].map(([key,{subject,category,roles}])=>({key,subject,category,value:[...roles].sort((a,b)=>a.localeCompare(b)).join(", ")}));
 }

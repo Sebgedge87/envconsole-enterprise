@@ -41,7 +41,9 @@ export function endpointOf(url: string): string {
   const parts = path.split("/").filter(Boolean).filter((s) => !SKIP.test(s)).map((s) => {
     const d = decodeURIComponent(s);
     if (GUID.test(d) || /^\d+$/.test(d)) return "{id}";
-    return d.replace(/\(.*\)$/, "()").replace(/[^A-Za-z0-9_.(){}@$-]/g, "").slice(0, 60);
+    const open = d.indexOf("(");
+    const keyless = open > 0 && d.endsWith(")") ? `${d.slice(0, open)}()` : d;
+    return keyless.replace(/[^A-Za-z0-9_.(){}@$-]/g, "").slice(0, 60);
   });
   return parts.slice(0, 6).join("/").slice(0, 160) || "/";
 }

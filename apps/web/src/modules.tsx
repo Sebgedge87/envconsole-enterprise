@@ -15,7 +15,7 @@ import { BusinessCentral, SharePoint, Assistant, Mcp } from "./workspaces.js";
  */
 import { Button, Field, Input, MessageBar, MessageBarBody, Table, TableBody, TableCell, TableHeader, TableHeaderCell, TableRow } from "@fluentui/react-components";
 import { ArrowDownload20Regular, ArrowUndo20Regular } from "@fluentui/react-icons";
-import { useMemo, useState, type ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { api, download, remember, remembered } from "./api.js";
 import { Head, NeedClient, State, useAction, useData, type PageProps } from "./pages.js";
 import { Choice } from "./choice.js";

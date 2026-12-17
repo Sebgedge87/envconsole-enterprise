@@ -207,7 +207,7 @@ export const USAGE_TILES: Record<string, TileWork> = {
       if (m.length) rows.push({ name: env.name, m });
     }
     if (!rows.length) return undefined;
-    const worst = rows.sort((a, b) => b.m.at(-1)!.p95Ms - a.m.at(-1)!.p95Ms)[0]!;
+    const worst = [...rows].sort((a, b) => b.m.at(-1)!.p95Ms - a.m.at(-1)!.p95Ms)[0]!;
     const last = worst.m.at(-1)!;
     const s = (ms: number) => `${(ms / 1000).toFixed(1)} s`;
     return {

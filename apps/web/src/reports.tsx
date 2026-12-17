@@ -180,7 +180,7 @@ function ReportCard({ r, environments, me }: { me: PageProps["me"]; r: Report; e
             const envIds = dataverse.map((e) => e.id).filter((id) => chosen.has(id));
             await runReportFunction(r, envIds, names, ask.month ? { month } : {});
             setNeedsRun(false);
-            if (r.route === "/api/health/report") { if (envIds.length && !envIds.includes(env)) setEnv(envIds[0]!); show(true); return; }
+            if (r.route === "/api/health/report") { if (envIds.length && !envIds.includes(env)) { setEnv(envIds[0]!); } show(true); return; }
             await download(url(), `${r.id}.${format}`);
           }, "Ran and downloaded.")}>{dl.busy ? "Running…" : "Run and download"}</Button>
           <Button appearance="subtle" onClick={() => setNeedsRun(false)}>Cancel</Button>

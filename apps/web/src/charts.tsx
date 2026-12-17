@@ -22,7 +22,7 @@ function useEChart(build: (t: Tokens) => EChartsCoreOption, deps: unknown[], vis
   const host = useRef<HTMLDivElement>(null);
   const latest = useRef(build);
   const redraw = useRef<() => void>();
-  const mounted = useRef<HTMLDivElement>();
+  const mounted = useRef<HTMLDivElement | null>(null);
   useEffect(() => {
     latest.current = build;
     if (mounted.current === host.current) redraw.current?.();
@@ -50,7 +50,7 @@ function useEChart(build: (t: Tokens) => EChartsCoreOption, deps: unknown[], vis
     if (provider) theme.observe(provider, { attributes: true, attributeFilter: ["style"] });
     const media = matchMedia("(prefers-color-scheme: dark)");
     media.addEventListener("change", draw);
-    return () => { mounted.current = undefined; redraw.current = undefined; motion.removeEventListener("change", draw); resize.disconnect(); theme.disconnect(); media.removeEventListener("change", draw); instance.dispose(); };
+    return () => { mounted.current = null; redraw.current = undefined; motion.removeEventListener("change", draw); resize.disconnect(); theme.disconnect(); media.removeEventListener("change", draw); instance.dispose(); };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [visible]);
   return host;
@@ -201,7 +201,7 @@ const LINE_COLOURS = ["#0f8a7e", "#b4561f", "#7a4fbf", "#c23b7a", "#5f6b7a"];
 
 /** Several readings over time on one axis, one line each, with a legend. Dates line up across lines. */
 export function MultiLineChart({ series, label, format = plain, height = 220 }: { series: { name: string; points: { at: string; v: number }[] }[]; label: string; format?: (v: number) => string; height?: number }) {
-  const xs = [...new Set(series.flatMap((s) => s.points.map((p) => p.at)))].sort();
+  const xs = [...new Set(series.flatMap((s) => s.points.map((p) => p.at)))].sort((a, b) => (a < b ? -1 : a > b ? 1 : 0));
   const host = useEChart((t) => ({
     grid: { top: 30, bottom: 4, left: 8, right: 12, containLabel: true },
     legend: { top: 0, left: 0, type: "scroll", itemWidth: 14, itemHeight: 2, textStyle: { color: t.text, fontSize: 12 } },

@@ -10,6 +10,7 @@
  * The app is a public client (no secret). By default it's Microsoft's Power Platform CLI app, as the
  * current console uses; an organisation can use its own app registration instead.
  */
+import { trimChar } from "../kernel/text.js";
 import { createCipheriv, createDecipheriv, createHash, randomBytes } from "node:crypto";
 import type { OrgStore } from "../storage/store.js";
 import type { TenantContext } from "../tenancy/context.js";
@@ -247,7 +248,7 @@ export async function delegatedToken(o: { store: OrgStore; principalId: string; 
   const now = o.now ?? Date.now;
   const s = await signInFor(o.store, o.principalId, tenantId);
   if (!s) throw new SignInError("You haven't signed in yet: use Sign in with Microsoft in Settings › Clients.", "not-signed-in");
-  const j = await tokenCall(tenantId, { grant_type: "refresh_token", client_id: s.saved.appClientId, refresh_token: o.protector.unprotect(s.saved.sealed), scope: `${resource.replace(/\/+$/, "")}/.default offline_access` }, o.fetch ?? (globalThis.fetch as Post));
+  const j = await tokenCall(tenantId, { grant_type: "refresh_token", client_id: s.saved.appClientId, refresh_token: o.protector.unprotect(s.saved.sealed), scope: `${trimChar(resource, "/", "end")}/.default offline_access` }, o.fetch ?? (globalThis.fetch as Post));
   if (!j.access_token) throw new SignInError("Microsoft didn't send a token.");
   if (j.refresh_token) await o.store.putState(s.key, JSON.stringify({ ...s.saved, sealed: o.protector.protect(j.refresh_token) }));
   return { token: j.access_token, expiresAt: now() + (j.expires_in ?? 3600) * 1000 };

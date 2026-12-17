@@ -306,7 +306,7 @@ interface AllVariables {
 }
 
 /** The flows using something, across environments, without repeats. */
-const flowsUsing = (d: AllVariables, pick: (u: AllVariables["usedBy"][string]) => string[] | undefined) => [...new Set(Object.values(d.usedBy).flatMap((u) => pick(u) ?? []))].sort();
+const flowsUsing = (d: AllVariables, pick: (u: AllVariables["usedBy"][string]) => string[] | undefined) => [...new Set(Object.values(d.usedBy).flatMap((u) => pick(u) ?? []))].sort((a, b) => a.localeCompare(b));
 
 function UsedBy({ flows }: { flows: string[] }) {
   if (!flows.length) return <div className="tile-sub">Not used by any cloud flow</div>;

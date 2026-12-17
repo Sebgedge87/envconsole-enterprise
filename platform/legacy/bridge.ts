@@ -6,6 +6,8 @@
  * - legacyStore gives the original Store interface over OrgStore, so everything the original saves
  *   is kept per organisation and per client.
  */
+import { trimChar } from "../kernel/text.js";
+import { randomBytes } from "node:crypto";
 import { DataverseClient } from "../../legacy/src/core/dataverse.js";
 import type { EnvConfig } from "../../legacy/src/core/config.js";
 import type { Profile, Store } from "../../legacy/src/core/store.js";
@@ -21,7 +23,7 @@ import { requireClient, type TenantContext } from "../tenancy/context.js";
 export function legacyEnv(e: Environment): EnvConfig {
   if (e.kind !== "dataverse") throw new Error(`${e.name} isn't a Dataverse environment.`);
   const name = e.name.replace(/[^A-Za-z0-9_-]/g, "-").slice(0, 40) || "env";
-  return { name, label: e.name, url: e.address.replace(/\/+$/, ""), managed: e.production || e.reasonRequired === true };
+  return { name, label: e.name, url: trimChar(e.address, "/", "end"), managed: e.production || e.reasonRequired === true };
 }
 
 /** What legacyClient needs: the client's connector hub, the Dataverse connector, and an optional fetch (tests). */
@@ -62,7 +64,7 @@ export function legacyStore(store: OrgStore, ctx: TenantContext): Store {
   const client = requireClient(ctx);
   const col = (c: string) => legacyCollection(client,c);
   const state = (k: string) => `legacy/${client}/${seg(k)}`;
-  const log = async <T>(kind: string, e: T) => store.putRecord(col(kind), `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`, e);
+  const log = async <T>(kind: string, e: T) => store.putRecord(col(kind), `${Date.now().toString(36)}-${randomBytes(4).toString("hex")}`, e);
   const read = async <T>(kind: string, limit: number) => (await store.listRecords<T>(col(kind))).map((r) => r.data).reverse().slice(0, limit);
   return {
     kind: "azure table",

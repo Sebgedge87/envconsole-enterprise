@@ -1,4 +1,5 @@
 import { governanceReport, policiesFor } from "../../../legacy/src/core/governance.js";
+import { trimChar } from "../../../platform/kernel/text.js";
 import { flowEntries } from "../../../legacy/src/core/connectionhandover.js";
 import { listConnectionRefs } from "../../../legacy/src/core/configdata.js";
 import { legacyClient } from "../../../platform/legacy/bridge.js";
@@ -22,7 +23,7 @@ export const GOVERNANCE_MANIFEST:ModuleManifest = {
   jobs:[],reports:[{id:"governance.workbook",name:"Environments and DLP",description:"Tenant environment inventory and data policies.",audience:"internal",formats:["xlsx"],feature,page:"#/governance",route:"/api/governance/workbook"}],mcpTools:[]
 };
 
-const normal = (s:string)=>s.replace(/\/+$/,"").toLowerCase();
+const normal = (s:string)=>trimChar(s, "/", "end").toLowerCase();
 async function inventory(c:RouteCall) {
   if (!c.ctx.clientId) throw new HttpError(400,"Choose a client.");
   const envs = (await c.directory.environments(c.ctx.clientId)).filter(e=>e.kind==="dataverse");

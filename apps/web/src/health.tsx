@@ -4,7 +4,7 @@ import { HealthDownload } from "./health-download.js";
 import { ActionDialog, useReview } from "./dialog.js";
 import { Button, Checkbox, Field, Input } from "@fluentui/react-components";
 import { useEffect, useRef, useState } from "react";
-import { api, currentClientId, download } from "./api.js";
+import { api, download } from "./api.js";
 import { ArrowDownload20Regular } from "@fluentui/react-icons";
 import { DataTable, EnvMatrix, type Env, LineChart, Section, useEnvironment } from "./kit.js";
 import { Head, NeedClient, State, useAction, useData, type PageProps } from "./pages.js";

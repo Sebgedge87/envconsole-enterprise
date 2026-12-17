@@ -109,13 +109,13 @@ export function checkFromJson(v: unknown): Check {
     const r = (x ?? {}) as Record<string, unknown>;
     const base = { id: str(r.id, 40) || `r${i + 1}`, name: str(r.name, 120) || `Rule ${i + 1}`, severity: sev(r.severity) };
     const where = `Rule "${base.name}"`;
-    const rel = () => { const n = str(r.relation, 40).toLowerCase(); if (!relations.some((x) => x.name === n)) fail(`${where}: choose a related record.`); return n; };
+    const rel = () => { const n = str(r.relation, 40).toLowerCase(); if (!relations.some((x) => x.name === n)) { fail(`${where}: choose a related record.`); } return n; };
     switch (r.kind) {
       case "required": return { ...base, kind: "required", column: column(r.column, where, relations) };
       case "format": {
         const format = ["email", "phone", "postcode", "regex"].includes(String(r.format)) ? (r.format as "email" | "phone" | "postcode" | "regex") : fail(`${where}: choose a format.`);
         const pattern = str(r.pattern, 300);
-        if (format === "regex") { if (!pattern) fail(`${where}: give the pattern.`); try { new RegExp(pattern); } catch { fail(`${where}: the pattern isn't valid.`); } }
+        if (format === "regex") { if (!pattern) { fail(`${where}: give the pattern.`); } try { new RegExp(pattern); } catch { fail(`${where}: the pattern isn't valid.`); } }
         return { ...base, kind: "format", column: column(r.column, where, relations), format, ...(format === "regex" ? { pattern } : {}) };
       }
       case "allowed": {
@@ -123,12 +123,12 @@ export function checkFromJson(v: unknown): Check {
         if (!values.length) fail(`${where}: list the allowed values.`);
         return { ...base, kind: "allowed", column: column(r.column, where, relations), values };
       }
-      case "range": { const min = num(r.min), max = num(r.max); if (min === undefined && max === undefined) fail(`${where}: give a lowest or highest value.`); return { ...base, kind: "range", column: column(r.column, where, relations), ...(min !== undefined ? { min } : {}), ...(max !== undefined ? { max } : {}) }; }
-      case "days": { const from = num(r.from), to = num(r.to); if (from === undefined && to === undefined) fail(`${where}: give how many days from today.`); return { ...base, kind: "days", column: column(r.column, where, relations), ...(from !== undefined ? { from } : {}), ...(to !== undefined ? { to } : {}) }; }
+      case "range": { const min = num(r.min), max = num(r.max); if (min === undefined && max === undefined) { fail(`${where}: give a lowest or highest value.`); } return { ...base, kind: "range", column: column(r.column, where, relations), ...(min !== undefined ? { min } : {}), ...(max !== undefined ? { max } : {}) }; }
+      case "days": { const from = num(r.from), to = num(r.to); if (from === undefined && to === undefined) { fail(`${where}: give how many days from today.`); } return { ...base, kind: "days", column: column(r.column, where, relations), ...(from !== undefined ? { from } : {}), ...(to !== undefined ? { to } : {}) }; }
       case "order": return { ...base, kind: "order", column: column(r.column, where, relations), after: column(r.after, where, relations) };
-      case "unique": { const cols = (Array.isArray(r.columns) ? r.columns : String(r.columns ?? "").split(/[,\n]/)).map((c) => column(c, where, relations)).slice(0, 5); if (!cols.length) fail(`${where}: choose the columns.`); return { ...base, kind: "unique", columns: cols }; }
+      case "unique": { const cols = (Array.isArray(r.columns) ? r.columns : String(r.columns ?? "").split(/[,\n]/)).map((c) => column(c, where, relations)).slice(0, 5); if (!cols.length) { fail(`${where}: choose the columns.`); } return { ...base, kind: "unique", columns: cols }; }
       case "exists": return { ...base, kind: "exists", relation: rel(), active: r.active !== false };
-      case "count": { const min = num(r.min), max = num(r.max); if (min === undefined && max === undefined) fail(`${where}: give the fewest or most.`); return { ...base, kind: "count", relation: rel(), ...(min !== undefined ? { min } : {}), ...(max !== undefined ? { max } : {}) }; }
+      case "count": { const min = num(r.min), max = num(r.max); if (min === undefined && max === undefined) { fail(`${where}: give the fewest or most.`); } return { ...base, kind: "count", relation: rel(), ...(min !== undefined ? { min } : {}), ...(max !== undefined ? { max } : {}) }; }
       case "formula": { const test = str(r.test, 500); try { parseFormula(test); } catch (e) { fail(`${where}: ${(e as Error).message}`); } return { ...base, kind: "formula", test }; }
     }
     return fail(`${where}: choose what it checks.`);
@@ -156,7 +156,7 @@ export function neededColumns(c: Check): { main: Set<string>; parents: Map<strin
     if (r.kind === "unique") r.columns.forEach(add);
     if (r.kind === "formula") columnsOf(parseFormula(r.test)).forEach(add);
   }
-  for (const d of c.derived) { columnsOf(parseFormula(d.formula)).forEach(add); if (d.check) columnsOf(parseFormula(d.check)).forEach((x) => x !== "value" && add(x)); if (d.expectIn) main.add(d.expectIn); }
+  for (const d of c.derived) { columnsOf(parseFormula(d.formula)).forEach(add); if (d.check) { columnsOf(parseFormula(d.check)).forEach((x) => x !== "value" && add(x)); } if (d.expectIn) main.add(d.expectIn); }
   for (const r of c.relations) if (r.kind === "parent") main.add(r.lookup);
   return { main, parents };
 }
@@ -202,7 +202,7 @@ function valueOf(rec: Rec, col: string): { v: Value; label?: string } {
 }
 
 const FORMATS: Record<"email" | "phone" | "postcode", RegExp> = {
-  email: /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/,
+  email: /^[^\s@]{1,64}@[^\s@.]{1,63}(?:\.[^\s@.]{1,63}){0,8}\.[^\s@.]{2,63}$/,
   phone: /^\+?[0-9 ()-]{7,20}$/,
   postcode: /^[A-Z]{1,2}[0-9][A-Z0-9]? ?[0-9][A-Z]{2}$/i
 };
@@ -228,14 +228,14 @@ export function evaluateRules(set: string, recs: Rec[], c: Check, now = new Date
   const dupes = new Map<string, Map<string, number>>();
   for (const r of c.rules) if (r.kind === "unique") {
     const counts = new Map<string, number>();
-    for (const rec of recs) { const k = r.columns.map((col) => String(valueOf(rec, col).v ?? "").trim().toLowerCase()).join("\u0001"); if (k.replace(/\u0001/g, "")) counts.set(k, (counts.get(k) ?? 0) + 1); }
+    for (const rec of recs) { const vals = r.columns.map((col) => String(valueOf(rec, col).v ?? "").trim().toLowerCase()); const k = JSON.stringify(vals); if (vals.some(Boolean)) counts.set(k, (counts.get(k) ?? 0) + 1); }
     dupes.set(r.id, counts);
   }
   const outputs: Record<string, Value>[] = [];
   for (const rec of recs) {
     for (const r of c.rules) {
       switch (r.kind) {
-        case "required": { const { v } = valueOf(rec, r.column); if (v === null || v === "") hit(rec, r, `${r.column} is empty.`, r.column); break; }
+        case "required": { const { v } = valueOf(rec, r.column); if (v === null || v === "") { hit(rec, r, `${r.column} is empty.`, r.column); } break; }
         case "format": {
           const { v } = valueOf(rec, r.column);
           if (v === null || v === "") break;
@@ -273,7 +273,7 @@ export function evaluateRules(set: string, recs: Rec[], c: Check, now = new Date
           break;
         }
         case "unique": {
-          const k = r.columns.map((col) => String(valueOf(rec, col).v ?? "").trim().toLowerCase()).join("\u0001");
+          const k = JSON.stringify(r.columns.map((col) => String(valueOf(rec, col).v ?? "").trim().toLowerCase()));
           const n = dupes.get(r.id)?.get(k) ?? 0;
           if (n > 1) hit(rec, r, `${n} records share the same ${r.columns.join(" and ")}.`, r.columns.join(", "), r.columns.map((col) => show(valueOf(rec, col).v)).join(", "));
           break;
