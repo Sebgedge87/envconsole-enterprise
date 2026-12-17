@@ -526,7 +526,7 @@ body .action-dialog { border-radius: 18px; }
 .ask-input { width: 100%; margin-bottom: 14px; }
 
 /* Top bar: logo far left, search, tenant switch, your menu. */
-.top { display:grid; grid-template-columns:max-content minmax(180px,1fr) minmax(200px,1.2fr) minmax(90px,auto); position:relative; }
+.top { display:grid; grid-template-columns:max-content minmax(155px,1fr) auto max-content; position:relative; }
 .top .brand { min-width:0; }
 .top .searchbtn { margin:0; width:100%; min-width:0; padding:0 14px; }
 .searchbtn kbd { margin-left:auto; }
@@ -538,7 +538,7 @@ body .action-dialog { border-radius: 18px; }
 @media(max-width:1100px) {
   .top { grid-template-columns:minmax(0,1fr) minmax(100px,34vw) minmax(80px,auto); }
   .top .workspace-controls { grid-row:2; grid-column:1 / -1; }
-  .top .workspace-controls > * { flex:1; max-width:320px; }
+  .top .workspace-controls { justify-content:flex-start; }
   .top .searchbtn-text { display:inline; }
 }
 @media(max-width:760px) {
@@ -669,17 +669,10 @@ pre.trace { max-height: 280px; overflow: auto; white-space: pre-wrap; overflow-w
 .finding-detail { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 
 .top .workspace-controls {align-items:center;gap:6px}
-.top .workspace-controls .client-trigger {min-width:0;flex:1 1 175px;justify-content:flex-start;text-align:left;padding:4px 9px}
-.top .client-trigger span {min-width:0}
-.top .client-trigger small,.top .client-trigger strong {display:block;white-space:nowrap;text-overflow:ellipsis;overflow:hidden;line-height:17px}
-.top .client-trigger small {font-size:11px}
 .top .workspace-controls .client-signin {flex:none;min-width:0;padding-inline:8px;white-space:nowrap}
-.client-option.client-option {justify-content:flex-start;text-align:left;overflow-wrap:anywhere}
-.client-option small {display:block}
-@media(min-width:1101px){.top {grid-template-columns:max-content minmax(155px,1fr) minmax(320px,1.5fr) minmax(88px,max-content)}}
+@media(min-width:1101px){.top {grid-template-columns:max-content minmax(155px,1fr) auto max-content}}
 @media(max-width:520px){
-  .top .workspace-controls .client-trigger {padding:3px 5px;gap:3px}
-  .top .workspace-controls .client-trigger > span:first-child,.top .workspace-controls .client-signin > span:first-child {display:none}
+  .top .workspace-controls .client-signin > span:first-child {display:none}
 }
 @media(min-width:1101px) and (max-width:1499px){.top .searchbtn kbd{display:none}}
 /* All pages. */
@@ -741,3 +734,24 @@ pre.trace { max-height: 280px; overflow: auto; white-space: pre-wrap; overflow-w
 .exec-cell:hover strong, .exec-cell:focus-visible strong { text-decoration: underline; }
 .exec-cell:focus-visible { outline: 2px solid var(--link); outline-offset: 2px; border-radius: 4px; }
 .exec-cell > div { width: 72px; flex: none; }
+
+/* Tenant switcher: compact like your menu, opens a drop-down. */
+.tenantbtn { display:inline-flex; align-items:center; gap:6px; min-width:0; max-width:260px; padding:6px 10px; border:0; border-radius:18px; background:transparent; color:var(--text); font:inherit; font-size:14px; font-weight:600; cursor:pointer; }
+.tenantbtn .tenant-name { min-width:0; overflow:hidden; white-space:nowrap; text-overflow:ellipsis; }
+.tenantbtn:hover, .tenantbtn[aria-expanded="true"] { background:var(--chip); }
+.tenantbtn:focus-visible { outline:2px solid var(--link); outline-offset:1px; }
+.lvl-header .top .tenantbtn { color:var(--on-brand,#fff); }
+.lvl-header .top .tenantbtn:hover, .lvl-header .top .tenantbtn[aria-expanded="true"], .lvl-header .top .personbtn:hover, .lvl-header .top .personbtn.on, .lvl-header .top .personbtn[aria-expanded="true"] { background:color-mix(in srgb, var(--on-brand,#fff) 18%, transparent); }
+.lvl-header .top .tenantbtn:focus-visible, .lvl-header .top .personbtn:focus-visible { outline-color:var(--on-brand,#fff); }
+.top .workspace-controls > .tenantbtn { flex:0 1 auto; }
+.tenant-pop { width:min(340px, calc(100vw - 24px)); padding:10px; }
+.tenant-list { display:grid; gap:8px; }
+.tenant-options { display:grid; gap:2px; max-height:min(60vh, 420px); overflow-y:auto; overscroll-behavior:contain; }
+.tenant-option { display:flex; gap:8px; align-items:flex-start; width:100%; padding:7px 8px; border:0; border-radius:6px; background:transparent; color:var(--text); font:inherit; text-align:left; cursor:pointer; }
+.tenant-option:hover, .tenant-option:focus-visible { background:var(--chip); outline:none; }
+.tenant-option.on strong { color:var(--link); }
+.tenant-option .tick { flex:none; width:16px; padding-top:2px; color:var(--link); }
+.tenant-option strong { display:block; font-weight:600; overflow-wrap:anywhere; }
+.tenant-option small { display:block; color:var(--text3); font-size:12px; overflow-wrap:anywhere; }
+.tenantbtn .chev, .personbtn .chev { flex:none; }
+.personbtn { align-items:center; }

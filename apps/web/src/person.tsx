@@ -3,7 +3,7 @@
  * with who you're signed in as, light or dark, Your settings, Help, sign out and the version running.
  */
 import { Button, Dialog, DialogActions, DialogBody, DialogContent, DialogSurface, DialogTitle, Menu, MenuDivider, MenuGroup, MenuGroupHeader, MenuItem, MenuItemLink, MenuItemRadio, MenuList, MenuPopover, MenuTrigger, Tooltip } from "@fluentui/react-components";
-import { Settings20Regular, QuestionCircle20Regular, Person20Regular, SignOut20Regular } from "@fluentui/react-icons";
+import { Settings20Regular, QuestionCircle20Regular, Person20Regular, SignOut20Regular, ChevronDown16Regular } from "@fluentui/react-icons";
 import { useState } from "react";
 import { api, type Me } from "./api.js";
 import { THEME_OPTIONS, setPref, usePrefs, type ThemeChoice } from "./prefs.js";
@@ -60,7 +60,7 @@ export function PersonMenu({ me, on, canSignOut }: { me: Me; on: boolean; canSig
         <MenuTrigger disableButtonEnhancement>
           <Tooltip content={signedIn ? `Signed in as ${me.principal.account}` : `Signed in as ${name}`} relationship="description">
             <button type="button" className={`personbtn${on ? " on" : ""}`} aria-label={`${name}: your menu`}>
-              <span className="person-name">{name}</span><span aria-hidden="true">⌄</span>
+              <span className="person-name">{name}</span><ChevronDown16Regular aria-hidden="true" className="chev"/>
             </button>
           </Tooltip>
         </MenuTrigger>

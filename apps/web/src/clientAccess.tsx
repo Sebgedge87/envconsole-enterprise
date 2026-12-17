@@ -1,5 +1,5 @@
-import { Button, Input } from "@fluentui/react-components";
-import { ArrowSwap20Regular, Key20Regular, Search20Regular } from "@fluentui/react-icons";
+import { Button, Input, Popover, PopoverSurface, PopoverTrigger } from "@fluentui/react-components";
+import { ArrowSwap20Regular, Checkmark16Regular, ChevronDown16Regular, Key20Regular, Search20Regular } from "@fluentui/react-icons";
 import { useEffect, useState } from "react";
 import { api, remembered, type Me } from "./api.js";
 import { ActionDialog } from "./dialog.js";
@@ -9,16 +9,23 @@ interface Props {me:Me; value:string; onChange:(id:string)=>void}
 export function ClientSwitcher({me,value,onChange,reload}:Props & {reload:()=>void}) {
   const [open,show]=useState(false);
   const selected=me.clients.find(c=>c.id===value);
+  const name=selected?.name??"All clients";
   return <>
-    <Button className="client-trigger" icon={<ArrowSwap20Regular/>} aria-haspopup="dialog"
-      aria-label={"Switch tenant. "+(selected?.name??"All clients")} onClick={()=>show(true)}>
-      <span><small>Switch tenant</small><strong>{selected?.name??"All clients"}</strong></span>
-    </Button>
-    {open && <ClientList me={me} value={value} onChange={id=>{show(false);if(id!==value) onChange(id);}} close={()=>show(false)}/>}
+    <Popover open={open} onOpenChange={(_,d)=>show(d.open)} positioning="below-end" trapFocus>
+      <PopoverTrigger disableButtonEnhancement>
+        <button type="button" className="tenantbtn" aria-haspopup="dialog" aria-expanded={open} aria-label={"Switch tenant. "+name} title="Switch tenant">
+          <ArrowSwap20Regular aria-hidden="true"/><span className="tenant-name">{name}</span><ChevronDown16Regular aria-hidden="true" className="chev"/>
+        </button>
+      </PopoverTrigger>
+      <PopoverSurface className="tenant-pop" aria-label="Switch tenant">
+        <ClientList me={me} value={value} onChange={id=>{show(false);if(id!==value) onChange(id);}} close={()=>show(false)}/>
+      </PopoverSurface>
+    </Popover>
     {me.selfApprove && me.modules.some(m=>m.id==="signin") && <SignIn key={value} reload={reload} name={selected?.name} admin={me.menu.some(p=>p.route==="#/admin/clients")}/>}
   </>;
 }
 
+/** The searchable list inside the tenant drop-down: recent clients first. */
 function ClientList({me,value,onChange,close}:Props & {close:()=>void}) {
   const [search,set]=useState("");
   let recent:string[]=[];
@@ -30,19 +37,22 @@ function ClientList({me,value,onChange,close}:Props & {close:()=>void}) {
   const clients=me.clients.filter(c=>[c.name,c.id,c.tenantId].some(v=>v?.toLowerCase().includes(query)));
   const rank=(id:string)=>recent.includes(id)?recent.indexOf(id):6;
   clients.sort((a,b)=>rank(a.id)-rank(b.id)||a.name.localeCompare(b.name));
-  return <ActionDialog title="Switch tenant" close={close}>
-    <Input autoFocus type="search" contentBefore={<Search20Regular/>} aria-label="Search clients and tenants"
+  const row=(id:string,label:string,sub?:string)=><button key={id||"all"} type="button" role="menuitemradio" aria-checked={value===id}
+    className={"tenant-option"+(value===id?" on":"")} onClick={()=>onChange(id)}>
+    <span className="tick" aria-hidden="true">{value===id&&<Checkmark16Regular/>}</span>
+    <span><strong>{label}</strong>{sub&&<small>{sub}</small>}</span>
+  </button>;
+  return <div className="tenant-list">
+    <Input autoFocus type="search" size="small" contentBefore={<Search20Regular/>} aria-label="Search clients and tenants"
       placeholder="Client name or tenant ID" value={search} onChange={(_,d)=>set(d.value)}
       onKeyDown={e=>{if(e.key==="Enter"&&clients.length===1)onChange(clients[0]!.id);}}/>
-    <Button onClick={()=>onChange("")} aria-pressed={!value}>All clients</Button>
-    {!clients.length && <p>No matching client. Try a different name or tenant ID.</p>}
-    {clients.map(c=><Button key={c.id} className="client-option" appearance={value===c.id?"primary":"secondary"}
-      aria-pressed={value===c.id} onClick={()=>onChange(c.id)}>
-      <span>{c.name}{c.isTest?" (test)":""}{value===c.id?" · Current":recent.includes(c.id)?" · Recent":""}
-        <small>{c.tenantId??c.id}</small></span>
-    </Button>)}
+    <div className="tenant-options" role="menu" aria-label="Clients">
+      {!query && row("","All clients")}
+      {clients.map(c=>row(c.id,c.name+(c.isTest?" (test)":""),(recent.includes(c.id)&&value!==c.id?"Recent · ":"")+(c.tenantId??c.id)))}
+      {!clients.length && <p className="tile-sub">No matching client. Try a different name or tenant ID.</p>}
+    </div>
     {me.menu.some(p=>p.route==="#/admin/clients") && <a href="#/admin/clients" onClick={close}>Add or manage clients and tenants</a>}
-  </ActionDialog>;
+  </div>;
 }
 
 interface Status {account?:string; signedIn:boolean;client?:{connected:boolean;tenantId?:string;account?:string;signedIn:boolean;own:boolean;at?:string}}

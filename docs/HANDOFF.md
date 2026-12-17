@@ -312,3 +312,4 @@ It would become a new function on the list of 54, probably shared across platfor
 - The Light/Dark buttons are removed. Theme is in your menu (click your name).
 - The client switcher is now labelled "Switch tenant".
 - With branding level Header, your name and the menu icon use the automatic text colour (`--on-brand`).
+- The tenant switcher is now a compact button (⇄ client name, chevron) that opens an anchored drop-down with search, not a modal. Your menu uses the same chevron icon. On a brand header, hover and open states use a tint of the bar text colour so names stay readable.
