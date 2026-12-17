@@ -335,3 +335,14 @@ It would become a new function on the list of 54, probably shared across platfor
 - Toasts (bottom-right, `Toasts` in progress.tsx): finished report runs, downloads and health checks, with Open to go back to the page. `watchUntilDone` keeps checking server-side work after you leave its page.
 
 - Security roles › Access report (17 December 2026): `GET /api/security/access?environment=&roles=custom|all|<names, one per line>&format=json|html|xlsx` (security.read). `modules/dataverse/security/access.ts` builds it from the role builder's `readCatalogue`/`specFromRole` (same platform, so the import is allowed): levels per action, `n/a` where the table has no such privilege, `describeAccess` sentences, `privilegeWords` for other privileges, HIGH_RISK_MISC notes. HTML is self-contained with no scripts; Excel has Summary, Table access, Other privileges and Key sheets. Demo roles live in `rolesDemo` (platform/legacy/demo.ts). Tests: `test/roleaccess.test.ts`.
+
+- Data checks (17 December 2026): `modules/dataverse/datacheck` (page `#/datacheck`, `datacheck.read` to run, `datacheck.change` to save; essentials).
+  - `process.ts` lists cloud flows, classic workflows, plug-in steps and custom APIs. `flowQueries` walks a flow's `clientdata` for Dataverse ListRecords steps (entity set name, `fetchXml`, `$filter`, `$select`) in any scope, branch or loop, and for the webhook trigger. Expressions are flagged `dynamic`.
+  - `rules.ts` covers the check model (`checkFromJson`), `neededColumns` and `evaluateRules`.
+  - `formula.ts` is a hand-written parser and evaluator, with no `eval`; function names are checked with `Object.hasOwn`.
+  - `index.ts` reads each data set with our own FetchXML (filters kept by `fetchCriteria`, `count=5000`) or a plain OData filter. Parents and children are read in batches of 50 with `In()`.
+  - Run summaries (counts only, last 50) are kept at `client/<id>/datacheck/runs/<checkId>`.
+  - "Keep as before" stores record ids plus HMAC-SHA256 (random per-snapshot key) of the checked columns and predicted outputs, for 14 days. `/compare` re-reads by ids.
+  - `report.ts` builds the HTML, which is self-contained with an inline filter/sort script and no outside URLs, and the Excel workbook.
+  - The demo has a "Membership renewal" flow and 40 fictional memberships in `datacheckDemo`.
+  - Tests: `test/datacheck.test.ts`.

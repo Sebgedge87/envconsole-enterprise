@@ -41,6 +41,7 @@ import { LICENCES_HANDLERS, LICENCES_MANIFEST } from "../modules/tenant/licences
 import { ROLES_HANDLERS, ROLES_MANIFEST, ROLES_RUNNER } from "../modules/dataverse/roles/index.js";
 import { VARIABLES_HANDLERS, VARIABLES_MANIFEST, VARIABLES_RUNNER } from "../modules/dataverse/variables/index.js";
 import { FORGET_HANDLERS, FORGET_MANIFEST, FORGET_RUNNER } from "../modules/dataverse/forget/index.js";
+import { DATACHECK_HANDLERS, DATACHECK_MANIFEST } from "../modules/dataverse/datacheck/index.js";
 import type { ChangeRunner } from "../platform/changes/runners.js";
 import type { RouteHandler } from "../platform/http/server.js";
 import type { ModuleManifest } from "../platform/kernel/manifest.js";
@@ -88,6 +89,7 @@ export const CORE_MODULES: LoadedModule[] = [
   { manifest: COMPONENTS_MANIFEST, handlers: COMPONENTS_HANDLERS, tiles: COMPONENTS_TILES, runners: { "components.": COMPONENTS_RUNNER } },
   { manifest: VARIABLES_MANIFEST, handlers: VARIABLES_HANDLERS, runners: { "variables.": VARIABLES_RUNNER } },
   { manifest: FORGET_MANIFEST, handlers: FORGET_HANDLERS, runners: { "forget.": FORGET_RUNNER } },
+  { manifest: DATACHECK_MANIFEST, handlers: DATACHECK_HANDLERS },
   { manifest: ROLES_MANIFEST, handlers: ROLES_HANDLERS, runners: { "roles.": ROLES_RUNNER } },
   { manifest: CAPACITY_MANIFEST, handlers: CAPACITY_HANDLERS, tiles: CAPACITY_TILES, jobs: CAPACITY_JOBS },
   { manifest: JOBS_MANIFEST, handlers: JOBS_HANDLERS, tiles: JOBS_TILES, runners: { "jobs.": JOBS_RUNNER } },

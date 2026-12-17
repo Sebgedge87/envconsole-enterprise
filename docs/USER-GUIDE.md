@@ -268,6 +268,53 @@ For each table, the columns that look like personal data (names, email addresses
 **Preview** reads the records and shows how many would change and the made-up values they would get. It never shows or keeps the current values. **Anonymise…** asks for a reason, then goes through the change route: it needs the **Anonymise personal data** permission, is logged record by record in the audit log by column name only (never the old values), and in production you type the environment's name and someone else approves it before anything changes. One run covers up to 5,000 records, and up to 500 related records per record; run it again for more.
 
 Email addresses become `anon-…@example.invalid`, phone numbers `+00 0000 …`, names `Anon …`, other text `Removed …`; notes and descriptions are cleared, dates become 1 January 1900 and numbers are emptied. Dataverse's own audit history and attached files still hold the old values: delete those separately in the Power Platform admin centre. Emails show the anonymised contact through their lookups, but each email also keeps a text copy of the addresses it was sent from and to; those copies aren't changed.
+## Data checks
+Check the records a process will work on before it runs, for example a membership renewal flow. It only reads.
+
+**Records to check.** Under **Add a process**, choose a cloud flow, classic workflow, plug-in step or custom API.
+- For a **cloud flow**, the console reads its Dataverse **List rows** steps and its trigger, and fills in the table and FetchXML (or filter). If the flow has several, choose which under **Query**.
+- If the flow fills in parts of the query as it runs (`@{…}`), replace those with real values.
+- **Classic workflows**, **plug-ins** and **custom APIs** have no query to read. The table is filled in, and you give the FetchXML for the records they will work on. For a plug-in, the columns it watches are shown.
+- **Add records without a process** checks any table. **Which records** can be FetchXML (its filters and links choose the records), an OData filter, or every record.
+- Each set of records is checked up to 5,000 records.
+
+**Related records.**
+- **Add a record it points at** brings in a lookup's record, such as the member's contact. Rules can then use its columns as `contact.emailaddress1`.
+- **Add records that point at it** counts related records, such as open renewals. You can narrow them with a filter.
+
+**Rules.** Each rule is an **Error** or a **Warning** if broken.
+- **Filled in.**
+- **Format:** email, phone, UK postcode or a pattern.
+- **Allowed values:** the value or its label.
+- **Number range.**
+- **Date from today:** for example, ends 0 to 60 days from today.
+- **Date order:** one date after another.
+- **No duplicates:** on one or more columns.
+- **Related record exists:** and is active.
+- **Related records count:** for example, at most 0 open renewals.
+- **Formula:** must be true.
+
+**Expected output** works out what the run should produce for each record, with a formula. For example, `addYears(ex_enddate, 1)` for the new end date, or `round(ex_amount * 1.05, 2)` for the fee.
+- **Check** tests the result using `value`, such as `value > today()`.
+- **After the run, it should be in** names the column that should then hold it.
+- Formulas use columns, numbers, "text", + − × ÷, comparisons, and, or, not, and the functions today, addDays, addMonths, addYears, daysBetween, if, isBlank, round, len, lower, coalesce, min and max.
+
+**Check now** shows:
+- records passed, with warnings only, and with errors;
+- a chart of exceptions per rule;
+- every exception (filter by rule and severity);
+- the expected output for the first 200 records.
+
+**HTML report** downloads the same as one interactive page: choose a rule in the chart, filter, search, sort, and print. **Excel** has a summary, every exception, the expected output and the check's set-up.
+
+**Save check** keeps it for this client, so it can be run again before each run of the process (needs the **Save data checks** permission). A saved check keeps each run's counts, never the records, and charts them over time.
+
+**Before and after.** Tick **Keep as before** when you run a saved check before the process.
+- This keeps each record's id and a keyed hash of its checked columns and expected outputs, never the values, for 14 days.
+- After the process has run, choose **Check after the run**. It shows which records changed, which didn't, which are gone, and how many the query would still pick up.
+- For each expected output with **After the run, it should be in**, it shows how many records hold the value it predicted.
+- **HTML** and **Excel** download the comparison.
+
 ## Connection handover
 When someone leaves or hands their work over, move their cloud flows onto another account's connections, usually a service account. Pick an environment, type the sign-in names of the person handing over and the account taking over, and choose **Check what would move**. Nothing changes yet.
 

@@ -8,7 +8,7 @@ import { AllPages } from "./allpages.js";
  * Fluent UI React v9 for controls; the soft shell look from design direction 01.
  */
 import { Menu as WorkspaceMenu, MenuTrigger, MenuPopover, MenuList, MenuItemRadio, Button, FluentProvider, MessageBar, MessageBarBody, OverlayDrawer, DrawerBody, DrawerHeader, DrawerHeaderTitle, Spinner } from "@fluentui/react-components";
-import { Alert20Regular, MailArrowForward20Regular, Globe20Regular, Warning20Regular, QuestionCircle20Regular, DocumentArrowDown20Regular, HeartPulse20Regular, Pin20Regular, Search20Regular, ArrowLeft20Regular, Apps20Regular, Settings20Regular, Checkmark20Regular, DataUsage20Regular, Key20Regular, Flow20Regular, Braces20Regular, PersonLock20Regular, Building20Regular, Dismiss20Regular, History20Regular, Home20Regular, Navigation20Regular, PaintBrush20Regular, People20Regular, Receipt20Regular, ShieldPerson20Regular, Document20Regular, Clock20Regular, Pulse20Regular, Box20Regular, AppGeneric20Regular, ArrowSwap20Regular, BranchCompare20Regular, Rocket20Regular, CalendarLtr20Regular, CalendarClock20Regular, DatabaseSearch20Regular, BranchFork20Regular, DatabaseLink20Regular, DeleteDismiss20Regular, PersonDelete20Regular, PersonSwap20Regular, ShieldKeyhole20Regular, PersonSettings20Regular, DocumentSearch20Regular, Gauge20Regular, CalendarError20Regular, AppsList20Regular, ChevronDown16Regular, ChevronRight16Regular } from "@fluentui/react-icons";
+import { Alert20Regular, MailArrowForward20Regular, Globe20Regular, Warning20Regular, QuestionCircle20Regular, DocumentArrowDown20Regular, HeartPulse20Regular, Pin20Regular, Search20Regular, ArrowLeft20Regular, Apps20Regular, Settings20Regular, Checkmark20Regular, DataUsage20Regular, Key20Regular, Flow20Regular, Braces20Regular, PersonLock20Regular, Building20Regular, Dismiss20Regular, History20Regular, Home20Regular, Navigation20Regular, PaintBrush20Regular, People20Regular, Receipt20Regular, ShieldPerson20Regular, Document20Regular, Clock20Regular, Pulse20Regular, Box20Regular, AppGeneric20Regular, ArrowSwap20Regular, BranchCompare20Regular, Rocket20Regular, CalendarLtr20Regular, CalendarClock20Regular, DatabaseSearch20Regular, BranchFork20Regular, DatabaseLink20Regular, DeleteDismiss20Regular, PersonDelete20Regular, TaskListSquareLtr20Regular, PersonSwap20Regular, ShieldKeyhole20Regular, PersonSettings20Regular, DocumentSearch20Regular, Gauge20Regular, CalendarError20Regular, AppsList20Regular, ChevronDown16Regular, ChevronRight16Regular } from "@fluentui/react-icons";
 import { StrictMode, useCallback, useEffect, useMemo, useState, type ReactElement } from "react";
 import { createRoot } from "react-dom/client";
 import { api, ApiError, currentClientId, remember, remembered, setClient, type Me, type MenuPage } from "./api.js";
@@ -56,6 +56,7 @@ const ICONS: Record<string, ReactElement> = {
   "#/datamodel": <DatabaseLink20Regular />,
   "#/cascade": <DeleteDismiss20Regular />,
   "#/forget": <PersonDelete20Regular />,
+  "#/datacheck": <TaskListSquareLtr20Regular />,
   "#/handover": <PersonSwap20Regular />,
   "#/security": <ShieldKeyhole20Regular />,
   "#/usersettings": <PersonSettings20Regular />,

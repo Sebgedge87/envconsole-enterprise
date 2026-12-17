@@ -798,3 +798,13 @@ pre.trace { max-height: 280px; overflow: auto; white-space: pre-wrap; overflow-w
 @media (max-width: 800px) { .forget-seed { grid-template-columns: minmax(0, 1fr); } .forget-examples dl { grid-template-columns: minmax(0, 1fr); } .forget-examples dd { margin-bottom: 6px; } }
 .forget-who { display: grid; gap: 12px; }
 .allows { display: block; min-width: 300px; }
+.dc-card { border: 1px solid var(--line); border-radius: 8px; padding: 12px 14px; margin: 10px 0; min-width: 0; }
+.dc-card-head { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin-bottom: 8px; }
+.dc-card-head > button { margin-left: auto; }
+.dc-rel { align-items: center; }
+.dc-actions { margin-top: 18px; align-items: center; }
+.dc-num { width: 110px; }
+.dc-filter { padding: 0 16px; }
+b.tone-bad, span.tone-bad, p.tone-bad { color: var(--red); }
+b.tone-good { color: var(--good); }
+p.tone-warn { color: var(--text); border-left: 3px solid var(--amber); padding-left: 8px; }

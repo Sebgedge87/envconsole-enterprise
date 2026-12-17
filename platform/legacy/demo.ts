@@ -58,6 +58,8 @@ export function demoTransport():FetchLike {
       const daysAgo=u.hostname.includes("-uat.")?220:u.hostname.includes("-dev.")?5:0;
       return Response.json({value:[{createdon:new Date(Date.now()-daysAgo*86400000).toISOString()}]});
     }
+    const dc=datacheckDemo(u);
+    if(dc)return Response.json(dc);
     const forget=forgetDemo(u);
     if(forget)return Response.json(forget);
     const roles=rolesDemo(u);
@@ -210,5 +212,45 @@ function rolesDemo(u:URL):unknown {
     ROLE_MISC.forEach((n,i)=>{ const d=role.misc[n]; if(d) out.push({PrivilegeId:privId(90,i),Depth:DEPTHS[d]!}); });
     return {RolePrivileges:out};
   }
+  return undefined;
+}
+
+const DC_FETCH='<fetch><entity name="ex_membership"><filter><condition attribute="statecode" operator="eq" value="0"/><condition attribute="ex_enddate" operator="next-x-days" value="60"/></filter></entity></fetch>';
+const DC_FLOW=JSON.stringify({properties:{definition:{triggers:{Recurrence:{type:"Recurrence"}},actions:{List_memberships_ending_soon:{type:"OpenApiConnection",inputs:{host:{operationId:"ListRecords"},parameters:{entityName:"ex_memberships",fetchXml:DC_FETCH}}},For_each:{type:"Foreach",actions:{Update_membership:{type:"OpenApiConnection",inputs:{host:{operationId:"UpdateRecord"},parameters:{entityName:"ex_memberships"}}}}}}}}});
+const DC_FIRST=["Sam","Alex","Jo","Pat","Robin","Charlie","Morgan","Avery","Rowan","Jamie"];
+const DC_LAST=["Example","Madeup","Calder","Brookfield","Placeholder"];
+const dcDay=(d:number)=>new Date(Date.now()+d*86400000).toISOString().slice(0,10);
+/** Forty fictional memberships for the data checks page, with planted problems. */
+function dcRows(){
+  return Array.from({length:40},(_,i)=>{
+    const first=DC_FIRST[i%10]!, last=DC_LAST[Math.floor(i/10)%5]!;
+    const email=i===3?null:i===7?"not-an-email":i===12||i===13?"shared@example.com":`${first}.${last}${i}@example.com`.toLowerCase();
+    return {ex_membershipid:id(5000+i),ex_name:`${first} ${last}`,emailaddress1:email,ex_enddate:i===5||i===21?dcDay(-12):dcDay(3+i),ex_amount:i===9?4:40+(i%5)*10,_ex_contactid_value:i===17?null:id(6000+(i%20)),statecode:0,
+      "ex_amount@OData.Community.Display.V1.FormattedValue":`£${i===9?4:40+(i%5)*10}.00`};
+  });
+}
+/** Fictional processes, tables and records for the data checks page. */
+function datacheckDemo(u:URL):unknown {
+  if(!/\.crm11\.dynamics\.com$/.test(u.hostname))return undefined;
+  const p=decodeURIComponent(u.pathname), q=decodeURIComponent(u.search);
+  if(p.endsWith("/workflows") && q.includes("clientdata,primaryentity"))return {value:[{workflowid:id(4900),name:"Membership renewal",statecode:1,clientdata:DC_FLOW},{workflowid:id(4901),name:"New member welcome",statecode:1,clientdata:JSON.stringify({properties:{definition:{triggers:{When_a_row_is_added:{type:"OpenApiConnectionWebhook",inputs:{host:{operationId:"SubscribeWebhookTrigger"},parameters:{"subscriptionRequest/message":1,"subscriptionRequest/entityname":"ex_membership","subscriptionRequest/filterexpression":"ex_type eq 1"}}}},actions:{}}}})}]};
+  if(p.endsWith("/workflows") && q.includes("category eq 0"))return {value:[{workflowid:id(4902),name:"Renewal reminder letter",statecode:1,primaryentity:"ex_membership",ondemand:true}]};
+  if(p.endsWith("/sdkmessageprocessingsteps"))return {value:[{sdkmessageprocessingstepid:id(4903),name:"Membership: work out renewal fee",statecode:0,filteringattributes:"ex_enddate,ex_amount",sdkmessageid:{name:"Update"},sdkmessagefilterid:{primaryobjecttypecode:"ex_membership"}}]};
+  if(p.endsWith("/customapis"))return {value:[{customapiid:id(4904),uniquename:"ex_RenewMembership",displayname:"Renew membership",boundentitylogicalname:"ex_membership",statecode:0}]};
+  if(p.endsWith("/EntityDefinitions") && q==="?$select=LogicalName,EntitySetName")return {value:[{LogicalName:"ex_membership",EntitySetName:"ex_memberships"},{LogicalName:"contact",EntitySetName:"contacts"},{LogicalName:"ex_renewal",EntitySetName:"ex_renewals"}]};
+  const lab=(l:string)=>({UserLocalizedLabel:{Label:l}});
+  if(p.endsWith("EntityDefinitions(LogicalName='ex_membership')"))return {LogicalName:"ex_membership",EntitySetName:"ex_memberships",PrimaryIdAttribute:"ex_membershipid",PrimaryNameAttribute:"ex_name",DisplayName:lab("Membership"),ManyToOneRelationships:[{ReferencingAttribute:"ex_contactid",ReferencedEntity:"contact"},{ReferencingAttribute:"ownerid",ReferencedEntity:"systemuser"}],OneToManyRelationships:[{ReferencingEntity:"ex_renewal",ReferencingAttribute:"ex_membershipid"}]};
+  if(p.endsWith("EntityDefinitions(LogicalName='ex_renewal')"))return {LogicalName:"ex_renewal",EntitySetName:"ex_renewals",PrimaryIdAttribute:"ex_renewalid",DisplayName:lab("Renewal")};
+  const at=/EntityDefinitions\(LogicalName='(ex_membership|ex_renewal|contact)'\)\/Attributes$/.exec(p);
+  if(at && q.startsWith("?$select=LogicalName,AttributeType")){
+    const cols:Record<string,[string,string,string][]>={
+      ex_membership:[["ex_membershipid","Uniqueidentifier","Membership"],["ex_name","String","Name"],["emailaddress1","String","Email"],["ex_enddate","DateTime","End date"],["ex_amount","Money","Amount"],["ex_contactid","Lookup","Contact"],["statecode","State","Status"]],
+      ex_renewal:[["ex_renewalid","Uniqueidentifier","Renewal"],["ex_membershipid","Lookup","Membership"],["statecode","State","Status"]],
+      contact:[["contactid","Uniqueidentifier","Contact"],["fullname","String","Full name"],["emailaddress1","String","Email"],["statecode","State","Status"]]};
+    return {value:cols[at[1]!]!.map(([LogicalName,AttributeType,l])=>({LogicalName,AttributeType,DisplayName:lab(l),AttributeOf:null}))};
+  }
+  if(p.endsWith("/ex_memberships"))return {value:dcRows()};
+  if(p.endsWith("/contacts") && q.includes("PropertyName='contactid'"))return {value:Array.from({length:20},(_,i)=>({contactid:id(6000+i),statecode:i===4?1:0,fullname:`${DC_FIRST[i%10]} ${DC_LAST[i%5]}`,emailaddress1:`${DC_FIRST[i%10]}@example.com`.toLowerCase()}))};
+  if(p.endsWith("/ex_renewals"))return {value:[{_ex_membershipid_value:id(5011)},{_ex_membershipid_value:id(5030)}]};
   return undefined;
 }
