@@ -369,3 +369,9 @@ It would become a new function on the list of 54, probably shared across platfor
 - The scripts used for steps 2 and 3 (TypeScript AST rewrites) were one-off and are not in the repo.
 - Access report: **Select all** / **Select shown (N)** ticks every role matching the filter.
 - `docs/admin-console-functions-and-api-calls.pptx`: one slide per function, saying what it does and how many API calls it makes when opened. The counts were measured in the demo (fictional data, three Dataverse environments) by opening each menu page and reading `/api/overview/apicalls`. Rebuild it after functions change.
+
+## Word user guide (17 December 2026)
+- `docs/admin-console-user-guide.docx`: docs/USER-GUIDE.md as a Word document, with a cover, contents (Word fills it in on opening), nine parts (Getting started, Reports and service, Dataverse health, Runs and monitoring, Solutions and change, Data and security, Tenant, other workspaces, Administration) and a demo screenshot for each page. About 66 pages.
+- The demo user is not an administrator, so the Administration pages (except Approvals) have no screenshot.
+- It was built with a one-off script (the `docx` npm package plus Playwright screenshots of `npm run demo`), which is not in the repo. Rebuild it when USER-GUIDE.md changes a lot. Markdown remains the source.
+
