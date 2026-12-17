@@ -257,6 +257,17 @@ Check a list of tables against an environment. Type or paste one table per line 
 Before a bulk delete, owner change, share or re-parent, see what else it would do. Pick an environment, a table, what your job will do, and how many levels of relationships to follow. The page shows, table by table, what would be deleted too, which lookups would be cleared, what would block the delete, and what would change with it, as a tree you can fold. Under **Count the records your job would touch**, choose every row, the FetchXML your job uses, or a list of record IDs, and **Count** shows how many records each step would touch. If any related records would block the delete, a warning says so.
 
 **What else runs** lists the plug-in steps, cloud flows and classic workflows that start for those tables; they run once for every record, including ones changed by the cascade. **Before you run your job** gives advice for the action you chose. **Download Excel** saves the check. The page only reads: it never deletes or changes anything.
+## Right to be forgotten
+Replace personal data in Dataverse with made-up values, for one person or for whole tables. Pick an environment, then choose **One person** or **Whole tables**.
+
+- **One person:** choose the person's table (usually Contact, Lead or Account) and find them by email address or record id. Under each table, **Add a related table** lists the tables whose records point at it, such as their cases, and under those their notes or emails. You can go two levels down.
+- **Whole tables:** add each table. Every row is changed; rows already anonymised are skipped, so a second run carries on where the first stopped.
+
+For each table, the columns that look like personal data (names, email addresses, phone numbers, addresses, birth dates, descriptions and notes) are ticked for you. Untick any you want to keep, or **Show every column** to tick others. The **Seed** decides the made-up values: the same seed always gives the same values, so keep it if you may need to repeat a run. **Generate** makes a new one.
+
+**Preview** reads the records and shows how many would change and the made-up values they would get. It never shows or keeps the current values. **Anonymise…** asks for a reason, then goes through the change route: it needs the **Anonymise personal data** permission, is logged record by record in the audit log by column name only (never the old values), and in production you type the environment's name and someone else approves it before anything changes. One run covers up to 5,000 records, and up to 500 related records per record; run it again for more.
+
+Email addresses become `anon-…@example.invalid`, phone numbers `+00 0000 …`, names `Anon …`, other text `Removed …`; notes and descriptions are cleared, dates become 1 January 1900 and numbers are emptied. Dataverse's own audit history and attached files still hold the old values: delete those separately in the Power Platform admin centre.
 ## Connection handover
 When someone leaves or hands their work over, move their cloud flows onto another account's connections, usually a service account. Pick an environment, type the sign-in names of the person handing over and the account taking over, and choose **Check what would move**. Nothing changes yet.
 

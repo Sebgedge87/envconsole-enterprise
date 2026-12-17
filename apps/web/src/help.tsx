@@ -36,6 +36,7 @@ const topics: Record<string, string> = {
   "#/dependencies": "dependency-impact",
   "#/datamodel": "data-model",
   "#/cascade": "delete-update-check",
+  "#/forget": "right-to-be-forgotten",
   "#/handover": "connection-handover",
   "#/security": "security-roles",
   "#/usersettings": "user-settings",

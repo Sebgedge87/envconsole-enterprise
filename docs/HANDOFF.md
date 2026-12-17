@@ -12,6 +12,10 @@ Health now reads existing Solution Checker jobs and issues, Power Platform Advis
 
 Updated 14 December 2026. Branch `claude/phase1-skeleton` (main moved to de44aaf at the owner’s request).
 
+## Right to be forgotten (17 December 2026)
+
+`modules/dataverse/forget` (page `#/forget`, permissions `forget.read` and `forget.change`). One person (a parent record found by id or `emailaddress1`, then related tables through their lookups, two levels) or whole tables. Preview is GET only and returns counts and made-up values, never current values. Run goes through `c.change` with kind `forget.anonymise` (medium risk, reason always, approval in production, typed environment name, at most 5,000 records); runner `FORGET_RUNNER`. Items and audit entries hold table, record id, column names and the seed only; `fakeValue` derives each value from an HMAC of the seed, so approved runs write the same values. Not covered: Dataverse audit history, attachments, activity parties. Tests: `test/forget.test.ts`.
+
 ## Branding and menu update (17 December 2026)
 
 `platform/documents/brand.ts` brands every Word and HTML file the server sends (hook in the file answer in `platform/http/server.ts`; a handler can opt out with `brand: false`). Word: your logo and product name go in a page header (`word/headerBrand.xml`, or prepended to an existing default/first header), so it shows on every page; the client logo and "Prepared by … for …" are the first body paragraphs (page 1). Any brand colour is accepted: `platform/branding/colour.ts` `onBrand` picks white or #1b1b1b text on it, `textOnLight` darkens it only as far as 4.5:1 on white for buttons, links and reports. `Directory.branding()` returns both (`onBrand`, `textColour`), never saved; modules pass `textColour` to documents. Settings › Branding has a colour picker. Jobs nobody has set run from 4 am (`DEFAULT_HOUR`). The side menu is sticky and scrolls on its own on desktop.

@@ -58,6 +58,8 @@ export function demoTransport():FetchLike {
       const daysAgo=u.hostname.includes("-uat.")?220:u.hostname.includes("-dev.")?5:0;
       return Response.json({value:[{createdon:new Date(Date.now()-daysAgo*86400000).toISOString()}]});
     }
+    const forget=forgetDemo(u);
+    if(forget)return Response.json(forget);
     const match=/^example-(dev|uat|prod)\.crm11\.dynamics\.com$/.exec(u.hostname);
     if(match) u.hostname="example-"+match[1]+".example.invalid";
     try {
@@ -149,4 +151,30 @@ export async function seedDemo(store:OrgStore,ctx:TenantContext) {
   await saveMessageCenter(kept,{checkedAt:now.toISOString(),messages:await readMessageCenter(graph)});
   await saveReleasePlans(kept,[{id:"example-controls",product:"Power Apps",feature:"Modern form controls for accounts",enabledFor:"Users, automatically",
     ga:new Date(now.getTime()+21*86400000).toISOString().slice(0,10)}],"Fictional demo");
+}
+
+const FORGET_TABLES:Record<string,[string,string,string]>={contact:["Contact","contacts","contactid"],incident:["Case","incidents","incidentid"],annotation:["Note","annotations","annotationid"]};
+const FORGET_COLUMNS:Record<string,[string,string,number?][]>={
+  contact:[["firstname","String",50],["lastname","String",50],["emailaddress1","String",100],["telephone1","String",50],["mobilephone","String",50],["address1_line1","String",250],["address1_city","String",80],["address1_postalcode","String",20],["birthdate","DateTime"],["description","Memo"],["jobtitle","String",100],["creditlimit","Money"]],
+  incident:[["title","String",200],["description","Memo"],["productserialnumber","String",100]],
+  annotation:[["subject","String",500],["notetext","Memo"]]
+};
+const id=(n:number)=>"00000000-0000-4000-8000-"+String(n).padStart(12,"0");
+/** Fictional rows for the right-to-be-forgotten page: one person, two cases, notes. */
+function forgetDemo(u:URL):unknown {
+  if(!/\.crm11\.dynamics\.com$/.test(u.hostname))return undefined;
+  const p=decodeURIComponent(u.pathname), q=decodeURIComponent(u.search);
+  if(p.endsWith("/EntityDefinitions") && q.includes("IsValidForAdvancedFind"))return {value:Object.entries(FORGET_TABLES).map(([t,[d,set]])=>({LogicalName:t,EntitySetName:set,DisplayName:{UserLocalizedLabel:{Label:d}},IsActivity:false}))};
+  let m=/EntityDefinitions\(LogicalName='(\w+)'\)(\/.*)?$/.exec(p);
+  if(m && FORGET_TABLES[m[1]!]){
+    const t=m[1]!, cols=FORGET_COLUMNS[t]!;
+    if(!m[2]){const [d,set,pk]=FORGET_TABLES[t]!;return {LogicalName:t,EntitySetName:set,PrimaryIdAttribute:pk,DisplayName:{UserLocalizedLabel:{Label:d}}};}
+    if(m[2].endsWith("StringAttributeMetadata"))return {value:cols.filter(c=>c[1]==="String").map(([n,,max])=>({LogicalName:n,MaxLength:max,...(n.startsWith("email")?{FormatName:{Value:"Email"}}:{})}))};
+    if(m[2]==="/Attributes")return {value:cols.map(([n,type])=>({LogicalName:n,AttributeType:type,IsValidForUpdate:true,DisplayName:{UserLocalizedLabel:{Label:n}}}))};
+    if(m[2]==="/OneToManyRelationships")return {value:t==="contact"?[{SchemaName:"contact_as_customer_incidents",ReferencingEntity:"incident",ReferencingAttribute:"customerid"},{SchemaName:"Contact_Annotation",ReferencingEntity:"annotation",ReferencingAttribute:"objectid"}]:t==="incident"?[{SchemaName:"Incident_Annotation",ReferencingEntity:"annotation",ReferencingAttribute:"objectid"}]:[]};
+  }
+  if(p.endsWith("/contacts"))return {value:[{contactid:id(1),firstname:"Sam",lastname:"Example",emailaddress1:"sam@example.com",telephone1:"01632 960001",address1_city:"Exampleton",description:"Prefers email."}].concat(q.includes("$orderby")?[{contactid:id(2),firstname:"Alex",lastname:"Sample",emailaddress1:"alex@example.com",telephone1:"01632 960002",address1_city:"Sampleford",description:""}]:[])};
+  if(p.endsWith("/incidents"))return {value:[{incidentid:id(11),title:"Order 1001 arrived damaged",description:"Sam rang about a damaged parcel."},{incidentid:id(12),title:"Change of address",description:"New address given by phone."}]};
+  if(p.endsWith("/annotations"))return {value:q.includes(id(11))?[{annotationid:id(21),subject:"Call notes",notetext:"Spoke to Sam on 01632 960001."}]:[]};
+  return undefined;
 }
