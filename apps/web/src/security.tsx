@@ -4,7 +4,7 @@
  * roles from a team or person, through the change route, with the record and undo.
  * Content follows the original's public/pages/security.js and roleassign.js; the layout uses the Fluent kit.
  */
-import { Button, Checkbox, Combobox, Field, Input, Option, Textarea } from "@fluentui/react-components";
+import { Button, Checkbox, Field, Input, Textarea } from "@fluentui/react-components";
 import { ArrowDownload20Regular, ArrowUndo20Regular, Dismiss20Regular, Search20Regular } from "@fluentui/react-icons";
 import { useMemo, useState } from "react";
 import { api, download } from "./api.js";
@@ -299,18 +299,19 @@ function Access({ client }: { client: string }) {
         { value: "pick", label: which === "pick" && picked.length ? `Choose roles (${picked.length})` : "Choose roles" }]} />
       <p className="tile-sub">{which === "custom" ? "Roles your organisation made, including copies of Microsoft's. Leaves out Microsoft's built-in roles." : which === "all" ? "Microsoft's built-in roles and your own." : "Pick up to 100 roles."}</p>
       {which === "pick" && <div className="role-pick">
-        <Field label="Roles" hint={list.loading ? "Reading the roles…" : list.error ? "Couldn't read the roles." : `${all.length} roles in ${list.data?.environment ?? "this environment"}.`}>
-          <Combobox multiselect freeform placeholder="Type to find a role" value={find} selectedOptions={picked}
-            onChange={(e) => setFind((e.target as HTMLInputElement).value)}
-            onOptionSelect={(_, d) => { pick(d.selectedOptions); setFind(""); }}>
-            {matches.map((r) => <Option key={r.name} value={r.name} text={r.name}>{r.name}{r.builtIn ? " · built-in" : ""}</Option>)}
-          </Combobox>
+        <Field label="Find a role" hint={list.loading ? "Reading the roles…" : list.error ? "Couldn't read the roles." : `${picked.length} of ${all.length} roles chosen in ${list.data?.environment ?? "this environment"}. Tick as many as you need.`}>
+          <Input type="search" value={find} onChange={(_, d) => setFind(d.value)} placeholder="Type to filter the list" />
         </Field>
+        <div className="role-list" role="group" aria-label="Roles to include">
+          {matches.map((r) => <Checkbox key={r.name} checked={picked.includes(r.name)} disabled={!picked.includes(r.name) && picked.length >= 100}
+            onChange={(_, d) => pick(d.checked ? [...picked, r.name] : picked.filter((x) => x !== r.name))}
+            label={<span>{r.name}{r.builtIn && <span className="chip">Built-in</span>}</span>} />)}
+          {!matches.length && <p className="tile-sub">{list.loading ? "Reading the roles…" : "No roles match."}</p>}
+        </div>
         <div className="row-form">
           <Button size="small" disabled={!custom} onClick={() => pick(all.filter((r) => !r.builtIn).map((r) => r.name))}>All custom</Button>
           <Button size="small" disabled={!picked.length} onClick={() => pick([])}>Clear</Button>
         </div>
-        {picked.length > 0 && <div className="chips">{picked.map((n) => <Button key={n} size="small" appearance="subtle" icon={<Dismiss20Regular />} iconPosition="after" aria-label={`Remove ${n}`} onClick={() => pick(picked.filter((x) => x !== n))}>{n}</Button>)}</div>}
       </div>}
       <div className="row-form">
         <Button appearance="primary" disabled={!ready || sh.busy} onClick={() => sh.run(async () => setShown(await api<AccessData>(q)), "Read.")}>{sh.busy ? "Reading…" : "Show"}</Button>
