@@ -53,10 +53,6 @@ export function PersonMenu({ me, on, canSignOut }: { me: Me; on: boolean; canSig
   };
   return (
     <>
-      <div className="appearance" role="group" aria-label="Appearance">
-        {(["light","dark"] as const).map(mode=><Button key={mode} size="small" appearance={prefs.theme===mode?"primary":"secondary"}
-          aria-pressed={prefs.theme===mode} onClick={()=>setPref("theme",mode)}>{mode==="light"?"Light":"Dark"}</Button>)}
-      </div>
       <Menu
         checkedValues={{ theme: [prefs.theme] }}
         onCheckedValueChange={(_, d) => d.name === "theme" && d.checkedItems[0] && setPref("theme", d.checkedItems[0] as ThemeChoice)}

@@ -305,3 +305,10 @@ It would become a new function on the list of 54, probably shared across platfor
   - no console errors;
   - no sideways page scroll;
   - no PATCH or POST reaches the stand-in before approval.
+
+## Top bar tidy-up
+- The logo and product name sit first, on the far left. On a phone the menu button comes after the logo.
+- The workspace drop-down ("Power Platform") is removed. Other workspaces stay in the side menu under "More".
+- The Light/Dark buttons are removed. Theme is in your menu (click your name).
+- The client switcher is now labelled "Switch tenant".
+- With branding level Header, your name and the menu icon use the automatic text colour (`--on-brand`).

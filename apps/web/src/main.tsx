@@ -7,7 +7,7 @@ import { AllPages } from "./allpages.js";
  * pages the person may open, for features the client has), and one white panel for the page.
  * Fluent UI React v9 for controls; the soft shell look from design direction 01.
  */
-import { Menu as WorkspaceMenu, MenuTrigger, MenuPopover, MenuList, MenuItemRadio, Button, FluentProvider, MessageBar, MessageBarBody, OverlayDrawer, DrawerBody, DrawerHeader, DrawerHeaderTitle, Spinner } from "@fluentui/react-components";
+import { Button, FluentProvider, MessageBar, MessageBarBody, OverlayDrawer, DrawerBody, DrawerHeader, DrawerHeaderTitle, Spinner } from "@fluentui/react-components";
 import { Alert20Regular, MailArrowForward20Regular, Globe20Regular, Warning20Regular, QuestionCircle20Regular, DocumentArrowDown20Regular, HeartPulse20Regular, Pin20Regular, Search20Regular, ArrowLeft20Regular, Apps20Regular, Settings20Regular, Checkmark20Regular, DataUsage20Regular, Key20Regular, Flow20Regular, Braces20Regular, PersonLock20Regular, Building20Regular, Dismiss20Regular, History20Regular, Home20Regular, Navigation20Regular, PaintBrush20Regular, People20Regular, Receipt20Regular, ShieldPerson20Regular, Document20Regular, Clock20Regular, Pulse20Regular, Box20Regular, AppGeneric20Regular, ArrowSwap20Regular, BranchCompare20Regular, Rocket20Regular, CalendarLtr20Regular, CalendarClock20Regular, DatabaseSearch20Regular, BranchFork20Regular, DatabaseLink20Regular, DeleteDismiss20Regular, PersonSwap20Regular, ShieldKeyhole20Regular, PersonSettings20Regular, DocumentSearch20Regular, Gauge20Regular, CalendarError20Regular } from "@fluentui/react-icons";
 import { StrictMode, useCallback, useEffect, useMemo, useState, type ReactElement } from "react";
 import { createRoot } from "react-dom/client";
@@ -322,11 +322,11 @@ function App() {
       <div className={`shell lvl-${b.level}`}>
       <a className="skip" href="#main">Skip to the page</a>
       <header className="top">
-        {narrow && <Button appearance="subtle" icon={<Navigation20Regular />} aria-label="Open the menu" onClick={() => setDrawer(true)} />}
         <a href="#/" className="brand">
           {b.logo ? <img src={b.logo} alt="" className="logo" /> : <span className="logo mark" aria-hidden="true">{initials}</span>}
           <span className="product">{b.productName}</span>
         </a>
+        {narrow && <Button appearance="subtle" className="menubtn" icon={<Navigation20Regular />} aria-label="Open the menu" onClick={() => setDrawer(true)} />}
         <button type="button" className="searchbtn" onClick={() => setGoTo(true)} aria-haspopup="dialog" aria-keyshortcuts="Control+K /" aria-label="Go to a page, client or environment (Ctrl+K)">
           <Search20Regular aria-hidden="true" />
           <span className="searchbtn-text">Go to a page or environment…</span>
@@ -334,15 +334,6 @@ function App() {
         </button>
         <div className="workspace-controls">
           <ClientSwitcher me={me} value={client} onChange={changeClient} reload={()=>void load(client)} />
-          {client && workspaces.length > 1 && <WorkspaceMenu checkedValues={{ workspace: [workspace] }}>
-            <MenuTrigger disableButtonEnhancement>
-              <Button className="workspace-switch" aria-label={`Workspace: ${workspace}`}>{workspace}<span aria-hidden="true">⌄</span></Button>
-            </MenuTrigger>
-            <MenuPopover><MenuList aria-label="Workspaces">
-              {workspaces.map(w => <MenuItemRadio key={w.value} name="workspace" value={w.label}
-                onClick={() => { setDrawer(false); location.hash = w.value; }}>{w.label}</MenuItemRadio>)}
-            </MenuList></MenuPopover>
-          </WorkspaceMenu>}
         </div>
         <PersonMenu me={me} on={hash === "#/me"} canSignOut={me.menu.some((p) => p.route === "#/admin/clients")} />
         <GoTo me={me} client={client} onClient={changeClient} open={goTo} setOpen={setGoTo} />

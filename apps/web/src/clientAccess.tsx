@@ -11,8 +11,8 @@ export function ClientSwitcher({me,value,onChange,reload}:Props & {reload:()=>vo
   const selected=me.clients.find(c=>c.id===value);
   return <>
     <Button className="client-trigger" icon={<ArrowSwap20Regular/>} aria-haspopup="dialog"
-      aria-label={"Switch client or tenant. "+(selected?.name??"All clients")} onClick={()=>show(true)}>
-      <span><small>Switch client / tenant</small><strong>{selected?.name??"All clients"}</strong></span>
+      aria-label={"Switch tenant. "+(selected?.name??"All clients")} onClick={()=>show(true)}>
+      <span><small>Switch tenant</small><strong>{selected?.name??"All clients"}</strong></span>
     </Button>
     {open && <ClientList me={me} value={value} onChange={id=>{show(false);if(id!==value) onChange(id);}} close={()=>show(false)}/>}
     {me.selfApprove && me.modules.some(m=>m.id==="signin") && <SignIn key={value} reload={reload} name={selected?.name} admin={me.menu.some(p=>p.route==="#/admin/clients")}/>}
@@ -30,7 +30,7 @@ function ClientList({me,value,onChange,close}:Props & {close:()=>void}) {
   const clients=me.clients.filter(c=>[c.name,c.id,c.tenantId].some(v=>v?.toLowerCase().includes(query)));
   const rank=(id:string)=>recent.includes(id)?recent.indexOf(id):6;
   clients.sort((a,b)=>rank(a.id)-rank(b.id)||a.name.localeCompare(b.name));
-  return <ActionDialog title="Switch client or tenant" close={close}>
+  return <ActionDialog title="Switch tenant" close={close}>
     <Input autoFocus type="search" contentBefore={<Search20Regular/>} aria-label="Search clients and tenants"
       placeholder="Client name or tenant ID" value={search} onChange={(_,d)=>set(d.value)}
       onKeyDown={e=>{if(e.key==="Enter"&&clients.length===1)onChange(clients[0]!.id);}}/>
