@@ -17,6 +17,7 @@ import { randomUUID } from "node:crypto";
 import { dataverseReader, DATAVERSE } from "../../../connectors/dataverse/index.js";
 import { effectivePlan } from "../../../platform/entitlements/entitlements.js";
 import { defaultModel, scoreChecks } from "../../../platform/health/score.js";
+import { loadRules, parseRules, saveRules, scoreWithRules } from "./rules.js";
 import { HttpError, type RouteCall, type RouteHandler } from "../../../platform/http/server.js";
 import { RunLimiter } from "../../../platform/jobs/runlimit.js";
 import type { ModuleManifest } from "../../../platform/kernel/manifest.js";
@@ -82,7 +83,10 @@ export const HEALTH_MANIFEST: ModuleManifest = {
     { method: "GET", path: "/api/health/report", permission: "health.read", feature },
     { method: "GET", path: "/api/health/powerbi", permission: "health.read", feature },
     { method: "GET", path: "/api/health/model", permission: "health.read", feature },
-    { method: "PUT", path: "/api/health/model", permission: "org.manage", changesClientSystem: false, feature }
+    { method: "PUT", path: "/api/health/model", permission: "org.manage", changesClientSystem: false, feature },
+    { method: "GET", path: "/api/health/rules", permission: "health.read", feature },
+    { method: "PUT", path: "/api/health/rules", permission: "client.manage", changesClientSystem: false, feature },
+    { method: "POST", path: "/api/health/rules/preview", permission: "health.read", changesClientSystem: false, feature }
   ],
   pages: [{ route: "#/admin/health-score", title: "Health score", group: "Admin", permission: "org.manage", feature },
     { route: "#/value", title: "Value delivered", group: "Health & monitoring", permission: "health.read", feature },
@@ -160,6 +164,8 @@ const rewritten = [
 /** Checks still run with the original code, through the bridge (legacy.ts). */
 const fromOriginal = legacyChecks(new Set(rewritten.map((g) => g.id))).map((c) => c.id);
 const groups = [...rewritten, ...fromOriginal.map((id) => ({ id, sources: [id] }))];
+/** The finding ids behind a check. */
+const sourcesOf = (check: string) => groups.find((g) => g.id === check)?.sources ?? [check];
 
 function options(c: RouteCall) {
   const pro = effectivePlan(c.entitled.org) === "professional";
@@ -506,6 +512,30 @@ export const HEALTH_HANDLERS: Record<string, RouteHandler> = {
     await writeAudit(c.store, c.ctx, { what: "health.model", ...(c.ctx.clientId ? { clientId: c.ctx.clientId } : {}), result: "ok", detail: { model: model ?? "default" } });
     return { model: model ?? defaultModel };
   },
+  "GET /api/health/rules": async (c) => {
+    if (!c.ctx.clientId) throw new HttpError(400, "Choose a client first.");
+    return { rules: await loadRules(c.store, c.ctx.clientId), catalogue: catalogue.map(({ id, area, name }) => ({ id, area, name })), canEdit: can(c.ctx, c.access, "client.manage") };
+  },
+  "PUT /api/health/rules": async (c) => {
+    if (!c.ctx.clientId) throw new HttpError(400, "Choose a client first.");
+    const rules = parseRules((c.body as { rules?: unknown } | undefined)?.rules, new Set(catalogue.map((x) => x.id)));
+    await saveRules(c.store, c.ctx.clientId, rules);
+    await writeAudit(c.store, c.ctx, { what: "health.rules", clientId: c.ctx.clientId, result: "ok", detail: { rules: rules.length } });
+    return { rules };
+  },
+  "POST /api/health/rules/preview": async (c) => {
+    const { history } = await scope(c);
+    const rules = parseRules((c.body as { rules?: unknown } | undefined)?.rules, new Set(catalogue.map((x) => x.id)));
+    const run = (await history()).find((r) => !r.incomplete && !r.subset);
+    if (!run) throw new HttpError(409, "Run a full health check in this environment first.");
+    const checks = run.checks.map(({ id }) => catalogue.find((x) => x.id === id)).filter((x): x is (typeof catalogue)[number] => !!x);
+    const total = run.coverage.total;
+    const model = await loadModel(c.store);
+    const before = scoreWithRules({ findings: run.findings, checks, total, model, rules: [], sources: sourcesOf });
+    const after = scoreWithRules({ findings: run.findings, checks, total, model, rules, sources: sourcesOf });
+    const changed = after.findings.filter((f) => f.rule).map((f) => ({ id: f.id, title: f.title, from: f.ruledFrom, to: f.rating, rule: f.rule }));
+    return { at: run.at, before: before.coverage, after: after.coverage, changed };
+  },
   "GET /api/health/trend": async (c) => {
     const { history } = await scope(c);
     return healthTrend(await history(100));
@@ -691,18 +721,14 @@ async function executeHealthRun(p: {
       if (f.rating === "amber" || f.rating === "red") f.change = open ? "Still open" : "New";
       if (f.rating === "green" && open) f.change = "Fixed";
     }
-    const model = await loadModel(store);
-    const results = groups.filter((g) => selected.has(g.id)).map(({ id, sources }) => {
-      const check = eligible.find((item) => item.id === id)!;
-      const ratings = sources.map((k) => findings.find((f) => f.id === k)?.rating);
-      const rating = job.stop || ratings.some((r) => !r || r === "not-run") ? "not-run"
-        : ratings.includes("red") ? "red" : ratings.includes("amber") ? "amber" : "green";
-      return { id, area: check.area, version: check.version, rating } as const;
-    });
+    const rules = clientId ? await loadRules(store, clientId) : [];
+    const chosen = groups.filter((g) => selected.has(g.id)).map(({ id }) => eligible.find((item) => item.id === id)!);
+    const scored = scoreWithRules({ findings, checks: chosen, total: eligible.length, model: await loadModel(store), rules, sources: sourcesOf, stopped: job.stop });
+    const results = scored.results.map((r) => ({ ...r, version: chosen.find((c) => c.id === r.id)!.version }));
     const run: Run = {
       id: job.id, at: new Date().toISOString(), product: "dataverse", checks: results,
-      version: 7, subset: selected.size < available.length, incomplete: job.stop, model, findings,
-      coverage: scoreChecks(results, eligible.length, model)
+      version: 7, subset: selected.size < available.length, incomplete: job.stop, model: scored.model, findings: scored.findings,
+      coverage: scored.coverage
     };
     await store.putRecord(collection, `${9999999999999 - Date.parse(run.at)}-${run.id}`, run);
     return run;

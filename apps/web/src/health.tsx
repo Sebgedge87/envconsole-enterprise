@@ -2,12 +2,13 @@ import { ProgressDialog } from "./progress.js";
 import { Advisor, Checker, Auditing, UnmanagedLayers, BuildChecklist, SynapseLink } from "./health-details.js";
 import { HealthDownload } from "./health-download.js";
 import { ActionDialog, useReview } from "./dialog.js";
-import { Button, Checkbox, Input } from "@fluentui/react-components";
+import { Button, Checkbox, Field, Input } from "@fluentui/react-components";
 import { useEffect, useRef, useState } from "react";
 import { api, currentClientId, download } from "./api.js";
 import { ArrowDownload20Regular } from "@fluentui/react-icons";
 import { DataTable, EnvMatrix, type Env, LineChart, Section, useEnvironment } from "./kit.js";
 import { Head, NeedClient, State, useAction, useData, type PageProps } from "./pages.js";
+import { Choice } from "./choice.js";
 
 interface Result {
   id: string;
@@ -16,7 +17,7 @@ interface Result {
   checks?: { id: string }[];
   subset?: boolean;
   coverage: { ran: number; total: number; score: number | null };
-  findings: { id: string; title: string; rating: "red" | "amber" | "green" | "not-run"; change?: string; detail: string }[];
+  findings: { id: string; title: string; rating: "red" | "amber" | "green" | "not-run"; change?: string; detail: string; rule?: string }[];
 }
 interface History {
   runs: Result[];
@@ -128,7 +129,7 @@ function CheckPicker({ available, envs, current, close, run }: {
   </ActionDialog>;
 }
 
-type HealthTab = "checks" | "trend" | "advisor" | "synapse" | "checker" | "audit" | "layers" | "checklist";
+type HealthTab = "checks" | "trend" | "rules" | "advisor" | "synapse" | "checker" | "audit" | "layers" | "checklist";
 const DRILLDOWN: Record<string, { tab: HealthTab; label: string }> = {
   "configuration.unmanaged-layers-in-a-managed-environment": { tab: "layers", label: "Inspect layers" },
   "security.auditing": { tab: "audit", label: "Inspect auditing" },
@@ -210,6 +211,7 @@ function Findings({ result, runs, available, envId, me, onInspect }: { me: PageP
       { key: "change", label: "Change", value: (f) => result.incomplete ? "—" : f.change ?? "—" },
       { key: "detail", label: "What to do", value: (f) => f.detail, render: (f) => {
         const drill = DRILLDOWN[f.id];
+        if (f.rule) return <div className="finding-detail"><span>{f.detail}</span> <em>{f.rule}</em></div>;
         return drill ? <div className="finding-detail"><span>{f.detail}</span> <Button size="small" onClick={() => onInspect(drill.tab)}>{drill.label}</Button></div> : f.detail;
       } }
     ]} />
@@ -406,6 +408,65 @@ function Trends({ id }: { id: string }) {
 type Model = { overrides?: Record<string, { red: number; amber: number }>; weights: Record<string, number>; red: number; amber: number; securityCap: number };
 const AREA_LABELS: Record<string, string> = { security: "Security", processes: "Processes and jobs", configuration: "Configuration and ALM", integrations: "Integrations and plug-ins", design: "Design", storage: "Data and storage", portals: "Power Pages", scripts: "Scripts", microsoft: "Microsoft rule sets" };
 
+type Rule = { check: string; kind: "off" } | { check: string; kind: "at-least"; rating: "amber" | "red" } | { check: string; kind: "points"; red: number; amber: number } | { check: string; kind: "count-over"; over: number; rating: "amber" | "red" };
+interface Preview { at: string; before: { score: number | null; ran: number; total: number }; after: { score: number | null; ran: number; total: number }; changed: { id: string; title: string; from?: string; to: string; rule?: string }[] }
+const KINDS = [{ value: "off", label: "Turn off" }, { value: "at-least", label: "At least" }, { value: "points", label: "Points" }, { value: "count-over", label: "Count over" }];
+
+/** The client's own health rules, with a preview of the score before and after on the latest full run. */
+function Rules({ id }: { id: string }) {
+  const { data, loading, error, again } = useData<{ rules: Rule[]; catalogue: Check[]; canEdit: boolean }>("/api/health/rules");
+  const [rules, setRules] = useState<Rule[]>();
+  const [adding, add] = useState("");
+  const [preview, setPreview] = useState<Preview | null>(null);
+  const act = useAction();
+  useEffect(() => { if (data) setRules(data.rules); }, [data]);
+  const name = (check: string) => data?.catalogue.find((c) => c.id === check)?.name ?? check;
+  const set = (i: number, r: Rule) => { setRules(rules!.map((x, j) => (j === i ? r : x))); setPreview(null); };
+  const make = (check: string, kind: string): Rule => kind === "off" ? { check, kind } : kind === "points" ? { check, kind, red: 15, amber: 5 } : kind === "count-over" ? { check, kind, over: 10, rating: "amber" } : { check, kind: "at-least", rating: "amber" };
+  const n = (v: string) => Math.max(0, Math.round(Number(v) || 0));
+  return <State loading={loading} error={error}>
+    {rules && data && <Section title="Rules for this client" sub="Rules change how this client's checks are rated and scored from the next run: turn a check off, never rate it better than amber or red, change the points it costs, or raise it when the count it finds goes over a number. They never change what is read. Changed findings say which rule changed them.">
+      <DataTable label="Rules" rows={rules.map((r, i) => ({ r, i }))} rowKey={(x) => String(x.i)} empty="No rules: checks are rated as they are found." columns={[
+        { key: "check", label: "Check", head: true, value: (x) => name(x.r.check) },
+        { key: "kind", label: "Rule", value: (x) => x.r.kind, render: (x) => <Choice size="small" label="Rule" value={x.r.kind} options={KINDS} onChange={(k) => set(x.i, make(x.r.check, k))} /> },
+        { key: "detail", label: "Setting", value: () => "", render: (x) => {
+          const r = x.r;
+          const rating = (v: "amber" | "red", on: (v: "amber" | "red") => void) => <Choice size="small" label="Rating" value={v} options={[{ value: "amber", label: "Amber" }, { value: "red", label: "Red" }]} onChange={(v) => on(v as "amber" | "red")} />;
+          if (r.kind === "off") return "Not rated or scored";
+          if (r.kind === "at-least") return rating(r.rating, (v) => set(x.i, { ...r, rating: v }));
+          if (r.kind === "points") return <div className="row-form">
+            <Field label="Red"><Input type="number" min={0} max={100} value={String(r.red)} onChange={(_, d) => set(x.i, { ...r, red: Math.min(100, n(d.value)) })} /></Field>
+            <Field label="Amber"><Input type="number" min={0} max={100} value={String(r.amber)} onChange={(_, d) => set(x.i, { ...r, amber: Math.min(100, n(d.value)) })} /></Field>
+          </div>;
+          return <div className="row-form">
+            <Field label="More than"><Input type="number" min={0} value={String(r.over)} onChange={(_, d) => set(x.i, { ...r, over: n(d.value) })} /></Field>
+            {rating(r.rating, (v) => set(x.i, { ...r, rating: v }))}
+          </div>;
+        } },
+        { key: "remove", label: "", value: () => "", render: (x) => data.canEdit && <Button size="small" appearance="subtle" onClick={() => { setRules(rules.filter((_, j) => j !== x.i)); setPreview(null); }}>Remove</Button> }
+      ]} />
+      {data.canEdit && <div className="row-form">
+        <Field label="Add a rule for"><Choice list label="Check" placeholder="Choose a check" value={adding} options={data.catalogue.map((c) => ({ value: c.id, label: `${AREA_LABELS[c.area] ?? c.area} · ${c.name}` }))} onChange={(c) => { setRules([...rules, make(c, "at-least")]); add(""); setPreview(null); }} /></Field>
+      </div>}
+      <div className="row-form">
+        <Button disabled={act.busy} onClick={() => act.run(async () => setPreview(await api<Preview>("/api/health/rules/preview?environment=" + encodeURIComponent(id), { method: "POST", body: { rules } })), "")}>Preview on the latest run</Button>
+        {data.canEdit && <Button appearance="primary" disabled={act.busy} onClick={() => act.run(async () => { await api("/api/health/rules", { method: "PUT", body: { rules } }); again(); }, "Saved. The next run uses these rules.")}>Save rules</Button>}
+      </div>
+      {!data.canEdit && <p className="tile-sub">A client admin can change the rules.</p>}
+      {act.note}
+      {preview && <>
+        <p><strong>Score on {date(preview.at)}: {preview.before.score ?? "—"} now, {preview.after.score ?? "—"} with these rules</strong> ({preview.after.ran} of {preview.after.total} checks scored).</p>
+        <DataTable label="Findings the rules change" rows={preview.changed} rowKey={(c) => c.id} empty="These rules don't change any finding in that run." columns={[
+          { key: "title", label: "Finding", head: true, value: (c) => c.title },
+          { key: "from", label: "Was", value: (c) => ratings[c.from as keyof typeof ratings] ?? c.from ?? "" },
+          { key: "to", label: "Becomes", value: (c) => ratings[c.to as keyof typeof ratings] ?? c.to },
+          { key: "rule", label: "Rule", value: (c) => c.rule ?? "" }
+        ]} />
+      </>}
+    </Section>}
+  </State>;
+}
+
 /** The health score model: area weights and points lost, used by every later run. */
 export function ScoreModel() {
   const { data, loading, error, again } = useData<{ model: Model; default: Model; catalogue: Check[]; canEdit: boolean }>("/api/health/model");
@@ -484,6 +545,7 @@ export function Health({ me, client }: PageProps) {
           {([
             ["checks", "Checks"],
             ["trend", "Trend"],
+            ["rules", "Rules"],
             ["advisor", "Advisor"],
             ["synapse", "Synapse Link"],
             ["checker", "Solution Checker"],
@@ -506,6 +568,7 @@ export function Health({ me, client }: PageProps) {
           tab === "layers" ? <UnmanagedLayers key={env.id} id={env.id} /> :
           tab === "checklist" ? <BuildChecklist key={env.id} id={env.id} /> :
           tab === "trend" ? <Trends key={env.id} id={env.id} /> :
+          tab === "rules" ? <Rules key={JSON.stringify([client, env.id])} id={env.id} /> :
           <Results me={me} key={JSON.stringify([client, env.id])} id={env.id} name={env.name} envs={list} client={client} onInspect={setTab} />
         )}
       </State>

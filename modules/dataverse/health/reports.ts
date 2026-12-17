@@ -16,6 +16,9 @@ import { catalogue } from "./catalogue.js";
 import type { Finding } from "./deprecated.js";
 
 /** The score model's shape. */
+/** What a finding says, with the client rule that changed it (if any). */
+const said = (f: { detail: string; rule?: string }) => (f.rule ? `${f.detail} ${f.rule}` : f.detail);
+
 export type ScoreModel = HealthModel;
 type Area = keyof ScoreModel["weights"];
 
@@ -133,7 +136,7 @@ interface ReportDetails { client: string; preparedBy?: string; branding?: { prod
 function supportingRows(run: SavedRun) {
   return sorted(run.findings).map(f => ({
     ...f, area: AREA_NAMES[areaOf.get(f.id) ?? "configuration"],
-    notes: f.support?.length ? f.support : [{ observation: f.detail } as NonNullable<Finding["support"]>[number]]
+    notes: f.support?.length ? f.support : [{ observation: said(f) } as NonNullable<Finding["support"]>[number]]
   }));
 }
 
@@ -154,7 +157,7 @@ export function healthWorkbook(run: SavedRun, envName: string, brand = "", detai
   const ordered = sorted(run.findings);
   const findings: XCell[][] = [
     ["Area", "Check", "Rating", "Since last run", "What was found"].map(H),
-    ...ordered.map((f): XCell[] => [AREA_NAMES[areaOf.get(f.id) ?? "configuration"], f.title, { v: RATING[f.rating] ?? f.rating, s: style(f.rating) }, f.change ?? "", { v: f.detail, s: "wrap" }])
+    ...ordered.map((f): XCell[] => [AREA_NAMES[areaOf.get(f.id) ?? "configuration"], f.title, { v: RATING[f.rating] ?? f.rating, s: style(f.rating) }, f.change ?? "", { v: said(f), s: "wrap" }])
   ];
   const actions: XCell[][] = [[...findings[0]!, H("Owner"), H("Due date")]];
   ordered.forEach((f, i) => {
@@ -211,12 +214,12 @@ export function healthDocx(run: SavedRun, o: ReportDetails & { envName: string }
   if (red.length + amber.length) {
     b.push({ kind: "pagebreak" }, { kind: "h", level: 2, text: "What to do first" },
       { kind: "p", runs: [`Showing ${Math.min(10, red.length + amber.length)} of ${red.length + amber.length} open findings. Review red items first, then amber. Agree an owner and recheck after each fix.`] });
-    for (const f of sorted([...red, ...amber]).slice(0, 10)) b.push({ kind: "bullet", runs: [{ text: `${RATING[f.rating]} · ${f.title}: `, color: INK[f.rating]!, bold: true }, f.detail] });
+    for (const f of sorted([...red, ...amber]).slice(0, 10)) b.push({ kind: "bullet", runs: [{ text: `${RATING[f.rating]} · ${f.title}: `, color: INK[f.rating]!, bold: true }, said(f)] });
   }
   b.push({ kind: "pagebreak" }, { kind: "h", level: 2, text: "Findings" });
   for (const a of counts) {
     const fs = sorted(run.findings.filter((f) => (areaOf.get(f.id) ?? "configuration") === a.area));
-    b.push({ kind: "h", level: 3, text: a.name }, { kind: "table", header: ["Check", "What was found", "Rating"], widths: [2600, 5400, 1200], rows: fs.map((f) => [[{ text: f.title, bold: true }, ...(f.change ? [` · ${f.change}`] : [])], [f.detail], ratingCell(f.rating)]) });
+    b.push({ kind: "h", level: 3, text: a.name }, { kind: "table", header: ["Check", "What was found", "Rating"], widths: [2600, 5400, 1200], rows: fs.map((f) => [[{ text: f.title, bold: true }, ...(f.change ? [` · ${f.change}`] : [])], [said(f)], ratingCell(f.rating)]) });
   }
   b.push({ kind: "h", level: 2, text: "How the score was calculated" },
     { kind: "p", runs: ["The score combines measured areas using their weights. At least half the eligible checks must run and a measured area must have a positive weight. One check can cover several findings, so finding counts can differ from coverage."] });
@@ -314,7 +317,7 @@ ${filter("area","Area", rows.map(f => f.area))}${filter("rating","Rating",Object
 <nav><button id="reset">Clear filters</button><button id="expand">Expand / collapse details</button><button id="print">Print / save PDF</button></nav></section>
 <p id="count" role="status"></p>
 ${rows.map(f => `<article data-area="${esc(f.area)}" data-rating="${esc(RATING[f.rating]!)}" data-change="${esc(f.change ?? "")}">
-<small>${esc(f.area)} · ${esc(RATING[f.rating]!)} ${esc(f.change ?? "")}</small><h2>${esc(f.title)}</h2><p>${esc(f.detail)}</p>
+<small>${esc(f.area)} · ${esc(RATING[f.rating]!)} ${esc(f.change ?? "")}</small><h2>${esc(f.title)}</h2><p>${esc(said(f))}</p>
 <details><summary>Supporting detail</summary>${note("Check ID",f.id)}
 ${f.notes.map(n => `<div>${note("Source", n.source)}${note("Observation",n.observation)}${note("Rating criteria",n.rule)}${note("Recommendation",n.advice)}${note("Effort",n.effort)}${note("Evidence examples counted",n.count?.toString())}</div>`).join("")}</details></article>`).join("")}
 <script>${script}</script></html>`;

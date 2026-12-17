@@ -85,6 +85,9 @@ Under **Read client data**, start with **List environments**, then enter a retur
 Choose **Assistant & MCP → MCP connector**. Use **Test connection** to check tool discovery. A trusted MCP client needs the displayed Streamable HTTP endpoint, the console’s authentication and the **x-client** header shown. **client_overview** takes no arguments and returns permitted overview readings for that client. Keep local mode on the local machine.
 Test connection lists the permitted tools. Depending on your access these include environments, health summaries and findings, release waves, Message Center, weekly digests, expiry, configuration changes, live comparisons, improvements, monthly audits, page performance, open alerts (including Azure, Synapse Link and MSRC), security advisories and disclosures, saved capacity readings and the risk register. Only compare_environments contacts Dataverse. Review what your MCP client sends to its model provider before connecting.
 
+## Health check rules
+Health check › **Rules** sets this client's own rules. For any check you can turn it off (it isn't rated or scored), make it never better than amber or red, change the points it costs, or raise it to amber or red when the count it finds goes over a number you choose. Choose **Preview on the latest run** to see the score now and with your rules, and which findings change. A client admin saves the rules; they apply from the next run and never change what is read. A finding changed by a rule says so on the page and in reports.
+
 ## Health check reports
 Select a finding's name to see it in earlier runs: the date, rating, change and what it found each time. This uses the saved summaries only.
 
