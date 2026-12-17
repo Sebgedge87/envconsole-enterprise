@@ -352,4 +352,5 @@ It would become a new function on the list of 54, probably shared across platfor
 - After each HTTP request (`server.ts`, `.finally(meterAfter)`), each scheduled job (`schedules.ts`, key `job <module>/<job>`) and each approved change (`change <kind>`), `recordCalls` adds the counts to `client/<id>/apicalls/<yyyy-mm-dd>` (runs, calls, max per run, by endpoint, by host). Kept 35 days; counts only, no record data or people.
 - `GET /api/overview/apicalls?days=` (client.read) returns the function list (modules on the person's menu, with pages, routes, jobs), the daily summaries and the environments' hosts.
 - Web: `apps/web/src/functions.tsx` at `#/functions` (bottom of the menu, Ctrl+K, help topic `functions-and-api-calls`). `helpSummaryOf` now prefers a sentence saying what a page does over "Open …"/"Under …" (All pages benefits too).
-- Tests: `test/roleaccess.test.ts` checks the meter end to end.
+- `?format=xlsx[&environment=<id>]` on the same route returns a workbook from `platform/connect/meterreport.ts` (`callsWorkbook`, pure).
+- Tests: `test/roleaccess.test.ts` checks the meter and the workbook end to end.

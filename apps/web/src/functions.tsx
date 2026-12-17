@@ -3,12 +3,15 @@
  * made to the client's Microsoft systems, so the load on an environment can be judged. Counts come
  * from the API call meter (platform/connect/meter.ts): host, method, endpoint and numbers only.
  */
+import { Button } from "@fluentui/react-components";
+import { ArrowDownload20Regular } from "@fluentui/react-icons";
 import { useMemo, useState } from "react";
+import { download } from "./api.js";
 import { BarChart } from "./charts.js";
 import { Choice } from "./choice.js";
 import { helpSummary } from "./help.js";
 import { DataTable, Section, type Column } from "./kit.js";
-import { Head, NeedClient, State, useData, type PageProps } from "./pages.js";
+import { Head, NeedClient, State, useAction, useData, type PageProps } from "./pages.js";
 
 type Calls = { module: string; runs: number; calls: number; max: number; endpoints: Record<string, number>; hosts: Record<string, number> };
 type Fn = { module: string; name: string; pages: { route: string; title: string; group?: string }[]; routes: { method: string; path: string; changes?: boolean }[]; jobs: { id: string; name?: string }[] };
@@ -25,6 +28,7 @@ const n = (v: number) => v.toLocaleString();
 export function FunctionsPage({ me, client }: PageProps) {
   const [days, setDays] = useState("7");
   const [env, setEnv] = useState("all");
+  const dl = useAction();
   const { data, error, loading } = useData<Data>(client ? `/api/overview/apicalls?days=${days}` : null);
 
   const hostName = useMemo(() => new Map((data?.environments ?? []).map((e) => [e.host, e.name])), [data]);
@@ -90,7 +94,9 @@ export function FunctionsPage({ me, client }: PageProps) {
     <div className="row-form fn-filters">
       <div><span className="fn-filter-label">Period</span><Choice label="Period" value={days} onChange={setDays} options={PERIODS} /></div>
       <div><span className="fn-filter-label">Environment</span><Choice label="Environment" value={env} onChange={setEnv} options={[{ value: "all", label: "All" }, ...(data?.environments ?? []).map((e) => ({ value: e.id, label: e.name }))]} /></div>
+      <div><span className="fn-filter-label">Download</span><Button icon={<ArrowDownload20Regular />} disabled={dl.busy || !data} onClick={() => dl.run(() => download(`/api/overview/apicalls?days=${days}&format=xlsx${env === "all" ? "" : `&environment=${encodeURIComponent(env)}`}`, "api-calls.xlsx"), "Downloaded.")}>Excel</Button></div>
     </div>
+    {dl.note}
     <State loading={loading} error={error}>
       <Section title={total ? `${n(total)} API calls ${days === "1" ? "today" : `in the last ${period}`}` : "No API calls counted yet"} sub="Every request the console sent to Microsoft for this client: reads, changes and retries. Counting started with this version, so older runs aren't included.">
         <div className="tiles cards">

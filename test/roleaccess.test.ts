@@ -86,5 +86,10 @@ describe("role access report", () => {
     assert.ok(f.endpoints["GET RetrieveRolePrivilegesRole()"] > 0, JSON.stringify(f.endpoints));
     assert.ok(Object.keys(f.endpoints).every((k) => !k.includes(SALES) && !k.includes("?")));
     assert.ok(r.json.functions.some((x: { module: string }) => x.module === SECURITY_MANIFEST.id));
+    const x = await s.call("/api/overview/apicalls?days=7&format=xlsx&environment=dev", "vic");
+    assert.equal(x.status, 200);
+    const sheets = readXlsx(x.bytes);
+    assert.deepEqual(sheets.map((sh) => sh.name), ["Summary", "Functions", "By endpoint", "By environment", "By day"]);
+    assert.ok(sheets[2]!.rows.some((row) => row[3] === "RetrieveRolePrivilegesRole()"));
   });
 });

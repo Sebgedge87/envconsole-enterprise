@@ -21,6 +21,7 @@ import { findRunner, type ChangeRunner } from "../changes/runners.js";
 import { ConnectorError } from "../connect/contract.js";
 import type { ConnectorHub } from "../connect/hub.js";
 import { readCalls, recordCalls } from "../connect/meter.js";
+import { callsWorkbook } from "../connect/meterreport.js";
 import type { Environment } from "../directory/directory.js";
 import type { ClientEntitlement } from "../entitlements/entitlements.js";
 import { ApprovalError, claimForApply, recordApplied, type Approval, type ApprovalPart } from "../changes/approvals.js";
@@ -281,7 +282,18 @@ export function createApiServer(o: ServerOptions): Server {
       }));
       const hostOf = (a: string) => { try { return new URL(a).host.toLowerCase(); } catch { return a.toLowerCase(); } };
       const environments = (await directory.environments(clientId)).map((e) => ({ id: e.id, name: e.name, kind: e.kind, production: e.production, host: hostOf(e.address) }));
-      return send(res, 200, { functions, days: await readCalls(store, clientId, days), environments });
+      const daysRead = await readCalls(store, clientId, days);
+      if (url.searchParams.get("format") === "xlsx") {
+        const envs = await directory.environments(clientId);
+        const chosen = envs.find((e) => e.id === url.searchParams.get("environment"));
+        const host = chosen ? hostOf(chosen.address) : undefined;
+        const clientName = (await dir0.clients()).find((c) => c.id === clientId)?.name;
+        const file = callsWorkbook({ ...(clientName ? { client: clientName } : {}), period: days === 1 ? "Today" : `The last ${days} days`, days: daysRead, functions,
+          hostName: (h) => environments.find((e) => e.host === h)?.name ?? h, ...(host ? { host } : {}), ...(chosen ? { environment: chosen.name } : {}) });
+        const name = formatClientFilename(`api-calls-${new Date().toISOString().slice(0, 10)}.xlsx`, clientName ?? clientId, new Date().toISOString().slice(0, 10));
+        return send(res, 200, file, "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", { "content-disposition": `attachment; filename="${name.replace(/[^A-Za-z0-9._ -]/g, "_")}"` });
+      }
+      return send(res, 200, { functions, days: daysRead, environments });
     }
 
     const decision = o.registry.authorise(ctx, access, entitled, req.method ?? "GET", url.pathname);
