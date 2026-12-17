@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { readXlsx } from "../platform/documents/xlsx.js";
 import type { AddressInfo } from "node:net";
 import type { Server } from "node:http";
 import { after, before, describe, it } from "node:test";
@@ -92,9 +93,22 @@ describe("web server", () => {
     assert.ok(!me.menu.some((p) => p.route === "#/demo"), "a Professional feature is hidden on Essentials");
     assert.equal(me.branding.productName, "Admin Console");
     const vic = (await (await call("/api/me", "vic")).json()) as { menu: { route: string }[] };
-    assert.deepEqual(vic.menu.map((p) => p.route), ["#/overview", "#/reports", "#/help", "#/admin/approvals"], "a viewer sees Overview, Reports, Help and Approvals without administration controls");
+    assert.deepEqual(vic.menu.map((p) => p.route), ["#/overview", "#/reports", "#/exec", "#/help", "#/admin/approvals"], "a viewer sees Overview, Reports, the executive dashboard, Help and Approvals without administration controls");
     const cam = (await (await call("/api/me", "cam")).json()) as { clients: { id: string }[] };
     assert.deepEqual(cam.clients.map((c) => c.id), ["acme"]);
+  });
+
+  it("shows the executive dashboard for visible clients only, from kept readings, and exports it to Excel", async () => {
+    const all = (await (await call("/api/overview/executive", "alex")).json()) as { id: string; tiles: unknown[] }[];
+    assert.deepEqual(all.map((r) => r.id), ["acme", "other"]);
+    const cam = (await (await call("/api/overview/executive", "cam")).json()) as { id: string }[];
+    assert.deepEqual(cam.map((r) => r.id), ["acme"]);
+    const x = await call("/api/overview/executive?format=xlsx", "alex");
+    assert.equal(x.status, 200);
+    assert.match(x.headers.get("content-disposition") ?? "", /executive-dashboard-.*\.xlsx/);
+    const sheets = readXlsx(Buffer.from(await x.arrayBuffer()));
+    assert.deepEqual(sheets.map((s) => s.name), ["Clients", "Details"]);
+    assert.equal(sheets[0]!.rows.length, 3);
   });
 
   it("limits the overview to visible clients and enabled pages", async () => {

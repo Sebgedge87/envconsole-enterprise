@@ -17,6 +17,7 @@ import { PAGES, type PageProps } from "./pages.js";
 import { ClientSwitcher } from "./clientAccess.js";
 import { MODULE_PAGES } from "./modules.js";
 import { accentFor, brandThemes } from "./brandtheme.js";
+import { ExecutivePage } from "./executive.js";
 import { onBrand } from "../../../platform/branding/colour.js";
 import { GoTo, YourSettings, noteRecent, usePrefs, type ThemeChoice } from "./prefs.js";
 import { PersonMenu } from "./person.js";
@@ -34,6 +35,7 @@ const ICONS: Record<string, ReactElement> = {
   "#/overview": <Apps20Regular />,
   "#/help": <QuestionCircle20Regular />,
   "#/reports": <DocumentArrowDown20Regular />,
+  "#/exec": <Gauge20Regular />,
   "#/health": <HeartPulse20Regular />,
   "#/capacity": <DataUsage20Regular />,
   "#/jobs": <Clock20Regular />,
@@ -309,7 +311,7 @@ function App() {
   const settings = inSettingsArea(hash) && settingsPages.length > 0;
   // #/admin on its own opens the first settings page the person can see.
   if (hash === "#/admin" && settingsPages[0]) location.replace(settingsPages[0].route);
-  const page = route === "#/pages" ? { component: (p: PageProps) => <AllPages me={p.me} groups={workspaceGroups} icons={ICONS} /> } : route.startsWith("#/help") ? { component: Help } : hash.split("?")[0] === "#/reports" ? { component: Reports } : PAGES[hash.split("?")[0] as string] ?? MODULE_PAGES[hash.split("?")[0] as string];
+  const page = route === "#/exec" ? { component: (p: PageProps) => <ExecutivePage {...p} pick={pick} /> } : route === "#/pages" ? { component: (p: PageProps) => <AllPages me={p.me} groups={workspaceGroups} icons={ICONS} /> } : route.startsWith("#/help") ? { component: Help } : hash.split("?")[0] === "#/reports" ? { component: Reports } : PAGES[hash.split("?")[0] as string] ?? MODULE_PAGES[hash.split("?")[0] as string];
   const allowed = hash === "#/" || route === "#/pages" || route.startsWith("#/help/") || workspacePages.some(p => p.route === route);
   const Page = page && allowed ? page.component : null;
   const initials = b.productName.split(/\s+/).map((w) => w[0]).join("").slice(0, 2).toUpperCase();

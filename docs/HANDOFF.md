@@ -16,6 +16,10 @@ Updated 14 December 2026. Branch `claude/phase1-skeleton` (main moved to de44aaf
 
 `platform/documents/brand.ts` brands every Word and HTML file the server sends (hook in the file answer in `platform/http/server.ts`; a handler can opt out with `brand: false`). Word: your logo and product name go in a page header (`word/headerBrand.xml`, or prepended to an existing default/first header), so it shows on every page; the client logo and "Prepared by … for …" are the first body paragraphs (page 1). Any brand colour is accepted: `platform/branding/colour.ts` `onBrand` picks white or #1b1b1b text on it, `textOnLight` darkens it only as far as 4.5:1 on white for buttons, links and reports. `Directory.branding()` returns both (`onBrand`, `textColour`), never saved; modules pass `textColour` to documents. Settings › Branding has a colour picker. Jobs nobody has set run from 4 am (`DEFAULT_HOUR`). The side menu is sticky and scrolls on its own on desktop.
 
+## Executive dashboard (17 December 2026)
+
+`GET /api/overview/executive` (`platform/http/executive.ts`, handled in `server.ts` like the other overview routes) runs `readTiles` for every visible client the person has `client.read` on, with that client's plan and permissions, so it shows kept readings only. `?format=xlsx` gives a Clients sheet (one column per tile, coloured by tone, with a bar chart of the first numeric tile) and a Details sheet with each tile's note. The page is `#/exec` (admin manifest, group Shared, `apps/web/src/executive.tsx`). Selecting a figure picks that client and opens the tile's page.
+
 ## Custom health rules (17 December 2026)
 
 `modules/dataverse/health/rules.ts`: per-client rules (`client/<id>/health/rules`): `off`, `at-least` amber/red, `points` (a per-check override merged into the org model), `count-over` (sum of `support[].count`). `scoreWithRules` is used by the health run and by `POST /api/health/rules/preview`, which re-scores the latest full run. Findings keep `ruledFrom` and `rule`, so `unruled` can recover the found ratings. Rules are saved with `client.manage` and audited. The Health page has a Rules tab. Reports print the rule after the finding's detail.

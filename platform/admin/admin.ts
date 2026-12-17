@@ -64,6 +64,7 @@ export const ADMIN_MANIFEST: ModuleManifest = {
   pages: [
     { route: "#/overview", title: "Overview", permission: "client.read", feature: F },
     { route: "#/reports", title: "Reports", group: "Shared", permission: "client.read", feature: F },
+    { route: "#/exec", title: "Executive dashboard", group: "Shared", permission: "client.read", feature: F },
     { route: "#/help", title: "Help", group: "Shared", permission: "client.read", feature: F },
     { route: "#/admin/clients", title: "Clients", group: "Admin", permission: "client.create", feature: F },
     { route: "#/admin/roles", title: "Roles & permissions", group: "Admin", permission: "org.roles.manage", feature: F },

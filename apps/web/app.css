@@ -739,3 +739,10 @@ pre.trace { max-height: 280px; overflow: auto; white-space: pre-wrap; overflow-w
 .colour-pick { display: flex; gap: 8px; align-items: center; }
 .colour-pick input[type=color] { width: 44px; height: 32px; padding: 2px; border: 1px solid var(--line); border-radius: 6px; background: var(--panel); cursor: pointer; flex: none; }
 .colour-pick > .fui-Input { flex: 1; min-width: 0; }
+/* Executive dashboard */
+.exec-kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 12px; margin: 12px 0 16px; }
+.exec-kpis .tile { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.exec-cell { display: inline-flex; align-items: center; gap: 6px; background: none; border: 0; padding: 2px 0; color: inherit; font: inherit; cursor: pointer; text-align: left; }
+.exec-cell:hover strong, .exec-cell:focus-visible strong { text-decoration: underline; }
+.exec-cell:focus-visible { outline: 2px solid var(--link); outline-offset: 2px; border-radius: 4px; }
+.exec-cell > div { width: 72px; flex: none; }

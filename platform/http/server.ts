@@ -8,6 +8,7 @@
 import { brandReport } from "../documents/brand.js";
 import { randomUUID } from "node:crypto";
 import { overview } from "./overview.js";
+import { executive, executiveWorkbook } from "./executive.js";
 import { readTiles, type TileAnswer, type TileWork } from "../kernel/tiles.js";
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
 import { readFile } from "node:fs/promises";
@@ -216,6 +217,17 @@ export function createApiServer(o: ServerOptions): Server {
       if (!clientId) throw new HttpError(400, "Choose a client first.");
       if (!can(ctx, access, "client.read")) throw new HttpError(403, "Needs the client.read permission.");
       return send(res, 200, await readTiles(o.registry, o.tiles ?? {}, { ...ctx, clientId }, access, entitled, store, await directory.environments(clientId)));
+    }
+
+    if (req.method === "GET" && url.pathname === "/api/overview/executive") {
+      const clients = (await directory.clients()).filter((c) => visible.includes(c.id)).map((c) => ({ id: c.id, name: c.name, isTest: !!c.isTest }));
+      const rows = await executive(base, clients, directory, store, access, o.registry, o.tiles ?? {});
+      if (url.searchParams.get("format") === "xlsx") {
+        const b = await directory.branding();
+        const file = executiveWorkbook(rows, (b.textColour ?? b.colour).slice(1));
+        return send(res, 200, file, "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", { "content-disposition": `attachment; filename="executive-dashboard-${new Date().toISOString().slice(0, 10)}.xlsx"` });
+      }
+      return send(res, 200, rows);
     }
 
     if (req.method === "GET" && url.pathname === "/api/overview/reports") {
