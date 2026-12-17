@@ -67,10 +67,15 @@ function localHost(host: string | undefined, port: number): boolean {
   return host === `127.0.0.1:${port}` || host === `localhost:${port}` || host === `[::1]:${port}`;
 }
 
-/** Makes sure the local person is organisation admin (once), so a fresh install can be used straight away. */
+/**
+ * Makes sure the local person is organisation admin (once), so a fresh install can be used straight
+ * away, and that local mode has every page: the plan is Professional unless someone chose otherwise.
+ */
 export async function ensureLocalAdmin(backend: Backend): Promise<void> {
   const ctx = systemContext(LOCAL_ORG, undefined, "local-setup");
-  const dir = new Directory(new OrgStore(backend, ctx), ctx);
+  const store = new OrgStore(backend, ctx);
+  const dir = new Directory(store, ctx);
+  if (!(await store.getState("plan"))) await dir.setPlan({ plan: "professional" });
   const model = await dir.accessModel();
   if (!model.assignments.some((a) => a.principal === LOCAL_PRINCIPAL.id && a.roleId === "org-admin" && !a.clientId)) await dir.assign({ principal: LOCAL_PRINCIPAL.id, roleId: "org-admin" });
 }

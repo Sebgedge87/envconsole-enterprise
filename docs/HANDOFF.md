@@ -12,6 +12,10 @@ Health now reads existing Solution Checker jobs and issues, Power Platform Advis
 
 Updated 14 December 2026. Branch `claude/phase1-skeleton` (main moved to de44aaf at the owner’s request).
 
+## Plans in local mode (17 December 2026)
+
+Right to be forgotten is on Essentials. `ensureLocalAdmin` (`apps/local/main.ts`) sets the plan to Professional when none has been chosen, so `npm run local` shows every page; a plan changed under Settings is kept (`test/localplan.test.ts`).
+
 ## Handover to a service principal (17 December 2026)
 
 `findPerson` in `modules/dataverse/handover` also finds application users: by `applicationid` when given a GUID, else by `domainname`, then by `fullname` among application users (two matches refused). An app's `login` is its app id, so apply and undo plan again against the same record. The plan has `to.app` and `owned` (flows whose owner is the person handing over); with the owner option every owned flow gets an owner-only item. Tests: the "service principal" block in `test/handover.test.ts`.

@@ -33,7 +33,7 @@ export const FORGET_MANIFEST: ModuleManifest = {
     { id: "forget.read", name: "Preview anonymising", description: "See which records and columns would be anonymised. Reads only." },
     { id: "forget.change", name: "Anonymise personal data", description: "Replace personal data in Dataverse with made-up values, through the change route." }
   ],
-  features: [{ id: F, name: "Right to be forgotten", plan: "professional", useCases: ["forget"] }],
+  features: [{ id: F, name: "Right to be forgotten", plan: "essentials", useCases: ["forget"] }],
   routes: [
     { method: "GET", path: "/api/forget/tables", permission: "forget.read", feature: F },
     { method: "GET", path: "/api/forget/fields", permission: "forget.read", feature: F },
