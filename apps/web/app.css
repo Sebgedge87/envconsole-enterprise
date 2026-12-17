@@ -787,3 +787,5 @@ pre.trace { max-height: 280px; overflow: auto; white-space: pre-wrap; overflow-w
 .nav-fold[aria-expanded="true"] .chev { transform: rotate(90deg); }
 .nav-n { margin-left: auto; color: var(--text3); font-weight: 400; }
 @media (prefers-reduced-motion: reduce) { .nav-fold .chev { transition: none; } }
+/* The search box keeps one size and sits centred in the space between the brand and the switchers. */
+.top .searchbtn { width: min(100%, 420px); justify-self: center; }
