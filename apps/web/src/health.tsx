@@ -137,7 +137,23 @@ const DRILLDOWN: Record<string, { tab: HealthTab; label: string }> = {
   "integrations.synapse-link-and-data-export": { tab: "synapse", label: "Inspect Synapse Link" }
 };
 
-function Findings({ result, available, envId, me, onInspect }: { me: PageProps["me"]; result: Result; available: Check[]; envId: string; onInspect: (tab: HealthTab) => void }) {
+/** One finding across the saved runs on this page: rating and what was said each time (summaries only). */
+function FindingHistory({ finding, runs, current, close }: { finding: Result["findings"][number]; runs: Result[]; current: string; close: () => void }) {
+  const rows = runs.flatMap((run) => { const f = run.findings.find((x) => x.id === finding.id); return f ? [{ run, f }] : []; });
+  return <ActionDialog title={finding.title} close={close} finished>
+    <p>{ratings[finding.rating]}. {finding.detail}</p>
+    <strong>History in recent runs</strong>
+    <DataTable label="Finding history" rows={rows} rowKey={(r) => r.run.id} empty="This check wasn't in any other saved run." columns={[
+      { key: "at", label: "Date", head: true, value: (r) => r.run.at, render: (r) => date(r.run.at) + (r.run.id === current ? " · Showing" : "") },
+      { key: "rating", label: "Rating", value: (r) => ratings[r.f.rating] },
+      { key: "change", label: "Change", value: (r) => r.f.change ?? "—" },
+      { key: "detail", label: "What it found", value: (r) => r.f.detail }
+    ]} />
+  </ActionDialog>;
+}
+
+function Findings({ result, runs, available, envId, me, onInspect }: { me: PageProps["me"]; result: Result; runs: Result[]; available: Check[]; envId: string; onInspect: (tab: HealthTab) => void }) {
+  const [history, showHistory] = useState<Result["findings"][number] | null>(null);
   const dl = useAction();
   const [format, get] = useState("");
   const [rating, selectRating] = useState("");
@@ -188,7 +204,7 @@ function Findings({ result, available, envId, me, onInspect }: { me: PageProps["
         onClick={() => { choose(a); if (!a) selectRating(""); }}>{a ? labels[a] ?? a : "All areas"} · {rows.filter(f => (!rating || rating === f.rating) && (!a || group(f.id) === a)).length}</Button>)}
     </div>
     <DataTable label="Findings" rows={rows.filter(f => (!rating || rating === f.rating) && (!area || group(f.id) === area))} rowKey={(f) => f.id} columns={[
-      { key: "title", label: "Feature", head: true, value: (f) => f.title },
+      { key: "title", label: "Feature", head: true, value: (f) => f.title, render: (f) => <Button appearance="transparent" size="small" className="link-button" title="See this finding in earlier runs" onClick={() => showHistory(f)}>{f.title}</Button> },
       { key: "rating", label: "Rating", value: (f) => ratings[f.rating], render: (f) =>
         <span className="health-rating"><span className={`dot ${f.rating === "green" ? "good" : f.rating === "not-run" ? "grey" : f.rating}`} />{ratings[f.rating]}</span> },
       { key: "change", label: "Change", value: (f) => result.incomplete ? "—" : f.change ?? "—" },
@@ -197,6 +213,7 @@ function Findings({ result, available, envId, me, onInspect }: { me: PageProps["
         return drill ? <div className="finding-detail"><span>{f.detail}</span> <Button size="small" onClick={() => onInspect(drill.tab)}>{drill.label}</Button></div> : f.detail;
       } }
     ]} />
+    {history && <FindingHistory finding={history} runs={runs} current={result.id} close={() => showHistory(null)} />}
   </Section>;
 }
 
@@ -328,7 +345,7 @@ function Results({ id, name, envs, me, onInspect }: { me: PageProps["me"]; id: s
       {start.note}
       {stop.note}
       <State loading={loading && !data} error={error} empty={!result && "No saved checks for this environment."}>
-        {result && <Findings me={me} key={result.id} result={result} available={data?.available ?? []} envId={id} onInspect={onInspect} />}
+        {result && <Findings me={me} key={result.id} result={result} runs={data?.runs ?? []} available={data?.available ?? []} envId={id} onInspect={onInspect} />}
         <Section title="Recent runs" sub="The last 30 runs for this environment.">
           <DataTable label="Recent runs" rows={data?.runs ?? []} rowKey={(r) => r.id} columns={[
             { key: "date", label: "Date", head: true, value: (r) => r.at, render: (r) => date(r.at) },

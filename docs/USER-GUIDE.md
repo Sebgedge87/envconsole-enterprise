@@ -86,6 +86,8 @@ Choose **Assistant & MCP → MCP connector**. Use **Test connection** to check t
 Test connection lists the permitted tools. Depending on your access these include environments, health summaries and findings, release waves, Message Center, weekly digests, expiry, configuration changes, live comparisons, improvements, monthly audits, page performance, open alerts (including Azure, Synapse Link and MSRC), security advisories and disclosures, saved capacity readings and the risk register. Only compare_environments contacts Dataverse. Review what your MCP client sends to its model provider before connecting.
 
 ## Health check reports
+Select a finding's name to see it in earlier runs: the date, rating, change and what it found each time. This uses the saved summaries only.
+
 The **Word** and **HTML** health reports are the original console's full report. When you download one, the console runs a full read-only check of the environment just for that file. The Word report has the executive summary, current state, both rule sets, suggestions, Appendix A (every finding) and Appendix B (the evidence for each). The HTML report is an interactive dashboard: score, areas and findings you can filter. The evidence goes into the file only; the console doesn't keep it. If the environment can't be read, you get the summary report from the last saved check instead.
 
 **Power BI** (Health check › Power BI project) is a full health check report with the data inside: score, areas, every finding and its evidence, for each Dataverse environment. It doesn't connect or refresh; download a new one for newer results. Keep it with the client's other documents.
