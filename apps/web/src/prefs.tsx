@@ -191,6 +191,8 @@ interface Hit {
 
 /** Other words people use for a page, beyond its title and its help text. */
 const SYNONYMS: Record<string, string> = {
+  "#/functions": "api calls requests usage load impact throttling limits service protection function list what each page does explainer",
+  "#/pages": "every page list all functions directory",
   "#/security": "role access report security report privileges permissions table access create read write delete share",
   "#/datacheck": "validate validation data quality pre-run renewal membership exceptions dry run before after fetchxml flow workflow plug-in",
   "#/forget": "gdpr erase erasure anonymise anonymize delete personal data pii subject access dsar",
@@ -239,7 +241,8 @@ export function GoTo({ me, client, onClient, open, setOpen }: { me: Me; client: 
   const hits = useMemo<Hit[]>(() => {
     const go = (r: string) => () => (location.hash = r);
     const title = (r: string) => me.menu.find((x) => x.route === r)?.title;
-    const pages = me.menu;
+    // Shell pages that aren't in a module's menu, so search finds them too.
+    const pages = [...me.menu, ...(client ? [{ route: "#/functions", title: "Functions and API calls", group: "Pages" } as (typeof me.menu)[number]] : []), { route: "#/pages", title: "All pages", group: "Pages" } as (typeof me.menu)[number]];
     const out: Hit[] = [];
     const text = q.trim().toLowerCase();
     if (!text) for (const r of p.recent) if (title(r)) out.push({ key: `recent:${r}`, name: title(r)!, area: "Recent", run: go(r) });

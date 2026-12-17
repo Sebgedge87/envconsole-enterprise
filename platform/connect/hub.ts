@@ -9,10 +9,18 @@ import { ConnectorError, type ConnectorId, type ConnectorManifest, type FetchLik
 import type { Connection } from "./connections.js";
 import type { TokenCache, TokenProvider } from "./tokens.js";
 import { createWriter, type ChangeTicket, type Writer } from "../changes/writer.js";
+import { callKey, type CallKey, type Metered } from "./meter.js";
 
 /** Reaches one client's systems for one request or job. */
-export class ConnectorHub {
+export class ConnectorHub implements Metered {
   private readonly counts = new Map<ConnectorId, number>();
+  private readonly sent = new Map<CallKey, number>();
+  /** The fetch every reader and writer from this hub uses: the real one, counting each call for the API call meter. */
+  private readonly metered: FetchLike = (url, init) => {
+    const k = callKey(init.method, url);
+    this.sent.set(k, (this.sent.get(k) ?? 0) + 1);
+    return (this.fetchImpl ?? (globalThis.fetch as FetchLike))(url, init);
+  };
 
   constructor(
     private readonly ctx: TenantContext,
@@ -34,12 +42,12 @@ export class ConnectorHub {
 
   /** What a connector's reader needs (tokens, the read counter, and the fetch), after the same checks as tokens(). */
   use(m: ConnectorManifest, signal?: AbortSignal): Omit<ReaderOptions, "base"> {
-    return { tokens: this.tokens(m), onRead: this.onRead, ...(this.fetchImpl ? { fetch: this.fetchImpl } : {}), ...(signal ? { signal } : {}) };
+    return { tokens: this.tokens(m), onRead: this.onRead, fetch: this.metered, ...(signal ? { signal } : {}) };
   }
 
   /** A writer for one change (the ticket comes from the change route), after the same checks as tokens(). */
   writer(ticket: ChangeTicket, m: ConnectorManifest, base: string): Writer {
-    return createWriter(ticket, m, { base, tokens: this.tokens(m), ...(this.fetchImpl ? { fetch: this.fetchImpl as unknown as typeof fetch } : {}) });
+    return createWriter(ticket, m, { base, tokens: this.tokens(m), fetch: this.metered as unknown as typeof fetch });
   }
 
   /** The client's tenant, for links and messages. */
@@ -51,6 +59,11 @@ export class ConnectorHub {
   readonly onRead = (c: ConnectorId): void => {
     this.counts.set(c, (this.counts.get(c) ?? 0) + 1);
   };
+
+  /** Calls sent so far (reads and changes, retries included), by host, method and endpoint. */
+  calls(): ReadonlyMap<CallKey, number> {
+    return this.sent;
+  }
 
   /** Reads so far, by connector. */
   reads(): Partial<Record<ConnectorId, number>> {

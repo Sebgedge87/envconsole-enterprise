@@ -2,6 +2,7 @@ import { PendingWork, ReadyDownloads, Toasts } from "./progress.js";
 import { Help, helpLink } from "./help.js";
 import { Reports } from "./reports.js";
 import { AllPages } from "./allpages.js";
+import { FunctionsPage } from "./functions.js";
 /**
  * The web shell: header with the client switcher, a menu built from the modules' manifests (only
  * pages the person may open, for features the client has), and one white panel for the page.
@@ -325,6 +326,7 @@ function App() {
   // Everything else the person can open, so nothing is only behind the workspace switch or the profile menu.
   const more = [
     { route: "#/pages", title: "All pages", icon: <Apps20Regular /> },
+    { route: "#/functions", title: "Functions and API calls", icon: <DataUsage20Regular /> },
     ...(settingsPages[0] ? [{ route: settingsPages[0].route, title: "Settings", icon: <Settings20Regular /> }] : [])
   ];
   const changeClient = (id: string) => {
@@ -334,8 +336,8 @@ function App() {
   const settings = inSettingsArea(hash) && settingsPages.length > 0;
   // #/admin on its own opens the first settings page the person can see.
   if (hash === "#/admin" && settingsPages[0]) location.replace(settingsPages[0].route);
-  const page = route === "#/exec" ? { component: (p: PageProps) => <ExecutivePage {...p} pick={pick} /> } : route === "#/pages" ? { component: (p: PageProps) => <AllPages me={p.me} groups={workspaceGroups} icons={ICONS} /> } : route.startsWith("#/help") ? { component: Help } : hash.split("?")[0] === "#/reports" ? { component: Reports } : PAGES[hash.split("?")[0] as string] ?? MODULE_PAGES[hash.split("?")[0] as string];
-  const allowed = hash === "#/" || route === "#/pages" || route.startsWith("#/help/") || workspacePages.some(p => p.route === route);
+  const page = route === "#/exec" ? { component: (p: PageProps) => <ExecutivePage {...p} pick={pick} /> } : route === "#/pages" ? { component: (p: PageProps) => <AllPages me={p.me} groups={workspaceGroups} icons={ICONS} /> } : route === "#/functions" ? { component: FunctionsPage } : route.startsWith("#/help") ? { component: Help } : hash.split("?")[0] === "#/reports" ? { component: Reports } : PAGES[hash.split("?")[0] as string] ?? MODULE_PAGES[hash.split("?")[0] as string];
+  const allowed = hash === "#/" || route === "#/pages" || route === "#/functions" || route.startsWith("#/help/") || workspacePages.some(p => p.route === route);
   const Page = page && allowed ? page.component : null;
   const initials = b.productName.split(/\s+/).map((w) => w[0]).join("").slice(0, 2).toUpperCase();
 

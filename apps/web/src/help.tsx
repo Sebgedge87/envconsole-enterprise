@@ -29,6 +29,7 @@ const topics: Record<string, string> = {
   "#/monthly": "monthly-service",
   "#/alerts": "alerts",
   "#/exec": "executive-dashboard",
+  "#/functions": "functions-and-api-calls",
   "#/delivery": "report-delivery",
   "#/risks": "risk-register",
   "#/investigate": "record-investigation",
@@ -205,7 +206,11 @@ export function Help({ me }: PageProps) {
 
 /** The first sentence of a topic, as its one-line summary. */
 function helpSummaryOf(s: { lines: string[] }): string {
-  const first = s.lines.map((l) => l.trim()).find((l) => l && !l.startsWith("#") && !l.startsWith("|") && !l.startsWith("<!--")) ?? "";
-  const plain = first.replace(/^- /, "").replace(/\*\*|`/g, "").replace(/\[([^\]]+)\]\([^)]+\)/g, "$1");
-  return (/^.*?[.!?](\s|$)/.exec(plain)?.[0] ?? plain).trim();
+  const lines = s.lines.map((l) => l.trim()).filter((l) => l && !l.startsWith("#") && !l.startsWith("|") && !l.startsWith("<!--")).slice(0, 4);
+  const plain = (l: string) => l.replace(/^- /, "").replace(/\*\*|`/g, "").replace(/\[([^\]]+)\]\([^)]+\)/g, "$1");
+  const sentences = lines.flatMap((l) => plain(l).match(/[^.!?]+[.!?]+(?=\s|$)|[^.!?]+$/g) ?? []).map((x) => x.trim()).filter(Boolean);
+  // Prefer a sentence saying what the page does over one saying where to find it ("Open …", "Under Tenant, …").
+  const where = /^(open|choose|go to|under|in|from|select)\b/i;
+  const about = sentences.find((x) => !where.test(x) && x.length > 25) ?? sentences.find((x) => x.length > 25 && !/^open\b/i.test(x)) ?? sentences[0] ?? "";
+  return about.length > 220 ? `${about.slice(0, 217).replace(/\s+\S*$/, "")}…` : about;
 }

@@ -20,7 +20,8 @@ describe("role access report", () => {
       { LogicalName: "ex_order", DisplayName: { UserLocalizedLabel: { Label: "Order <draft>" } }, IsCustomEntity: true, Privileges: [priv(P(5), "prvReadex_order", "Read")] }] }],
     ["GET", /\/privileges\?/, 200, { value: [{ privilegeid: P(9), name: "prvExportToExcel", canbebasic: false, canbelocal: false, canbedeep: false, canbeglobal: true }] }],
     ["GET", /businessunits\?/, 200, { value: [{ businessunitid: P(99) }] }],
-    ["GET", /roles\?\$select=roleid,name,ismanaged&\$filter=_parentroleid_value eq null$/, 200, { value: [{ roleid: SALES, name: "Field sales", ismanaged: false }, { roleid: ADMIN, name: "System Administrator", ismanaged: true }] }],
+    ["GET", /roles\?\$select=roleid&\$filter=_parentroleid_value eq null and _roletemplateid_value ne null/, 200, { value: [{ roleid: ADMIN }] }],
+    ["GET", /roles\?\$select=roleid,name,ismanaged&\$filter=_parentroleid_value eq null$/, 200, { value: [{ roleid: SALES, name: "Field sales", ismanaged: false }, { roleid: ADMIN, name: "System Administrator", ismanaged: false }] }],
     ["GET", new RegExp(`RetrieveRolePrivilegesRole\\(RoleId=${SALES}\\)`), 200, { RolePrivileges: [{ PrivilegeId: P(2), Depth: "Global" }, { PrivilegeId: P(1), Depth: "Basic" }, { PrivilegeId: P(3), Depth: 0 }, { PrivilegeId: P(5), Depth: "Local" }, { PrivilegeId: P(9), Depth: "Global" }] }],
     ["GET", new RegExp(`RetrieveRolePrivilegesRole\\(RoleId=${ADMIN}\\)`), 200, { RolePrivileges: [1, 2, 3, 4, 5].map((n) => ({ PrivilegeId: P(n), Depth: "Global" })) }]
   ];
@@ -67,5 +68,23 @@ describe("role access report", () => {
     assert.equal(rows.length, 1 + 2 + 2);
     assert.equal(rows[1]![0], "Field sales");
     assert.equal((await s.call("/api/security/access?environment=dev&roles=Nobody", "vic")).status, 404);
+  });
+
+  it("lists the roles to choose from, marking Microsoft's built-in ones by their template", async () => {
+    const r = await s.call("/api/security/access/roles?environment=dev", "vic");
+    assert.equal(r.status, 200, JSON.stringify(r.json));
+    assert.deepEqual(r.json.roles.map((x: { name: string; builtIn: boolean }) => [x.name, x.builtIn]), [["Field sales", false], ["System Administrator", true]]);
+  });
+
+  it("counts each function's API calls by endpoint and environment, without ids", async () => {
+    const r = await s.call("/api/overview/apicalls?days=1", "vic");
+    assert.equal(r.status, 200, JSON.stringify(r.json));
+    const day = r.json.days.at(-1).functions;
+    const f = day["GET /api/security/access"];
+    assert.equal(f.module, SECURITY_MANIFEST.id);
+    assert.ok(f.runs >= 3 && f.calls >= f.runs);
+    assert.ok(f.endpoints["GET RetrieveRolePrivilegesRole()"] > 0, JSON.stringify(f.endpoints));
+    assert.ok(Object.keys(f.endpoints).every((k) => !k.includes(SALES) && !k.includes("?")));
+    assert.ok(r.json.functions.some((x: { module: string }) => x.module === SECURITY_MANIFEST.id));
   });
 });

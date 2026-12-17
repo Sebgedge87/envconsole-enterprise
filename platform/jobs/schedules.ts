@@ -11,6 +11,7 @@
  * one record per period.
  */
 import type { ConnectorHub } from "../connect/hub.js";
+import { recordCalls, type Metered } from "../connect/meter.js";
 import { Directory, type Environment } from "../directory/directory.js";
 import type { ClientEntitlement } from "../entitlements/entitlements.js";
 import type { ModuleRegistry } from "../kernel/registry.js";
@@ -147,11 +148,18 @@ async function work(deps: ScheduleDeps, store: OrgStore, ctx: TenantContext, key
   try {
     const environments = await dir.environments(clientId);
     const entitlement = await dir.entitlement(clientId);
+    const hubs: Metered[] = [];
     const systems = async () => {
       if (!deps.connect) throw new Error("Client systems can't be reached from here: sign-in isn't set up.");
-      return deps.connect(ctx, store, entitlement);
+      const hub = await deps.connect(ctx, store, entitlement);
+      hubs.push(hub);
+      return hub;
     };
-    return { ok: true, summary: await fn({ ctx, store, environments, systems, now }) };
+    try {
+      return { ok: true, summary: await fn({ ctx, store, environments, systems, now }) };
+    } finally {
+      await recordCalls(store, clientId, { module: key.split("/")[0] ?? "jobs", key: `job ${key}` }, hubs);
+    }
   } catch (e) {
     return { ok: false, error: (e as Error).message.split("\n")[0]!.slice(0, 500) };
   }

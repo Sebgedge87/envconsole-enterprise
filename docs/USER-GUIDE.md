@@ -521,6 +521,11 @@ Choose **All pages** at the bottom of the menu to see every page you can open, g
 
 Menu groups start folded, showing how many pages each holds, so the whole menu fits on one screen. Choose a group's name to open or close it; the console remembers which you left open in this browser. The group holding the page you're on is always open. Choosing a menu item always takes you to the top of the page.
 
+## Functions and API calls
+Choose **Functions and API calls** at the bottom of the menu, next to All pages. It lists every function you can use for the chosen client: what it does (the first line of its help), whether it only reads or can also change things, and how many calls it made to the client's Microsoft systems. For each function it shows the runs, the API calls in total, the calls per run, the most in one run, which environments it reached, and its main endpoints. Choose a **Period** (today, 7 days or 30 days) and an **Environment** to see the load on one environment. **Calls by endpoint** lists the Microsoft API endpoints behind each function, such as `GET roles` or `GET RetrieveRolePrivilegesRole()`.
+
+Every request counts: reads, approved changes, scheduled jobs and retries after Microsoft says "busy". Use the figures to judge the load before you run a function at scale, and compare them with Microsoft's limits: about 6,000 Dataverse requests per user in any 5 minutes, and a daily Power Platform request allowance that depends on the signed-in account's licence. Only the host, method, endpoint name and counts are kept, for 35 days. No record data, ids or names are kept. Counting started with this version, so earlier runs aren't included.
+
 ## Environments and DLP
 
 In **Tenant**, open **Environments & DLP**. A Power Platform or Dynamics 365 administrator can read the environment inventory and data loss prevention policies. Check the read warnings before interpreting gaps in coverage. **Outside console only** lists environments whose Dataverse address is absent from this client. Client managers can review the address and production classification and choose **Add environment**. This saves a console record and leaves Microsoft unchanged.

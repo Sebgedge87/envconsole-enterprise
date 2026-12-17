@@ -346,3 +346,10 @@ It would become a new function on the list of 54, probably shared across platfor
   - `report.ts` builds the HTML, which is self-contained with an inline filter/sort script and no outside URLs, and the Excel workbook.
   - The demo has a "Membership renewal" flow and 40 fictional memberships in `datacheckDemo`.
   - Tests: `test/datacheck.test.ts`.
+
+## API call meter and Functions page (17 December 2026)
+- `platform/connect/meter.ts`: `ConnectorHub` wraps its fetch so every request (reads, writer changes, retries) is counted as `host METHOD endpoint`; `endpointOf` drops ids, keys and the query.
+- After each HTTP request (`server.ts`, `.finally(meterAfter)`), each scheduled job (`schedules.ts`, key `job <module>/<job>`) and each approved change (`change <kind>`), `recordCalls` adds the counts to `client/<id>/apicalls/<yyyy-mm-dd>` (runs, calls, max per run, by endpoint, by host). Kept 35 days; counts only, no record data or people.
+- `GET /api/overview/apicalls?days=` (client.read) returns the function list (modules on the person's menu, with pages, routes, jobs), the daily summaries and the environments' hosts.
+- Web: `apps/web/src/functions.tsx` at `#/functions` (bottom of the menu, Ctrl+K, help topic `functions-and-api-calls`). `helpSummaryOf` now prefers a sentence saying what a page does over "Open …"/"Under …" (All pages benefits too).
+- Tests: `test/roleaccess.test.ts` checks the meter end to end.

@@ -20,6 +20,7 @@ import { ChangeRefused, runBatch, runChange, type ChangeKind, type ChangeResult,
 import { findRunner, type ChangeRunner } from "../changes/runners.js";
 import { ConnectorError } from "../connect/contract.js";
 import type { ConnectorHub } from "../connect/hub.js";
+import { readCalls, recordCalls } from "../connect/meter.js";
 import type { Environment } from "../directory/directory.js";
 import type { ClientEntitlement } from "../entitlements/entitlements.js";
 import { ApprovalError, claimForApply, recordApplied, type Approval, type ApprovalPart } from "../changes/approvals.js";
@@ -266,6 +267,23 @@ export function createApiServer(o: ServerOptions): Server {
       return send(res, 200, { reports: o.registry.reports({ ...ctx, clientId }, access, entitled), environments });
     }
 
+    // The function list with its routes, and the API calls each made to this client's systems (counts only).
+    if (req.method === "GET" && url.pathname === "/api/overview/apicalls") {
+      if (!clientId) throw new HttpError(400, "Choose a client first.");
+      if (!can(ctx, access, "client.read")) throw new HttpError(403, "Needs the client.read permission.");
+      const days = Math.min(Math.max(Number(url.searchParams.get("days")) || 7, 1), 35);
+      const menu = o.registry.menu({ ...ctx, clientId }, access, entitled);
+      const functions = o.registry.list().filter((m) => menu.some((p) => p.module === m.id)).map((m) => ({
+        module: m.id, name: m.name,
+        pages: menu.filter((p) => p.module === m.id).map((p) => ({ route: p.route, title: p.title, ...(p.group ? { group: p.group } : {}) })),
+        routes: m.routes.map((r) => ({ method: r.method, path: r.path, ...(r.changesClientSystem ? { changes: true } : {}) })),
+        jobs: m.jobs.map((j) => ({ id: j.id, ...(j.name ? { name: j.name } : {}) }))
+      }));
+      const hostOf = (a: string) => { try { return new URL(a).host.toLowerCase(); } catch { return a.toLowerCase(); } };
+      const environments = (await directory.environments(clientId)).map((e) => ({ id: e.id, name: e.name, kind: e.kind, production: e.production, host: hostOf(e.address) }));
+      return send(res, 200, { functions, days: await readCalls(store, clientId, days), environments });
+    }
+
     const decision = o.registry.authorise(ctx, access, entitled, req.method ?? "GET", url.pathname);
     if (decision.status === 404) throw new HttpError(404, "There's nothing here.");
     if (decision.status === 403) {
@@ -284,6 +302,9 @@ export function createApiServer(o: ServerOptions): Server {
       if (!env) throw new HttpError(404, "That environment isn't one of this client's.");
       return env;
     };
+    // Every client-system call this request makes is counted for the API call meter.
+    const hubs: ConnectorHub[] = [];
+    const meterAfter = () => clientId && hubs.length ? recordCalls(store, clientId, { module: o.registry.route(req.method ?? "GET", url.pathname)?.module.id ?? "platform", key: `${req.method} ${url.pathname}` }, hubs) : Promise.resolve();
     const answer = await handler({
       ctx,
       store,
@@ -316,7 +337,9 @@ export function createApiServer(o: ServerOptions): Server {
       },
       systems: async () => {
         if (!o.connect) throw new HttpError(503, "Client systems can't be reached from here yet: sign-in isn't set up.");
-        return o.connect(ctx, store, entitled.client);
+        const hub = await o.connect(ctx, store, entitled.client);
+        hubs.push(hub);
+        return hub;
       },
       change: async (kind, r, writer) => {
         const env = await environment(r.environmentId);
@@ -353,9 +376,10 @@ export function createApiServer(o: ServerOptions): Server {
             parts.push({ ...part, status: "failed", error: safeMessage(e, log) });
           }
         }
+        if (hub) await recordCalls(store, a.clientId, { module: "changes", key: `change ${a.kind}` }, [await hub.catch(() => ({ calls: () => new Map<string, number>() }))]);
         return recordApplied(store, a.id, parts);
       }
-    });
+    }).finally(meterAfter);
     if (!url.pathname.startsWith("/api/admin/audit") && (clientId || o.hosted)) {
       const area = url.pathname.split("/").slice(0, 3).join("/");
       const ak = `${ctx.orgId}|${ctx.principal.id}|${clientId ?? ""}|${area}`;
