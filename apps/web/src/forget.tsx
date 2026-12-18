@@ -25,10 +25,23 @@ const STYLES: { value: Style; label: string; hint: string }[] = [
   { value: "realistic", label: "Realistic", hint: "Fictional but lifelike: names from a made-up list, …@example.invalid, +44 7700 900… (a range kept for drama)." },
   { value: "blank", label: "Blank", hint: "Every ticked column is emptied." }
 ];
+type AuditChoice = "delete" | "keep" | "only";
+const AUDIT: { value: AuditChoice; label: string; hint: string }[] = [
+  { value: "delete", label: "Delete after anonymising", hint: "For audited tables, each record's Dataverse audit history is deleted straight after its columns are replaced, including the audit row the update itself writes with the old values." },
+  { value: "keep", label: "Keep", hint: "Audit history is left alone, for example under a legal hold. It still holds the old values, so the request isn't complete until it is deleted." },
+  { value: "only", label: "Audit history only", hint: "Changes no columns. Deletes the audit history of every record found on audited tables: use it for people anonymised before, or when an earlier deletion failed." }
+];
+interface AuditSettings { on: boolean; retentionDays?: number }
+const keptFor = (a: AuditSettings) => {
+  if (a.retentionDays === undefined) return "";
+  if (a.retentionDays < 0) return ", and the log is kept forever";
+  return `, and the log is kept for ${a.retentionDays.toLocaleString()} days`;
+};
 interface Related { relationship: string; table: string; lookup: string }
 interface Preview {
   environment: { id: string; name: string; production: boolean }; total: number; starting?: number; overLimit: boolean;
-  tables: { key: string; table: string; display: string; records: number; alreadyDone: number; capped: boolean; columns: { name: string; kind: Kind; records: number }[]; sample: { id: string; after: Record<string, string | null> }[] }[];
+  audit: { choice: AuditChoice; on?: boolean; retentionDays?: number; tables: string[]; records: number };
+  tables: { key: string; table: string; display: string; records: number; alreadyDone: number; capped: boolean; audited: boolean; columns: { name: string; kind: Kind; records: number }[]; sample: { id: string; after: Record<string, string | null> }[] }[];
 }
 
 const KIND_LABEL: Record<Kind, string> = { email: "email", phone: "phone", name: "name", text: "text", memo: "cleared", date: "1900-01-01", number: "emptied" };
@@ -120,12 +133,13 @@ function Examples({ seed, style }: Readonly<{ seed: string; style: Style }>) {
 /** The Right to be forgotten page. */
 export function ForgetPage({ me, client }: Readonly<PageProps>) {
   const { env, picker, loading, error } = useEnvironment(client);
-  const tables = useData<{ tables: { table: string; display: string }[] }>(env ? `/api/forget/tables?environment=${env.id}` : null);
+  const tables = useData<{ audit?: AuditSettings; tables: { table: string; display: string; audited: boolean }[] }>(env ? `/api/forget/tables?environment=${env.id}` : null);
   const names = new Map((tables.data?.tables ?? []).map((t) => [t.table, t.display]));
   const [mode, setMode] = useState<"person" | "tables">("person");
   const [parts, setParts] = useState<Part[]>([]);
   const [how, setHow] = useState<"email" | "id" | "fetchXml">("email");
   const [style, setStyle] = useState<Style>("marked");
+  const [audit, setAudit] = useState<AuditChoice>("delete");
   const used = useData<{ seeds: SeedUse[] }>(client ? "/api/forget/seeds" : null);
   const [who, setWho] = useState("");
   const [seed, setSeed] = useState(newSeed);
@@ -137,20 +151,26 @@ export function ForgetPage({ me, client }: Readonly<PageProps>) {
   const look = useAction();
   const go = useAction();
   useEffect(() => { setParts([]); setPreview(undefined); setAnswer(undefined); }, [env?.id, mode]);
-  useEffect(() => setPreview(undefined), [parts, who, how, seed, style]);
+  useEffect(() => setPreview(undefined), [parts, who, how, seed, style, audit]);
   if (!client) return <NeedClient me={me} />;
   const body = () => ({
-    mode, environment: env!.id, seed, style,
+    mode, environment: env!.id, seed, style, auditHistory: audit,
     ...(mode === "person" ? { parent: { table: parts[0]?.table, [how]: who.trim() } } : {}),
     tables: parts.map((p) => ({ key: p.key, table: p.table, ...(p.parentKey ? { parentKey: p.parentKey, lookup: p.lookup } : {}), fields: Object.entries(p.fields ?? {}).map(([name, f]) => ({ name, ...f })) }))
   });
-  const ready = parts.length > 0 && parts.every((p) => Object.keys(p.fields ?? {}).length) && seed.trim().length >= 8 && (mode === "tables" || who.trim());
+  const only = audit === "only";
+  const audited = (tables.data?.tables ?? []).filter((t) => t.audited);
+  const ready = parts.length > 0 && parts.every((p) => only || Object.keys(p.fields ?? {}).length) && seed.trim().length >= 8 && (mode === "tables" || who.trim());
   const run = () => go.run(async () => {
     const a = await api<ChangeAnswer>("/api/forget/run", { method: "POST", body: { ...body(), reason, ...(env!.production ? { confirm } : {}) } });
     setAnswer(a);
     setAsking(false);
     if (a.status === "approval-needed") { dispatchEvent(new Event("ece-approvals")); notify(`Anonymising in ${env!.name} is waiting for approval.`, "info", "#/admin/approvals"); }
-    if (a.status === "applied") { const bad = a.results.filter((r) => !r.ok).length; notify(bad ? `Anonymised ${a.results.length - bad} records in ${env!.name}; ${bad} didn't work.` : `Anonymised ${a.results.length} records in ${env!.name}.`, bad ? "error" : "success", "#/forget"); setPreview(undefined); }
+    if (a.status === "applied") {
+      const bad = a.results.filter((r) => !r.ok).length, verb = only ? "Cleared the audit history of" : "Anonymised";
+      notify(bad ? `${verb} ${a.results.length - bad} records in ${env!.name}; ${bad} didn't work.` : `${verb} ${a.results.length} records in ${env!.name}.`, bad ? "error" : "success", "#/forget");
+      setPreview(undefined);
+    }
   }, "Sent.");
   const tableOptions = (tables.data?.tables ?? []).map((t) => ({ value: t.table, label: `${t.display} (${t.table})` }));
   const add = (p: Part) => setParts((xs) => [...xs, p]);
@@ -197,29 +217,43 @@ export function ForgetPage({ me, client }: Readonly<PageProps>) {
             <Examples seed={seed} style={style} />
           </div>
         </Section>
+        {tables.data && (
+          <Section title="Audit history" sub="Anonymising changes current values only. Dataverse auditing keeps the old ones, so for audited tables the audit history has to go too.">
+            <Choice label="Audit history of the records" value={audit} onChange={(v) => setAudit(v as AuditChoice)} options={AUDIT.map(({ value, label }) => ({ value, label }))} />
+            <p className="tile-sub">{AUDIT.find((x) => x.value === audit)!.hint}</p>
+            <p className={audited.length && audit === "keep" ? "banner warn" : "tile-sub"}>{(() => {
+              const a = tables.data.audit;
+              if (a && !a.on) return `Auditing is off in ${env?.name ?? "this environment"}, so no new audit history is written. History written while it was on stays until it is deleted or reaches its retention date.`;
+              const settings = a ? `Auditing is on in ${env?.name ?? "this environment"}${keptFor(a)}. ` : "";
+              if (!audited.length) return `${settings}No table has auditing turned on.`;
+              return `${settings}${audited.length} table${audited.length === 1 ? " is" : "s are"} audited: ${audited.map((t) => t.display).join(", ")}.`;
+            })()}</p>
+            <p className="tile-sub">Deleting audit history needs the Delete Audit Record Change History privilege (System Administrator has it). Older history can also be removed in bulk by date in the Power Platform admin centre (Settings › Audit and logs › Audit log management), and the retention period there decides how long new history stays.</p>
+          </Section>
+        )}
         {env && parts.map((p) => (
           <PartCard key={p.key} part={p} parts={parts} env={env.id} person={mode === "person"} tables={names} update={upd} add={add} {...(mode === "tables" || p.parentKey ? { remove: () => drop(p.key) } : { remove: () => setParts([]) })} />
         ))}
         {parts.length > 0 && (
           <div className="row-form">
             <Button appearance="primary" icon={<Eye20Regular />} disabled={!ready || look.busy} onClick={() => look.run(async () => setPreview(await api<Preview>("/api/forget/preview", { method: "POST", body: body() })), "Previewed.")}>{look.busy ? "Reading…" : "Preview"}</Button>
-            {!ready && <span className="tile-sub">Choose {mode === "person" ? "the person, " : ""}at least one column in every table, and a seed of 8 or more characters.</span>}
+            {!ready && <span className="tile-sub">Choose {mode === "person" ? "the person, " : ""}{only ? "the tables" : "at least one column in every table"}, and a seed of 8 or more characters.</span>}
           </div>
         )}
         {look.note}
         {preview && (
-          <Section title={`${preview.total.toLocaleString()} record${preview.total === 1 ? "" : "s"} to anonymise in ${preview.environment.name}`}
+          <Section title={`${preview.total.toLocaleString()} record${preview.total === 1 ? "" : "s"} ${only ? "with audit history to delete" : "to anonymise"} in ${preview.environment.name}`}
             sub={`${(() => {
               if (mode === "person" && how === "fetchXml" && preview.starting !== undefined) return "The FetchXML found " + preview.starting.toLocaleString() + " " + (preview.tables[0]?.display ?? "record") + " record" + (preview.starting === 1 ? "" : "s") + ". ";
               return "";
-            })()}Shows the made-up values only. Columns already empty or anonymised are left alone.`}
-            actions={<Button appearance="primary" icon={<PersonDelete20Regular />} disabled={!preview.total} onClick={() => { setAnswer(undefined); setConfirm(""); setAsking(true); }}>Anonymise…</Button>}>
+            })()}${only ? "No columns change." : "Shows the made-up values only. Columns already empty or anonymised are left alone."}`}
+            actions={<Button appearance="primary" icon={<PersonDelete20Regular />} disabled={!preview.total} onClick={() => { setAnswer(undefined); setConfirm(""); setAsking(true); }}>{only ? "Delete audit history…" : "Anonymise…"}</Button>}>
             {preview.overLimit && <p className="banner warn">More than one run can take (5,000 records, 1,000 FetchXML matches, or 500 related records per record). This run covers the first ones; run it again for the rest.</p>}
             {preview.tables.map((t) => (
               <div key={t.key} className="forget-preview">
-                <h3>{t.display} <span className="tile-sub mono">{t.table}</span></h3>
-                <p className="tile-sub">{t.records.toLocaleString()} to change{t.alreadyDone ? ` · ${t.alreadyDone.toLocaleString()} already empty or anonymised` : ""} · {t.columns.filter((c) => c.records).map((c) => `${c.name} (${c.records})`).join(", ")}</p>
-                {t.sample.length > 0 && <div className="scroll"><table className="data">
+                <h3>{t.display} <span className="tile-sub mono">{t.table}</span>{t.audited && <span className="chip">Audited</span>}</h3>
+                <p className="tile-sub">{t.records.toLocaleString()} {only ? "with history to delete" : "to change"}{t.alreadyDone ? ` · ${t.alreadyDone.toLocaleString()} already empty or anonymised` : ""} · {t.columns.filter((c) => c.records).map((c) => `${c.name} (${c.records})`).join(", ")}</p>
+                {!only && t.sample.length > 0 && <div className="scroll"><table className="data">
                   <thead><tr><th scope="col">Record</th><th scope="col">Becomes</th></tr></thead>
                   <tbody>{t.sample.map((s) => <tr key={s.id}><td className="mono">{s.id}</td><td>{Object.entries(s.after).map(([k, v]) => {
                     const content = () => {
@@ -232,15 +266,23 @@ export function ForgetPage({ me, client }: Readonly<PageProps>) {
                 </table></div>}
               </div>
             ))}
-            <p className="tile-sub">Dataverse's own audit history and attached files still hold the old values. Delete those separately (Power Platform admin centre, Settings › Audit and logs).</p>
+            <p className={preview.audit.tables.length && preview.audit.choice === "keep" ? "banner warn" : "tile-sub"}>{(() => {
+              const a = preview.audit;
+              if (!a.tables.length) return "None of these tables is audited, so there's no audit history to delete.";
+              if (a.choice === "keep") return `Audit history is kept for ${a.tables.join(", ")}: it still holds the old values.`;
+              return `Audit history is deleted for ${a.records.toLocaleString()} record${a.records === 1 ? "" : "s"} on ${a.tables.join(", ")}.`;
+            })()} Attached files and any copies outside Dataverse (exports, backups, data lake) still need handling separately.</p>
           </Section>
         )}
         {answer?.status === "approval-needed" && <p className="banner warn">Waiting for approval. Nothing has changed yet. Once someone else approves it on <a href="#/admin/approvals">Approvals</a>, it is carried out once.</p>}
-        {answer?.status === "applied" && <p className={`banner ${answer.results.every((r) => r.ok) ? "" : "bad"}`}>Anonymised {answer.results.filter((r) => r.ok).length} records. {answer.results.some((r) => !r.ok) ? `Didn't work: ${answer.results.filter((r) => !r.ok).slice(0, 5).map((r) => String(r.item) + ": " + r.error).join("; ")}` : "Each one is in the audit log, by column name only."}</p>}
+        {answer?.status === "applied" && <p className={`banner ${answer.results.every((r) => r.ok) ? "" : "bad"}`}>{only ? "Cleared the audit history of" : "Anonymised"} {answer.results.filter((r) => r.ok).length} records. {answer.results.some((r) => !r.ok) ? `Didn't work: ${answer.results.filter((r) => !r.ok).slice(0, 5).map((r) => String(r.item) + ": " + r.error).join("; ")}` : "Each one is in the audit log, by column name only."}</p>}
         {asking && preview && env && (
-          <ActionDialog title={`Anonymise ${preview.total.toLocaleString()} records in ${env.name}?`} close={() => setAsking(false)} busy={go.busy}
-            actions={<Button appearance="primary" disabled={go.busy || !reason.trim() || (env.production && confirm.trim() !== env.name)} onClick={run}>{env.production ? "Ask for approval" : "Anonymise"}</Button>}>
-            <p>This replaces the ticked columns with made-up values. It can't be undone.</p>
+          <ActionDialog title={`${only ? "Delete the audit history of" : "Anonymise"} ${preview.total.toLocaleString()} records in ${env.name}?`} close={() => setAsking(false)} busy={go.busy}
+            actions={<Button appearance="primary" disabled={go.busy || !reason.trim() || (env.production && confirm.trim() !== env.name)} onClick={run}>{(() => {
+              if (env.production) return "Ask for approval";
+              return only ? "Delete audit history" : "Anonymise";
+            })()}</Button>}>
+            <p>{only ? "This deletes the Dataverse audit history of these records." : "This replaces the ticked columns with made-up values."}{preview.audit.records && !only ? ` Then it deletes the audit history of ${preview.audit.records.toLocaleString()} audited records.` : ""} It can't be undone.</p>
             <Field label="Reason" required hint="Always needed, and kept in the audit log (never the old values)."><Input value={reason} maxLength={500} onChange={(_, d) => setReason(d.value)} /></Field>
             {env.production && <Field label={`Type ${env.name} to confirm`} hint="Production: someone else approves it before anything changes.">
               <Input value={confirm} onChange={(_, d) => setConfirm(d.value)} />

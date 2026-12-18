@@ -309,7 +309,15 @@ For each table, the columns that look like personal data (names, email addresses
 
 **Preview** reads the records and shows how many would change and the made-up values they would get. It never shows or keeps the current values. **Anonymise…** asks for a reason, then goes through the change route: it needs the **Anonymise personal data** permission, is logged record by record in the audit log by column name only (never the old values), and in production you type the environment's name and someone else approves it before anything changes. One run covers up to 5,000 records, and up to 500 related records per record; run it again for more.
 
-Email addresses become `anon-…@example.invalid`, phone numbers `+00 0000 …`, names `Anon …`, other text `Removed …`; notes and descriptions are cleared, dates become 1 January 1900 and numbers are emptied. Dataverse's own audit history and attached files still hold the old values: delete those separately in the Power Platform admin centre. Emails show the anonymised contact through their lookups, but each email also keeps a text copy of the addresses it was sent from and to; those copies aren't changed.
+Email addresses become `anon-…@example.invalid`, phone numbers `+00 0000 …`, names `Anon …`, other text `Removed …`; notes and descriptions are cleared, dates become 1 January 1900 and numbers are emptied. Attached files still hold the old values: delete those separately.
+
+**Audit history.** Anonymising changes current values only. If a table has Dataverse auditing turned on, its audit history still holds the old values, and the update itself adds an audit row with the values being replaced. The **Audit history** section says whether auditing is on in the environment, how long the log is kept, and which tables are audited (they also show **Audited** in the preview). Choose what happens to it:
+
+- **Delete after anonymising** (the default): each record on an audited table has its audit history deleted straight after its columns are replaced.
+- **Keep**: leaves it alone, for example under a legal hold. The page warns that the request isn't complete while the history remains.
+- **Audit history only**: changes no columns and deletes the audit history of every record found on audited tables. Use it for people anonymised before this option existed, or when a deletion failed.
+
+Deleting audit history needs the **Delete Audit Record Change History** privilege in Dataverse (System Administrator has it). If a deletion fails, the record is still anonymised and the result says so; run again with **Audit history only**. Older history can also be deleted in bulk by date in the Power Platform admin centre (Settings › Audit and logs › Audit log management), and the retention period set there decides how long new history is kept. Copies outside Dataverse (exports, backups, a data lake) still need handling separately. Emails show the anonymised contact through their lookups, but each email also keeps a text copy of the addresses it was sent from and to; those copies aren't changed.
 ## Data checks
 Check the records a process will work on before it runs, for example a membership renewal flow. It only reads.
 

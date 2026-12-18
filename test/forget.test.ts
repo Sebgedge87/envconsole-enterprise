@@ -193,3 +193,64 @@ describe("right to be forgotten", () => {
     assert.equal(guidOf(`https://org.crm.dynamics.com/api/data/v9.2/contacts(${C1})`), C1);
   });
 });
+
+describe("right to be forgotten on audited tables", () => {
+  const ms = fakeMicrosoft([
+    ["GET", /EntityDefinitions\(LogicalName='contact'\)\?/, 200, { LogicalName: "contact", EntitySetName: "contacts", PrimaryIdAttribute: "contactid", DisplayName: { UserLocalizedLabel: { Label: "Contact" } }, IsAuditEnabled: { Value: true } }],
+    meta("incident", "incidents", "incidentid"),
+    ["GET", /organizations\?\$select=isauditenabled,auditretentionperiodv2/, 200, { value: [{ isauditenabled: true, auditretentionperiodv2: 365 }] }],
+    ["GET", /EntityDefinitions\?\$select=.*IsAuditEnabled/, 200, { value: [
+      { LogicalName: "contact", EntitySetName: "contacts", DisplayName: { UserLocalizedLabel: { Label: "Contact" } }, IsAuditEnabled: { Value: true } },
+      { LogicalName: "incident", EntitySetName: "incidents", DisplayName: { UserLocalizedLabel: { Label: "Case" } }, IsAuditEnabled: { Value: false } }] }],
+    ["GET", /contacts\?.*emailaddress1 eq/, 200, { value: [{ contactid: C1, firstname: "Sam", emailaddress1: EMAIL }] }],
+    ["GET", /incidents\?.*_customerid_value/, 200, { value: [{ incidentid: K1, description: "Sam rang about the order" }] }],
+    ["PATCH", /\/(contacts|incidents)\(/, 204, undefined],
+    ["POST", /DeleteRecordChangeHistory$/, 200, { DeletedEntriesCount: 4 }]
+  ]);
+  let s: Awaited<ReturnType<typeof moduleServer>>;
+  before(async () => { s = await moduleServer([{ manifest: FORGET_MANIFEST, handlers: FORGET_HANDLERS, runners: { "forget.": FORGET_RUNNER } }], ms); });
+  after(() => s.close());
+  const body = (extra: Record<string, unknown> = {}) => ({
+    mode: "person", environment: "dev", seed: "seed-one-123", parent: { table: "contact", email: EMAIL },
+    tables: [
+      { key: "p", table: "contact", fields: [{ name: "firstname", kind: "name" }, { name: "emailaddress1", kind: "email" }] },
+      { key: "cases", table: "incident", parentKey: "p", lookup: "customerid", fields: [{ name: "description", kind: "memo" }] }
+    ],
+    ...extra
+  });
+
+  it("says which tables are audited and how long the log is kept", async () => {
+    const t = await s.call("/api/forget/tables?environment=dev", "vic");
+    assert.deepEqual(t.json.audit, { on: true, retentionDays: 365 });
+    assert.deepEqual(t.json.tables.map((x: { table: string; audited: boolean }) => [x.table, x.audited]), [["incident", false], ["contact", true]], "sorted by name: Case, Contact");
+    const p = await s.call("/api/forget/preview", "vic", { method: "POST", body: body() });
+    assert.deepEqual(p.json.audit, { choice: "delete", on: true, retentionDays: 365, tables: ["contact"], records: 1 });
+    assert.equal(ms.sent.filter((x) => x.method !== "GET").length, 0);
+  });
+
+  it("deletes the audit history of audited records after anonymising them, auditing counts only", async () => {
+    const mark = ms.sent.length;
+    const r = await s.call("/api/forget/run", "con", { method: "POST", body: body({ reason: "Erasure request 50" }) });
+    assert.equal(r.json.status, "applied", JSON.stringify(r.json));
+    const writes = ms.sent.slice(mark).filter((x) => x.method !== "GET");
+    assert.deepEqual(writes.map((x) => x.method + " " + x.url.replace(/^.*\/api\/data\/v9\.2\//, "")), [`PATCH contacts(${C1})`, "POST DeleteRecordChangeHistory", `PATCH incidents(${K1})`]);
+    assert.deepEqual(writes[1]!.body, { Target: { "@odata.type": "Microsoft.Dynamics.CRM.contact", contactid: C1 } });
+    const audit = await s.call(`/api/admin/audit?month=${new Date().toISOString().slice(0, 7).replace("-", "")}`, "alex");
+    const all = (Array.isArray(audit.json) ? audit.json : audit.json.entries) as { what: string; detail?: unknown }[];
+    const text = JSON.stringify(all.filter((e) => e.what === "change.forget.anonymise"));
+    assert.ok(text.includes("auditEntriesDeleted"), text);
+    for (const pii of [EMAIL, "Sam", "the order"]) assert.ok(!text.includes(pii), `${pii} leaked into the audit`);
+  });
+
+  it("keeps audit history when asked, or deletes it alone for records anonymised before", async () => {
+    let mark = ms.sent.length;
+    await s.call("/api/forget/run", "con", { method: "POST", body: body({ reason: "Legal hold", auditHistory: "keep" }) });
+    assert.equal(ms.sent.slice(mark).filter((x) => x.method === "POST").length, 0);
+    mark = ms.sent.length;
+    const r = await s.call("/api/forget/run", "con", { method: "POST", body: body({ reason: "Clear history", auditHistory: "only" }) });
+    assert.equal(r.json.status, "applied", JSON.stringify(r.json));
+    const writes = ms.sent.slice(mark).filter((x) => x.method !== "GET");
+    assert.deepEqual(writes.map((x) => x.method), ["POST"], "no columns change, only the audited contact's history goes");
+    assert.equal((await s.call("/api/forget/preview", "vic", { method: "POST", body: body({ auditHistory: "wipe" }) })).status, 400);
+  });
+});

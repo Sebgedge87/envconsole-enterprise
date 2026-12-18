@@ -6,6 +6,12 @@
  * route: a reason always, approval in production, an audit entry per record. Neither the audit trail
  * nor a stored approval ever holds the personal data being removed: items carry the table, record id,
  * column names and the seed, and the replacement values are worked out from the seed when written.
+ *
+ * Dataverse auditing keeps old values. Updating a record on an audited table even adds a new audit
+ * row holding the value being replaced. So for audited tables each record's audit history is deleted
+ * straight after it is anonymised (the DeleteRecordChangeHistory action), unless the person chooses
+ * to keep it, for example under a legal hold. "Audit history only" clears it for records anonymised
+ * before, without changing them again.
  */
 import { createHmac } from "node:crypto";
 import { assertGuid, type Reader } from "../../../platform/connect/contract.js";
@@ -71,7 +77,15 @@ export interface ForgetItem {
   seed: string;
   /** Missing on items stored before styles existed: marked. */
   style?: Style;
+  /** Delete the record's Dataverse audit history after anonymising it (audited tables only). */
+  audit?: boolean;
+  /** The table's primary key column, for the audit history call. */
+  primaryId?: string;
 }
+
+/** What happens to Dataverse audit history: deleted after anonymising, kept, or deleted on its own. */
+export type AuditChoice = "delete" | "keep" | "only";
+const AUDIT_CHOICES = new Set<AuditChoice>(["delete", "keep", "only"]);
 
 /** The change kind: medium risk, so production always waits for approval; a reason every time. */
 export const FORGET: ChangeKind<ForgetItem> = {
@@ -81,7 +95,11 @@ export const FORGET: ChangeKind<ForgetItem> = {
   permission: "forget.change",
   alwaysReason: true,
   maxItems: MAX_RECORDS,
-  describe: (i) => `${i.table} ${i.id}: ${i.fields.map((f) => f.name).join(", ")}`
+  describe: (i) => {
+    const cols = i.fields.map((f) => f.name).join(", ");
+    if (!i.audit) return `${i.table} ${i.id}: ${cols}`;
+    return cols ? `${i.table} ${i.id}: ${cols}, then audit history` : `${i.table} ${i.id}: audit history`;
+  }
 };
 
 const PREFIXES = ["anon-", "Anon ", "Removed ", "+00 0000 "];
@@ -171,7 +189,10 @@ const logical = (v: unknown, what = "table"): string => {
   return v;
 };
 
-interface TableMeta { table: string; entitySet: string; primaryId: string; name?: string; display: string }
+interface TableMeta { table: string; entitySet: string; primaryId: string; name?: string; display: string; audited: boolean }
+
+/** Reads a managed property such as IsAuditEnabled, which comes as { Value: boolean }. */
+const managed = (v: unknown): boolean => (typeof v === "boolean" ? v : (v as { Value?: boolean } | undefined)?.Value === true);
 
 async function dataverseEnv(c: RouteCall, id: string | null | undefined): Promise<Environment> {
   const env = await c.environment(id);
@@ -186,11 +207,25 @@ async function reader(c: RouteCall, env: Environment): Promise<Reader> {
 const label = (d: unknown, fallback: string): string => (d as { UserLocalizedLabel?: { Label?: string } } | undefined)?.UserLocalizedLabel?.Label ?? fallback;
 
 async function tableMeta(dv: Reader, table: string): Promise<TableMeta> {
-  const t = await dv.get<{ LogicalName: string; EntitySetName: string; PrimaryIdAttribute: string; PrimaryNameAttribute?: string; DisplayName?: unknown }>(
-    `EntityDefinitions(LogicalName='${logical(table)}')?$select=LogicalName,EntitySetName,PrimaryIdAttribute,PrimaryNameAttribute,DisplayName`
+  const t = await dv.get<{ LogicalName: string; EntitySetName: string; PrimaryIdAttribute: string; PrimaryNameAttribute?: string; DisplayName?: unknown; IsAuditEnabled?: unknown }>(
+    `EntityDefinitions(LogicalName='${logical(table)}')?$select=LogicalName,EntitySetName,PrimaryIdAttribute,PrimaryNameAttribute,DisplayName,IsAuditEnabled`
   );
-  return { table: t.LogicalName, entitySet: t.EntitySetName, primaryId: t.PrimaryIdAttribute, ...(t.PrimaryNameAttribute ? { name: t.PrimaryNameAttribute } : {}), display: label(t.DisplayName, t.LogicalName) };
+  return { table: t.LogicalName, entitySet: t.EntitySetName, primaryId: t.PrimaryIdAttribute, ...(t.PrimaryNameAttribute ? { name: t.PrimaryNameAttribute } : {}), display: label(t.DisplayName, t.LogicalName), audited: managed(t.IsAuditEnabled) };
 }
+
+/** The environment's audit settings: whether auditing is on, and how long the log is kept (-1 forever). Undefined if they can't be read. */
+export interface AuditSettings { on: boolean; retentionDays?: number }
+
+async function auditSettings(dv: Reader): Promise<AuditSettings | undefined> {
+  try {
+    const o = (await dv.get<{ value?: { isauditenabled?: boolean; auditretentionperiodv2?: number }[] }>("organizations?$select=isauditenabled,auditretentionperiodv2")).value?.[0];
+    if (!o) return undefined;
+    return { on: o.isauditenabled === true, ...(typeof o.auditretentionperiodv2 === "number" ? { retentionDays: o.auditretentionperiodv2 } : {}) };
+  } catch { return undefined; }
+}
+
+/** Whether a table's changes are audited: the table's setting, and the environment's when it could be read. */
+export const isAudited = (tableOn: boolean, env: AuditSettings | undefined): boolean => tableOn && (env?.on ?? true);
 
 /** The columns of a table that can be anonymised, with a suggestion for which hold personal data. */
 async function fields(dv: Reader, table: string) {
@@ -215,7 +250,7 @@ async function fields(dv: Reader, table: string) {
 
 /** One table in a request: its columns, and (person mode) how it hangs off another table in the request. */
 interface Part { key: string; table: string; fields: { name: string; kind: FieldKind; max?: number }[]; parentKey?: string; lookup?: string }
-interface Request { env: Environment; mode: "person" | "tables"; parent?: { table: string; id?: string; email?: string; criteria?: string }; parts: Part[]; seed: string; style: Style }
+interface Request { env: Environment; mode: "person" | "tables"; parent?: { table: string; id?: string; email?: string; criteria?: string }; parts: Part[]; seed: string; style: Style; audit: AuditChoice }
 
 const KINDS = new Set<FieldKind>(["email", "phone", "name", "text", "memo", "date", "number"]);
 
@@ -231,6 +266,12 @@ function styleOf(v: unknown): Style {
   return v as Style;
 }
 
+function auditOf(v: unknown): AuditChoice {
+  if (v === undefined || v === null || v === "") return "delete";
+  if (!AUDIT_CHOICES.has(v as AuditChoice)) throw new HttpError(400, 'Audit history is "delete", "keep" or "only".');
+  return v as AuditChoice;
+}
+
 function parseRequest(body: unknown, env: Environment): Request {
   const b = (body ?? {}) as Record<string, unknown>;
   let mode: "tables" | "person" | undefined;
@@ -240,6 +281,7 @@ function parseRequest(body: unknown, env: Environment): Request {
   if (!mode) throw new HttpError(400, 'Choose "person" or "tables".');
   const seed = seedOf(b.seed);
   const style = styleOf(b.style);
+  const audit = auditOf(b.auditHistory);
   if (!Array.isArray(b.tables) || !b.tables.length || b.tables.length > 30) throw new HttpError(400, "Choose 1 to 30 tables.");
   const keys = new Set<string>();
   const parts: Part[] = b.tables.map((raw, i) => {
@@ -247,7 +289,7 @@ function parseRequest(body: unknown, env: Environment): Request {
     const key = typeof t.key === "string" && /^[A-Za-z0-9_-]{1,40}$/.test(t.key) ? t.key : `t${i}`;
     if (keys.has(key)) throw new HttpError(400, `The key "${key}" is used twice.`);
     const fs = Array.isArray(t.fields) ? t.fields : [];
-    if (!fs.length || fs.length > 60) throw new HttpError(400, "Choose 1 to 60 columns for each table.");
+    if ((!fs.length && audit !== "only") || fs.length > 60) throw new HttpError(400, "Choose 1 to 60 columns for each table.");
     const part: Part = {
       key, table: logical(t.table),
       fields: fs.map((f) => {
@@ -282,11 +324,11 @@ function parseRequest(body: unknown, env: Environment): Request {
     }
     parent = { table, ...(id ? { id } : {}), ...(email ? { email } : {}), ...(criteria !== undefined ? { criteria } : {}) };
   }
-  return { env, mode, ...(parent ? { parent } : {}), parts, seed, style };
+  return { env, mode, ...(parent ? { parent } : {}), parts, seed, style, audit };
 }
 
 /** What a read found for one table. Values stay on the server; only ids, column names and counts leave. */
-interface Found { part: Part; meta: TableMeta; rows: { id: string; fields: Part["fields"] }[]; skipped: number; capped: boolean; found: number }
+interface Found { part: Part; meta: TableMeta; rows: { id: string; fields: Part["fields"] }[]; skipped: number; capped: boolean; found: number; audited: boolean }
 
 const filled = (v: unknown) => v !== null && v !== undefined && v !== "";
 
@@ -336,12 +378,13 @@ async function readPart(dv: Reader, req: Request, part: Part, meta: TableMeta, i
 }
 
 /** Reads the records a request covers (GET only) and works out which columns of each need changing. */
-async function collect(dv: Reader, req: Request): Promise<Found[]> {
+async function collect(dv: Reader, req: Request, settings: AuditSettings | undefined): Promise<Found[]> {
   const out: Found[] = [];
   const idsByKey = new Map<string, string[]>();
   let total = 0;
   for (const part of req.parts) {
     const meta = await tableMeta(dv, part.table);
+    const audited = isAudited(meta.audited, settings);
     const read = await readPart(dv, req, part, meta, idsByKey);
     let capped = read.capped;
     const seen = new Set<string>();
@@ -352,19 +395,24 @@ async function collect(dv: Reader, req: Request): Promise<Found[]> {
       if (!id || seen.has(id)) continue;
       seen.add(id);
       // Skip columns already empty, anonymised by this tool, or already holding this seed's value.
-      const todo = part.fields.filter((f) => filled(r[f.name]) && !looksDone(r[f.name]) && r[f.name] !== fakeValue(req.seed, meta.table, id, f.name, f.kind, f.max, req.style));
-      if (!todo.length) skipped++;
+      // Audit history only: every record found on an audited table, changing no columns.
+      const todo = req.audit === "only" ? [] : part.fields.filter((f) => filled(r[f.name]) && !looksDone(r[f.name]) && r[f.name] !== fakeValue(req.seed, meta.table, id, f.name, f.kind, f.max, req.style));
+      const wanted = req.audit === "only" ? audited : todo.length > 0;
+      if (!wanted) skipped++;
       else if (total >= MAX_RECORDS) capped = true;
       else { rows.push({ id, fields: todo }); total++; }
     }
     idsByKey.set(part.key, [...seen]);
-    out.push({ part, meta, rows, skipped, capped, found: seen.size });
+    out.push({ part, meta, rows, skipped, capped, found: seen.size, audited });
   }
   return out;
 }
 
-const itemsOf = (found: Found[], seed: string, style: Style): ForgetItem[] =>
-  found.flatMap((f) => f.rows.map((r) => ({ table: f.meta.table, entitySet: f.meta.entitySet, id: r.id, fields: r.fields, seed, style })));
+const itemsOf = (found: Found[], req: Request): ForgetItem[] =>
+  found.flatMap((f) => f.rows.map((r) => ({
+    table: f.meta.table, entitySet: f.meta.entitySet, id: r.id, fields: r.fields, seed: req.seed, style: req.style, primaryId: f.meta.primaryId,
+    ...(f.audited && req.audit !== "keep" ? { audit: true } : {})
+  })));
 
 /** The PATCH body for one record: made-up values for its columns. */
 export function patchBody(i: ForgetItem): Record<string, string | null> {
@@ -374,11 +422,29 @@ export function patchBody(i: ForgetItem): Record<string, string | null> {
 function writerFor(hub: Awaited<ReturnType<RouteCall["systems"]>>, env: Environment) {
   return async (item: ForgetItem, ticket: Parameters<typeof hub.writer>[0]) => {
     if (!/^\w{1,128}$/.test(item.entitySet)) throw new HttpError(400, "Not a table.");
+    if (!LOGICAL.test(item.table)) throw new HttpError(400, "Not a table.");
     const w = hub.writer(ticket, DATAVERSE, dataverseBase(env.address));
-    await w.send("PATCH", `${item.entitySet}(${assertGuid(item.id)})`, patchBody(item));
+    const id = assertGuid(item.id);
+    if (item.fields.length) await w.send("PATCH", `${item.entitySet}(${id})`, patchBody(item));
+    let deleted: number | undefined;
+    if (item.audit) {
+      // After the update, so the audit row the update itself writes (holding the old values) goes too.
+      try {
+        const r = await w.send<{ DeletedEntriesCount?: number } | undefined>("POST", "DeleteRecordChangeHistory", { Target: { "@odata.type": `Microsoft.Dynamics.CRM.${item.table}`, [primaryIdOf(item)]: id } });
+        deleted = r?.DeletedEntriesCount ?? 0;
+      } catch (e) {
+        const done = item.fields.length ? "Anonymised, but its" : "Its";
+        throw new Error(`${done} audit history wasn't deleted: ${(e as Error).message} Run again with "Audit history only" once fixed.`);
+      }
+    }
     // Column names only: the audit trail must not keep the personal data being removed.
-    return { before: { columns: item.fields.map((f) => f.name) }, after: { anonymised: item.fields.map((f) => f.name) } };
+    return { before: { columns: item.fields.map((f) => f.name) }, after: { anonymised: item.fields.map((f) => f.name), ...(deleted !== undefined ? { auditEntriesDeleted: deleted } : {}) } };
   };
+}
+
+/** The primary key column of an item's table: Dataverse names it after the table, with activities sharing activityid. */
+function primaryIdOf(i: ForgetItem): string {
+  return i.primaryId ?? `${i.table}id`;
 }
 
 /** Carries out an approved anonymising change from its stored items (see platform/changes/runners.ts). */
@@ -410,12 +476,17 @@ const EXAMPLES: [string, FieldKind][] = [["firstname", "name"], ["lastname", "na
 
 /** The module's route handlers. */
 export const FORGET_HANDLERS: Record<string, RouteHandler> = {
+  // Tables, each saying whether its changes are audited, and the environment's audit settings.
   "GET /api/forget/tables": async (c) => {
     const dv = await reader(c, await dataverseEnv(c, c.query.get("environment")));
-    const rows = await dv.all<{ LogicalName: string; EntitySetName?: string; DisplayName?: unknown; IsActivity?: boolean }>(
-      "EntityDefinitions?$select=LogicalName,EntitySetName,DisplayName,IsActivity&$filter=IsValidForAdvancedFind eq true"
+    const rows = await dv.all<{ LogicalName: string; EntitySetName?: string; DisplayName?: unknown; IsActivity?: boolean; IsAuditEnabled?: unknown }>(
+      "EntityDefinitions?$select=LogicalName,EntitySetName,DisplayName,IsActivity,IsAuditEnabled&$filter=IsValidForAdvancedFind eq true"
     );
-    return { tables: rows.filter((t) => t.EntitySetName).map((t) => ({ table: t.LogicalName, display: label(t.DisplayName, t.LogicalName), activity: !!t.IsActivity })).sort((a, b) => a.display.localeCompare(b.display)) };
+    const settings = await auditSettings(dv);
+    return {
+      ...(settings ? { audit: settings } : {}),
+      tables: rows.filter((t) => t.EntitySetName).map((t) => ({ table: t.LogicalName, display: label(t.DisplayName, t.LogicalName), activity: !!t.IsActivity, audited: isAudited(managed(t.IsAuditEnabled), settings) })).sort((a, b) => a.display.localeCompare(b.display))
+    };
   },
   // What a seed and style make, for one made-up contact. Reads nothing from Microsoft.
   "GET /api/forget/examples": async (c) => {
@@ -447,15 +518,24 @@ export const FORGET_HANDLERS: Record<string, RouteHandler> = {
   "POST /api/forget/preview": async (c) => {
     const env = await dataverseEnv(c, (c.body as { environment?: string } | undefined)?.environment);
     const req = parseRequest(c.body, env);
-    const found = await collect(await reader(c, env), req);
+    const dv = await reader(c, env);
+    const settings = await auditSettings(dv);
+    const found = await collect(dv, req, settings);
     const total = found.reduce((n, f) => n + f.rows.length, 0);
     return {
       environment: { id: env.id, name: env.name, production: env.production },
       total,
+      audit: {
+        choice: req.audit,
+        ...(settings ? { on: settings.on } : {}),
+        ...(settings?.retentionDays !== undefined ? { retentionDays: settings.retentionDays } : {}),
+        tables: found.filter((f) => f.audited).map((f) => f.meta.table),
+        records: req.audit === "keep" ? 0 : found.filter((f) => f.audited).reduce((n, f) => n + f.rows.length, 0)
+      },
       starting: found[0]?.found ?? 0,
       overLimit: found.some((f) => f.capped),
       tables: found.map((f) => ({
-        key: f.part.key, table: f.meta.table, display: f.meta.display, records: f.rows.length, alreadyDone: f.skipped, capped: f.capped,
+        key: f.part.key, table: f.meta.table, display: f.meta.display, records: f.rows.length, alreadyDone: f.skipped, capped: f.capped, audited: f.audited,
         columns: f.part.fields.map((fl) => ({ name: fl.name, kind: fl.kind, records: f.rows.filter((r) => r.fields.some((x) => x.name === fl.name)).length })),
         // Made-up values only: current values never leave the server.
         sample: f.rows.slice(0, 5).map((r) => ({ id: r.id, after: patchBody({ table: f.meta.table, entitySet: f.meta.entitySet, id: r.id, fields: r.fields, seed: req.seed, style: req.style }) }))
@@ -467,11 +547,12 @@ export const FORGET_HANDLERS: Record<string, RouteHandler> = {
     const env = await dataverseEnv(c, b.environment);
     if (env.production && (b.confirm ?? "").trim() !== env.name) throw new HttpError(400, `Type ${env.name} to confirm anonymising data in production.`);
     const req = parseRequest(c.body, env);
-    const items = itemsOf(await collect(await reader(c, env), req), req.seed, req.style);
-    if (!items.length) throw new HttpError(400, "Nothing to anonymise: the chosen columns are empty or already anonymised.");
+    const dv = await reader(c, env);
+    const items = itemsOf(await collect(dv, req, await auditSettings(dv)), req);
+    if (!items.length) throw new HttpError(400, req.audit === "only" ? "Nothing to do: none of the chosen tables is audited." : "Nothing to anonymise: the chosen columns are empty or already anonymised.");
     const write = writerFor(await c.systems(), env);
     const result = await c.change(FORGET, { environmentId: env.id, items, ...(b.reason ? { reason: b.reason } : {}) }, (item, _signal, ticket) => write(item, ticket));
-    await keepSeed(c, { seed: req.seed, style: req.style, at: new Date().toISOString(), environment: env.name, records: items.length, by: c.ctx.principal.name ?? c.ctx.principal.id });
+    if (req.audit !== "only") await keepSeed(c, { seed: req.seed, style: req.style, at: new Date().toISOString(), environment: env.name, records: items.length, by: c.ctx.principal.name ?? c.ctx.principal.id });
     return result;
   }
 };

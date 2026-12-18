@@ -190,6 +190,8 @@ export async function seedDemo(store:OrgStore,ctx:TenantContext) {
 }
 
 const FORGET_TABLES:Record<string,[string,string,string]>={contact:["Contact","contacts","contactid"],incident:["Case","incidents","incidentid"],annotation:["Note","annotations","annotationid"]};
+/** Demo tables with auditing on: notes are left off so the page shows both. */
+const FORGET_AUDITED=new Set(["contact","incident"]);
 const FORGET_COLUMNS:Record<string,[string,string,number?][]>={
   contact:[["firstname","String",50],["lastname","String",50],["emailaddress1","String",100],["telephone1","String",50],["mobilephone","String",50],["address1_line1","String",250],["address1_city","String",80],["address1_postalcode","String",20],["birthdate","DateTime"],["description","Memo"],["jobtitle","String",100],["creditlimit","Money"]],
   incident:[["title","String",200],["description","Memo"],["productserialnumber","String",100]],
@@ -200,11 +202,11 @@ const id=(n:number)=>"00000000-0000-4000-8000-"+String(n).padStart(12,"0");
 function forgetDemo(u:URL):unknown {
   if(!/\.crm11\.dynamics\.com$/.test(u.hostname))return undefined;
   const p=decodeURIComponent(u.pathname), q=decodeURIComponent(u.search);
-  if(p.endsWith("/EntityDefinitions") && q.includes("IsValidForAdvancedFind"))return {value:Object.entries(FORGET_TABLES).map(([t,[d,set]])=>({LogicalName:t,EntitySetName:set,DisplayName:{UserLocalizedLabel:{Label:d}},IsActivity:false}))};
+  if(p.endsWith("/EntityDefinitions") && q.includes("IsValidForAdvancedFind"))return {value:Object.entries(FORGET_TABLES).map(([t,[d,set]])=>({LogicalName:t,EntitySetName:set,DisplayName:{UserLocalizedLabel:{Label:d}},IsActivity:false,IsAuditEnabled:{Value:FORGET_AUDITED.has(t)}}))};
   let m=/EntityDefinitions\(LogicalName='(\w+)'\)(\/.*)?$/.exec(p);
   if(m && FORGET_TABLES[m[1]!]){
     const t=m[1]!, cols=FORGET_COLUMNS[t]!;
-    if(!m[2]){const [d,set,pk]=FORGET_TABLES[t]!;return {LogicalName:t,EntitySetName:set,PrimaryIdAttribute:pk,DisplayName:{UserLocalizedLabel:{Label:d}}};}
+    if(!m[2]){const [d,set,pk]=FORGET_TABLES[t]!;return {LogicalName:t,EntitySetName:set,PrimaryIdAttribute:pk,DisplayName:{UserLocalizedLabel:{Label:d}},IsAuditEnabled:{Value:FORGET_AUDITED.has(t)}};}
     if(m[2].endsWith("StringAttributeMetadata"))return {value:cols.filter(c=>c[1]==="String").map(([n,,max])=>({LogicalName:n,MaxLength:max,...(n.startsWith("email")?{FormatName:{Value:"Email"}}:{})}))};
     if(m[2]==="/Attributes")return {value:cols.map(([n,type])=>({LogicalName:n,AttributeType:type,IsValidForUpdate:true,DisplayName:{UserLocalizedLabel:{Label:n}}}))};
     const valueValue = () => {
@@ -284,7 +286,7 @@ function datacheckDemo(u:URL):unknown {
   if(p.endsWith("EntityDefinitions(LogicalName='ex_membership')"))return {LogicalName:"ex_membership",EntitySetName:"ex_memberships",PrimaryIdAttribute:"ex_membershipid",PrimaryNameAttribute:"ex_name",DisplayName:lab("Membership"),ManyToOneRelationships:[{ReferencingAttribute:"ex_contactid",ReferencedEntity:"contact"},{ReferencingAttribute:"ownerid",ReferencedEntity:"systemuser"}],OneToManyRelationships:[{ReferencingEntity:"ex_renewal",ReferencingAttribute:"ex_membershipid"}]};
   if(p.endsWith("EntityDefinitions(LogicalName='ex_renewal')"))return {LogicalName:"ex_renewal",EntitySetName:"ex_renewals",PrimaryIdAttribute:"ex_renewalid",DisplayName:lab("Renewal")};
   const at=/EntityDefinitions\(LogicalName='(ex_membership|ex_renewal|contact)'\)\/Attributes$/.exec(p);
-  if(at && q.startsWith("?$select=LogicalName,AttributeType")){
+  if(at && q.startsWith("?$select=LogicalName,AttributeType") && !q.includes("IsValidForUpdate")){
     const cols:Record<string,[string,string,string][]>={
       ex_membership:[["ex_membershipid","Uniqueidentifier","Membership"],["ex_name","String","Name"],["emailaddress1","String","Email"],["ex_enddate","DateTime","End date"],["ex_amount","Money","Amount"],["ex_contactid","Lookup","Contact"],["statecode","State","Status"]],
       ex_renewal:[["ex_renewalid","Uniqueidentifier","Renewal"],["ex_membershipid","Lookup","Membership"],["statecode","State","Status"]],
