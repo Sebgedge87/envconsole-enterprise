@@ -177,8 +177,16 @@ export async function seedDemo(store:OrgStore,ctx:TenantContext) {
   await saveDigest(kept,await collectDigest(DEFAULT_DIGEST_SOURCES,{fetchImpl:fn}));
   const graph=graphReader({token:async()=>"fictional"},fn);
   await saveMessageCenter(kept,{checkedAt:now.toISOString(),messages:await readMessageCenter(graph)});
-  await saveReleasePlans(kept,[{id:"example-controls",product:"Power Apps",feature:"Modern form controls for accounts",enabledFor:"Users, automatically",
-    ga:new Date(now.getTime()+21*86400000).toISOString().slice(0,10)}],"Fictional demo");
+  // AI at Work roadmap items (it replaced release plans in late 2026), made up for the demo.
+  const inMonths=(n:number)=>{const d=new Date(Date.UTC(now.getUTCFullYear(),now.getUTCMonth()+n,1));return d.toLocaleDateString("en-US",{month:"long",year:"numeric",timeZone:"UTC"});};
+  await saveReleasePlans(kept,[
+    {id:"example-controls",product:"Power Apps",feature:"Modern form controls for accounts",enabledFor:"Users, automatically",wave:"Rolling out",ga:new Date(now.getTime()+21*86400000).toISOString().slice(0,10)},
+    {id:"aiatwork-900201",product:"Dynamics 365 Sales",feature:"Copilot summaries on opportunity forms",enabledFor:"Users, automatically",wave:"Rolling out",ga:inMonths(1)},
+    {id:"aiatwork-900202",product:"Dynamics 365 Customer Service",feature:"Case views get inline editing in the grid",enabledFor:"",wave:"In development",preview:inMonths(2),ga:inMonths(4)},
+    {id:"aiatwork-900203",product:"Power Automate",feature:"Cloud flows run history keeps 60 days",enabledFor:"Admins, automatically",wave:"In development",ga:inMonths(3)},
+    {id:"aiatwork-900204",product:"Microsoft Dataverse",feature:"Plug-in steps show their average duration in the maker portal",enabledFor:"",wave:"In development",ga:inMonths(6)},
+    {id:"aiatwork-900205",product:"Dynamics 365 Sales",feature:"Lead scoring uses the new model for every lead",enabledFor:"Users, automatically",wave:"In development",ga:inMonths(8)}
+  ],"AI at Work roadmap (fictional demo)");
 }
 
 const FORGET_TABLES:Record<string,[string,string,string]>={contact:["Contact","contacts","contactid"],incident:["Case","incidents","incidentid"],annotation:["Note","annotations","annotationid"]};

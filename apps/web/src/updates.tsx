@@ -9,7 +9,7 @@ type Env={id:string;name:string;kind:string};
 type Post={id:string;title:string;updated:string;actBy?:string;services:string[];summary:string;isMajorChange:boolean};
 type Edition={weeks:string[];roles:string[];departments:string[];canRun:boolean;checkedAt?:string;
   messages:Post[];errors:{source:string;error:string}[];message?:{title:string;intro:string;sections:{heading:string;lines:string[]}[]}};
-type Plan={canRun:boolean;snapshotAt?:string;products:string[];missing:string[];mc:Post[];meta?:{count:number;importedAt:string};
+type Plan={canRun:boolean;snapshotAt?:string;products:string[];missing:string[];mc:Post[];meta?:{count:number;importedAt:string;source?:string};
   impacts:{item:{id:string;feature:string;product:string;enabledFor:string};automatic:boolean;because:string;next?:{stage:string;date:string};
     components:{type:string;name:string}[];more:number}[]};
 
@@ -90,10 +90,10 @@ export function Wave() {
   const d=wave.data;
   const a=useAction();
   async function importPlans(file?:File) {
-    if(await a.run(()=>api("/api/supportview/updates/plans"+(file?"":"?fetch=1"),{method:"POST",body:file}),"Release plans updated.")) wave.again();
+    if(await a.run(()=>api("/api/supportview/updates/plans"+(file?"?name="+encodeURIComponent(file.name):"?fetch=1"),{method:"POST",body:file}),"Roadmap updated.")) wave.again();
   }
   return <>
-    <Head crumb="Change and release" title="Release wave impact" lede="Match Microsoft release plans to the apps and components in the latest saved discovery."/>
+    <Head crumb="Change and release" title="Release wave impact" lede="Match Microsoft's AI at Work roadmap (which replaced release plans and release waves in late 2026) to the apps and components in the latest saved discovery. The month-by-month view is on Roadmap."/>
     <State loading={loading} error={error} empty={!id && "Choose a client with a Dataverse environment."}>
       {id && <Section title="Review scope" actions={<Button onClick={wave.again}>Refresh</Button>}>
         <Choice label="Environment" value={id} onChange={select} options={envs.map(e=>({value:e.id,label:e.name}))}/>
@@ -101,10 +101,10 @@ export function Wave() {
       </Section>}
       {a.note}
       <State loading={wave.loading} error={wave.error}>{d && <>
-        <Section title="Release plans">
-          <p>{d.meta?d.meta.count+" plans loaded on "+d.meta.importedAt.slice(0,10):"No plans loaded."}</p>
+        <Section title="Microsoft roadmap" sub="Dynamics 365 and Power Platform items from the AI at Work roadmap. Fetch reads its public feed; or export it from the roadmap site as CSV and import the file. Old release planner downloads still import.">
+          <p>{d.meta?d.meta.count+" items from "+(d.meta.source??"an import")+", loaded on "+d.meta.importedAt.slice(0,10):"No roadmap loaded."}</p>
           {d.canRun && <><Button disabled={a.busy} onClick={()=>importPlans()}>Fetch from Microsoft</Button>
-            <Field label="Replace plans from a planner export"><input style={{maxWidth:"100%"}} type="file" accept=".csv,.xlsx" disabled={a.busy}
+            <Field label="Replace from an AI at Work export (CSV) or a release planner download"><input style={{maxWidth:"100%"}} type="file" accept=".csv,.xlsx,.json" disabled={a.busy}
               onChange={e=>{const f=e.target.files?.[0];e.target.value="";if(f) void importPlans(f);}}/></Field></>}
           {!d.snapshotAt?<p>Run discovery in <a href="#/supportview">Support view</a> first.</p>:<p>Snapshot from {d.snapshotAt.slice(0,10)} · {d.products.join(", ")||"Platform only"}</p>}
           {!!d.missing.length && <p role="alert">Incomplete discovery · {d.missing.join(", ")}</p>}

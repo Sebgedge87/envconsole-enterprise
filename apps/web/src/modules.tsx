@@ -45,6 +45,7 @@ import { ExpiringPage } from "./expiring.js";
 import { JourneysPage } from "./journeys.js";
 import { QuotasPage } from "./quotas.js";
 import { UpdatesPage } from "./hotfixes.js";
+import { RoadmapPage } from "./roadmap.js";
 import { VersionsPage } from "./versions.js";
 import { ScheduleNote, SchedulesPage } from "./schedules.js";
 import { AppsFeaturesPage, EnvCompare, ReadinessPage, SolutionCompare, Runs, Solutions } from "./dataversearea.js";
@@ -801,6 +802,7 @@ export const MODULE_PAGES: Record<string, { component: (p: PageProps) => ReactNo
   "#/journeys": { component: JourneysPage },
   "#/quotas": { component: QuotasPage },
   "#/updates": { component: UpdatesPage },
+  "#/roadmap": { component: RoadmapPage },
   "#/versions": { component: VersionsPage },
   "#/admin/schedules": { component: SchedulesPage },
   "#/servicehealth": { component: ServiceHealth },

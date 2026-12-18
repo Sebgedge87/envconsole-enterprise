@@ -1,4 +1,5 @@
 import { updates } from "./updates.js";
+import { roadmap } from "./roadmap.js";
 /**
  * Support view (function 11): the discovery inventory of one Dataverse environment.
  *
@@ -44,7 +45,7 @@ export const SUPPORTVIEW_MANIFEST: ModuleManifest = {
   ],
   features: [{ id: F, name: "Support view", plan: "essentials", useCases: ["discovery","digest","messagecenter","releasewave"] }],
   routes: [
-    ...["digest","wave"].map(op=>({method:"GET" as const,path:"/api/supportview/updates/"+op,permission:"supportview.read",feature:F})),
+    ...["digest","wave","roadmap"].map(op=>({method:"GET" as const,path:"/api/supportview/updates/"+op,permission:"supportview.read",feature:F})),
     { method: "POST", path: "/api/supportview/updates/collect", permission: "supportview.run", feature: F, changesClientSystem: false },
     { method: "POST", path: "/api/supportview/updates/messages", permission: "supportview.run", feature: F, changesClientSystem: false },
     { method: "POST", path: "/api/supportview/updates/plans", permission: "supportview.run", feature: F, changesClientSystem: false },
@@ -56,6 +57,7 @@ export const SUPPORTVIEW_MANIFEST: ModuleManifest = {
   pages: [
     {route:"#/digest",title:"Weekly digest",group:"Health & monitoring",permission:"supportview.read",feature:F},
     {route:"#/releasewave",title:"Release wave impact",group:"Change & release",permission:"supportview.read",feature:F},
+    {route:"#/roadmap",title:"Roadmap",group:"Change & release",permission:"supportview.read",feature:F},
     { route: "#/supportview", title: "Support view", group: "Health & monitoring", permission: "supportview.read", feature: F }],
   jobs: [{ id: "supportview.daily", schedule: "daily", name: "Support view: daily discovery", description: "Takes a discovery snapshot of each Dataverse environment: solutions, components, who changed them, the data model and failures over the last day. Reads only.", permission: "supportview.read", feature: F }],
   reports: [
@@ -211,6 +213,7 @@ export const SUPPORTVIEW_JOBS: Record<string, JobWork> = {
 /** The Support view module's route handlers. */
 export const SUPPORTVIEW_HANDLERS: Record<string, RouteHandler> = {
   ...updates,
+  ...roadmap,
   "GET /api/supportview/state": (c) => readState(c),
   "POST /api/supportview/discover": (c) => discoverNow(c),
   "PUT /api/supportview/approved": (c) => saveApproved(c),

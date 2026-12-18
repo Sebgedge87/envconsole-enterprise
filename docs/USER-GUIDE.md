@@ -55,9 +55,21 @@ Select a week and an audience. The team, role and department views can include i
 
 ## Release wave impact
 
-Open **Change and release → Release wave impact** and select a Dataverse environment. Take a discovery snapshot in **Support view** first. With run permission, choose **Fetch from Microsoft** or import the release planner’s Excel or CSV export. The file should include Product name and Feature name. Importing replaces the plan list for this client.
+Microsoft replaced its release planner and the twice-yearly release waves with the **AI at Work roadmap** in late 2026: one roadmap, updated all the time, for Dynamics 365, Power Platform, Dataverse and Microsoft 365. Items move through In development, Rolling out and Launched, and give a month for rollout. The console now uses it.
+
+Open **Change and release → Release wave impact** and select a Dataverse environment. Take a discovery snapshot in **Support view** first. With run permission, choose **Fetch from Microsoft** to read the roadmap's public feed, or export the roadmap from its site as CSV and import the file. Only Dynamics 365 and Power Platform items are kept. An old release planner download (Excel or CSV with Product name and Feature name) still imports. Importing replaces the list for this client.
 
 Choose a look-ahead period. The results match Microsoft products and components in the snapshot. Check the snapshot date and any missing data. Related Message Center posts appear when the saved notice mentions the feature. The automatic-only filter affects the table. Word and Excel include all matches for the environment and period. The combined Excel export requires complete discovery for every Dataverse environment.
+
+## Roadmap
+
+**Roadmap** (Change & release) shows month by month what Microsoft is changing that affects this client. It only uses what the console has kept, so load the roadmap on **Release wave impact**, read Message Center, and run discovery in **Support view** first.
+
+- **Features**: items from the AI at Work roadmap that affect at least one environment, matched to the apps and components in its latest discovery snapshot. Each shows once, with the environments it affects, its status, and whether it turns on automatically. Most roadmap items give a month, not a day.
+- **Retirements**: Message Center posts about something being retired or deprecated, at their act-by date. Retired Microsoft products still installed (such as Project Service Automation) are listed first, under **Now**.
+- **Changes**: Message Center posts where Microsoft plans a change or gives a date to act by.
+
+Choose the period (6 to 24 months) and what to show, and **Download Excel** for the list. A note names any environment with no discovery snapshot, where features can't be matched.
 
 ## Value delivered
 Monthly comparisons use completed licence reviews from Licences & activity, finished months saved by Usage & performance, whole UTC days seen in uncapped Run history reads and monthly captures from Business Central. Open those pages regularly to build history. Flow success covers only recorded days. Business Central needs the add-on and two successful captures. Licence savings assume a drop in holders represents paid licences released. Check billing before using that figure.

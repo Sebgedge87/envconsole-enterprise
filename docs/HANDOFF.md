@@ -445,3 +445,14 @@ Asked for by the user: the unmanaged layers check now works solution by solution
 - Job `servicehealth.daily` does the same check; it has no entitlement, so Business Central counts only when there's a Business Central environment.
 - Web: `serviceHealth.tsx` has tiles, a toggle for every Microsoft service, and separate Incidents and Known issues tables; Support view's compact version shows open ones only.
 - Demo: `platform/legacy/demo.ts` returns eight services, three incidents (one resolved, one Exchange) and three known issues (one Business Central).
+
+## Step 6: Roadmap, on the AI at Work roadmap
+
+The user pointed out that Microsoft retired the release planner (15 November 2026) and release waves; Dynamics 365, Power Platform and Dataverse items moved to the AI at Work roadmap (the former Microsoft 365 roadmap) from September 2026.
+
+- `modules/dataverse/supportview/aiatwork.ts`: `fetchRoadmap` reads the public feed `https://www.microsoft.com/releasecommunications/api/v1/m365` (the Microsoft 365 roadmap's feed; GET, no client data) and `parseRoadmap` reads the site's CSV export (Feature ID, Description, Details, Status, Tags, Release, Preview), the feed's JSON, or an old planner download. Only business applications items (Dynamics 365, Power Apps/Automate/Pages/Platform, Dataverse, Copilot Studio, Business Central, Customer Insights, Power BI) are kept, as `ReleasePlanItem`s with ids `aiatwork-<id>`, status as `wave`, "December CY2026" as "December 2026". In development without a preview date counts as a preview. `POST /api/supportview/updates/plans` uses these now (the file name comes as `?name=`).
+- **To check against the real service:** that the v1 feed still answers and carries Dynamics 365 and Power Platform items, and the exact CSV column names. Microsoft also offers a Release Communications MCP server for the roadmap; not used.
+- `modules/dataverse/supportview/roadmap.ts`: `GET /api/supportview/updates/roadmap?months=1-24[&format=xlsx]`, page `#/roadmap` (`apps/web/src/roadmap.tsx`). Features from `releaseImpact` per environment's latest discovery, merged to one row each; retirements from Message Center (Retirement tag or wording) and retired products still installed (`retiredProducts`, now exported from `health/deprecated.ts`); changes from planForChange posts or posts with an act-by date. Message Center comes from the kept read plus the latest Updates & hotfixes check.
+- Not done from the plan: the Word release wave report doesn't have the timeline; the Roadmap page has its own Excel download.
+- Release wave impact keeps its name and route; its text and import now say AI at Work.
+- Demo: six made-up roadmap items.

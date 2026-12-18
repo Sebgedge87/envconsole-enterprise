@@ -4893,7 +4893,7 @@
   {
    "id": "supportview",
    "name": "Support view",
-   "endpointCount": 20,
+   "endpointCount": 19,
    "services": {
     "Microsoft Graph": [
      {
@@ -4983,15 +4983,6 @@
       "from": "legacy/src/core/runs.ts:95"
      }
     ],
-    "Release planner (public)": [
-     {
-      "method": "GET",
-      "path": "en-US/allreleaseplans",
-      "change": false,
-      "host": "releaseplans.microsoft.com",
-      "from": "legacy/src/core/releaseplans.ts:41"
-     }
-    ],
     "Microsoft public feeds": [
      {
       "method": "GET",
@@ -5047,13 +5038,6 @@
      "name": "POST /api/supportview/updates/messages",
      "endpoints": [
       "GET admin/serviceAnnouncement/messages"
-     ]
-    },
-    {
-     "kind": "route",
-     "name": "POST /api/supportview/updates/plans",
-     "endpoints": [
-      "GET en-US/allreleaseplans"
      ]
     },
     {

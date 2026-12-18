@@ -47,6 +47,17 @@ const DEPRECATED: [RegExp, string][] = [
   [/social engagement/i, "Social Engagement (retired)"],
   [/unified service desk|^uii|dynamicsunifiedservicedesk|^msdyusd/i, "Unified Service Desk (deprecated, move to Customer Service workspace)"]
 ];
+/** Retired or deprecated Microsoft products among installed solutions (their descriptions, once each). Pure. */
+export function retiredProducts(solutions: { uniquename: string; friendlyname?: string }[]): string[] {
+  const hits = new Set<string>();
+  for (const s of solutions) {
+    if (["Default", "Active", "Basic"].includes(s.uniquename)) continue;
+    const match = DEPRECATED.find(([re]) => re.test(s.friendlyname ?? "") || re.test(s.uniquename));
+    if (match) hits.add(match[1]);
+  }
+  return [...hits];
+}
+
 type Source = Pick<Reader, "get" | "all">;
 async function rows<T>(reader: Source, path: string) {
   const records = await reader.all<T>(path, 20001);
@@ -80,14 +91,8 @@ export async function inspect(reader: Source, probe: typeof deprecated.probes[nu
   try {
     if (id === "dialogs") return (await customerProcesses(reader, probe.path)).length ? found : clear;
     if (id === "deprecated-products") {
-      const solutions = await rows<{ uniquename: string; friendlyname?: string }>(reader, probe.path);
-      const hits = new Set<string>();
-      for (const s of solutions) {
-        if (["Default", "Active", "Basic"].includes(s.uniquename)) continue;
-        const match = DEPRECATED.find(([re]) => re.test(s.friendlyname ?? "") || re.test(s.uniquename));
-        if (match) hits.add(match[1]);
-      }
-      return hits.size ? { ...found, detail: [...hits].join(". ") + ". " + found.detail } : clear;
+      const hits = retiredProducts(await rows<{ uniquename: string; friendlyname?: string }>(reader, probe.path));
+      return hits.length ? { ...found, detail: hits.join(". ") + ". " + found.detail } : clear;
     }
     const response = await reader.get<{ value: unknown[] }>(probe.path);
     if (!Array.isArray(response.value)) throw new Error("Missing result");

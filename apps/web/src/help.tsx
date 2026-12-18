@@ -49,6 +49,7 @@ const topics: Record<string, string> = {
   "#/journeys": "customer-insights-journeys",
   "#/quotas": "quotas-limits",
   "#/updates": "updates-hotfixes",
+  "#/roadmap": "roadmap",
   "#/versions": "versions-changelog",
   "#/reports": "reports",
   "#/roles": "role-builder",

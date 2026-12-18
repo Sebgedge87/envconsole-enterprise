@@ -4,7 +4,8 @@ import { graphReader } from "../../../legacy/src/core/graphread.js";
 import { collectDigest, DEFAULT_DIGEST_SOURCES, DIGEST_ROLES, digestMessage, clientDigestMessage, listDigests, saveDigest } from "../../../legacy/src/core/digest.js";
 import { DEPARTMENTS, departmentDigest, readMessageCenter, saveMessageCenter, loadMessageCenter, linkPlans } from "../../../legacy/src/core/messagecenter.js";
 import { messageDocx, messageMarkdown } from "../../../legacy/src/core/monthlymessage.js";
-import { fetchReleasePlans, parseReleasePlans, saveReleasePlans, loadReleasePlans, releaseImpact, snapshotProducts, impactWorkbook } from "../../../legacy/src/core/releaseplans.js";
+import { fetchRoadmap, parseRoadmap } from "./aiatwork.js";
+import { saveReleasePlans, loadReleasePlans, releaseImpact, snapshotProducts, impactWorkbook } from "../../../legacy/src/core/releaseplans.js";
 import { releaseReport, releaseReportDocx } from "../../../legacy/src/core/releasereport.js";
 import { HttpError, type RouteCall, type RouteHandler } from "../../../platform/http/server.js";
 import { can } from "../../../platform/identity/permissions.js";
@@ -76,9 +77,10 @@ export const updates:Record<string,RouteHandler>={
     const remote=c.query.get("fetch")==="1";
     if(!remote && !Buffer.isBuffer(c.body)) throw new HttpError(400,"Choose the planner workbook or CSV.");
     let items;
-    try {items=remote?await fetchReleasePlans():parseReleasePlans(c.body as Buffer);}
-    catch {throw new HttpError(remote?502:400,"Could not load release plans. Import the planner export with Product name and Feature name columns.");}
-    const meta=await saveReleasePlans(store,items,remote?"Microsoft":"Imported file");
+    // Microsoft's AI at Work roadmap replaced the release planner (retired 15 November 2026); old planner downloads still import.
+    try {items=remote?await fetchRoadmap():parseRoadmap(c.body as Buffer,c.query.get("name")??"");}
+    catch (e) {throw new HttpError(remote?502:400,(e as Error).message||"Could not load the roadmap. Export the AI at Work roadmap as CSV and import it.");}
+    const meta=await saveReleasePlans(store,items,remote?"AI at Work roadmap":"Imported file");
     await audit(c,"release.imported",items.length);
     return meta;
   },
