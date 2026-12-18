@@ -47,6 +47,12 @@ To run it on your own PC (local mode: one organisation, data in `.data/`, you ar
 npm run local
 ```
 
+To make a ready-to-run Windows copy (portable Node included, nothing to install), run the command below and unzip `release/AdminConsole-win-x64.zip` on the PC. Then double-click `Admin Console.cmd`. Its data lives in `%LOCALAPPDATA%\Admin Console\data`; copy an existing `.data` folder's contents there to keep your clients.
+
+```bash
+npm run package-windows
+```
+
 The hosted site keeps its data in Azure Table storage (`platform/storage/azuretable.ts`, one table, partitioned by organisation). To also run the store tests against Azurite, start it on port 10002 and set `PCX_TEST_TABLE_ENDPOINT=http://127.0.0.1:10002/devstoreaccount1` before `npm test`.
 
 To move a current Env Console install in, export a bundle from it, then import the bundle (add `--dry-run` first to see what it would do):
