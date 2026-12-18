@@ -317,6 +317,7 @@ for (const el of arr.elements) {
 /** Why a function has no Microsoft endpoints of its own. */
 const NO_CALLS = {
   admin: "Reads and writes only the console's own store (clients, environments, people, settings).",
+  journeys: "Also reads each marketing table it finds (journeys, emails, text and push messages, segments, triggers, compliance profiles, consent, domains, quotas) by its entity set name, which comes from the table list, so the paths aren't fixed in the code.",
   delivery: "Calls the console's own report routes (each report's function makes the Microsoft calls) and posts a note to the Teams webhook address you give it."
 };
 const KIND = { handlers: "route", jobs: "job", tiles: "tile", runners: "runner" };

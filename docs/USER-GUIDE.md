@@ -374,6 +374,22 @@ Choose **Check now** (anyone who can run checks), or let the daily check do it. 
 
 Trials need the Power Platform administrator or Dynamics 365 administrator role; connections need that role or Environment Admin in each environment. App registration secrets are on the Tenant pages, and Key Vault and Azure alerts on the Azure pages.
 
+## Customer Insights – Journeys
+In **Apps & automation → Customer Insights – Journeys**, see each environment where Customer Insights – Journeys is installed. It only reads.
+
+Choose **Check now**, or let the daily check do it. Pick an environment with the pills. The tiles show what needs attention and how many journeys, emails and segments there are by status. **What needs attention** lists, red first:
+
+- journeys, messages, segments and triggers with an error or failed status;
+- live journeys that end within 7 days, or whose end date has passed;
+- journeys stopped in the last 14 days;
+- sending domains not yet authenticated;
+- quotas 80% used (amber) or 95% used (red);
+- no compliance profile.
+
+Below are journeys (with start and end dates), emails, text and push messages, segments, triggers, compliance profiles, the number of consent records, sending domains and quotas. A part that isn't in the environment's version says so. The daily check also adds its findings to **Alerts**.
+
+The account needs read access to the marketing tables in each environment. Environments without Customer Insights – Journeys are named under the tiles.
+
 ## Sign-in and environments
 After a successful Microsoft sign-in the tab tries to close itself. If the browser keeps it open, close it manually. Errors stay visible.
 

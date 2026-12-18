@@ -6166,6 +6166,46 @@
    ]
   },
   {
+   "id": "journeys",
+   "name": "Customer Insights – Journeys",
+   "endpointCount": 2,
+   "services": {
+    "Dataverse Web API": [
+     {
+      "method": "GET",
+      "path": "EntityDefinitions",
+      "change": false,
+      "from": "modules/dataverse/journeys/index.ts:224"
+     },
+     {
+      "method": "GET",
+      "path": "EntityDefinitions()/Attributes",
+      "change": false,
+      "from": "modules/dataverse/journeys/index.ts:205"
+     }
+    ]
+   },
+   "startPoints": [
+    {
+     "kind": "route",
+     "name": "POST /api/journeys/check",
+     "endpoints": [
+      "GET EntityDefinitions",
+      "GET EntityDefinitions()/Attributes"
+     ]
+    },
+    {
+     "kind": "job",
+     "name": "journeys.daily",
+     "endpoints": [
+      "GET EntityDefinitions",
+      "GET EntityDefinitions()/Attributes"
+     ]
+    }
+   ],
+   "note": "Also reads each marketing table it finds (journeys, emails, text and push messages, segments, triggers, compliance profiles, consent, domains, quotas) by its entity set name, which comes from the table list, so the paths aren't fixed in the code."
+  },
+  {
    "id": "servicehealth",
    "name": "Microsoft service health",
    "endpointCount": 2,

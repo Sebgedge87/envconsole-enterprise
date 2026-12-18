@@ -26,6 +26,7 @@ export const DEMO_SUFFIX = ".example.invalid";
 export interface DemoCall { url: string; method: string }
 
 import { demoBc } from "./demobc.js";
+import { cijTables, demoCij } from "./democij.js";
 import { demoSpGraph, demoSpRest, isDemoSpHost } from "./demosp.js";
 import { demoAppInsights, demoArm, demoAssistant, demoBap, demoEnvId, demoFlow, demoPowerPages, demoVault, DEMO_FLOW_IDS, flowClientdata } from "./demoservices.js";
 
@@ -204,6 +205,10 @@ function dataverse(path: string, host: string, clock: DemoClock): Response {
   if (p.startsWith("environmentvariabledefinitions")) return v([{ environmentvariabledefinitionid: "d1", schemaname: "ex_ErpBaseUrl", displayname: "ERP address", type: 100000000, defaultvalue: "https://erp.example.invalid", environmentvariabledefinition_environmentvariablevalue: [] }, { environmentvariabledefinitionid: "d2", schemaname: "ex_StockThreshold", displayname: "Stock threshold", type: 100000001, defaultvalue: "25", environmentvariabledefinition_environmentvariablevalue: [{ value: env.kind === "prod" ? "40" : "25" }] }]);
   if (p.startsWith("connectionreferences")) return v([{ connectionreferenceid: "c1", connectionreferencelogicalname: "ex_erp", connectionreferencedisplayname: "ERP", connectorid: "/providers/Microsoft.PowerApps/apis/shared_erp", connectionid: messy(0.6) ? null : "conn-1", owninguser: { fullname: messy(0.5) ? "Lee Stand-in (left)" : "Sam Example", isdisabled: messy(0.5) } }]);
   if (p.startsWith("appmodules")) return v([{ appmoduleid: guid(600), name: "Order management", uniquename: "ex_OrderApp" }, { appmoduleid: guid(601), name: "Sales Hub", uniquename: "msdynce_saleshub" }, { appmoduleid: guid(602), name: "Customer Service Hub", uniquename: "msdynce_CustomerServiceHub" }]);
+  // Customer Insights – Journeys is in UAT and production only.
+  const cij = env.kind === "dev" ? undefined : demoCij(p, lv);
+  if (cij) return cij;
+  if (env.kind !== "dev" && p.startsWith("EntityDefinitions?") && p.includes("PrimaryIdAttribute")) return v([{ LogicalName: "account", EntitySetName: "accounts", PrimaryIdAttribute: "accountid", PrimaryNameAttribute: "name" }, ...cijTables()]);
   if (p.startsWith("EntityDefinitions?") || p === "EntityDefinitions") return v([{ LogicalName: "ex_order", SchemaName: "ex_Order", DisplayName: { UserLocalizedLabel: { Label: "Order" } }, IsCustomEntity: true, IsManaged: env.kind !== "dev" }, { LogicalName: "ex_oldthing", SchemaName: "ex_OldThing", DisplayName: { UserLocalizedLabel: { Label: "Old thing" } }, IsCustomEntity: true }, { LogicalName: "account", SchemaName: "Account", DisplayName: { UserLocalizedLabel: { Label: "Account" } } }, { LogicalName: "contact", SchemaName: "Contact", DisplayName: { UserLocalizedLabel: { Label: "Contact" } } }]);
   if (/^EntityDefinitions\(LogicalName='[a-z_]+'\)\/Attributes/.test(p)) return v(Array.from({ length: 30 }, (_, i) => ({ LogicalName: `ex_field${i}`, AttributeType: i % 7 ? "String" : "Lookup" })));
   if (/^EntityDefinitions\(LogicalName='([a-z_]+)'\)/.test(p)) { const n = /LogicalName='([a-z_]+)'/.exec(p)![1]; return json({ LogicalName: n, PrimaryNameAttribute: "name", EntitySetName: `${n}s`, DisplayName: { UserLocalizedLabel: { Label: n } } }); }
