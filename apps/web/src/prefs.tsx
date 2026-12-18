@@ -202,6 +202,7 @@ const SYNONYMS: Record<string, string> = {
   "#/servicehealth": "outage incident microsoft status",
   "#/versions": "version control history rollback last good import upgrade uninstall changelog drift",
   "#/quotas": "quota limit capacity storage throttling 429 licences allowance",
+  "#/updates": "update hotfix patch microsoft version business central message center act by maintenance wave",
   "#/journeys": "cij marketing journey email segment consent domain customer insights",
   "#/vulnerabilities": "cve security patch msrc",
   "#/health": "score checklist best practice",

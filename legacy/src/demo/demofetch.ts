@@ -115,7 +115,7 @@ function dataverse(path: string, host: string, clock: DemoClock): Response {
 
   if (p === "WhoAmI" || p.startsWith("WhoAmI")) return json({ UserId: guid(1), BusinessUnitId: guid(900), OrganizationId: guid(901) });
   if (p.startsWith("RetrieveCurrentOrganization")) return json({ Detail: { EnvironmentId: demoEnvId(host), FriendlyName: env.client, UrlName: host.split(".")[0], Version: "9.2.26115.00180" } });
-  if (p.startsWith("RetrieveVersion")) return json({ Version: "9.2.26115.00180" });
+  if (p.startsWith("RetrieveVersion")) return json({ Version: env.kind === "dev" ? "9.2.26101.00210" : "9.2.26115.00180" }); // dev not yet updated, for Updates & hotfixes
   if (/^systemusers\([0-9a-f-]+\)/.test(p) && p.includes("systemuserroles_association")) return json({ fullname: "Sam Example", domainname: "sam.example@example.com", systemuserroles_association: [{ name: "System Administrator", _roletemplateid_value: ADMIN_T }] });
   if (/^systemusers\([0-9a-f-]+\)/.test(p)) return json({ fullname: "Sam Example", domainname: "sam.example@example.com" });
   if (p.startsWith("organizations")) {

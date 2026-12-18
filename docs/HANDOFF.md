@@ -428,3 +428,12 @@ Asked for by the user: the unmanaged layers check now works solution by solution
 - Web: Health › Unmanaged layers has a solution table and a Solution list above the layers table.
 - Demo: `legacy/src/demo/demolayers.ts` (layers in UAT and production on the core and ERP solutions and on Sales); the Default solution is only added to the solution list the layers check asks for (it selects `isvisible`).
 - Cost: one extra GET per managed non-Microsoft solution each time the check runs.
+
+## Step 4: Updates & hotfixes
+
+- `modules/dataverse/versions/updates.ts`: `readUpdates` (solution history per Dataverse environment through `readEnvironment`, `RetrieveVersion()`, Business Central `availableUpdates`, `updates` and `settings/upgrade` per environment from `bcEnvironmentsOrChosen`, and Message Center through `readMessageCenter`, last 120 days). Pure helpers: `microsoftUpdates`, `wantedMessage`, `markNew`, `updateAlerts`.
+- Routes (under the versions module): `GET /api/versions/updates` (the kept check) and `POST /api/versions/updates/check` (permission `versions.run`, reads only). Kept at `client/<id>/updates/latest`; alerts under the external key `updates`.
+- Job `updates.weekly`: runs daily and reads on Mondays only (manifests have no weekly schedule).
+- Web: `apps/web/src/hotfixes.tsx` (`#/updates`); `apps/web/src/updates.tsx` is the older Digest and Wave pages, so the new page has its own file name.
+- Demo: Dataverse version for dev is older than UAT and production, so the Behind marking shows.
+- Not done from the plan: new updates aren't added to What changed; they're marked New on the page and passed to Alerts.

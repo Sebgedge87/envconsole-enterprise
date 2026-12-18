@@ -24,14 +24,22 @@ export const VERSIONS_MANIFEST: ModuleManifest = {
   version: "1.0.0",
   name: "Versions & changelog",
   dependsOn: [],
-  permissions: [{ id: "versions.read", name: "See solution versions and history", description: "See every solution import and uninstall, versions across environments and the last good version of each solution." }],
+  permissions: [
+    { id: "versions.read", name: "See solution versions and history", description: "See every solution import and uninstall, versions across environments, the last good version of each solution, and Microsoft's updates." },
+    { id: "versions.run", name: "Check for Microsoft updates", description: "Read Microsoft's updates, Business Central updates and Message Center now (reads only)." }
+  ],
   features: [{ id: F, name: "Versions & changelog", plan: "essentials", useCases: ["drift", "release"] }],
   routes: [
     { method: "GET", path: "/api/versions/history", permission: "versions.read", feature: F },
-    { method: "GET", path: "/api/versions/workbook", permission: "versions.read", feature: F }
+    { method: "GET", path: "/api/versions/workbook", permission: "versions.read", feature: F },
+    { method: "GET", path: "/api/versions/updates", permission: "versions.read", feature: F },
+    { method: "POST", path: "/api/versions/updates/check", permission: "versions.run", changesClientSystem: false, feature: F }
   ],
-  pages: [{ route: "#/versions", title: "Versions & changelog", group: "Change & release", permission: "versions.read", feature: F }],
-  jobs: [],
+  pages: [
+    { route: "#/versions", title: "Versions & changelog", group: "Change & release", permission: "versions.read", feature: F },
+    { route: "#/updates", title: "Updates & hotfixes", group: "Change & release", permission: "versions.read", feature: F }
+  ],
+  jobs: [{ id: "updates.weekly", schedule: "daily", name: "Updates & hotfixes: weekly check", description: "On Mondays, reads Microsoft's solution updates, Business Central updates and Message Center, marks what's new and passes what's due to Alerts. Reads only.", permission: "versions.read", feature: F }],
   reports: [{ id: "versions.workbook", name: "Versions & changelog", audience: "internal", formats: ["xlsx"], feature: F, description: "Solution history, versions across environments and last good versions, from Dataverse.", page: "#/versions", route: "/api/versions/workbook" }],
   mcpTools: [],
   useCases: ["drift", "release"]

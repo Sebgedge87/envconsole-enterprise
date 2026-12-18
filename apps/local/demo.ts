@@ -33,7 +33,7 @@ export async function startDemo(port=4851) {
   const modules=[{manifest:ADMIN_MANIFEST,handlers:ADMIN_HANDLERS},...CORE_MODULES];
   const handlers:Record<string,RouteHandler>=Object.assign({},...modules.map(m=>m.handlers));
   const allowed=new Set(["POST /api/health/batch","POST /api/health/batch/stop","POST /api/sharepoint/snapshots","POST /api/business-central/snapshots","POST /api/capacity/tenant","PUT /api/health/checklist","POST /api/health/run","POST /api/health/stop","POST /api/health/report",
-    "POST /api/supportview/discover","POST /api/forget/preview","POST /api/datacheck/run","POST /api/datacheck/compare","POST /api/datacheck/checks","POST /api/datacheck/checks/delete","POST /api/assistant/query","POST /api/assistant/mcp","POST /api/business-central/capture","POST /api/journeys/check","POST /api/quotas/check"]);
+    "POST /api/supportview/discover","POST /api/forget/preview","POST /api/datacheck/run","POST /api/datacheck/compare","POST /api/datacheck/checks","POST /api/datacheck/checks/delete","POST /api/assistant/query","POST /api/assistant/mcp","POST /api/business-central/capture","POST /api/journeys/check","POST /api/quotas/check","POST /api/versions/updates/check"]);
   for(const route of Object.keys(handlers)) {
     if(!route.startsWith("GET ") && !allowed.has(route))
       handlers[route]=async()=>{throw new HttpError(403,"This action is unavailable in the read-only demo.");};
@@ -64,6 +64,7 @@ export async function startDemo(port=4851) {
     }
     await warm("/api/journeys/check","");
     await warm("/api/quotas/check","");
+    await warm("/api/versions/updates/check","");
   } catch(e) { server.close(); throw e; }
   return {server,url:"http://127.0.0.1:"+port};
 }

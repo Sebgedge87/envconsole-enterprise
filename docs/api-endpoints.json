@@ -6208,20 +6208,60 @@
   {
    "id": "versions",
    "name": "Versions & changelog",
-   "endpointCount": 2,
+   "endpointCount": 8,
    "services": {
+    "Business Central": [
+     {
+      "method": "GET",
+      "path": "admin/applications/BusinessCentral/environments",
+      "change": false,
+      "from": "legacy/src/core/businesscentral.ts:122"
+     },
+     {
+      "method": "GET",
+      "path": "admin/applications/BusinessCentral/environments/{name}/apps",
+      "change": false,
+      "from": "modules/dataverse/versions/updates.ts:91"
+     },
+     {
+      "method": "GET",
+      "path": "admin/applications/BusinessCentral/environments/{name}/settings",
+      "change": false,
+      "from": "modules/dataverse/versions/updates.ts:91"
+     },
+     {
+      "method": "GET",
+      "path": "admin/applications/BusinessCentral/environments/{name}/updates",
+      "change": false,
+      "from": "modules/dataverse/versions/updates.ts:91"
+     }
+    ],
+    "Microsoft Graph": [
+     {
+      "method": "GET",
+      "path": "admin/serviceAnnouncement/messages",
+      "change": false,
+      "from": "legacy/src/core/messagecenter.ts:81"
+     }
+    ],
     "Dataverse Web API": [
      {
       "method": "GET",
       "path": "msdyn_solutionhistories",
       "change": false,
-      "from": "modules/dataverse/versions/index.ts:151"
+      "from": "modules/dataverse/versions/index.ts:159"
+     },
+     {
+      "method": "GET",
+      "path": "RetrieveVersion()",
+      "change": false,
+      "from": "modules/dataverse/versions/updates.ts:118"
      },
      {
       "method": "GET",
       "path": "solutions",
       "change": false,
-      "from": "modules/dataverse/versions/index.ts:152"
+      "from": "modules/dataverse/versions/index.ts:160"
      }
     ]
    },
@@ -6238,6 +6278,34 @@
      "kind": "route",
      "name": "GET /api/versions/workbook",
      "endpoints": [
+      "GET msdyn_solutionhistories",
+      "GET solutions"
+     ]
+    },
+    {
+     "kind": "route",
+     "name": "POST /api/versions/updates/check",
+     "endpoints": [
+      "GET RetrieveVersion()",
+      "GET admin/applications/BusinessCentral/environments",
+      "GET admin/applications/BusinessCentral/environments/{name}/apps",
+      "GET admin/applications/BusinessCentral/environments/{name}/settings",
+      "GET admin/applications/BusinessCentral/environments/{name}/updates",
+      "GET admin/serviceAnnouncement/messages",
+      "GET msdyn_solutionhistories",
+      "GET solutions"
+     ]
+    },
+    {
+     "kind": "job",
+     "name": "updates.weekly",
+     "endpoints": [
+      "GET RetrieveVersion()",
+      "GET admin/applications/BusinessCentral/environments",
+      "GET admin/applications/BusinessCentral/environments/{name}/apps",
+      "GET admin/applications/BusinessCentral/environments/{name}/settings",
+      "GET admin/applications/BusinessCentral/environments/{name}/updates",
+      "GET admin/serviceAnnouncement/messages",
       "GET msdyn_solutionhistories",
       "GET solutions"
      ]

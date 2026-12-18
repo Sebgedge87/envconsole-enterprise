@@ -236,6 +236,19 @@ Choose how far back the history goes (30 days, 90 days or a year). **Download Ex
 
 **Going back** isn't done by the console. Export the last good version from an environment that has it and import it in Power Platform. Dataverse won't import a lower version of a managed solution over a higher one, so raise the version number when exporting, or uninstall and reinstall (which deletes the solution's data). Take a backup of production first.
 
+## Updates & hotfixes
+
+**Updates & hotfixes** (Change & release) shows what Microsoft has changed, or will change, in the client's environments. It only reads.
+
+- **Dataverse version by environment**: each environment's version. Microsoft updates environments on its own schedule, so one can be behind for a while; those are marked **Behind**.
+- **Business Central** (with the Business Central add-on): each environment's version now, the update selected or available, its scheduled date, the date it must be taken by, the update window and any app updates waiting. Reading these needs the Dynamics 365 or Business Central administrator role.
+- **Message Center**: posts for the tenant that plan a change, need something fixed, are major changes or have a date to act by, closest date first. Needs ServiceMessage.Read.All in Microsoft Graph.
+- **Microsoft updates applied**: Microsoft's own solutions updated in each Dataverse environment, from the solution history, with the latest update of each and whether it worked.
+
+Dates within 14 days, or passed, show red; within 30 days, amber. **New** marks what wasn't there at the check before.
+
+Choose **Check now** to read everything (it needs the check permission, which consultants have), or wait for the check every Monday. Each check passes failed Microsoft updates, Business Central updates to take within 14 days and Message Center actions due within 30 days to **Alerts**.
+
 ## What changed
 The console takes a picture of a Dataverse environment and compares it with the one before: solutions, components, the data model, settings and apps, and processes turned on or off. Pick an environment; the month shows as a calendar, with the number of changes on each day. Click a day to see its changes: what was added, changed or removed, which solution or publisher it belongs to, and who changed it, where known. Under the calendar, the month is rolled up, with who and which solutions changed most. **Take today's picture now** records today, and **Download Excel** saves the month. A picture is also taken every day by the schedule (see [Schedules](#schedules)); the line at the top of the page says when it last ran and when it runs next. The first picture is only a starting point, so changes show from the second one on.
 
