@@ -57,6 +57,9 @@ it("lists unmanaged layers, inspects component history and exports Excel with GE
     assert.equal(list.json.layers.length, 1);
     assert.equal(list.json.layers[0].displayName, "Account main form");
     assert.equal(list.json.layers[0].typeName, "SystemForm");
+    assert.deepEqual(list.json.solutions, []);
+    assert.equal((await get("layers?environment=dev&solution=bad%20name")).status, 400);
+    assert.equal((await get("layers?environment=dev&solution=Missing")).status, 404);
 
     const stack = await get(`layers?environment=dev&component=${compId}&type=SystemForm`);
     assert.equal(stack.status, 200);

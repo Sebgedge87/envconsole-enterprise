@@ -1275,7 +1275,7 @@
       "method": "GET",
       "path": "msdyn_componentlayers",
       "change": false,
-      "from": "legacy/src/core/unmanagedlayers.ts:155"
+      "from": "legacy/src/core/unmanagedlayers.ts:229"
      },
      {
       "method": "GET",
@@ -1287,7 +1287,7 @@
       "method": "GET",
       "path": "msdyn_solutioncomponentsummaries",
       "change": false,
-      "from": "legacy/src/core/unmanagedlayers.ts:111"
+      "from": "legacy/src/core/unmanagedlayers.ts:141"
      },
      {
       "method": "GET",
@@ -1437,7 +1437,7 @@
       "method": "GET",
       "path": "solutioncomponents",
       "change": false,
-      "from": "legacy/src/core/unmanagedlayers.ts:131"
+      "from": "legacy/src/core/unmanagedlayers.ts:197"
      },
      {
       "method": "GET",
@@ -4004,7 +4004,7 @@
       "method": "GET",
       "path": "msdyn_solutioncomponentsummaries",
       "change": false,
-      "from": "legacy/src/core/unmanagedlayers.ts:111"
+      "from": "legacy/src/core/unmanagedlayers.ts:141"
      },
      {
       "method": "GET",
@@ -4130,7 +4130,7 @@
       "method": "GET",
       "path": "solutioncomponents",
       "change": false,
-      "from": "legacy/src/core/unmanagedlayers.ts:131"
+      "from": "legacy/src/core/unmanagedlayers.ts:197"
      },
      {
       "method": "GET",
@@ -4561,7 +4561,7 @@
       "method": "GET",
       "path": "msdyn_solutioncomponentsummaries",
       "change": false,
-      "from": "legacy/src/core/unmanagedlayers.ts:111"
+      "from": "legacy/src/core/unmanagedlayers.ts:141"
      },
      {
       "method": "GET",
@@ -4687,7 +4687,7 @@
       "method": "GET",
       "path": "solutioncomponents",
       "change": false,
-      "from": "legacy/src/core/unmanagedlayers.ts:131"
+      "from": "legacy/src/core/unmanagedlayers.ts:197"
      },
      {
       "method": "GET",

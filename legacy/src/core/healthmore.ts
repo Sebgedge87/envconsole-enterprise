@@ -772,24 +772,29 @@ export const MORE_CHECKS: MoreCheck[] = [
     name: "Unmanaged layers in a managed environment",
     area: "alm",
     what: "Components from managed solutions that were then changed directly in a test or production environment (unmanaged layers, or active customisations). Development environments aren't checked: layers are expected there.",
-    returns: "Each layer with its type, table and the managed solution it sits on; permitted layers are listed separately.",
+    returns: "Solution by solution: each managed solution's layers with their type and table, and how many each has; permitted layers are listed separately.",
     rating: "Red: 20 or more in a managed environment. Amber: any. Permitted layers don't count.",
     run: async (d) => {
       const base = { id: "unmanaged-layers", area: "alm" as const, title: "Unmanaged layers in a managed environment" };
       if (!d.env.managed) return { ...base, rag: "info", summary: "Not checked: this isn't a managed (test or production) environment, where unmanaged layers are expected.", criteria: "", evidence: [] };
-      const { layers } = await listUnmanagedLayers(d.client, d.permittedLayers ?? []);
+      const { layers, solutions } = await listUnmanagedLayers(d.client, d.permittedLayers ?? []);
       const open = layers.filter((l) => !l.permitted);
       const kept = layers.length - open.length;
       const detail = (l: (typeof layers)[number]) =>
-        [l.typeLabel, l.table, l.solutions?.length ? `on ${l.solutions.join(", ")}` : "", l.permitted ? `permitted (${l.permitted.rule})` : ""].filter(Boolean).join(" · ");
+        [l.typeLabel, l.table, (l.solutions?.length ?? 0) > 1 ? `also on ${l.solutions!.slice(1).join(", ")}` : "", l.permitted ? `permitted (${l.permitted.rule})` : ""].filter(Boolean).join(" · ");
+      const group = (l: (typeof layers)[number]) => l.solutions?.[0] ?? "Microsoft or no solution found";
+      const worst = solutions.filter((s) => s.open).slice(0, 3).map((s) => `${s.name} ${n(s.open)}`);
+      const unread = solutions.filter((s) => s.error).map((s) => s.name);
+      const bySolution = worst.length ? ` Most are on ${worst.join(", ")}.` : "";
+      const unreadNote = unread.length ? ` Couldn't check ${unread.join(", ")}.` : "";
       let rag: Finding["rag"] = "green";
       if (open.length >= 20) rag = "red";
       else if (open.length) rag = "amber";
       const keptNote = kept ? ` (${n(kept)} more permitted)` : "";
       const noneText = kept ? "No unmanaged layers other than permitted ones." : "No unmanaged layers.";
       const summary = open.length
-        ? `${plural(open.length, "component")} ${v(open.length, "has", "have")} an unmanaged layer on top of a managed solution, so later imports of that solution won't change what people see${keptNote}.`
-        : noneText;
+        ? `${plural(open.length, "component")} ${v(open.length, "has", "have")} an unmanaged layer on top of a managed solution, so later imports of that solution won't change what people see${keptNote}.${bySolution}${unreadNote}`
+        : noneText + unreadNote;
       return {
         ...base,
         rag,
@@ -797,7 +802,7 @@ export const MORE_CHECKS: MoreCheck[] = [
         criteria: "Red: 20 or more. Amber: any. Layers on the permitted list don't count.",
         recommendation: "Make the change in development and deploy it in the managed solution, then remove the layer (Solutions › Unmanaged layers). Add layers that must stay to the permitted list with a reason.",
         effort: "M",
-        evidence: [...open, ...layers.filter((l) => l.permitted)].slice(0, 500).map((l) => ({ label: l.displayName || l.name, detail: detail(l), group: l.typeLabel }))
+        evidence: [...open, ...layers.filter((l) => l.permitted)].slice(0, 500).map((l) => ({ label: l.displayName || l.name, detail: detail(l), group: group(l) }))
       };
     }
   }

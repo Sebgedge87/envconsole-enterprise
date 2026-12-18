@@ -28,6 +28,7 @@ export interface DemoCall { url: string; method: string }
 import { demoBc } from "./demobc.js";
 import { cijTables, demoCij } from "./democij.js";
 import { addressLookupVersion, demoSolutionHistory } from "./demoversions.js";
+import { DEFAULT_SOLUTION, demoLayers } from "./demolayers.js";
 import { demoSpGraph, demoSpRest, isDemoSpHost } from "./demosp.js";
 import { demoAppInsights, demoArm, demoAssistant, demoBap, demoEnvId, demoFlow, demoPowerPages, demoVault, DEMO_FLOW_IDS, flowClientdata } from "./demoservices.js";
 
@@ -125,9 +126,14 @@ function dataverse(path: string, host: string, clock: DemoClock): Response {
       maxuploadfilesize: 32768000, isdelegateaccessenabled: false, isfolderbasedtrackingenabled: false, isautosaveenabled: true, isduplicatedetectionenabled: true
     }]);
   }
+  if (p.startsWith("msdyn_solutioncomponentsummaries") && p.includes("msdyn_hasactivecustomization")) {
+    return v(demoLayers(env.kind, /msdyn_solutionid eq ([\w-]+)/.exec(decodeURIComponent(p))?.[1] ?? ""));
+  }
   if (p.startsWith("solutions")) {
     const core = 3 + Math.floor(clock.day / 14);
     return v([
+      // Only the unmanaged layers check asks for the hidden solutions (it selects isvisible).
+      ...(p.includes("isvisible&") ? [DEFAULT_SOLUTION] : []),
       { solutionid: "ms1", uniquename: "msdynce_CustomerService", friendlyname: "Customer Service", version: "9.2.26101.1", ismanaged: true, installedon: "2025-02-01T00:00:00Z", modifiedon: "2026-10-01T00:00:00Z", publisherid: { uniquename: "MicrosoftCorporation", friendlyname: "Microsoft Corporation", customizationprefix: "msdyn" } },
       { solutionid: "ms2", uniquename: "msdynce_Sales", friendlyname: "Sales", version: "9.2.26101.4", ismanaged: true, installedon: "2025-02-01T00:00:00Z", modifiedon: "2026-10-01T00:00:00Z", publisherid: { uniquename: "MicrosoftCorporation", friendlyname: "Microsoft Corporation", customizationprefix: "msdyn" } },
       { solutionid: "s1", uniquename: "ExampleCore", friendlyname: `${env.client} core`, version: `1.4.${core}.0`, ismanaged: env.kind !== "dev", installedon: "2025-03-01T00:00:00Z", modifiedon: ago(24 * (clock.day % 14)), publisherid: { uniquename: "example", friendlyname: "Example Partner", customizationprefix: "ex" } },

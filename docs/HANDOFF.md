@@ -417,3 +417,14 @@ It would become a new function on the list of 54, probably shared across platfor
 - Not done: merging the What changed daily records into this changelog. What changed still has its own page.
 - Demo: `legacy/src/demo/demoversions.ts` (a failed core import and an Address lookup upgrade in production, whose previous version is still in dev and UAT). The demo solution list now gives production Address lookup 3.3.0. Tests: `test/versions.test.ts`.
 
+
+## Unmanaged layers at solution level
+
+Asked for by the user: the unmanaged layers check now works solution by solution.
+
+- `legacy/src/core/unmanagedlayers.ts` (a behaviour change asked for, not only a fix): `listUnmanagedLayers(client, rules, { solution })` returns `solutions` (each managed, visible solution with `layers`, `open`, `checked`, `microsoft`, `error`). With the component summary it reads the Default solution as before, then the summary of each managed solution not published by Microsoft (four at a time) to link each layer to its solutions. With `solution` it reads only that solution (Microsoft's included). The fallback (Active against managed solution components) already linked layers and counts them the same way.
+- `healthmore.ts` finding c59: evidence grouped by solution; the summary names the three solutions with most layers to review and any it couldn't check.
+- `GET /api/health/layers?solution=<uniquename>`: 400 for a bad name, 404 when there's no such managed solution. Excel export follows the chosen solution.
+- Web: Health › Unmanaged layers has a solution table and a Solution list above the layers table.
+- Demo: `legacy/src/demo/demolayers.ts` (layers in UAT and production on the core and ERP solutions and on Sales); the Default solution is only added to the solution list the layers check asks for (it selects `isvisible`).
+- Cost: one extra GET per managed non-Microsoft solution each time the check runs.

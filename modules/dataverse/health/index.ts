@@ -274,10 +274,18 @@ export const HEALTH_HANDLERS: Record<string, RouteHandler> = {
       const client = legacyClient(env, { hub: await c.systems(), connector: DATAVERSE });
       return { layers: await componentLayers(client, component, type) };
     }
+    const solution = c.query.get("solution")?.trim() || undefined;
+    if (solution && !/^\w{1,100}$/.test(solution)) throw new HttpError(400, "Choose a valid solution.");
     const client = legacyClient(env, { hub: await c.systems(), connector: DATAVERSE });
-    const result = await listUnmanagedLayers(client);
+    let result: Awaited<ReturnType<typeof listUnmanagedLayers>>;
+    try {
+      result = await listUnmanagedLayers(client, [], solution ? { solution } : {});
+    } catch (e) {
+      if (solution && /no managed solution called/.test((e as Error).message)) throw new HttpError(404, (e as Error).message);
+      throw e;
+    }
     if (c.query.get("format") === "xlsx") {
-      const base = `unmanaged-layers-${env.name.replace(/[^A-Za-z0-9_-]/g, "-")}`;
+      const base = `unmanaged-layers-${env.name.replace(/[^A-Za-z0-9_-]/g, "-")}${solution ? `-${solution}` : ""}`;
       return { file: layersWorkbook({ [env.name]: result }), type: XLSX, name: `${base}.xlsx` };
     }
     return { ...result, canChange: can(c.ctx, c.access, "health.change") };

@@ -1,6 +1,7 @@
 import { Button, Field, Input, Textarea } from "@fluentui/react-components";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { api, download } from "./api.js";
+import { Choice } from "./choice.js";
 import { ActionDialog, useReview } from "./dialog.js";
 import { DataTable, Section, useChange } from "./kit.js";
 import { State, useAction, useData } from "./pages.js";
@@ -179,6 +180,17 @@ interface UnmanagedLayerRow {
   table?: string;
   solutions?: string[];
 }
+interface SolutionLayersRow {
+  uniqueName: string;
+  name: string;
+  version?: string;
+  publisher?: string;
+  microsoft: boolean;
+  checked: boolean;
+  layers: number;
+  open: number;
+  error?: string;
+}
 interface LayerHistoryRow {
   solution: string;
   publisher?: string;
@@ -187,33 +199,75 @@ interface LayerHistoryRow {
   changed?: string;
 }
 
-/** Unmanaged layers and per-component solution layer stack, with guarded layer removal through the change route. */
+const ALL = "";
+
+/** What the solution table says about one solution. */
+function solutionStatus(r: SolutionLayersRow): { text: string; tone: string } {
+  if (r.error) return { text: "Couldn't check", tone: "bad" };
+  if (!r.checked) return { text: "Not checked", tone: "" };
+  if (r.open) return { text: `${r.open} to review`, tone: "warn" };
+  return { text: r.layers ? "Permitted only" : "None", tone: "ok" };
+}
+
+/**
+ * Unmanaged layers solution by solution: how many each managed solution has, the layers of the one
+ * chosen (or all), each component's layer stack, and guarded layer removal through the change route.
+ */
 export function UnmanagedLayers({ id }: Readonly<{ id: string }>) {
   const envQ = "environment=" + encodeURIComponent(id);
-  const path = "/api/health/layers?" + envQ;
-  const { data, loading, error, again } = useData<{ layers: UnmanagedLayerRow[]; method: string; note?: string; canChange?: boolean }>(path);
+  const [solution, choose] = useState(ALL);
+  const path = "/api/health/layers?" + envQ + (solution ? "&solution=" + encodeURIComponent(solution) : "");
+  const { data, loading, error, again } = useData<{ layers: UnmanagedLayerRow[]; solutions?: SolutionLayersRow[]; method: string; note?: string; canChange?: boolean }>(path);
   const [selected, pick] = useState<UnmanagedLayerRow>();
+  const [known, keep] = useState<SolutionLayersRow[]>([]);
   const dl = useAction();
   const remove = useChange("/api/health/layers/remove?" + envQ, () => { pick(undefined); again(); });
   const review = useReview();
   const layers = data?.layers ?? [];
   const canChange = !!data?.canChange;
+  // The full list of solutions comes from the all-solutions read; checking one solution keeps it.
+  const solutions = !solution && data?.solutions ? data.solutions : known;
+  useEffect(() => { if (!solution && data?.solutions) keep(data.solutions); }, [solution, data]);
+  const shown = solutions.filter((s) => s.layers || !s.microsoft || s.error);
+  const unlinked = solution ? 0 : layers.filter((l) => !l.solutions?.length).length;
+  const choices = [{ value: ALL, label: "All solutions" }, ...solutions.map((s) => ({ value: s.uniqueName, label: s.name, group: s.microsoft ? "Microsoft" : "Other publishers" }))];
+  const chosen = solutions.find((s) => s.uniqueName === solution);
+  const open = (s: string) => { pick(undefined); choose(s); };
   return <>
-    <Section title="Unmanaged layers" sub="Direct customisations sitting on top of managed solutions. Choose a component to inspect the managed solution beneath it."
+    <Section title="Unmanaged layers by solution" sub="Each managed solution and how many of its components have been changed directly on top of it. Microsoft's own solutions are checked one at a time: choose one below."
+      actions={<Button onClick={() => { pick(undefined); again(); }}>Refresh</Button>}>
+      <State loading={loading && !solutions.length} error={solutions.length ? "" : error}>
+        <Choice label="Solution" list value={solution} options={choices} onChange={open} />
+        <DataTable label="Unmanaged layers by solution" rows={shown} rowKey={(r) => r.uniqueName} empty="No managed solutions found in this environment." columns={[
+          { key: "solution", label: "Solution", head: true, value: (r) => r.name, render: (r) =>
+            <Button aria-pressed={solution === r.uniqueName} onClick={() => open(r.uniqueName)}>{r.name}</Button> },
+          { key: "publisher", label: "Publisher", value: (r) => r.publisher ?? "" },
+          { key: "version", label: "Version", mono: true, value: (r) => r.version ?? "" },
+          { key: "layers", label: "Layers", numeric: true, value: (r) => r.layers },
+          { key: "open", label: "Not permitted", numeric: true, value: (r) => r.open },
+          { key: "status", label: "Status", value: (r) => solutionStatus(r).text, render: (r) => {
+            const st = solutionStatus(r);
+            return <span className={`chip ${st.tone}`} {...(r.error ? { title: r.error } : {})}>{st.text}</span>;
+          } }
+        ]} />
+        {unlinked > 0 && <p className="muted small">{unlinked} {unlinked === 1 ? "layer isn't" : "layers aren't"} on any of the solutions checked: {unlinked === 1 ? "it's" : "they're"} on a Microsoft solution, or on one that couldn't be read.</p>}
+      </State>
+    </Section>
+    <Section title={chosen ? `Unmanaged layers: ${chosen.name}` : "Unmanaged layers"} sub="Direct customisations sitting on top of managed solutions. Choose a component to inspect the managed solution beneath it."
       actions={<>
+        {solution && <Button onClick={() => open(ALL)}>All solutions</Button>}
         <Button disabled={dl.busy} onClick={() => dl.run(() => download(path + "&format=xlsx", "unmanaged-layers.xlsx"), "Downloaded.")}>Export Excel</Button>
-        <Button onClick={() => { pick(undefined); again(); }}>Refresh</Button>
       </>}>
       {dl.note}
       {remove.outcome}
       <State loading={loading} error={error}>
         {data?.note && <p className="muted small">{data.note}</p>}
-        <DataTable label="Unmanaged layers" rows={layers} rowKey={(r) => r.id} empty="No unmanaged layers found in this environment." columns={[
+        <DataTable label="Unmanaged layers" rows={layers} rowKey={(r) => r.id} empty={chosen ? `No unmanaged layers on ${chosen.name}.` : "No unmanaged layers found in this environment."} columns={[
           { key: "component", label: "Component", head: true, value: (r) => r.displayName || r.name, render: (r) =>
             <Button aria-pressed={selected?.id === r.id} onClick={() => pick(r)}>{r.displayName || r.name}</Button> },
+          { key: "solutions", label: "Managed solution", value: (r) => (r.solutions ?? []).join(", ") || "Microsoft or not found" },
           { key: "type", label: "Type", value: (r) => r.typeLabel },
           { key: "table", label: "Table", mono: true, value: (r) => r.table ?? "" },
-          { key: "solutions", label: "Managed solution", value: (r) => (r.solutions ?? []).join(", ") },
           { key: "name", label: "Logical name", mono: true, value: (r) => r.name },
           ...(canChange ? [{
             key: "remove", label: "Action", value: () => "", render: (r: UnmanagedLayerRow) =>
@@ -230,7 +284,7 @@ export function UnmanagedLayers({ id }: Readonly<{ id: string }>) {
         ]} />
       </State>
     </Section>
-    {selected && <ComponentStack key={selected.id} item={selected} path={`${path}&component=${encodeURIComponent(selected.id)}&type=${encodeURIComponent(selected.typeName)}`} />}
+    {selected && <ComponentStack key={selected.id} item={selected} path={`/api/health/layers?${envQ}&component=${encodeURIComponent(selected.id)}&type=${encodeURIComponent(selected.typeName)}`} />}
     {review.dialog}
   </>;
 }

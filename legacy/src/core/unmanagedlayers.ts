@@ -3,6 +3,7 @@ import { requireAccess } from "./access.js";
 import { checkPolicy } from "./components.js";
 import { assertGuid, type DataverseClient } from "./dataverse.js";
 import { resolveNames, type Component } from "./compare.js";
+import { isMicrosoftPublisher } from "./solutions.js";
 
 /**
  * Unmanaged layers: components that a managed solution put in the environment and that were then
@@ -12,6 +13,10 @@ import { resolveNames, type Component } from "./compare.js";
  * Finding them: the solution component summary for the Default solution (every component) marks the
  * ones with an active customisation. Where that isn't available, the Active (unmanaged) solution's
  * components are matched against the components of managed solutions.
+ *
+ * Each layer is then linked to the managed solution it sits on, by reading the same summary for each
+ * managed solution that isn't Microsoft's (Microsoft's own can be checked one at a time), so the
+ * check reads solution by solution: how many layers each solution has, and which.
  *
  * Removing one: RemoveActiveCustomizations, the same as Remove active customisations in the maker
  * portal's solution layers. Only the unmanaged layer goes; the managed solution's version comes back.
@@ -33,6 +38,22 @@ export interface UnmanagedLayer {
   solutions?: string[];
   /** Matches a permitted-layer rule, so it's kept. */
   permitted?: { rule: string; note?: string };
+}
+
+/** One managed solution's unmanaged layers. */
+export interface SolutionLayers {
+  uniqueName: string;
+  name: string;
+  version?: string;
+  publisher?: string;
+  /** Published by Microsoft: not checked unless asked for by name (there are many, and layers on them are usually settings). */
+  microsoft: boolean;
+  /** Whether its layers were looked for. */
+  checked: boolean;
+  /** Components in it with an unmanaged layer, and how many of those aren't permitted. */
+  layers: number;
+  open: number;
+  error?: string;
 }
 
 export interface PermittedLayer {
@@ -99,35 +120,80 @@ export function permittedBy(layer: Omit<UnmanagedLayer, "permitted">, rules: Per
 const ruleText = (r: PermittedLayer) => `${r.type?.trim() ? `${r.type.trim()}: ` : ""}${r.name.trim()}`;
 
 /** Every unmanaged layer in this environment, with the permitted ones marked. */
-export async function listUnmanagedLayers(client: DataverseClient, rules: PermittedLayer[] = []): Promise<{ layers: UnmanagedLayer[]; method: "summary" | "solutions"; note?: string }> {
-  const sols = await client.getAll<{ solutionid: string; uniquename: string; friendlyname: string; ismanaged: boolean }>("solutions?$select=solutionid,uniquename,friendlyname,ismanaged");
+interface SolutionRow { solutionid: string; uniquename: string; friendlyname: string; ismanaged: boolean; version?: string; isvisible?: boolean; publisherid?: { uniquename?: string; friendlyname?: string; customizationprefix?: string } }
+
+/** A component summary row with an active customisation, as a layer. */
+function fromSummary(r: Record<string, unknown>): UnmanagedLayer {
+  const type = Number(r.msdyn_componenttype);
+  const t = typeInfo(type, r.msdyn_componentlogicalname as string | undefined);
+  return {
+    id: String(r.msdyn_objectid ?? ""),
+    type,
+    ...t,
+    typeLabel: String(r.msdyn_componenttypename ?? t.typeLabel),
+    name: String(r.msdyn_name ?? r.msdyn_schemaname ?? r.msdyn_objectid ?? ""),
+    displayName: (r.msdyn_displayname as string) || undefined,
+    table: ((r.msdyn_primaryentityname as string) || undefined) && r.msdyn_primaryentityname !== "none" ? String(r.msdyn_primaryentityname) : undefined
+  };
+}
+
+const activeIn = (client: DataverseClient, solutionId: string) =>
+  client.getAll<Record<string, unknown>>(`msdyn_solutioncomponentsummaries?$filter=msdyn_solutionid eq ${solutionId} and msdyn_hasactivecustomization eq true`, 20000);
+
+const isMsSolution = (s: SolutionRow) => isMicrosoftPublisher({ uniqueName: s.publisherid?.uniquename ?? "", prefix: s.publisherid?.customizationprefix ?? "", friendlyName: s.publisherid?.friendlyname ?? "" });
+
+/** Links each layer to the managed solutions (not Microsoft's) whose components it is, four solutions at a time. Records a solution it couldn't read. */
+async function linkToSolutions(client: DataverseClient, layers: UnmanagedLayer[], managed: SolutionRow[]): Promise<Map<string, string>> {
+  const byId = new Map(layers.map((l) => [l.id.toLowerCase(), l]));
+  const errors = new Map<string, string>();
+  const todo = managed.filter((s) => !isMsSolution(s));
+  for (let i = 0; i < todo.length; i += 4) {
+    await Promise.all(todo.slice(i, i + 4).map(async (s) => {
+      try {
+        for (const r of await activeIn(client, s.solutionid)) {
+          const l = byId.get(String(r.msdyn_objectid ?? "").toLowerCase());
+          if (l && !l.solutions?.includes(s.friendlyname)) l.solutions = [...(l.solutions ?? []), s.friendlyname];
+        }
+      } catch (e) { errors.set(s.uniquename, (e as Error).message.split("\n")[0]!.slice(0, 160)); }
+    }));
+  }
+  return errors;
+}
+
+/**
+ * Every unmanaged layer in this environment, with the permitted ones marked and each linked to the
+ * managed solution it sits on; `solutions` counts them solution by solution. With `solution` (a managed
+ * solution's unique name, Microsoft's included) only that solution is checked.
+ */
+export async function listUnmanagedLayers(client: DataverseClient, rules: PermittedLayer[] = [], o: { solution?: string } = {}): Promise<{ layers: UnmanagedLayer[]; method: "summary" | "solutions"; note?: string; solutions: SolutionLayers[] }> {
+  const sols = await client.getAll<SolutionRow>("solutions?$select=solutionid,uniquename,friendlyname,ismanaged,version,isvisible&$expand=publisherid($select=uniquename,friendlyname,customizationprefix)");
   const byId = new Map(sols.map((s) => [s.solutionid.toLowerCase(), s]));
   const def = sols.find((s) => s.uniquename === "Default");
+  const managed = sols.filter((s) => s.ismanaged && s.isvisible !== false && s.uniquename !== "Active" && s.uniquename !== "Default");
   let layers: UnmanagedLayer[] = [];
   let method: "summary" | "solutions" = "summary";
   let note: string | undefined;
+  let errors = new Map<string, string>();
+  let checked: (s: SolutionRow) => boolean = (s) => !isMsSolution(s);
+  const one = o.solution?.trim() ? managed.find((s) => s.uniquename.toLowerCase() === o.solution!.trim().toLowerCase()) : undefined;
+  if (o.solution?.trim() && !one) throw new Error(`There's no managed solution called ${o.solution.trim()} in this environment.`);
   try {
-    if (!def) throw new Error("no Default solution");
-    const rows = await client.getAll<Record<string, unknown>>(`msdyn_solutioncomponentsummaries?$filter=msdyn_solutionid eq ${def.solutionid} and msdyn_hasactivecustomization eq true`, 20000);
-    layers = rows.map((r) => {
-      const type = Number(r.msdyn_componenttype);
-      const t = typeInfo(type, r.msdyn_componentlogicalname as string | undefined);
-      return {
-        id: String(r.msdyn_objectid ?? ""),
-        type,
-        ...t,
-        typeLabel: String(r.msdyn_componenttypename ?? t.typeLabel),
-        name: String(r.msdyn_name ?? r.msdyn_schemaname ?? r.msdyn_objectid ?? ""),
-        displayName: (r.msdyn_displayname as string) || undefined,
-        table: ((r.msdyn_primaryentityname as string) || undefined) && r.msdyn_primaryentityname !== "none" ? String(r.msdyn_primaryentityname) : undefined
-      };
-    });
+    if (one) {
+      layers = (await activeIn(client, one.solutionid)).map((r) => ({ ...fromSummary(r), solutions: [one.friendlyname] }));
+      checked = (s) => s === one;
+    } else {
+      if (!def) throw new Error("no Default solution");
+      layers = (await activeIn(client, def.solutionid)).map(fromSummary);
+      errors = await linkToSolutions(client, layers, managed);
+    }
   } catch (e) {
+    if (one) throw e;
     // Fall back: components of the Active (unmanaged) solution that a managed solution also contains.
     method = "solutions";
     note = `Read from solution components (the component summary wasn't available: ${(e as Error).message.split("\n")[0]!.slice(0, 120)}). Names are looked up; any still shown as an ID are of a type Dataverse doesn't name.`;
     const active = sols.find((s) => s.uniquename === "Active");
-    if (!active) return { layers: [], method, note: "There's no Active solution to compare with." };
+    if (!active) return { layers: [], method, note: "There's no Active solution to compare with.", solutions: [] };
+    checked = () => true;
     const unmanaged = await client.getAll<{ objectid: string; componenttype: number }>(`solutioncomponents?$select=objectid,componenttype&$filter=_solutionid_value eq ${active.solutionid}`, 50000);
     const managed = await client.getAll<{ objectid: string; componenttype: number; _solutionid_value: string }>("solutioncomponents?$select=objectid,componenttype,_solutionid_value&$filter=solutionid/ismanaged eq true", 200000);
     const fromManaged = new Map<string, string[]>();
@@ -145,7 +211,15 @@ export async function listUnmanagedLayers(client: DataverseClient, rules: Permit
     if (r) l.permitted = { rule: ruleText(r), note: r.note };
   }
   layers.sort((a, b) => a.typeLabel.localeCompare(b.typeLabel) || (a.table ?? "").localeCompare(b.table ?? "") || (a.displayName ?? a.name).localeCompare(b.displayName ?? b.name));
-  return { layers, method, note };
+  const solutions = managed.map((s): SolutionLayers => {
+    const on = layers.filter((l) => l.solutions?.includes(s.friendlyname));
+    const error = errors.get(s.uniquename);
+    return {
+      uniqueName: s.uniquename, name: s.friendlyname, ...(s.version ? { version: s.version } : {}), ...(s.publisherid?.friendlyname ? { publisher: s.publisherid.friendlyname } : {}),
+      microsoft: isMsSolution(s), checked: checked(s) && !error, layers: on.length, open: on.filter((l) => !l.permitted).length, ...(error ? { error } : {})
+    };
+  }).sort((a, b) => b.open - a.open || b.layers - a.layers || Number(a.microsoft) - Number(b.microsoft) || a.name.localeCompare(b.name));
+  return { layers, method, note, solutions };
 }
 
 /** The layers stacked on one component, top first (to see what the unmanaged layer sits on). */

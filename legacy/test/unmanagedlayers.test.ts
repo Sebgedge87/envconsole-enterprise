@@ -10,7 +10,9 @@ const id = (n: number) => `00000000-0000-0000-0000-${String(n).padStart(12, "0")
 const SOLS = [
   { solutionid: id(100), uniquename: "Default", friendlyname: "Default Solution", ismanaged: false },
   { solutionid: id(101), uniquename: "Active", friendlyname: "Active Solution", ismanaged: false },
-  { solutionid: id(102), uniquename: "ExampleCore", friendlyname: "Example Core", ismanaged: true }
+  { solutionid: id(102), uniquename: "ExampleCore", friendlyname: "Example Core", ismanaged: true },
+  { solutionid: id(103), uniquename: "ExampleIntegrations", friendlyname: "Example Integrations", ismanaged: true },
+  { solutionid: id(104), uniquename: "msdynce_Sales", friendlyname: "Sales", ismanaged: true, publisherid: { uniquename: "MicrosoftCorporation", friendlyname: "Microsoft Corporation", customizationprefix: "msdyn" } }
 ];
 const SUMMARY = [
   { msdyn_objectid: id(1), msdyn_componenttype: 60, msdyn_componenttypename: "Form", msdyn_name: "Information", msdyn_displayname: "Account main form", msdyn_primaryentityname: "account" },
@@ -34,18 +36,43 @@ test("finds unmanaged layers from the component summary, marking permitted ones"
     const u = decodeURIComponent(c.url);
     if (u.includes("/solutions?")) return { body: { value: SOLS } };
     if (u.includes("msdyn_solutioncomponentsummaries")) {
-      assert.match(u, new RegExp(`msdyn_solutionid eq ${id(100)} and msdyn_hasactivecustomization eq true`), "every component, via the Default solution");
-      return { body: { value: SUMMARY } };
+      assert.match(u, /msdyn_hasactivecustomization eq true/);
+      if (u.includes(`msdyn_solutionid eq ${id(100)}`)) return { body: { value: SUMMARY } };
+      if (u.includes(`msdyn_solutionid eq ${id(102)}`)) return { body: { value: [SUMMARY[0], SUMMARY[2]] } };
+      if (u.includes(`msdyn_solutionid eq ${id(103)}`)) return { status: 403, body: { error: { message: "No access" } } };
+      assert.fail(`only the Default solution and solutions not Microsoft's are read: ${u}`);
     }
     return undefined;
   });
   const r = await listUnmanagedLayers(new DataverseClient(PROD, fakeTokens, { fetchImpl: f.fn }), [{ type: "Environment Variable Definition", name: "ex_*", note: "Set per environment" }]);
   assert.equal(r.method, "summary");
-  assert.deepEqual(r.layers.map((l) => `${l.typeLabel}|${l.displayName ?? l.name}|${l.table ?? ""}|${l.permitted ? "permitted" : ""}`), [
-    "Environment Variable Definition|ex_ApiUrl||permitted",
-    "Form|Account main form|account|",
-    "View|Active Contacts|contact|"
+  assert.deepEqual(r.layers.map((l) => `${l.typeLabel}|${l.displayName ?? l.name}|${l.table ?? ""}|${l.permitted ? "permitted" : ""}|${(l.solutions ?? []).join(",")}`), [
+    "Environment Variable Definition|ex_ApiUrl||permitted|Example Core",
+    "Form|Account main form|account||Example Core",
+    "View|Active Contacts|contact||"
   ]);
+  assert.deepEqual(r.solutions.map((s) => `${s.uniqueName}|${s.checked}|${s.layers}|${s.open}|${s.microsoft}|${s.error ? "error" : ""}`), [
+    "ExampleCore|true|2|1|false|",
+    "ExampleIntegrations|false|0|0|false|error",
+    "msdynce_Sales|false|0|0|true|"
+  ], "solution by solution, worst first; Microsoft's not checked");
+});
+
+test("checks one solution when asked, Microsoft's included", async () => {
+  const f = fakeFetch((c) => {
+    const u = decodeURIComponent(c.url);
+    if (u.includes("/solutions?")) return { body: { value: SOLS } };
+    if (u.includes("msdyn_solutioncomponentsummaries")) {
+      assert.match(u, new RegExp(`msdyn_solutionid eq ${id(104)} and msdyn_hasactivecustomization eq true`), "only the chosen solution");
+      return { body: { value: [SUMMARY[1]] } };
+    }
+    return undefined;
+  });
+  const client = new DataverseClient(PROD, fakeTokens, { fetchImpl: f.fn });
+  const r = await listUnmanagedLayers(client, [], { solution: "msdynce_sales" });
+  assert.deepEqual(r.layers.map((l) => [l.name, l.solutions]), [["Active Contacts", ["Sales"]]]);
+  assert.deepEqual(r.solutions.filter((s) => s.checked).map((s) => [s.uniqueName, s.layers]), [["msdynce_Sales", 1]]);
+  await assert.rejects(listUnmanagedLayers(client, [], { solution: "Nope" }), /no managed solution called Nope/);
 });
 
 test("without the component summary, compares the Active solution with managed ones", async () => {
