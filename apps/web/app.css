@@ -826,3 +826,8 @@ p.tone-warn { color: var(--text); border-left: 3px solid var(--amber); padding-l
 .role-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(240px, 100%), 1fr)); gap: 0 12px; max-height: 280px; overflow-y: auto; border: 1px solid var(--line-head); border-radius: 8px; padding: 6px 8px; }
 .role-list .chip { margin-left: 6px; }
 .role-pick { max-width: 820px; }
+.setup-guide { margin: 0 0 16px; padding: 10px 14px; border: 1px solid var(--line); border-radius: 8px; background: var(--panel); }
+.setup-guide > summary { cursor: pointer; font-weight: 600; }
+.setup-guide ol { margin: 10px 0 6px; padding-left: 22px; }
+.setup-guide li { margin: 4px 0; overflow-wrap: anywhere; }
+.setup-guide ul { margin: 4px 0; padding-left: 18px; }

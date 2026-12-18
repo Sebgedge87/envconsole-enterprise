@@ -375,3 +375,10 @@ It would become a new function on the list of 54, probably shared across platfor
 - The demo user is not an administrator, so the Administration pages (except Approvals) have no screenshot.
 - It was built with a one-off script (the `docx` npm package plus Playwright screenshots of `npm run demo`), which is not in the repo. Rebuild it when USER-GUIDE.md changes a lot. Markdown remains the source.
 
+## Clients: remove environments, setup guidance, addresses (18 December 2026)
+- `DELETE /api/admin/environments` (`client.manage`) and `Directory.removeEnvironment()`: removes the console's record, audits `environment.removed` and publishes the event. Results kept for it stay until the client is deleted.
+- `platform/kernel/address.ts`: `normaliseAddress(kind, text)` keeps the Dataverse origin, the SharePoint site (`/sites/<name>` or `/teams/<name>`) and the Azure subscription ID (from a bare ID or a portal link). The add route returns a plain 400 otherwise. `azureSubscriptionId()` is also used when reading, so older entries holding a portal link still work (Azure module, service health probe).
+- Azure handlers are wrapped so `AzureReadError` (for example a missing Reader role) shows as a 502 with the reason, not "Something went wrong".
+- Clients page: a **Setting up a client** panel, hints for each kind in Add environment, and **Remove** on each card.
+- Tests: `test/address.test.ts` and `test/client-edit.test.ts`.
+

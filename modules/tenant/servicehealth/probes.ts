@@ -1,3 +1,4 @@
+import { azureSubscriptionId } from "../../../platform/kernel/address.js";
 import { GRAPH,graphReader } from "../../../connectors/graph/index.js";
 import { DATAVERSE,dataverseReader,whoAmI } from "../../../connectors/dataverse/index.js";
 import { POWER_AUTOMATE,adminReader } from "../../../connectors/power-automate/index.js";
@@ -41,7 +42,7 @@ export async function probeConnection(c:RouteCall){
       await test(DATAVERSE,env.name,()=>whoAmI(dataverseReader(env.address,use(DATAVERSE))));
       const app=await c.store.getState("client/"+id+"/usage/appinsights/"+env.id);
       if(app){insights=true;await test(APP_INSIGHTS,env.name,()=>appInsightsReader(app,use(APP_INSIGHTS)).get("query?query=print%201&timespan=PT1H"));}
-    }else if(env.kind==="azure")await test(AZURE,env.name,()=>azureReader(env.address,use(AZURE)).get("resources?api-version=2021-04-01&$top=1"));
+    }else if(env.kind==="azure")await test(AZURE,env.name,()=>azureReader(azureSubscriptionId(env.address)??env.address,use(AZURE)).get("resources?api-version=2021-04-01&$top=1"));
     else if(env.kind==="sharepoint")await test(SHAREPOINT,env.name,()=>siteReader(env.address,use(SHAREPOINT)).get("web?$select=Id"));
     else if(env.kind==="business-central")await test(BUSINESS_CENTRAL,env.name,()=>bcEnvironmentReader(hub.tenantId()!,env.address,use(BUSINESS_CENTRAL)).get("companies?$select=id&$top=1"));
   }

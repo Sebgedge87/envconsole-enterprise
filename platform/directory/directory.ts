@@ -186,6 +186,21 @@ export class Directory {
     return next;
   }
 
+  /**
+   * Removes an environment from a client's list (the console's own record; nothing in the client's systems changes).
+   * Results already kept for it stay until the client is deleted. Audited.
+   */
+  async removeEnvironment(clientId: string, id: string): Promise<{ removed: string }> {
+    assertId(clientId, "client");
+    assertId(id, "environment");
+    const env = await this.store.getRecord<Environment>(`env/${clientId}`, id);
+    if (!env) throw new DirectoryError("There's no such environment.");
+    await this.store.deleteRecord(`env/${clientId}`, id);
+    await this.audit("environment.removed", { id, name: env.name, kind: env.kind, address: env.address }, clientId);
+    await this.events?.publish(this.ctx.orgId, "environment.removed", { clientId, environmentId: id });
+    return { removed: id };
+  }
+
   /** The roles: built-in and the organisation's own. */
   async roles(): Promise<Role[]> {
     return [...BUILT_IN_ROLES, ...(await this.store.listRecords<Role>("role")).map((r) => r.data)];

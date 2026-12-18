@@ -13,6 +13,7 @@ import { placesUsed, type ClientEntitlement } from "../entitlements/entitlements
 import type { RouteHandler } from "../http/server.js";
 import { HttpError } from "../http/server.js";
 import { can, visibleClients, type Assignment, type Role } from "../identity/permissions.js";
+import { normaliseAddress } from "../kernel/address.js";
 import type { ModuleManifest, RouteDef } from "../kernel/manifest.js";
 
 const F = "admin";
@@ -35,6 +36,7 @@ export const ADMIN_MANIFEST: ModuleManifest = {
     get("environments", "client.read"),
     change("POST", "environments", "client.manage"),
     change("PATCH", "environments", "client.manage"),
+    change("DELETE", "environments", "client.manage"),
     get("roles", "org.roles.manage"),
     change("PUT", "roles", "org.roles.manage"),
     get("assignments", "org.users.manage"),
@@ -197,16 +199,20 @@ export const ADMIN_HANDLERS: Record<string, RouteHandler> = {
     const b = obj(body);
     return directory.updateEnvironment(needClient(ctx.clientId), str(b, "id") as string, { ...(str(b, "name", false) ? { name: str(b, "name") as string } : {}), ...(typeof b.production === "boolean" ? { production: b.production } : {}) });
   },
+  // Removes an environment from the console's list. Nothing in the client's systems changes.
+  "DELETE /api/admin/environments": async ({ ctx, directory, body }) => directory.removeEnvironment(needClient(ctx.clientId), str(obj(body), "id") as string),
   "POST /api/admin/environments": async ({ ctx, directory, body }) => {
     const b = obj(body);
     const kind = str(b, "kind") as Environment["kind"];
     if (!["dataverse", "business-central", "sharepoint", "azure"].includes(kind)) throw new HttpError(400, "Unknown kind of environment.");
+    const read = normaliseAddress(kind, str(b, "address") as string);
+    if ("problem" in read) throw new HttpError(400, read.problem);
     return directory.addEnvironment({
       id: str(b, "id") as string,
       clientId: needClient(ctx.clientId),
       name: str(b, "name") as string,
       kind,
-      address: str(b, "address") as string,
+      address: read.address,
       production: b.production === true,
       ...(str(b, "group", false) ? { group: str(b, "group") as string } : {}),
       ...(b.reasonRequired === true ? { reasonRequired: true } : {})

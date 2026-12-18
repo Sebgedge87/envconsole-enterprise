@@ -1,8 +1,9 @@
 import { integrations } from "./integrations.js";
+import { azureSubscriptionId } from "../../platform/kernel/address.js";
 import { clientReport } from "../../platform/legacy/clientReport.js";
 import { AZURE } from "../../connectors/azure/index.js";
 import { DATAVERSE } from "../../connectors/dataverse/index.js";
-import { ARM, armGet, azureReport, type AzureDeps, type AzureFinding } from "../../legacy/src/core/azure.js";
+import { ARM, AzureReadError, armGet, azureReport, type AzureDeps, type AzureFinding } from "../../legacy/src/core/azure.js";
 import { keyVaultItems } from "../../legacy/src/core/expiring.js";
 import { buildXlsx } from "../../platform/documents/xlsx.js";
 import { legacyClient } from "../../platform/legacy/bridge.js";
@@ -70,8 +71,9 @@ const APP_INSIGHTS_ORIGIN = "https://api.applicationinsights.io";
 // entry and constrain every subsequent request, including pagination.
 async function scoped(c:RouteCall):Promise<AzureDeps & {subscription:string; envId:string; envName:string}> {
   const env = await c.environment(c.query.get("env"));
-  const subscription = env.address.toLowerCase();
-  if (env.kind!=="azure" || !/^[a-f0-9]{8}(-[a-f0-9]{4}){3}-[a-f0-9]{12}$/.test(subscription))
+  // Older entries may hold a portal link; read the subscription ID from it.
+  const subscription = azureSubscriptionId(env.address) ?? "";
+  if (env.kind!=="azure" || !subscription)
     throw new HttpError(400,"Choose an Azure subscription with a valid subscription ID.");
   const reader = (await c.systems()).use(AZURE);
   const prefix = "/subscriptions/"+subscription+"/";
@@ -211,7 +213,7 @@ async function readHealth(c: RouteCall) {
   return { ...r, score, history };
 }
 
-export const AZURE_HANDLERS:Record<string,RouteHandler> = {
+const ROUTES:Record<string,RouteHandler> = {
   "GET /api/azure/client":async c=>{
     const r=await readHealth(c);
     return clientReport(c,"Azure",r.subscriptions[0]?.name??"Subscription",r.findings,!!r.errors.length,r.score.value);
@@ -283,3 +285,17 @@ export const AZURE_HANDLERS:Record<string,RouteHandler> = {
     };
   }
 };
+
+/** Turn a refused or failed Azure read into a plain message on the page instead of "Something went wrong". */
+function readable(h: RouteHandler): RouteHandler {
+  return async (c) => {
+    try { return await h(c); }
+    catch (e) {
+      if (e instanceof AzureReadError) throw new HttpError(502, e.message + " Check the subscription ID on the Clients page and that your account (or the console's app) has the Reader role on it.");
+      throw e;
+    }
+  };
+}
+
+/** The Azure module's route handlers, keyed by "METHOD path". */
+export const AZURE_HANDLERS: Record<string, RouteHandler> = Object.fromEntries(Object.entries(ROUTES).map(([k, h]) => [k, readable(h)]));

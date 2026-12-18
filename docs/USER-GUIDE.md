@@ -456,6 +456,17 @@ Open **Settings** and choose **Users & groups**. Check the scope of each assignm
 ## Clients
 Open **Settings** and choose **Clients**. Choose the pencil beside a client to change its name, its contact, whether it's a test client, or its logo (**Upload logo**: PNG, JPEG or SVG, 150 KB at most; **Remove logo** to go back to its initials). This changes the console's own record only, is kept in the audit log, and the client's id stays the same.
 
+**Setting up a client** at the top of the page lists the steps in order: add the client (**Sign in with Microsoft** in the local console, or **Add client**), choose it in the switcher, set the connection, add each environment, mark production, and check read access.
+
+**Add environment** asks for the kind first, then says what to enter and where to find it:
+
+- **Dataverse**: the environment URL, such as https://example.crm11.dynamics.com (Power Platform admin centre → Environments → Environment URL). A link to an app in it works too; only the address is kept.
+- **Business Central**: the exact environment name, such as Production. The console reads the environment by this name.
+- **SharePoint site**: the site address, such as https://example.sharepoint.com/sites/Projects. A link to a page or library inside the site works too.
+- **Azure subscription**: the subscription ID (Azure portal → Subscriptions). You can paste the subscription's page link instead; only the ID is kept. Your account, or the console's app, needs the Reader role on the subscription. If it can't read the subscription, the Azure page says why.
+
+Each environment card has **Rename**, **Remove** and a **Production** switch. **Remove** takes the environment off the client's list after you confirm. Nothing changes at Microsoft, results already saved for it stay until the client is deleted, and you can add it again. Removals are kept in the audit log.
+
 ## Alerts
 Open **Alerts** (Health & monitoring). It lists what needs attention now in each Dataverse environment, worst first: an environment that can't be reached, failed flows and plug-ins, failed or stuck background jobs, environment variables without a value, connection references without a connection, and tracing or auditing turned off. Microsoft's own flows, plug-ins and jobs are left out. The check runs every hour; choose **Check now** to run it at once, with how far back to look. It only reads.
 

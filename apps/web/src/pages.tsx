@@ -112,6 +112,17 @@ export function NeedClient({ me }: Readonly<{ me: Me }>) {
 const day = (iso: string) => new Date(iso).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" });
 const when = (iso: string) => `${day(iso)}, ${new Date(iso).toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" })}`;
 const KINDS: Record<string, string> = { dataverse: "Dataverse", "business-central": "Business Central", sharepoint: "SharePoint site", azure: "Azure subscription" };
+/** What to type for each kind of environment, shown in Add environment. */
+const KIND_HELP: Record<string, { name: string; nameHint: string; address: string; placeholder: string; where: string }> = {
+  dataverse: { name: "Name", nameHint: "A short name you'll recognise, such as DEV, UAT or PROD.", address: "Environment address", placeholder: "https://example.crm11.dynamics.com",
+    where: "Power Platform admin centre → Environments → choose the environment → Environment URL. A link to any app in it works too; only the address is kept." },
+  "business-central": { name: "Business Central environment name", nameHint: "Exactly as the Business Central admin centre shows it, such as Production or Sandbox. The console reads it by this name.", address: "Web client address", placeholder: "https://businesscentral.dynamics.com/<tenant>/Production",
+    where: "Business Central admin centre → Environments → the environment's link. Used for reference; the name above is what's read." },
+  sharepoint: { name: "Name", nameHint: "A short name for the site, such as Projects.", address: "Site address", placeholder: "https://example.sharepoint.com/sites/Projects",
+    where: "Open the site and copy its address. A link to a page or library inside it works too; only the site part is kept." },
+  azure: { name: "Name", nameHint: "A short name for the subscription, such as Production subscription.", address: "Subscription ID", placeholder: "00000000-0000-0000-0000-000000000000",
+    where: "Azure portal → Subscriptions → the subscription → Subscription ID. You can paste the subscription's page link instead; only the ID is kept. Your account (or the console's app) needs the Reader role on it." },
+};
 const initials = (name: string) => name.split(/\s+/).filter(Boolean).map((w: string) => w[0]).join("").slice(0, 2).toUpperCase() || "EC";
 const slug = (s: string) => trimChar(s.toLowerCase().replace(/[^a-z0-9]+/g, "-"), "-").slice(0, 60);
 
@@ -214,14 +225,14 @@ function Clients({ me, client, reload }: Readonly<PageProps>) {
       {form === "addEnv" && <ActionDialog title="Add environment" busy={a.busy} close={() => setForm("")}>
         {a.note}
         <form className="stack-form" onSubmit={addEnv}>
-            <Field label="Name" required>
-              <Input value={env.name} onChange={(_, d) => setEnv({ ...env, name: d.value })} placeholder="PROD" />
-            </Field>
             <Field label="Kind">
               <Choice value={env.kind} onChange={(v) => setEnv({ ...env, kind: v })} options={Object.entries(KINDS).map(([value, label]) => ({ value, label }))} />
             </Field>
-            <Field label="Address" required>
-              <Input value={env.address} onChange={(_, d) => setEnv({ ...env, address: d.value })} placeholder="https://example.crm11.dynamics.com" />
+            <Field label={KIND_HELP[env.kind]?.name ?? "Name"} hint={KIND_HELP[env.kind]?.nameHint} required>
+              <Input value={env.name} onChange={(_, d) => setEnv({ ...env, name: d.value })} placeholder={env.kind === "business-central" ? "Production" : "PROD"} />
+            </Field>
+            <Field label={KIND_HELP[env.kind]?.address ?? "Address"} hint={KIND_HELP[env.kind]?.where} required>
+              <Input value={env.address} onChange={(_, d) => setEnv({ ...env, address: d.value })} placeholder={KIND_HELP[env.kind]?.placeholder} />
             </Field>
             <Switch label="Production" checked={env.production} onChange={(_, d) => setEnv({ ...env, production: d.checked })} />
             <Button type="submit" icon={<Add20Regular />} disabled={!slug(env.name) || !env.address || a.busy}>
@@ -244,6 +255,7 @@ function Clients({ me, client, reload }: Readonly<PageProps>) {
                     </div>
                     <div className="mono wrap tile-sub">{e.address}</div>
                     <div className="client-tile-foot">
+                      <Button size="small" appearance="subtle" icon={<Delete20Regular />} aria-label={`Remove ${e.name}`} onClick={() => review.open({ title: `Remove ${e.name}`, detail: `Take ${e.name} off this client's list? Nothing changes at Microsoft. Results already saved for it stay until the client is deleted, and you can add it again at any time.`, action: "Remove", submit: async () => { await api("/api/admin/environments", { method: "DELETE", body: { id: e.id } }); envs.again(); } })}>Remove</Button>
                       <Switch label="Production" aria-label={`${e.name} is production`} checked={e.production} onChange={(_, d) => review.open({ title: "Change production status", detail: `Mark ${e.name} as ${d.checked ? "production" : "non-production"}? This affects approval rules.`, action: "Save", submit: async () => { await api("/api/admin/environments", { method: "PATCH", body: { id: e.id, production: d.checked } }); envs.again(); } })} />
                     </div>
                   </div>
@@ -256,6 +268,7 @@ function Clients({ me, client, reload }: Readonly<PageProps>) {
   return (
     <section>
       <Head title="Clients" lede="The organisations you look after, and their environments." />
+      <SetupGuide />
       <div className="clients-layout">
       <div className="clients-main">
       <Section title="Your clients" sub="Add a client yourself when you can't sign in to it from here. The one chosen in the switcher at the top is marked."
@@ -336,7 +349,7 @@ function Clients({ me, client, reload }: Readonly<PageProps>) {
         )}
       </State>
       </Section>
-      <Section title={`Environments${current ? (" of " + current.name) : ""}`} sub="Rename an environment or mark it as production here. This changes the console's record only; nothing at Microsoft changes."
+      <Section title={`Environments${current ? (" of " + current.name) : ""}`} sub="Rename, remove or mark an environment as production here. This changes the console's record only; nothing at Microsoft changes."
         actions={client ? <Button icon={<Add20Regular />} onClick={() => { a.clear(); setForm("addEnv"); }}>Add environment</Button> : undefined}>
       {content3()}
       </Section>
@@ -349,6 +362,31 @@ function Clients({ me, client, reload }: Readonly<PageProps>) {
       </aside>
       </div>
     </section>
+  );
+}
+
+/** The steps to set up a client, in order, folded away once you know them. */
+function SetupGuide() {
+  return (
+    <details className="setup-guide" >
+      <summary>Setting up a client</summary>
+      <ol>
+        <li><strong>Add the client.</strong> In the local console, <em>Sign in with Microsoft</em> (on the right) finds the tenants and environments your account can reach. Otherwise choose <em>Add client</em>.</li>
+        <li><strong>Choose it</strong> in the switcher at the top, so the rest of this page is about that client.</li>
+        <li><strong>Set the connection:</strong> how the console signs in to the client's tenant (<em>Edit connection</em> on the right). Secrets and certificates stay in your Key Vault.</li>
+        <li><strong>Add each environment</strong> with <em>Add environment</em>. Pick the kind first; the form says what to enter and where to find it:
+          <ul>
+            <li>Dataverse: the environment URL, such as https://example.crm11.dynamics.com.</li>
+            <li>Business Central: the exact environment name, such as Production.</li>
+            <li>SharePoint: the site address, such as https://example.sharepoint.com/sites/Projects.</li>
+            <li>Azure: the subscription ID. Your account needs the Reader role on the subscription.</li>
+          </ul>
+        </li>
+        <li><strong>Mark production</strong> environments with the switch on each card. Changes to production need approval.</li>
+        <li><strong>Check read access:</strong> under <em>What can this connection read?</em> choose <em>Check read access</em> (shown when your role allows it) to see that the connection can read what the pages need.</li>
+      </ol>
+      <p className="fine">Rename or remove an environment on its card. This changes only the console's list; nothing at Microsoft changes.</p>
+    </details>
   );
 }
 
