@@ -22,6 +22,8 @@ export interface FunctionCalls {
   endpoints: Record<string, number>;
   /** Calls by host (one host is one environment, site or service). */
   hosts: Record<string, number>;
+  /** Calls answered "too many requests" (429), by host. Absent when there were none. */
+  throttled?: Record<string, number>;
 }
 
 /** One day for one client: function key → its calls. */
@@ -57,6 +59,8 @@ export function callKey(method: string, url: string): string {
 /** Anything that has counted calls (a connector hub). */
 export interface Metered {
   calls(): ReadonlyMap<string, number>;
+  /** Calls answered "too many requests" (429), keyed like calls(). */
+  throttles?(): ReadonlyMap<string, number>;
 }
 
 const day = (d: Date) => d.toISOString().slice(0, 10);
@@ -88,6 +92,10 @@ export async function recordCalls(store: OrgStore, clientId: string, fn: { modul
         const [host, method, endpoint] = k.split(" ") as [string, string, string];
         f.endpoints[`${method} ${endpoint}`] = (f.endpoints[`${method} ${endpoint}`] ?? 0) + n;
         f.hosts[host] = (f.hosts[host] ?? 0) + n;
+      }
+      for (const h of hubs) for (const [k, n] of h.throttles?.() ?? []) {
+        const host = k.split(" ")[0]!;
+        (f.throttled ??= {})[host] = (f.throttled[host] ?? 0) + n;
       }
       return JSON.stringify(all);
     });

@@ -47,6 +47,7 @@ const topics: Record<string, string> = {
   "#/powerpages": "usage-performance",
   "#/expiring": "expiring-broken",
   "#/journeys": "customer-insights-journeys",
+  "#/quotas": "quotas-limits",
   "#/reports": "reports",
   "#/roles": "role-builder",
   "#/servicehealth": "microsoft-service-health",

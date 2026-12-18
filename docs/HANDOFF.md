@@ -401,3 +401,11 @@ It would become a new function on the list of 54, probably shared across platfor
 - Demo: `legacy/src/demo/democij.ts` (UAT and production have it, dev doesn't). The demo allows `POST /api/journeys/check` (it only reads) and runs it once at start.
 - Tests: `test/journeys.test.ts`.
 
+## Quotas & limits (18 December 2026)
+- `modules/dataverse/quotas`: page `#/quotas` (Health & monitoring), `GET /api/quotas/latest` (with a 30-day trend), `POST /api/quotas/check` (`quotas.run`, reads only), the daily job `quotas.daily` and an overview tile. Kept at `client/<id>/quotas/latest`, one record a day in `client/<id>/quotas/history`, and amber/red limits in `client/<id>/alerts/external` as `quotas`.
+- It lives under `modules/dataverse` so it can read the journeys result (module boundaries). It reads licences itself (`subscribedSkus`) rather than importing the tenant licences module.
+- Sources: `licensing/tenantCapacity` (every capacity type with a total; storage converted to GB), `subscribedSkus`, `bcStorage` (only with the Business Central add-on; the job tries when the client has a Business Central environment and skips quietly without the add-on), the kept journeys check, and throttling.
+- Throttling: `ConnectorHub` now counts 429 answers (`throttles()`), and `recordCalls` keeps them per host as `throttled` in the day's call record. Nothing else changes in the meter.
+- Licences are rated by what's spare, not by share: all assigned is amber, over-assigned is red.
+- Demo: an extra Power Automate process capacity row, two weeks of seeded trend, and the check runs at start. Tests: `test/quotas.test.ts`.
+

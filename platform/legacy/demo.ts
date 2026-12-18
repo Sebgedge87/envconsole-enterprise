@@ -38,7 +38,8 @@ export function demoTransport():FetchLike {
     if(u.hostname==="api.powerplatform.com" && u.pathname==="/licensing/tenantCapacity")return Response.json({tenantCapacities:[
       {capacityType:"Database",capacityUnits:"MB",totalCapacity:102400,consumption:{actual:68768}},
       {capacityType:"File",capacityUnits:"MB",totalCapacity:266240,consumption:{actual:246864}},
-      {capacityType:"Log",capacityUnits:"MB",totalCapacity:2048,consumption:{actual:2909}}
+      {capacityType:"Log",capacityUnits:"MB",totalCapacity:2048,consumption:{actual:2909}},
+      {capacityType:"PowerAutomatePerProcess",capacityUnits:"Unit",totalCapacity:5,consumption:{actual:4}}
     ]});
     if(u.hostname==="api.bap.microsoft.com" && /\/environments\/[^/]+\/recommendations$/.test(u.pathname))return Response.json({value:[{id:"demo-rec-1",properties:{title:"Enable Solution Checker enforcement in Managed Environments",category:"Governance",severity:"Medium",status:"Active",description:"Set Solution Checker mode to Block for production deployments."}}]});
     if(u.hostname==="api.bap.microsoft.com" && /\/environments\/[^/]+\/storage\/tables$/.test(u.pathname))return Response.json({value:[
@@ -94,6 +95,11 @@ export async function seedDemo(store:OrgStore,ctx:TenantContext) {
     const month=new Date(Date.UTC(now.getUTCFullYear(),now.getUTCMonth()-6+i,1)).toISOString().slice(0,7);
     await kept.putRecord("licences|all",month,{month,holders:125-i*2,reclaim:12-i,light:4,check:1,at:month+"-01"});
     await store.putRecord("client/example/usage-perf/prod",month,{month,avgMs:2650-i*175,p95Ms:4020-i*200,views:1800+i*125,users:95+i});
+  }
+  // Quotas & limits: two weeks of shares so the trend shows (today's comes from the warm-up check).
+  for(let i=14;i>=1;i--){
+    const date=new Date(now.getTime()-i*86400000).toISOString().slice(0,10);
+    await store.putRecord("client/example/quotas/history",date,{date,pct:{"capacity:database":Math.round(620+(14-i)*4)/10,"capacity:file":Math.round(880+(14-i)*4)/10,"capacity:log":Math.round(1200+(14-i)*15)/10,"capacity:powerautomateperprocess":i>7?60:80,"licence:DYN365_ENTERPRISE_SALES":80+(i%3)}});
   }
   await kept.putState("improvements:settings",JSON.stringify({licenceCost:40,currency:"GBP",hourlyRate:65}));
   await store.putRecord("client/example/vulnerabilities/disclosures","demo-disc-1",{

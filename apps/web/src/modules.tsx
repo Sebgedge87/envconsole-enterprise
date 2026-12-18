@@ -43,6 +43,7 @@ import { RisksPage } from "./risks.js";
 import { InvestigatePage } from "./investigate.js";
 import { ExpiringPage } from "./expiring.js";
 import { JourneysPage } from "./journeys.js";
+import { QuotasPage } from "./quotas.js";
 import { ScheduleNote, SchedulesPage } from "./schedules.js";
 import { AppsFeaturesPage, EnvCompare, ReadinessPage, SolutionCompare, Runs, Solutions } from "./dataversearea.js";
 
@@ -796,6 +797,7 @@ export const MODULE_PAGES: Record<string, { component: (p: PageProps) => ReactNo
   "#/powerpages": { component: PowerPagesPage },
   "#/expiring": { component: ExpiringPage },
   "#/journeys": { component: JourneysPage },
+  "#/quotas": { component: QuotasPage },
   "#/admin/schedules": { component: SchedulesPage },
   "#/servicehealth": { component: ServiceHealth },
   "#/vulnerabilities": { component: VulnerabilitiesPage },

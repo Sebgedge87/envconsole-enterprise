@@ -6206,6 +6206,65 @@
    "note": "Also reads each marketing table it finds (journeys, emails, text and push messages, segments, triggers, compliance profiles, consent, domains, quotas) by its entity set name, which comes from the table list, so the paths aren't fixed in the code."
   },
   {
+   "id": "quotas",
+   "name": "Quotas & limits",
+   "endpointCount": 4,
+   "services": {
+    "Business Central": [
+     {
+      "method": "GET",
+      "path": "admin/capacity",
+      "change": false,
+      "from": "legacy/src/core/businesscentral.ts:185"
+     },
+     {
+      "method": "GET",
+      "path": "admin/environments/usedstorage",
+      "change": false,
+      "from": "legacy/src/core/businesscentral.ts:185"
+     }
+    ],
+    "Power Platform admin": [
+     {
+      "method": "GET",
+      "path": "licensing/tenantCapacity",
+      "change": false,
+      "from": "modules/dataverse/quotas/index.ts:170"
+     }
+    ],
+    "Microsoft Graph": [
+     {
+      "method": "GET",
+      "path": "subscribedSkus",
+      "change": false,
+      "from": "modules/dataverse/quotas/index.ts:171"
+     }
+    ]
+   },
+   "startPoints": [
+    {
+     "kind": "route",
+     "name": "POST /api/quotas/check",
+     "endpoints": [
+      "GET admin/capacity",
+      "GET admin/environments/usedstorage",
+      "GET licensing/tenantCapacity",
+      "GET subscribedSkus"
+     ]
+    },
+    {
+     "kind": "job",
+     "name": "quotas.daily",
+     "endpoints": [
+      "GET admin/capacity",
+      "GET admin/environments/usedstorage",
+      "GET licensing/tenantCapacity",
+      "GET subscribedSkus"
+     ]
+    }
+   ]
+  },
+  {
    "id": "servicehealth",
    "name": "Microsoft service health",
    "endpointCount": 2,

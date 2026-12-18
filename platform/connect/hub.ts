@@ -16,11 +16,14 @@ export class ConnectorHub implements Metered {
   private readonly counts = new Map<ConnectorId, number>();
   private readonly sent = new Map<string, number>();
   /** The fetch every reader and writer from this hub uses: the real one, counting each call for the API call meter. */
-  private readonly metered: FetchLike = (url, init) => {
+  private readonly metered: FetchLike = async (url, init) => {
     const k = callKey(init.method, url);
     this.sent.set(k, (this.sent.get(k) ?? 0) + 1);
-    return (this.fetchImpl ?? (globalThis.fetch as FetchLike))(url, init);
+    const r = await (this.fetchImpl ?? (globalThis.fetch as FetchLike))(url, init);
+    if (r.status === 429) this.throttled.set(k, (this.throttled.get(k) ?? 0) + 1);
+    return r;
   };
+  private readonly throttled = new Map<string, number>();
 
   constructor(
     private readonly ctx: TenantContext,
@@ -63,6 +66,11 @@ export class ConnectorHub implements Metered {
   /** Calls sent so far (reads and changes, retries included), by host, method and endpoint. */
   calls(): ReadonlyMap<string, number> {
     return this.sent;
+  }
+
+  /** Calls answered "too many requests" (429) so far, by host, method and endpoint. */
+  throttles(): ReadonlyMap<string, number> {
+    return this.throttled;
   }
 
   /** Reads so far, by connector. */

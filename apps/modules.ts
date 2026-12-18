@@ -20,6 +20,7 @@ import { JOBS_HANDLERS, JOBS_MANIFEST, JOBS_RUNNER, JOBS_TILES } from "../module
 import { APPS_HANDLERS, APPS_MANIFEST, SOLUTIONS_HANDLERS, SOLUTIONS_MANIFEST } from "../modules/dataverse/solutions/index.js";
 import { RUNS_HANDLERS, RUNS_MANIFEST, RUNS_TILES } from "../modules/dataverse/runs/index.js";
 import { ENVCOMPARE_HANDLERS, ENVCOMPARE_MANIFEST } from "../modules/dataverse/envcompare/index.js";
+import { QUOTAS_HANDLERS, QUOTAS_JOBS, QUOTAS_MANIFEST, QUOTAS_TILES } from "../modules/dataverse/quotas/index.js";
 import { JOURNEYS_HANDLERS, JOURNEYS_JOBS, JOURNEYS_MANIFEST, JOURNEYS_TILES } from "../modules/dataverse/journeys/index.js";
 import { DEPENDENCIES_HANDLERS, DEPENDENCIES_MANIFEST } from "../modules/dataverse/dependencies/index.js";
 import { DATAMODEL_HANDLERS, DATAMODEL_MANIFEST } from "../modules/dataverse/datamodel/index.js";
@@ -116,6 +117,7 @@ export const CORE_MODULES: LoadedModule[] = [
   { manifest: EXPIRING_MANIFEST, handlers: EXPIRING_HANDLERS, tiles: EXPIRING_TILES, jobs: EXPIRING_JOBS },
   { manifest: HANDOVER_MANIFEST, handlers: HANDOVER_HANDLERS, runners: { "handover.": HANDOVER_RUNNER } },
   { manifest: JOURNEYS_MANIFEST, handlers: JOURNEYS_HANDLERS, tiles: JOURNEYS_TILES, jobs: JOURNEYS_JOBS },
+  { manifest: QUOTAS_MANIFEST, handlers: QUOTAS_HANDLERS, tiles: QUOTAS_TILES, jobs: QUOTAS_JOBS },
   // Tenant (Microsoft 365 / Entra)
   { manifest:SERVICE_HEALTH,handlers:SERVICE_HANDLERS },
   { manifest:ACCESS_CHECK,handlers:ACCESS_HANDLERS },

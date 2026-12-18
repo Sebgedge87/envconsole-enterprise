@@ -374,6 +374,20 @@ Choose **Check now** (anyone who can run checks), or let the daily check do it. 
 
 Trials need the Power Platform administrator or Dynamics 365 administrator role; connections need that role or Environment Admin in each environment. App registration secrets are on the Tenant pages, and Key Vault and Azure alerts on the Azure pages.
 
+## Quotas & limits
+In **Health & monitoring → Quotas & limits**, see every limit the console can read for the client in one list. It only reads.
+
+Choose **Check now**, or let the daily check do it. Each row shows what is used, the limit, the share used and a 30-day trend, fullest first:
+
+- **Dataverse storage**: database, file and log against the tenant's allowance;
+- **Power Platform capacity**: any other capacity the tenant has, such as Power Automate process licences;
+- **Licences**: bought against assigned. Red when more are assigned than bought, amber when none are spare;
+- **Business Central**: database storage across environments (with the Business Central add-on);
+- **Customer Insights – Journeys**: quotas from its last check;
+- **Throttling**: the times Microsoft asked the console to slow down in the last 7 days, by service. The console waits and tries again, so checks are slower, not wrong.
+
+Other limits are amber from 80% used and red from 95%. The daily check passes amber and red limits to **Alerts**. A source that couldn't be read is named at the top. Capacity needs the Power Platform administrator role; licences need Organization.Read.All in Microsoft Graph.
+
 ## Customer Insights – Journeys
 In **Apps & automation → Customer Insights – Journeys**, see each environment where Customer Insights – Journeys is installed. It only reads.
 
