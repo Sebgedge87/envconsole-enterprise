@@ -19,8 +19,23 @@ export function demoTransport():FetchLike {
     if(options.method!=="GET") return new Response("Read-only demo",{status:405});
     const u=new URL(url);
     if(u.hostname==="example.sharepoint.com" && u.pathname.endsWith("/_api/web/RoleAssignments"))return Response.json({value:[{Member:{Title:"Example Owners"},RoleDefinitionBindings:[{Name:"Full Control"}]}]});
-    if(u.hostname==="graph.microsoft.com" && u.pathname==="/v1.0/admin/serviceAnnouncement/healthOverviews")return Response.json({value:[{id:"power",service:"Power Platform",status:"serviceDegradation"}]});
-    if(u.hostname==="graph.microsoft.com" && u.pathname==="/v1.0/admin/serviceAnnouncement/issues")return Response.json({value:[{id:"DEMO-01",classification:"incident",title:"Delayed cloud flows",impactDescription:"Some flows may start late.",service:"Power Platform",status:"investigating",isResolved:false,startDateTime:new Date(Date.now()-3600000).toISOString(),lastModifiedDateTime:new Date().toISOString()}]});
+    if(u.hostname==="graph.microsoft.com" && u.pathname==="/v1.0/admin/serviceAnnouncement/healthOverviews")return Response.json({value:[
+      {id:"d365",service:"Dynamics 365 Apps",status:"serviceOperational"},{id:"pa",service:"Power Apps",status:"serviceOperational"},
+      {id:"flow",service:"Microsoft Power Automate",status:"serviceDegradation"},{id:"pp",service:"Power Platform",status:"serviceOperational"},
+      {id:"bc",service:"Dynamics 365 Business Central",status:"serviceOperational"},{id:"entra",service:"Microsoft Entra",status:"serviceOperational"},
+      {id:"exo",service:"Exchange Online",status:"serviceDegradation"},{id:"teams",service:"Microsoft Teams",status:"serviceOperational"}]});
+    if(u.hostname==="graph.microsoft.com" && u.pathname==="/v1.0/admin/serviceAnnouncement/issues"){
+      const h=(n:number)=>new Date(Date.now()-n*3600000).toISOString();
+      const issue=(id:string,classification:string,service:string,title:string,impact:string,status:string,started:number,updated:number,resolved=false)=>({id,classification,service,title,impactDescription:impact,status,isResolved:resolved,startDateTime:h(started),lastModifiedDateTime:h(updated),...(resolved?{endDateTime:h(updated)}:{})});
+      return Response.json({value:[
+        issue("DEMO-01","incident","Microsoft Power Automate","Delayed cloud flows","Some flows may start late.","investigating",1,0),
+        issue("DEMO-02","incident","Exchange Online","Delayed email delivery","Some messages arrive late.","serviceDegradation",5,2),
+        issue("DEMO-03","advisory","Dynamics 365 Apps","Timeline doesn't load notes for some users","Users may see a blank timeline on accounts; refreshing the form is a workaround.","serviceDegradation",50,6),
+        issue("DEMO-04","advisory","Power Apps","Model-driven app editor is slow to open","Opening the app designer can take up to two minutes.","investigating",30,20),
+        issue("DEMO-05","advisory","Dynamics 365 Business Central","Bank statement import fails for some formats","Importing CAMT files may fail; use the previous format meanwhile.","restoringService",120,10),
+        issue("DEMO-06","incident","Power Apps","Sign-in errors in canvas apps","Some users couldn't open canvas apps.","serviceRestored",72,48,true)
+      ]});
+    }
     if(u.hostname==="api.msrc.microsoft.com" && u.pathname==="/cvrf/v3.0/updates")return Response.json({value:[{ID:"2026-Dec",Alias:"2026-Dec",DocumentTitle:"December 2026 Security Updates (Demo)",Severity:"Critical",InitialReleaseDate:"2026-12-08T08:00:00Z",CurrentReleaseDate:"2026-12-08T08:00:00Z"}]});
     if(u.hostname==="api.msrc.microsoft.com" && u.pathname.startsWith("/cvrf/v3.0/cvrf/"))return Response.json({
       DocumentTitle:{Value:"December 2026 Security Updates (Demo)"},

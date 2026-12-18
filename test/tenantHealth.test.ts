@@ -1,6 +1,6 @@
 import { it } from "node:test";
 import assert from "node:assert/strict";
-import { SERVICE_HEALTH,SERVICE_HANDLERS,ACCESS_CHECK,ACCESS_HANDLERS } from "../modules/tenant/servicehealth/index.js";
+import { SERVICE_HEALTH,SERVICE_HANDLERS,ACCESS_CHECK,ACCESS_HANDLERS,relevantService,healthAlerts } from "../modules/tenant/servicehealth/index.js";
 import { moduleServer,fakeMicrosoft } from "./modulekit.js";
 
 it("shows current incidents and limits read probes to client managers without echoing returned data",async()=>{
@@ -19,6 +19,8 @@ it("shows current incidents and limits read probes to client managers without ec
     const health=(await s.call("/api/servicehealth/status","vic")).json;
     assert.equal(health.incidents.length,1);
     assert.equal(health.incidents[0].resolved,true);
+    assert.deepEqual(health.knownIssues.map((i:{id:string})=>i.id),["A"],"advisories are known issues");
+    assert.equal(health.knownIssues[0].isNew,undefined,"nothing is new at the first check");
     assert.doesNotMatch(JSON.stringify(health),/private/);
     const probes=(await s.call("/api/connectionreview/check","alex")).json;
     for(const status of ["Granted","Denied","Throttled","Untested"])assert.ok(probes.rows.some((r:{status:string})=>r.status===status),status);
@@ -50,5 +52,26 @@ it("limits integration reads to the subscription, excludes payloads and keeps un
     assert.deepEqual(r.queues.map((q:{deadLetters:number|null})=>q.deadLetters),[5,null]);
     assert.doesNotMatch(JSON.stringify(r),/private/);
     assert.ok(ms.sent.every(x=>x.method==="GET"&&!x.url.includes("/other/")));
+  }finally{s.close();}
+});
+
+it("keeps known issues, marks new ones since the last check and alerts on open ones for the client's products",async()=>{
+  assert.ok(relevantService("Dynamics 365 Apps",["dataverse"]));
+  assert.ok(relevantService("Microsoft Power Automate",[]));
+  assert.equal(relevantService("Exchange Online",["dataverse"]),false);
+  assert.equal(relevantService("Dynamics 365 Business Central",["dataverse"]),false);
+  assert.ok(relevantService("Dynamics 365 Business Central",["business-central"]));
+  const issue=(id:string,classification:string,service:string,isResolved=false)=>({id,classification,service,title:id,status:"serviceDegradation",isResolved,startDateTime:"2026-12-01",lastModifiedDateTime:"2026-12-02"});
+  const issues=[issue("CR1","advisory","Dynamics 365 Apps"),issue("EX1","incident","Exchange Online")];
+  const ms=fakeMicrosoft([["GET",/healthOverviews/,200,{value:[{id:"d",service:"Dynamics 365 Apps",status:"serviceOperational"},{id:"e",service:"Exchange Online",status:"serviceDegradation"}]}],["GET",/serviceAnnouncement\/issues/,200,{value:issues}]]);
+  const s=await moduleServer([{manifest:SERVICE_HEALTH,handlers:SERVICE_HANDLERS}],ms);
+  try{
+    const first=(await s.call("/api/servicehealth/status","vic")).json;
+    assert.deepEqual(first.services.map((x:{relevant:boolean})=>x.relevant),[true,false]);
+    assert.deepEqual([first.knownIssues[0].relevant,first.incidents[0].relevant],[true,false]);
+    issues.push(issue("PA2","incident","Power Automate"),issue("CR3","advisory","Power Apps",true));
+    const second=(await s.call("/api/servicehealth/status","vic")).json;
+    assert.deepEqual(second.incidents.map((i:{id:string;isNew?:boolean})=>`${i.id}|${!!i.isNew}`).sort(),["EX1|false","PA2|true"]);
+    assert.deepEqual(healthAlerts(second).map(a=>`${a.severity}|${a.id}`),["warning|servicehealth|PA2","info|servicehealth|CR1"],"open ones on the client's products only");
   }finally{s.close();}
 });

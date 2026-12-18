@@ -6381,13 +6381,13 @@
       "method": "GET",
       "path": "admin/serviceAnnouncement/healthOverviews",
       "change": false,
-      "from": "modules/tenant/servicehealth/index.ts:28"
+      "from": "modules/tenant/servicehealth/index.ts:79"
      },
      {
       "method": "GET",
       "path": "admin/serviceAnnouncement/issues",
       "change": false,
-      "from": "modules/tenant/servicehealth/index.ts:29"
+      "from": "modules/tenant/servicehealth/index.ts:80"
      }
     ]
    },
@@ -6395,6 +6395,14 @@
     {
      "kind": "route",
      "name": "GET /api/servicehealth/status",
+     "endpoints": [
+      "GET admin/serviceAnnouncement/healthOverviews",
+      "GET admin/serviceAnnouncement/issues"
+     ]
+    },
+    {
+     "kind": "job",
+     "name": "servicehealth.daily",
      "endpoints": [
       "GET admin/serviceAnnouncement/healthOverviews",
       "GET admin/serviceAnnouncement/issues"

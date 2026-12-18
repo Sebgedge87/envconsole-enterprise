@@ -437,3 +437,11 @@ Asked for by the user: the unmanaged layers check now works solution by solution
 - Web: `apps/web/src/hotfixes.tsx` (`#/updates`); `apps/web/src/updates.tsx` is the older Digest and Wave pages, so the new page has its own file name.
 - Demo: Dataverse version for dev is older than UAT and production, so the Behind marking shows.
 - Not done from the plan: new updates aren't added to What changed; they're marked New on the page and passed to Alerts.
+
+## Step 5: Known issues in service health
+
+- `modules/tenant/servicehealth/index.ts`: advisories are kept as `knownIssues` beside `incidents`. Each issue and service has `relevant` (`relevantService`: Dynamics 365, Power Platform, Dataverse, Copilot Studio, Power Pages and Entra always; Business Central and SharePoint when the client has them, by environment kind or, on the page, the Business Central add-on). `isNew` marks an issue not seen at the check before; the IDs seen are kept for 120 days at `client/<id>/servicehealth/seen` (nothing is new at the first check).
+- `checkHealth` writes external alerts under the key `servicehealth`: open incidents on the client's products as warnings, open known issues as information. The page's GET writes the console's own store only (the client's systems are read only).
+- Job `servicehealth.daily` does the same check; it has no entitlement, so Business Central counts only when there's a Business Central environment.
+- Web: `serviceHealth.tsx` has tiles, a toggle for every Microsoft service, and separate Incidents and Known issues tables; Support view's compact version shows open ones only.
+- Demo: `platform/legacy/demo.ts` returns eight services, three incidents (one resolved, one Exchange) and three known issues (one Business Central).

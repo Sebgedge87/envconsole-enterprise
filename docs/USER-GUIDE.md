@@ -623,7 +623,15 @@ The preview checks existing records and does not write client data. Supported mo
 
 ## Microsoft service health
 
-In **Tenant → Microsoft service health**, check the status Microsoft reports for each service. Select a service to filter open incidents, or include resolved incidents. **Support view** shows current incidents alongside environment findings. Microsoft Graph needs **ServiceHealth.Read.All**. A permission error leaves status unknown.
+In **Tenant → Microsoft service health**, check the status Microsoft reports for each service, its incidents and its known issues.
+
+- The page starts with the client's products: Dynamics 365 and Power Platform (Power Apps, Power Automate, Dataverse, Copilot Studio, Power Pages), Microsoft Entra, and Business Central or SharePoint when the client has them. Tick **Every Microsoft service** to see the rest.
+- **Incidents** are things broken or degraded now. **Known issues** are Microsoft's advisories: problems it knows about that affect some people or features, usually with a workaround.
+- Select a service to see only its incidents and known issues, and tick **Include resolved** to see finished ones.
+- **New** marks anything that wasn't there at the check before. The console keeps the IDs it has seen for 120 days.
+- Opening the page, and a daily check, pass open incidents (as warnings) and open known issues (as information) on the client's products to **Alerts**.
+
+**Support view** shows the open ones alongside environment findings. Microsoft Graph needs **ServiceHealth.Read.All**. A permission error leaves status unknown.
 
 ## Connection read access
 
