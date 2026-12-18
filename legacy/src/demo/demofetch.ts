@@ -27,6 +27,7 @@ export interface DemoCall { url: string; method: string }
 
 import { demoBc } from "./demobc.js";
 import { cijTables, demoCij } from "./democij.js";
+import { addressLookupVersion, demoSolutionHistory } from "./demoversions.js";
 import { demoSpGraph, demoSpRest, isDemoSpHost } from "./demosp.js";
 import { demoAppInsights, demoArm, demoAssistant, demoBap, demoEnvId, demoFlow, demoPowerPages, demoVault, DEMO_FLOW_IDS, flowClientdata } from "./demoservices.js";
 
@@ -132,9 +133,10 @@ function dataverse(path: string, host: string, clock: DemoClock): Response {
       { solutionid: "s1", uniquename: "ExampleCore", friendlyname: `${env.client} core`, version: `1.4.${core}.0`, ismanaged: env.kind !== "dev", installedon: "2025-03-01T00:00:00Z", modifiedon: ago(24 * (clock.day % 14)), publisherid: { uniquename: "example", friendlyname: "Example Partner", customizationprefix: "ex" } },
       { solutionid: "s2", uniquename: "ExampleIntegrations", friendlyname: "ERP integration", version: `2.1.${Math.floor(clock.day / 30)}.0`, ismanaged: env.kind !== "dev", installedon: "2025-05-01T00:00:00Z", modifiedon: ago(24 * 9), publisherid: { uniquename: "example", friendlyname: "Example Partner", customizationprefix: "ex" } },
       ...(messy(0.4) ? [{ solutionid: "s3", uniquename: "QuickFix", friendlyname: "Quick fix", version: "1.0", ismanaged: false, installedon: ago(24 * 40), modifiedon: ago(24 * 3), publisherid: { uniquename: "DefaultPublisher", friendlyname: "Default Publisher", customizationprefix: "new" } }] : []),
-      { solutionid: "s4", uniquename: "AddressLookupConnector", friendlyname: "Address lookup", version: "3.2.1", ismanaged: true, installedon: "2025-06-01T00:00:00Z", modifiedon: "2026-06-01T00:00:00Z", publisherid: { uniquename: "addressco", friendlyname: "Address Co (made up)", customizationprefix: "adr" } }
+      { solutionid: "s4", uniquename: "AddressLookupConnector", friendlyname: "Address lookup", version: addressLookupVersion(env.kind), ismanaged: true, installedon: "2025-06-01T00:00:00Z", modifiedon: "2026-06-01T00:00:00Z", publisherid: { uniquename: "addressco", friendlyname: "Address Co (made up)", customizationprefix: "adr" } }
     ]);
   }
+  if (p.startsWith("msdyn_solutionhistories")) return v(demoSolutionHistory(env.kind, clock.day));
   if (p.startsWith("workflows")) {
     return v([
       { workflowid: "w1", name: "Old notify", category: 0, mode: 0, statecode: clock.day % 20 < 10 ? 1 : 0, primaryentity: "contact", solutionid: "s1" },

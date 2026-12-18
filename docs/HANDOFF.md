@@ -409,3 +409,11 @@ It would become a new function on the list of 54, probably shared across platfor
 - Licences are rated by what's spare, not by share: all assigned is amber, over-assigned is red.
 - Demo: an extra Power Automate process capacity row, two weeks of seeded trend, and the check runs at start. Tests: `test/quotas.test.ts`.
 
+## Versions & changelog (18 December 2026)
+- `modules/dataverse/versions`: page `#/versions` (Change & release), `GET /api/versions/history?days=` and `GET /api/versions/workbook?days=` (Excel). Read live each time; nothing is kept.
+- Reads `msdyn_solutionhistories` (latest 1,000, no `$select`, because it's a virtual table and its columns vary) and the visible `solutions` of each Dataverse environment. `toHistory()` uses the formatted labels for operation, sub-operation and status; `msdyn_result` plus any error decide OK or failed.
+- `lastGood()` is pure: per environment and solution, imports only (not exports or uninstalls), Microsoft publishers left out. In place = latest successful import; previous = the successful import before it with a different version; `previousIn` = other environments where that version is installed now. The period filter applies to the history shown, not to last good versions (they use everything read).
+- No rollback action, on purpose: going back is guidance on the page (export from an environment that has the version, import as an upgrade, and Dataverse blocks downgrades of managed solutions).
+- Not done: merging the What changed daily records into this changelog. What changed still has its own page.
+- Demo: `legacy/src/demo/demoversions.ts` (a failed core import and an Address lookup upgrade in production, whose previous version is still in dev and UAT). The demo solution list now gives production Address lookup 3.3.0. Tests: `test/versions.test.ts`.
+

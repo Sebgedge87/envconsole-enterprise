@@ -6206,6 +6206,45 @@
    "note": "Also reads each marketing table it finds (journeys, emails, text and push messages, segments, triggers, compliance profiles, consent, domains, quotas) by its entity set name, which comes from the table list, so the paths aren't fixed in the code."
   },
   {
+   "id": "versions",
+   "name": "Versions & changelog",
+   "endpointCount": 2,
+   "services": {
+    "Dataverse Web API": [
+     {
+      "method": "GET",
+      "path": "msdyn_solutionhistories",
+      "change": false,
+      "from": "modules/dataverse/versions/index.ts:151"
+     },
+     {
+      "method": "GET",
+      "path": "solutions",
+      "change": false,
+      "from": "modules/dataverse/versions/index.ts:152"
+     }
+    ]
+   },
+   "startPoints": [
+    {
+     "kind": "route",
+     "name": "GET /api/versions/history",
+     "endpoints": [
+      "GET msdyn_solutionhistories",
+      "GET solutions"
+     ]
+    },
+    {
+     "kind": "route",
+     "name": "GET /api/versions/workbook",
+     "endpoints": [
+      "GET msdyn_solutionhistories",
+      "GET solutions"
+     ]
+    }
+   ]
+  },
+  {
    "id": "quotas",
    "name": "Quotas & limits",
    "endpointCount": 4,

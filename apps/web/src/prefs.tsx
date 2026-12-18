@@ -200,6 +200,7 @@ const SYNONYMS: Record<string, string> = {
   "#/governance": "dlp data policy policies data loss prevention",
   "#/registrations": "app registration service principal guest secret",
   "#/servicehealth": "outage incident microsoft status",
+  "#/versions": "version control history rollback last good import upgrade uninstall changelog drift",
   "#/quotas": "quota limit capacity storage throttling 429 licences allowance",
   "#/journeys": "cij marketing journey email segment consent domain customer insights",
   "#/vulnerabilities": "cve security patch msrc",

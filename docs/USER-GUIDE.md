@@ -219,6 +219,23 @@ Pick the two environments (**From** and **To**) and a solution, then **Compare**
 ## Deployment readiness
 Pick the environment you're deploying to and **Check**. The console looks for connection references with no connection (blocked), environment variables with no value, unmanaged changes that could override the deployment, and unmanaged solutions in a managed environment. To check a particular deployment, also pick the source environment and one of its solutions: the check then compares the solution's version, the other solutions it needs, and any new environment variables and connection references. A check that couldn't be completed says so, and the result isn't a full go-ahead. Microsoft still checks everything again during import. Read only.
 
+## Versions & changelog
+In **Change & release → Versions & changelog**, see every solution import, upgrade, update and uninstall in each Dataverse environment, from Dataverse's own solution history. It only reads.
+
+Choose how far back the history goes (30 days, 90 days or a year). **Download Excel** saves all three tables.
+
+- **Last good versions**: for each of your solutions in each environment:
+  - the latest import and whether it worked;
+  - the version in place (the latest import that worked);
+  - the version before it, to go back to;
+  - which other environments have that version installed now.
+
+  Solutions whose latest import failed come first. Microsoft's own solutions are left out (they're updates; see **Updates & hotfixes**).
+- **Versions by environment**: your solutions as rows and environments as columns, with the ones that differ marked.
+- **History**: every operation, newest first, with its result and any error. Filter by solution.
+
+**Going back** isn't done by the console. Export the last good version from an environment that has it and import it in Power Platform. Dataverse won't import a lower version of a managed solution over a higher one, so raise the version number when exporting, or uninstall and reinstall (which deletes the solution's data). Take a backup of production first.
+
 ## What changed
 The console takes a picture of a Dataverse environment and compares it with the one before: solutions, components, the data model, settings and apps, and processes turned on or off. Pick an environment; the month shows as a calendar, with the number of changes on each day. Click a day to see its changes: what was added, changed or removed, which solution or publisher it belongs to, and who changed it, where known. Under the calendar, the month is rolled up, with who and which solutions changed most. **Take today's picture now** records today, and **Download Excel** saves the month. A picture is also taken every day by the schedule (see [Schedules](#schedules)); the line at the top of the page says when it last ran and when it runs next. The first picture is only a starting point, so changes show from the second one on.
 
