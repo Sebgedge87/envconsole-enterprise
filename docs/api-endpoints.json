@@ -1,0 +1,6528 @@
+{
+ "generated": "2026-12-18",
+ "note": "Read from the code by scripts/api-endpoints.mjs. Each endpoint is one the function can call; how many calls it makes depends on the data and the buttons used.",
+ "modules": [
+  {
+   "id": "admin",
+   "name": "Admin",
+   "endpointCount": 0,
+   "services": {},
+   "startPoints": [],
+   "note": "Reads and writes only the console's own store (clients, environments, people, settings)."
+  },
+  {
+   "id": "business-central",
+   "name": "Business Central",
+   "endpointCount": 13,
+   "services": {
+    "Business Central": [
+     {
+      "method": "GET",
+      "path": "{auto}/extensions",
+      "change": false,
+      "from": "legacy/src/core/businesscentral.ts:257"
+     },
+     {
+      "method": "GET",
+      "path": "{auto}/scheduledJobs",
+      "change": false,
+      "from": "legacy/src/core/businesscentral.ts:269"
+     },
+     {
+      "method": "GET",
+      "path": "{auto}/users",
+      "change": false,
+      "from": "legacy/src/core/businesscentral.ts:257"
+     },
+     {
+      "method": "GET",
+      "path": "{e}/companies",
+      "change": false,
+      "from": "legacy/src/core/businesscentral.ts:231"
+     },
+     {
+      "method": "GET",
+      "path": "admin/applications/BusinessCentral/environments",
+      "change": false,
+      "from": "legacy/src/core/businesscentral.ts:122"
+     },
+     {
+      "method": "GET",
+      "path": "admin/applications/BusinessCentral/environments/{e}/apps",
+      "change": false,
+      "from": "legacy/src/core/businesscentral.ts:227"
+     },
+     {
+      "method": "GET",
+      "path": "admin/applications/BusinessCentral/environments/{e}/settings",
+      "change": false,
+      "from": "legacy/src/core/businesscentral.ts:230"
+     },
+     {
+      "method": "GET",
+      "path": "admin/applications/BusinessCentral/environments/{e}/updates",
+      "change": false,
+      "from": "legacy/src/core/businesscentral.ts:229"
+     },
+     {
+      "method": "GET",
+      "path": "admin/capacity",
+      "change": false,
+      "from": "legacy/src/core/businesscentral.ts:185"
+     },
+     {
+      "method": "GET",
+      "path": "admin/environments/usedstorage",
+      "change": false,
+      "from": "legacy/src/core/businesscentral.ts:185"
+     }
+    ],
+    "Application Insights": [
+     {
+      "method": "GET",
+      "path": "apps/{id}/query",
+      "change": false,
+      "host": "api.applicationinsights.io",
+      "from": "legacy/src/core/usage.ts:208"
+     }
+    ],
+    "Microsoft Graph": [
+     {
+      "method": "GET",
+      "path": "auditLogs/signIns",
+      "change": false,
+      "from": "modules/business-central/index.ts:243"
+     },
+     {
+      "method": "GET",
+      "path": "users",
+      "change": false,
+      "from": "modules/business-central/index.ts:236"
+     }
+    ]
+   },
+   "startPoints": [
+    {
+     "kind": "route",
+     "name": "GET /api/business-central/environments",
+     "endpoints": [
+      "GET admin/applications/BusinessCentral/environments"
+     ]
+    },
+    {
+     "kind": "route",
+     "name": "GET /api/business-central/report",
+     "endpoints": [
+      "GET admin/applications/BusinessCentral/environments",
+      "GET admin/applications/BusinessCentral/environments/{e}/apps",
+      "GET admin/applications/BusinessCentral/environments/{e}/settings",
+      "GET admin/applications/BusinessCentral/environments/{e}/updates",
+      "GET admin/capacity",
+      "GET admin/environments/usedstorage",
+      "GET {auto}/extensions",
+      "GET {auto}/scheduledJobs",
+      "GET {auto}/users",
+      "GET {e}/companies"
+     ]
+    },
+    {
+     "kind": "route",
+     "name": "GET /api/business-central/queues",
+     "endpoints": [
+      "GET admin/applications/BusinessCentral/environments"
+     ]
+    },
+    {
+     "kind": "route",
+     "name": "GET /api/business-central/snapshots",
+     "endpoints": [
+      "GET admin/applications/BusinessCentral/environments"
+     ]
+    },
+    {
+     "kind": "route",
+     "name": "POST /api/business-central/snapshots",
+     "endpoints": [
+      "GET admin/applications/BusinessCentral/environments"
+     ]
+    },
+    {
+     "kind": "route",
+     "name": "GET /api/business-central/client",
+     "endpoints": [
+      "GET admin/applications/BusinessCentral/environments",
+      "GET admin/applications/BusinessCentral/environments/{e}/apps",
+      "GET admin/applications/BusinessCentral/environments/{e}/settings",
+      "GET admin/applications/BusinessCentral/environments/{e}/updates",
+      "GET admin/capacity",
+      "GET admin/environments/usedstorage",
+      "GET {auto}/extensions",
+      "GET {auto}/scheduledJobs",
+      "GET {auto}/users",
+      "GET {e}/companies"
+     ]
+    },
+    {
+     "kind": "route",
+     "name": "POST /api/business-central/capture",
+     "endpoints": [
+      "GET admin/applications/BusinessCentral/environments",
+      "GET admin/applications/BusinessCentral/environments/{e}/apps",
+      "GET admin/applications/BusinessCentral/environments/{e}/settings",
+      "GET admin/applications/BusinessCentral/environments/{e}/updates",
+      "GET admin/capacity",
+      "GET admin/environments/usedstorage",
+      "GET {auto}/extensions",
+      "GET {auto}/scheduledJobs",
+      "GET {auto}/users",
+      "GET {e}/companies"
+     ]
+    },
+    {
+     "kind": "route",
+     "name": "GET /api/business-central/workbook",
+     "endpoints": [
+      "GET admin/applications/BusinessCentral/environments",
+      "GET admin/applications/BusinessCentral/environments/{e}/apps",
+      "GET admin/applications/BusinessCentral/environments/{e}/settings",
+      "GET admin/applications/BusinessCentral/environments/{e}/updates",
+      "GET admin/capacity",
+      "GET admin/environments/usedstorage",
+      "GET {auto}/extensions",
+      "GET {auto}/scheduledJobs",
+      "GET {auto}/users",
+      "GET {e}/companies"
+     ]
+    },
+    {
+     "kind": "route",
+     "name": "GET /api/business-central/compare",
+     "endpoints": [
+      "GET admin/applications/BusinessCentral/environments",
+      "GET admin/applications/BusinessCentral/environments/{e}/apps",
+      "GET admin/applications/BusinessCentral/environments/{e}/settings",
+      "GET admin/applications/BusinessCentral/environments/{e}/updates",
+      "GET {auto}/extensions",
+      "GET {auto}/scheduledJobs",
+      "GET {auto}/users",
+      "GET {e}/companies"
+     ]
+    },
+    {
+     "kind": "route",
+     "name": "GET /api/business-central/users",
+     "endpoints": [
+      "GET admin/applications/BusinessCentral/environments",
+      "GET admin/applications/BusinessCentral/environments/{e}/apps",
+      "GET admin/applications/BusinessCentral/environments/{e}/settings",
+      "GET admin/applications/BusinessCentral/environments/{e}/updates",
+      "GET auditLogs/signIns",
+      "GET users",
+      "GET {auto}/extensions",
+      "GET {auto}/scheduledJobs",
+      "GET {auto}/users",
+      "GET {e}/companies"
+     ]
+    },
+    {
+     "kind": "route",
+     "name": "GET /api/business-central/usage",
+     "endpoints": [
+      "GET admin/applications/BusinessCentral/environments",
+      "GET apps/{id}/query"
+     ]
+    },
+    {
+     "kind": "route",
+     "name": "PUT /api/business-central/insights",
+     "endpoints": [
+      "GET admin/applications/BusinessCentral/environments"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "azure",
+   "name": "Azure",
+   "endpointCount": 18,
+   "services": {
+    "Azure Resource Manager": [
+     {
+      "method": "GET",
+      "path": "{id}/config/web",
+      "change": false,
+      "from": "legacy/src/core/azure.ts:176"
+     },
+     {
+      "method": "GET",
+      "path": "{id}/queues",
+      "change": false,
+      "from": "legacy/src/core/azure.ts:284"
+     },
+     {
+      "method": "GET",
+      "path": "{id}/runs",
+      "change": false,
+      "from": "legacy/src/core/azure.ts:298"
+     },
+     {
+      "method": "GET",
+      "path": "runs",
+      "change": false,
+      "from": "modules/azure/integrations.ts:33"
+     },
+     {
+      "method": "GET",
+      "path": "subscriptions",
+      "change": false,
+      "from": "legacy/src/core/azure.ts:333"
+     },
+     {
+      "method": "GET",
+      "path": "subscriptions/{id}/providers/Microsoft.Advisor/recommendations",
+      "change": false,
+      "from": "legacy/src/core/azure.ts:307"
+     },
+     {
+      "method": "GET",
+      "path": "subscriptions/{id}/providers/Microsoft.Authorization/roleAssignments",
+      "change": false,
+      "from": "legacy/src/core/azure.ts:198"
+     },
+     {
+      "method": "GET",
+      "path": "subscriptions/{id}/providers/Microsoft.EventHub/namespaces",
+      "change": false,
+      "from": "legacy/src/core/azure.ts:158"
+     },
+     {
+      "method": "GET",
+      "path": "subscriptions/{id}/providers/Microsoft.Insights/components",
+      "change": false,
+      "from": "legacy/src/core/azure.ts:158"
+     },
+     {
+      "method": "GET",
+      "path": "subscriptions/{id}/providers/Microsoft.KeyVault/vaults",
+      "change": false,
+      "from": "legacy/src/core/azure.ts:158"
+     },
+     {
+      "method": "GET",
+      "path": "subscriptions/{id}/providers/Microsoft.Logic/workflows",
+      "change": false,
+      "from": "legacy/src/core/azure.ts:158"
+     },
+     {
+      "method": "GET",
+      "path": "subscriptions/{id}/providers/Microsoft.ServiceBus/namespaces",
+      "change": false,
+      "from": "legacy/src/core/azure.ts:158"
+     },
+     {
+      "method": "GET",
+      "path": "subscriptions/{id}/providers/Microsoft.Storage/storageAccounts",
+      "change": false,
+      "from": "legacy/src/core/azure.ts:158"
+     },
+     {
+      "method": "GET",
+      "path": "subscriptions/{id}/providers/Microsoft.Web/sites",
+      "change": false,
+      "from": "legacy/src/core/azure.ts:158"
+     },
+     {
+      "method": "GET",
+      "path": "subscriptions/{id}/resources",
+      "change": false,
+      "from": "modules/azure/index.ts:132"
+     }
+    ],
+    "Application Insights": [
+     {
+      "method": "GET",
+      "path": "apps/{id}/query",
+      "change": false,
+      "host": "api.applicationinsights.io",
+      "from": "legacy/src/core/azure.ts:257"
+     }
+    ],
+    "Dataverse Web API": [
+     {
+      "method": "GET",
+      "path": "environmentvariabledefinitions",
+      "change": false,
+      "from": "legacy/src/core/azure.ts:124"
+     },
+     {
+      "method": "GET",
+      "path": "serviceendpoints",
+      "change": false,
+      "from": "legacy/src/core/azure.ts:123"
+     }
+    ]
+   },
+   "startPoints": [
+    {
+     "kind": "route",
+     "name": "GET /api/azure/client",
+     "endpoints": [
+      "GET apps/{id}/query",
+      "GET environmentvariabledefinitions",
+      "GET runs",
+      "GET serviceendpoints",
+      "GET subscriptions",
+      "GET subscriptions/{id}/providers/Microsoft.Advisor/recommendations",
+      "GET subscriptions/{id}/providers/Microsoft.Authorization/roleAssignments",
+      "GET subscriptions/{id}/providers/Microsoft.EventHub/namespaces",
+      "GET subscriptions/{id}/providers/Microsoft.Insights/components",
+      "GET subscriptions/{id}/providers/Microsoft.KeyVault/vaults",
+      "GET subscriptions/{id}/providers/Microsoft.Logic/workflows",
+      "GET subscriptions/{id}/providers/Microsoft.ServiceBus/namespaces",
+      "GET subscriptions/{id}/providers/Microsoft.Storage/storageAccounts",
+      "GET subscriptions/{id}/providers/Microsoft.Web/sites",
+      "GET subscriptions/{id}/resources",
+      "GET {id}/config/web",
+      "GET {id}/queues",
+      "GET {id}/runs"
+     ]
+    },
+    {
+     "kind": "route",
+     "name": "GET /api/azure/integrations",
+     "endpoints": [
+      "GET apps/{id}/query",
+      "GET environmentvariabledefinitions",
+      "GET runs",
+      "GET serviceendpoints",
+      "GET subscriptions",
+      "GET subscriptions/{id}/providers/Microsoft.Advisor/recommendations",
+      "GET subscriptions/{id}/providers/Microsoft.Authorization/roleAssignments",
+      "GET subscriptions/{id}/providers/Microsoft.EventHub/namespaces",
+      "GET subscriptions/{id}/providers/Microsoft.Insights/components",
+      "GET subscriptions/{id}/providers/Microsoft.KeyVault/vaults",
+      "GET subscriptions/{id}/providers/Microsoft.Logic/workflows",
+      "GET subscriptions/{id}/providers/Microsoft.ServiceBus/namespaces",
+      "GET subscriptions/{id}/providers/Microsoft.Storage/storageAccounts",
+      "GET subscriptions/{id}/providers/Microsoft.Web/sites",
+      "GET subscriptions/{id}/resources",
+      "GET {id}/config/web",
+      "GET {id}/queues",
+      "GET {id}/runs"
+     ]
+    },
+    {
+     "kind": "route",
+     "name": "GET /api/azure/health",
+     "endpoints": [
+      "GET apps/{id}/query",
+      "GET environmentvariabledefinitions",
+      "GET runs",
+      "GET serviceendpoints",
+      "GET subscriptions",
+      "GET subscriptions/{id}/providers/Microsoft.Advisor/recommendations",
+      "GET subscriptions/{id}/providers/Microsoft.Authorization/roleAssignments",
+      "GET subscriptions/{id}/providers/Microsoft.EventHub/namespaces",
+      "GET subscriptions/{id}/providers/Microsoft.Insights/components",
+      "GET subscriptions/{id}/providers/Microsoft.KeyVault/vaults",
+      "GET subscriptions/{id}/providers/Microsoft.Logic/workflows",
+      "GET subscriptions/{id}/providers/Microsoft.ServiceBus/namespaces",
+      "GET subscriptions/{id}/providers/Microsoft.Storage/storageAccounts",
+      "GET subscriptions/{id}/providers/Microsoft.Web/sites",
+      "GET subscriptions/{id}/resources",
+      "GET {id}/config/web",
+      "GET {id}/queues",
+      "GET {id}/runs"
+     ]
+    },
+    {
+     "kind": "route",
+     "name": "GET /api/azure/inventory",
+     "endpoints": [
+      "GET apps/{id}/query",
+      "GET environmentvariabledefinitions",
+      "GET runs",
+      "GET serviceendpoints",
+      "GET subscriptions",
+      "GET subscriptions/{id}/providers/Microsoft.Advisor/recommendations",
+      "GET subscriptions/{id}/providers/Microsoft.Authorization/roleAssignments",
+      "GET subscriptions/{id}/providers/Microsoft.EventHub/namespaces",
+      "GET subscriptions/{id}/providers/Microsoft.Insights/components",
+      "GET subscriptions/{id}/providers/Microsoft.KeyVault/vaults",
+      "GET subscriptions/{id}/providers/Microsoft.Logic/workflows",
+      "GET subscriptions/{id}/providers/Microsoft.ServiceBus/namespaces",
+      "GET subscriptions/{id}/providers/Microsoft.Storage/storageAccounts",
+      "GET subscriptions/{id}/providers/Microsoft.Web/sites",
+      "GET subscriptions/{id}/resources",
+      "GET {id}/config/web",
+      "GET {id}/queues",
+      "GET {id}/runs"
+     ]
+    },
+    {
+     "kind": "route",
+     "name": "GET /api/azure/insights",
+     "endpoints": [
+      "GET apps/{id}/query",
+      "GET environmentvariabledefinitions",
+      "GET runs",
+      "GET serviceendpoints",
+      "GET subscriptions",
+      "GET subscriptions/{id}/providers/Microsoft.Advisor/recommendations",
+      "GET subscriptions/{id}/providers/Microsoft.Authorization/roleAssignments",
+      "GET subscriptions/{id}/providers/Microsoft.EventHub/namespaces",
+      "GET subscriptions/{id}/providers/Microsoft.Insights/components",
+      "GET subscriptions/{id}/providers/Microsoft.KeyVault/vaults",
+      "GET subscriptions/{id}/providers/Microsoft.Logic/workflows",
+      "GET subscriptions/{id}/providers/Microsoft.ServiceBus/namespaces",
+      "GET subscriptions/{id}/providers/Microsoft.Storage/storageAccounts",
+      "GET subscriptions/{id}/providers/Microsoft.Web/sites",
+      "GET subscriptions/{id}/resources",
+      "GET {id}/config/web",
+      "GET {id}/queues",
+      "GET {id}/runs"
+     ]
+    },
+    {
+     "kind": "route",
+     "name": "GET /api/azure/expiry",
+     "endpoints": [
+      "GET apps/{id}/query",
+      "GET environmentvariabledefinitions",
+      "GET runs",
+      "GET serviceendpoints",
+      "GET subscriptions",
+      "GET subscriptions/{id}/providers/Microsoft.Advisor/recommendations",
+      "GET subscriptions/{id}/providers/Microsoft.Authorization/roleAssignments",
+      "GET subscriptions/{id}/providers/Microsoft.EventHub/namespaces",
+      "GET subscriptions/{id}/providers/Microsoft.Insights/components",
+      "GET subscriptions/{id}/providers/Microsoft.KeyVault/vaults",
+      "GET subscriptions/{id}/providers/Microsoft.Logic/workflows",
+      "GET subscriptions/{id}/providers/Microsoft.ServiceBus/namespaces",
+      "GET subscriptions/{id}/providers/Microsoft.Storage/storageAccounts",
+      "GET subscriptions/{id}/providers/Microsoft.Web/sites",
+      "GET subscriptions/{id}/resources",
+      "GET {id}/config/web",
+      "GET {id}/queues",
+      "GET {id}/runs"
+     ]
+    },
+    {
+     "kind": "route",
+     "name": "GET /api/azure/workbook",
+     "endpoints": [
+      "GET apps/{id}/query",
+      "GET environmentvariabledefinitions",
+      "GET runs",
+      "GET serviceendpoints",
+      "GET subscriptions",
+      "GET subscriptions/{id}/providers/Microsoft.Advisor/recommendations",
+      "GET subscriptions/{id}/providers/Microsoft.Authorization/roleAssignments",
+      "GET subscriptions/{id}/providers/Microsoft.EventHub/namespaces",
+      "GET subscriptions/{id}/providers/Microsoft.Insights/components",
+      "GET subscriptions/{id}/providers/Microsoft.KeyVault/vaults",
+      "GET subscriptions/{id}/providers/Microsoft.Logic/workflows",
+      "GET subscriptions/{id}/providers/Microsoft.ServiceBus/namespaces",
+      "GET subscriptions/{id}/providers/Microsoft.Storage/storageAccounts",
+      "GET subscriptions/{id}/providers/Microsoft.Web/sites",
+      "GET subscriptions/{id}/resources",
+      "GET {id}/config/web",
+      "GET {id}/queues",
+      "GET {id}/runs"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "sharepoint",
+   "name": "SharePoint",
+   "endpointCount": 20,
+   "services": {
+    "SharePoint": [
+     {
+      "method": "GET",
+      "path": "_api/web/lists",
+      "change": false,
+      "from": "legacy/src/core/sharepoint.ts:394"
+     },
+     {
+      "method": "GET",
+      "path": "_api/web/lists()/items",
+      "change": false,
+      "from": "legacy/src/core/sharepoint.ts:465"
+     },
+     {
+      "method": "GET",
+      "path": "_api/web/lists()/items()",
+      "change": false,
+      "from": "modules/sharepoint/index.ts:146"
+     },
+     {
+      "method": "GET",
+      "path": "_api/web/lists()/items()/RoleAssignments",
+      "change": false,
+      "from": "legacy/src/core/sharepoint.ts:344"
+     },
+     {
+      "method": "GET",
+      "path": "_api/web/RoleAssignments",
+      "change": false,
+      "from": "modules/sharepoint/history.ts:53"
+     },
+     {
+      "method": "GET",
+      "path": "_api/web/SiteUsers",
+      "change": false,
+      "from": "legacy/src/core/sharepoint.ts:393"
+     },
+     {
+      "method": "GET",
+      "path": "site",
+      "change": false,
+      "from": "modules/sharepoint/changes.ts:178"
+     },
+     {
+      "method": "GET",
+      "path": "web/siteusers",
+      "change": false,
+      "from": "modules/sharepoint/changes.ts:170"
+     },
+     {
+      "method": "POST",
+      "path": "web/siteusers/removebyid()",
+      "change": true,
+      "from": "modules/sharepoint/changes.ts:173"
+     }
+    ],
+    "Microsoft Graph": [
+     {
+      "method": "GET",
+      "path": "drives/{id}/items/{id}/children",
+      "change": false,
+      "from": "legacy/src/core/sharepoint.ts:328"
+     },
+     {
+      "method": "GET",
+      "path": "drives/{id}/root",
+      "change": false,
+      "from": "legacy/src/core/sharepoint.ts:463"
+     },
+     {
+      "method": "GET",
+      "path": "drives/{id}/root/{enc}/permissions",
+      "change": false,
+      "from": "legacy/src/core/sharepoint.ts:489"
+     },
+     {
+      "method": "DELETE",
+      "path": "drives/{id}/root/{enc}/permissions/{id}",
+      "change": true,
+      "from": "modules/sharepoint/changes.ts:134"
+     },
+     {
+      "method": "GET",
+      "path": "drives/{id}/root/children",
+      "change": false,
+      "from": "legacy/src/core/sharepoint.ts:464"
+     },
+     {
+      "method": "GET",
+      "path": "groups/{id}/members",
+      "change": false,
+      "from": "legacy/src/core/sharepoint.ts:434"
+     },
+     {
+      "method": "DELETE",
+      "path": "groups/{id}/members/{id}/$ref",
+      "change": true,
+      "from": "modules/sharepoint/changes.ts:184"
+     },
+     {
+      "method": "GET",
+      "path": "groups/{id}/owners",
+      "change": false,
+      "from": "legacy/src/core/sharepoint.ts:433"
+     },
+     {
+      "method": "GET",
+      "path": "sites",
+      "change": false,
+      "from": "legacy/src/core/sharepoint.ts:156"
+     },
+     {
+      "method": "GET",
+      "path": "sites/{id}/drives",
+      "change": false,
+      "from": "legacy/src/core/sharepoint.ts:395"
+     },
+     {
+      "method": "GET",
+      "path": "sites/root",
+      "change": false,
+      "from": "legacy/src/core/sharepoint.ts:247"
+     }
+    ]
+   },
+   "startPoints": [
+    {
+     "kind": "route",
+     "name": "GET /api/sharepoint/snapshots",
+     "endpoints": [
+      "GET sites"
+     ]
+    },
+    {
+     "kind": "route",
+     "name": "POST /api/sharepoint/snapshots",
+     "endpoints": [
+      "GET _api/web/RoleAssignments",
+      "GET _api/web/SiteUsers",
+      "GET _api/web/lists",
+      "GET _api/web/lists()/items",
+      "GET _api/web/lists()/items()/RoleAssignments",
+      "GET drives/{id}/root",
+      "GET drives/{id}/root/children",
+      "GET drives/{id}/root/{enc}/permissions",
+      "GET groups/{id}/members",
+      "GET groups/{id}/owners",
+      "GET sites",
+      "GET sites/{id}/drives"
+     ]
+    },
+    {
+     "kind": "route",
+     "name": "GET /api/sharepoint/sites",
+     "endpoints": [
+      "GET sites",
+      "GET sites/root"
+     ]
+    },
+    {
+     "kind": "route",
+     "name": "GET /api/sharepoint/report",
+     "endpoints": [
+      "GET _api/web/SiteUsers",
+      "GET _api/web/lists",
+      "GET _api/web/lists()/items",
+      "GET drives/{id}/root",
+      "GET drives/{id}/root/children",
+      "GET drives/{id}/root/{enc}/permissions",
+      "GET groups/{id}/members",
+      "GET groups/{id}/owners",
+      "GET sites",
+      "GET sites/root",
+      "GET sites/{id}/drives"
+     ]
+    },
+    {
+     "kind": "route",
+     "name": "GET /api/sharepoint/client",
+     "endpoints": [
+      "GET _api/web/SiteUsers",
+      "GET _api/web/lists",
+      "GET _api/web/lists()/items",
+      "GET drives/{id}/root",
+      "GET drives/{id}/root/children",
+      "GET drives/{id}/root/{enc}/permissions",
+      "GET groups/{id}/members",
+      "GET groups/{id}/owners",
+      "GET sites",
+      "GET sites/root",
+      "GET sites/{id}/drives"
+     ]
+    },
+    {
+     "kind": "route",
+     "name": "GET /api/sharepoint/folders",
+     "endpoints": [
+      "GET drives/{id}/items/{id}/children",
+      "GET sites",
+      "GET sites/{id}/drives"
+     ]
+    },
+    {
+     "kind": "route",
+     "name": "GET /api/sharepoint/access",
+     "endpoints": [
+      "GET _api/web/lists()/items()",
+      "GET _api/web/lists()/items()/RoleAssignments",
+      "GET sites"
+     ]
+    },
+    {
+     "kind": "route",
+     "name": "POST /api/sharepoint/links/remove",
+     "endpoints": [
+      "DELETE drives/{id}/root/{enc}/permissions/{id}",
+      "GET drives/{id}/root/{enc}/permissions",
+      "GET sites"
+     ]
+    },
+    {
+     "kind": "route",
+     "name": "POST /api/sharepoint/guests/remove",
+     "endpoints": [
+      "DELETE drives/{id}/root/{enc}/permissions/{id}",
+      "DELETE groups/{id}/members/{id}/$ref",
+      "GET drives/{id}/root/{enc}/permissions",
+      "GET groups/{id}/members",
+      "GET site",
+      "GET sites",
+      "GET web/siteusers",
+      "POST web/siteusers/removebyid()"
+     ]
+    },
+    {
+     "kind": "route",
+     "name": "GET /api/sharepoint/workbook",
+     "endpoints": [
+      "GET _api/web/SiteUsers",
+      "GET _api/web/lists",
+      "GET _api/web/lists()/items",
+      "GET drives/{id}/root",
+      "GET drives/{id}/root/children",
+      "GET drives/{id}/root/{enc}/permissions",
+      "GET groups/{id}/members",
+      "GET groups/{id}/owners",
+      "GET sites",
+      "GET sites/root",
+      "GET sites/{id}/drives"
+     ]
+    },
+    {
+     "kind": "runner",
+     "name": "sharepoint.",
+     "endpoints": [
+      "DELETE drives/{id}/root/{enc}/permissions/{id}",
+      "DELETE groups/{id}/members/{id}/$ref",
+      "GET drives/{id}/root/{enc}/permissions",
+      "GET groups/{id}/members",
+      "GET site",
+      "GET web/siteusers",
+      "POST web/siteusers/removebyid()"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "assistant",
+   "name": "Assistant & MCP",
+   "endpointCount": 23,
+   "services": {
+    "Dataverse Web API": [
+     {
+      "method": "GET",
+      "path": "adx_contentsnippets",
+      "change": false,
+      "from": "legacy/src/core/powerpages.ts:241"
+     },
+     {
+      "method": "GET",
+      "path": "adx_entitypermissions",
+      "change": false,
+      "from": "legacy/src/core/powerpages.ts:238"
+     },
+     {
+      "method": "GET",
+      "path": "adx_sitesettings",
+      "change": false,
+      "from": "legacy/src/core/powerpages.ts:234"
+     },
+     {
+      "method": "GET",
+      "path": "adx_webpages",
+      "change": false,
+      "from": "legacy/src/core/powerpages.ts:240"
+     },
+     {
+      "method": "GET",
+      "path": "adx_webroles",
+      "change": false,
+      "from": "legacy/src/core/powerpages.ts:236"
+     },
+     {
+      "method": "GET",
+      "path": "adx_websites",
+      "change": false,
+      "from": "legacy/src/core/powerpages.ts:229"
+     },
+     {
+      "method": "GET",
+      "path": "adx_webtemplates",
+      "change": false,
+      "from": "legacy/src/core/powerpages.ts:239"
+     },
+     {
+      "method": "GET",
+      "path": "appmodules",
+      "change": false,
+      "from": "legacy/src/core/appsfeatures.ts:163"
+     },
+     {
+      "method": "GET",
+      "path": "connectionreferences",
+      "change": false,
+      "from": "legacy/src/core/configdata.ts:116"
+     },
+     {
+      "method": "GET",
+      "path": "EntityDefinitions",
+      "change": false,
+      "from": "legacy/src/core/drift.ts:83"
+     },
+     {
+      "method": "GET",
+      "path": "EntityDefinitions()/Attributes/Microsoft.Dynamics.CRM.BooleanAttributeMetadata",
+      "change": false,
+      "from": "legacy/src/core/appsfeatures.ts:123"
+     },
+     {
+      "method": "GET",
+      "path": "environmentvariabledefinitions",
+      "change": false,
+      "from": "legacy/src/core/configdata.ts:46"
+     },
+     {
+      "method": "GET",
+      "path": "organizations",
+      "change": false,
+      "from": "legacy/src/core/appsfeatures.ts:122"
+     },
+     {
+      "method": "GET",
+      "path": "powerpagecomponents",
+      "change": false,
+      "from": "legacy/src/core/powerpages.ts:217"
+     },
+     {
+      "method": "GET",
+      "path": "powerpagecomponents()/powerpagecomponent_mspp_webrole_contact",
+      "change": false,
+      "from": "legacy/src/core/powerpages.ts:222"
+     },
+     {
+      "method": "GET",
+      "path": "powerpagesites",
+      "change": false,
+      "from": "legacy/src/core/powerpages.ts:214"
+     },
+     {
+      "method": "GET",
+      "path": "privileges",
+      "change": false,
+      "from": "legacy/src/core/security.ts:90"
+     },
+     {
+      "method": "GET",
+      "path": "RetrieveRolePrivilegesRole()",
+      "change": false,
+      "from": "legacy/src/core/security.ts:87"
+     },
+     {
+      "method": "GET",
+      "path": "roles",
+      "change": false,
+      "from": "legacy/src/core/security.ts:66"
+     },
+     {
+      "method": "GET",
+      "path": "sdkmessageprocessingsteps",
+      "change": false,
+      "from": "legacy/src/core/components.ts:99"
+     },
+     {
+      "method": "GET",
+      "path": "solutions",
+      "change": false,
+      "from": "legacy/src/core/components.ts:71"
+     },
+     {
+      "method": "GET",
+      "path": "workflows",
+      "change": false,
+      "from": "legacy/src/core/components.ts:121"
+     }
+    ],
+    "Azure OpenAI (Assistant model)": [
+     {
+      "method": "GET",
+      "path": "openai/deployments/{x}/chat/completions",
+      "change": false,
+      "from": "legacy/src/core/assistant.ts:221"
+     }
+    ]
+   },
+   "startPoints": [
+    {
+     "kind": "route",
+     "name": "GET /api/assistant/tools",
+     "endpoints": [
+      "GET EntityDefinitions",
+      "GET EntityDefinitions()/Attributes/Microsoft.Dynamics.CRM.BooleanAttributeMetadata",
+      "GET RetrieveRolePrivilegesRole()",
+      "GET adx_contentsnippets",
+      "GET adx_entitypermissions",
+      "GET adx_sitesettings",
+      "GET adx_webpages",
+      "GET adx_webroles",
+      "GET adx_websites",
+      "GET adx_webtemplates",
+      "GET appmodules",
+      "GET connectionreferences",
+      "GET environmentvariabledefinitions",
+      "GET organizations",
+      "GET powerpagecomponents",
+      "GET powerpagecomponents()/powerpagecomponent_mspp_webrole_contact",
+      "GET powerpagesites",
+      "GET privileges",
+      "GET roles",
+      "GET sdkmessageprocessingsteps",
+      "GET solutions",
+      "GET workflows"
+     ]
+    },
+    {
+     "kind": "route",
+     "name": "POST /api/assistant/query",
+     "endpoints": [
+      "GET EntityDefinitions",
+      "GET EntityDefinitions()/Attributes/Microsoft.Dynamics.CRM.BooleanAttributeMetadata",
+      "GET RetrieveRolePrivilegesRole()",
+      "GET adx_contentsnippets",
+      "GET adx_entitypermissions",
+      "GET adx_sitesettings",
+      "GET adx_webpages",
+      "GET adx_webroles",
+      "GET adx_websites",
+      "GET adx_webtemplates",
+      "GET appmodules",
+      "GET connectionreferences",
+      "GET environmentvariabledefinitions",
+      "GET organizations",
+      "GET powerpagecomponents",
+      "GET powerpagecomponents()/powerpagecomponent_mspp_webrole_contact",
+      "GET powerpagesites",
+      "GET privileges",
+      "GET roles",
+      "GET sdkmessageprocessingsteps",
+      "GET solutions",
+      "GET workflows"
+     ]
+    },
+    {
+     "kind": "route",
+     "name": "POST /api/assistant/chat",
+     "endpoints": [
+      "GET EntityDefinitions",
+      "GET EntityDefinitions()/Attributes/Microsoft.Dynamics.CRM.BooleanAttributeMetadata",
+      "GET RetrieveRolePrivilegesRole()",
+      "GET adx_contentsnippets",
+      "GET adx_entitypermissions",
+      "GET adx_sitesettings",
+      "GET adx_webpages",
+      "GET adx_webroles",
+      "GET adx_websites",
+      "GET adx_webtemplates",
+      "GET appmodules",
+      "GET connectionreferences",
+      "GET environmentvariabledefinitions",
+      "GET openai/deployments/{x}/chat/completions",
+      "GET organizations",
+      "GET powerpagecomponents",
+      "GET powerpagecomponents()/powerpagecomponent_mspp_webrole_contact",
+      "GET powerpagesites",
+      "GET privileges",
+      "GET roles",
+      "GET sdkmessageprocessingsteps",
+      "GET solutions",
+      "GET workflows"
+     ]
+    },
+    {
+     "kind": "route",
+     "name": "POST /api/assistant/mcp",
+     "endpoints": [
+      "GET EntityDefinitions",
+      "GET EntityDefinitions()/Attributes/Microsoft.Dynamics.CRM.BooleanAttributeMetadata",
+      "GET RetrieveRolePrivilegesRole()",
+      "GET adx_contentsnippets",
+      "GET adx_entitypermissions",
+      "GET adx_sitesettings",
+      "GET adx_webpages",
+      "GET adx_webroles",
+      "GET adx_websites",
+      "GET adx_webtemplates",
+      "GET appmodules",
+      "GET connectionreferences",
+      "GET environmentvariabledefinitions",
+      "GET organizations",
+      "GET powerpagecomponents",
+      "GET powerpagecomponents()/powerpagecomponent_mspp_webrole_contact",
+      "GET powerpagesites",
+      "GET privileges",
+      "GET roles",
+      "GET sdkmessageprocessingsteps",
+      "GET solutions",
+      "GET workflows"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "vulnerabilities",
+   "name": "Security advisories (MSRC)",
+   "endpointCount": 3,
+   "services": {
+    "MSRC security updates": [
+     {
+      "method": "GET",
+      "path": "cvrf",
+      "change": false,
+      "host": "api.msrc.microsoft.com",
+      "from": "connectors/msrc/index.ts:84"
+     },
+     {
+      "method": "GET",
+      "path": "cvrf/{id}",
+      "change": false,
+      "from": "connectors/msrc/index.ts:154"
+     },
+     {
+      "method": "GET",
+      "path": "updates",
+      "change": false,
+      "from": "connectors/msrc/index.ts:100"
+     }
+    ]
+   },
+   "startPoints": [
+    {
+     "kind": "route",
+     "name": "GET /api/vulnerabilities/advisories",
+     "endpoints": [
+      "GET cvrf",
+      "GET cvrf/{id}",
+      "GET updates"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "delivery",
+   "name": "Report delivery",
+   "endpointCount": 0,
+   "services": {},
+   "startPoints": [],
+   "note": "Calls the console's own report routes (each report's function makes the Microsoft calls) and posts a note to the Teams webhook address you give it."
+  },
+  {
+   "id": "health",
+   "name": "Dataverse health check",
+   "endpointCount": 75,
+   "services": {
+    "Dataverse Web API": [
+     {
+      "method": "GET",
+      "path": "adx_contentsnippets",
+      "change": false,
+      "from": "legacy/src/core/powerpages.ts:241"
+     },
+     {
+      "method": "GET",
+      "path": "adx_entitypermissions",
+      "change": false,
+      "from": "legacy/src/core/powerpages.ts:238"
+     },
+     {
+      "method": "GET",
+      "path": "adx_sitesettings",
+      "change": false,
+      "from": "legacy/src/core/powerpages.ts:234"
+     },
+     {
+      "method": "GET",
+      "path": "adx_webpages",
+      "change": false,
+      "from": "legacy/src/core/powerpages.ts:240"
+     },
+     {
+      "method": "GET",
+      "path": "adx_webroles",
+      "change": false,
+      "from": "legacy/src/core/powerpages.ts:236"
+     },
+     {
+      "method": "GET",
+      "path": "adx_websites",
+      "change": false,
+      "from": "legacy/src/core/powerpages.ts:229"
+     },
+     {
+      "method": "GET",
+      "path": "adx_webtemplates",
+      "change": false,
+      "from": "legacy/src/core/powerpages.ts:239"
+     },
+     {
+      "method": "GET",
+      "path": "appmodules",
+      "change": false,
+      "from": "legacy/src/core/health.ts:392"
+     },
+     {
+      "method": "GET",
+      "path": "asyncoperations",
+      "change": false,
+      "from": "legacy/src/core/jobs.ts:47"
+     },
+     {
+      "method": "GET",
+      "path": "bulkdeleteoperations",
+      "change": false,
+      "from": "legacy/src/core/healthmore.ts:731"
+     },
+     {
+      "method": "GET",
+      "path": "connectionreferences",
+      "change": false,
+      "from": "legacy/src/core/configdata.ts:116"
+     },
+     {
+      "method": "GET",
+      "path": "customapis",
+      "change": false,
+      "from": "legacy/src/core/healthmore.ts:473"
+     },
+     {
+      "method": "GET",
+      "path": "duplicaterules",
+      "change": false,
+      "from": "legacy/src/core/healthmore.ts:729"
+     },
+     {
+      "method": "GET",
+      "path": "EntityDefinitions",
+      "change": false,
+      "from": "legacy/src/core/audit.ts:57"
+     },
+     {
+      "method": "GET",
+      "path": "EntityDefinitions()",
+      "change": false,
+      "from": "legacy/src/core/checklist.ts:490"
+     },
+     {
+      "method": "GET",
+      "path": "EntityDefinitions()/Attributes",
+      "change": false,
+      "from": "legacy/src/core/audit.ts:93"
+     },
+     {
+      "method": "GET",
+      "path": "environmentvariabledefinitions",
+      "change": false,
+      "from": "legacy/src/core/configdata.ts:46"
+     },
+     {
+      "method": "GET",
+      "path": "flowruns",
+      "change": false,
+      "from": "legacy/src/core/runs.ts:78"
+     },
+     {
+      "method": "GET",
+      "path": "GlobalOptionSetDefinitions",
+      "change": false,
+      "from": "legacy/src/core/compare.ts:162"
+     },
+     {
+      "method": "GET",
+      "path": "importjobs",
+      "change": false,
+      "from": "legacy/src/core/health.ts:1224"
+     },
+     {
+      "method": "GET",
+      "path": "incidents",
+      "change": false,
+      "from": "legacy/src/core/health.ts:1173"
+     },
+     {
+      "method": "GET",
+      "path": "knowledgearticles",
+      "change": false,
+      "from": "legacy/src/core/health.ts:1011"
+     },
+     {
+      "method": "GET",
+      "path": "mailboxes",
+      "change": false,
+      "from": "legacy/src/core/healthmore.ts:596"
+     },
+     {
+      "method": "GET",
+      "path": "msdyn_analysisjobs",
+      "change": false,
+      "from": "legacy/src/core/solutionchecker.ts:160"
+     },
+     {
+      "method": "GET",
+      "path": "msdyn_analysisresults",
+      "change": false,
+      "from": "legacy/src/core/health.ts:1043"
+     },
+     {
+      "method": "GET",
+      "path": "msdyn_componentlayers",
+      "change": false,
+      "from": "legacy/src/core/unmanagedlayers.ts:155"
+     },
+     {
+      "method": "GET",
+      "path": "msdyn_recommendations",
+      "change": false,
+      "from": "modules/dataverse/health/advisor.ts:131"
+     },
+     {
+      "method": "GET",
+      "path": "msdyn_solutioncomponentsummaries",
+      "change": false,
+      "from": "legacy/src/core/unmanagedlayers.ts:111"
+     },
+     {
+      "method": "GET",
+      "path": "organizations",
+      "change": false,
+      "from": "legacy/src/core/audit.ts:27"
+     },
+     {
+      "method": "PATCH",
+      "path": "organizations()",
+      "change": true,
+      "from": "modules/dataverse/health/changes.ts:145"
+     },
+     {
+      "method": "GET",
+      "path": "pluginassemblies",
+      "change": false,
+      "from": "legacy/src/core/healthmore.ts:190"
+     },
+     {
+      "method": "GET",
+      "path": "pluginassemblies()",
+      "change": false,
+      "from": "legacy/src/core/healthmore.ts:217"
+     },
+     {
+      "method": "GET",
+      "path": "pluginpackages()",
+      "change": false,
+      "from": "legacy/src/core/healthmore.ts:198"
+     },
+     {
+      "method": "GET",
+      "path": "plugintracelogs",
+      "change": false,
+      "from": "legacy/src/core/runs.ts:155"
+     },
+     {
+      "method": "GET",
+      "path": "powerpagecomponents",
+      "change": false,
+      "from": "legacy/src/core/powerpages.ts:217"
+     },
+     {
+      "method": "GET",
+      "path": "powerpagecomponents()/powerpagecomponent_mspp_webrole_contact",
+      "change": false,
+      "from": "legacy/src/core/powerpages.ts:222"
+     },
+     {
+      "method": "GET",
+      "path": "powerpagesites",
+      "change": false,
+      "from": "legacy/src/core/powerpages.ts:214"
+     },
+     {
+      "method": "GET",
+      "path": "privileges",
+      "change": false,
+      "from": "legacy/src/core/security.ts:90"
+     },
+     {
+      "method": "POST",
+      "path": "PublishXml",
+      "change": true,
+      "from": "modules/dataverse/health/changes.ts:161"
+     },
+     {
+      "method": "GET",
+      "path": "RelationshipDefinitions/Microsoft.Dynamics.CRM.OneToManyRelationshipMetadata",
+      "change": false,
+      "from": "legacy/src/core/health.ts:1242"
+     },
+     {
+      "method": "POST",
+      "path": "RemoveActiveCustomizations",
+      "change": true,
+      "from": "modules/dataverse/health/changes.ts:169"
+     },
+     {
+      "method": "GET",
+      "path": "RetrieveCurrentOrganization()",
+      "change": false,
+      "from": "legacy/src/core/runs.ts:64"
+     },
+     {
+      "method": "GET",
+      "path": "RetrieveRolePrivilegesRole()",
+      "change": false,
+      "from": "legacy/src/core/security.ts:87"
+     },
+     {
+      "method": "GET",
+      "path": "RetrieveTotalRecordCount()",
+      "change": false,
+      "from": "legacy/src/core/health.ts:1117"
+     },
+     {
+      "method": "GET",
+      "path": "RetrieveVersion",
+      "change": false,
+      "from": "legacy/src/core/health.ts:1442"
+     },
+     {
+      "method": "GET",
+      "path": "roles",
+      "change": false,
+      "from": "legacy/src/core/checklist.ts:439"
+     },
+     {
+      "method": "GET",
+      "path": "savedqueries",
+      "change": false,
+      "from": "legacy/src/core/health.ts:1261"
+     },
+     {
+      "method": "GET",
+      "path": "sdkmessageprocessingstepimages",
+      "change": false,
+      "from": "legacy/src/core/healthmore.ts:380"
+     },
+     {
+      "method": "GET",
+      "path": "sdkmessageprocessingsteps",
+      "change": false,
+      "from": "legacy/src/core/checklist.ts:482"
+     },
+     {
+      "method": "PATCH",
+      "path": "sdkmessageprocessingsteps()",
+      "change": true,
+      "from": "modules/dataverse/health/changes.ts:252"
+     },
+     {
+      "method": "GET",
+      "path": "serviceendpoints",
+      "change": false,
+      "from": "legacy/src/core/healthmore.ts:441"
+     },
+     {
+      "method": "GET",
+      "path": "solutioncomponentdefinitions",
+      "change": false,
+      "from": "legacy/src/core/compare.ts:142"
+     },
+     {
+      "method": "GET",
+      "path": "solutioncomponents",
+      "change": false,
+      "from": "legacy/src/core/unmanagedlayers.ts:131"
+     },
+     {
+      "method": "GET",
+      "path": "solutions",
+      "change": false,
+      "from": "legacy/src/core/firstparty.ts:24"
+     },
+     {
+      "method": "GET",
+      "path": "synapselinkexternaltablestates",
+      "change": false,
+      "from": "modules/dataverse/health/synapse.ts:308"
+     },
+     {
+      "method": "GET",
+      "path": "synapselinkprofileentitystates",
+      "change": false,
+      "from": "modules/dataverse/health/synapse.ts:304"
+     },
+     {
+      "method": "GET",
+      "path": "synapselinkprofiles",
+      "change": false,
+      "from": "modules/dataverse/health/synapse.ts:301"
+     },
+     {
+      "method": "GET",
+      "path": "systemforms",
+      "change": false,
+      "from": "legacy/src/core/healthmore.ts:665"
+     },
+     {
+      "method": "GET",
+      "path": "systemforms()",
+      "change": false,
+      "from": "legacy/src/core/healthmore.ts:670"
+     },
+     {
+      "method": "GET",
+      "path": "systemusers",
+      "change": false,
+      "from": "legacy/src/core/checklist.ts:459"
+     },
+     {
+      "method": "GET",
+      "path": "teams",
+      "change": false,
+      "from": "legacy/src/core/checklist.ts:444"
+     },
+     {
+      "method": "GET",
+      "path": "userqueries",
+      "change": false,
+      "from": "legacy/src/core/health.ts:1262"
+     },
+     {
+      "method": "GET",
+      "path": "usersettingscollection",
+      "change": false,
+      "from": "legacy/src/core/healthmore.ts:291"
+     },
+     {
+      "method": "GET",
+      "path": "webresourceset",
+      "change": false,
+      "from": "legacy/src/core/health.ts:400"
+     },
+     {
+      "method": "GET",
+      "path": "webresourceset()",
+      "change": false,
+      "from": "legacy/src/core/health.ts:403"
+     },
+     {
+      "method": "GET",
+      "path": "workflows",
+      "change": false,
+      "from": "legacy/src/core/checklist.ts:474"
+     },
+     {
+      "method": "PATCH",
+      "path": "workflows()",
+      "change": true,
+      "from": "modules/dataverse/health/changes.ts:260"
+     }
+    ],
+    "Microsoft Graph": [
+     {
+      "method": "GET",
+      "path": "applications",
+      "change": false,
+      "from": "legacy/src/core/healthmore.ts:507"
+     },
+     {
+      "method": "GET",
+      "path": "servicePrincipals",
+      "change": false,
+      "from": "legacy/src/core/checklist.ts:521"
+     }
+    ],
+    "Power Platform admin": [
+     {
+      "method": "GET",
+      "path": "environments",
+      "change": false,
+      "from": "modules/dataverse/health/advisor.ts:84"
+     },
+     {
+      "method": "GET",
+      "path": "environments/{name}/recommendations",
+      "change": false,
+      "from": "modules/dataverse/health/advisor.ts:103"
+     },
+     {
+      "method": "GET",
+      "path": "providers/Microsoft.BusinessAppPlatform/scopes/admin",
+      "change": false,
+      "host": "api.bap.microsoft.com",
+      "from": "connectors/power-automate/index.ts:28"
+     }
+    ],
+    "Azure Resource Manager": [
+     {
+      "method": "GET",
+      "path": "subscriptions/{id}/resourcegroups/{rg}",
+      "change": false,
+      "from": "legacy/src/core/checklist.ts:504"
+     },
+     {
+      "method": "GET",
+      "path": "subscriptions/{id}/resourceGroups/{rg}/providers/{type}",
+      "change": false,
+      "from": "legacy/src/core/checklist.ts:510"
+     },
+     {
+      "method": "GET",
+      "path": "subscriptions/{id}/resourceGroups/{rg}/resources",
+      "change": false,
+      "from": "legacy/src/core/checklist.ts:515"
+     }
+    ]
+   },
+   "startPoints": [
+    {
+     "kind": "route",
+     "name": "GET /api/health/checker",
+     "endpoints": [
+      "GET msdyn_analysisjobs",
+      "GET msdyn_analysisresults"
+     ]
+    },
+    {
+     "kind": "route",
+     "name": "GET /api/health/auditing",
+     "endpoints": [
+      "GET EntityDefinitions",
+      "GET EntityDefinitions()/Attributes",
+      "GET organizations"
+     ]
+    },
+    {
+     "kind": "route",
+     "name": "POST /api/health/auditing/system",
+     "endpoints": [
+      "GET organizations",
+      "PATCH organizations()"
+     ]
+    },
+    {
+     "kind": "route",
+     "name": "POST /api/health/auditing/targets",
+     "endpoints": [
+      "POST PublishXml"
+     ]
+    },
+    {
+     "kind": "route",
+     "name": "GET /api/health/layers",
+     "endpoints": [
+      "GET EntityDefinitions",
+      "GET EntityDefinitions()",
+      "GET GlobalOptionSetDefinitions",
+      "GET msdyn_componentlayers",
+      "GET msdyn_solutioncomponentsummaries",
+      "GET solutioncomponentdefinitions",
+      "GET solutioncomponents",
+      "GET solutions"
+     ]
+    },
+    {
+     "kind": "route",
+     "name": "POST /api/health/layers/remove",
+     "endpoints": [
+      "POST RemoveActiveCustomizations"
+     ]
+    },
+    {
+     "kind": "route",
+     "name": "GET /api/health/checklist",
+     "endpoints": [
+      "GET EntityDefinitions()",
+      "GET connectionreferences",
+      "GET environmentvariabledefinitions",
+      "GET organizations",
+      "GET roles",
+      "GET sdkmessageprocessingsteps",
+      "GET servicePrincipals",
+      "GET solutions",
+      "GET subscriptions/{id}/resourceGroups/{rg}/providers/{type}",
+      "GET subscriptions/{id}/resourceGroups/{rg}/resources",
+      "GET subscriptions/{id}/resourcegroups/{rg}",
+      "GET systemusers",
+      "GET teams",
+      "GET workflows"
+     ]
+    },
+    {
+     "kind": "route",
+     "name": "POST /api/health/checklist/fix",
+     "endpoints": [
+      "GET organizations",
+      "GET sdkmessageprocessingsteps",
+      "GET workflows",
+      "PATCH organizations()",
+      "PATCH sdkmessageprocessingsteps()",
+      "PATCH workflows()",
+      "POST PublishXml"
+     ]
+    },
+    {
+     "kind": "route",
+     "name": "GET /api/health/value",
+     "endpoints": [
+      "GET incidents",
+      "GET solutions",
+      "GET workflows"
+     ]
+    },
+    {
+     "kind": "route",
+     "name": "GET /api/health/report",
+     "endpoints": [
+      "GET EntityDefinitions",
+      "GET EntityDefinitions()",
+      "GET EntityDefinitions()/Attributes",
+      "GET GlobalOptionSetDefinitions",
+      "GET RelationshipDefinitions/Microsoft.Dynamics.CRM.OneToManyRelationshipMetadata",
+      "GET RetrieveCurrentOrganization()",
+      "GET RetrieveRolePrivilegesRole()",
+      "GET RetrieveTotalRecordCount()",
+      "GET RetrieveVersion",
+      "GET adx_contentsnippets",
+      "GET adx_entitypermissions",
+      "GET adx_sitesettings",
+      "GET adx_webpages",
+      "GET adx_webroles",
+      "GET adx_websites",
+      "GET adx_webtemplates",
+      "GET applications",
+      "GET appmodules",
+      "GET asyncoperations",
+      "GET bulkdeleteoperations",
+      "GET connectionreferences",
+      "GET customapis",
+      "GET duplicaterules",
+      "GET environmentvariabledefinitions",
+      "GET flowruns",
+      "GET importjobs",
+      "GET incidents",
+      "GET knowledgearticles",
+      "GET mailboxes",
+      "GET msdyn_analysisresults",
+      "GET msdyn_solutioncomponentsummaries",
+      "GET organizations",
+      "GET pluginassemblies",
+      "GET pluginassemblies()",
+      "GET pluginpackages()",
+      "GET plugintracelogs",
+      "GET powerpagecomponents",
+      "GET powerpagecomponents()/powerpagecomponent_mspp_webrole_contact",
+      "GET powerpagesites",
+      "GET privileges",
+      "GET roles",
+      "GET savedqueries",
+      "GET sdkmessageprocessingstepimages",
+      "GET sdkmessageprocessingsteps",
+      "GET serviceendpoints",
+      "GET solutioncomponentdefinitions",
+      "GET solutioncomponents",
+      "GET solutions",
+      "GET systemforms",
+      "GET systemforms()",
+      "GET systemusers",
+      "GET teams",
+      "GET userqueries",
+      "GET usersettingscollection",
+      "GET webresourceset",
+      "GET webresourceset()",
+      "GET workflows"
+     ]
+    },
+    {
+     "kind": "route",
+     "name": "POST /api/health/report",
+     "endpoints": [
+      "GET EntityDefinitions",
+      "GET EntityDefinitions()",
+      "GET EntityDefinitions()/Attributes",
+      "GET GlobalOptionSetDefinitions",
+      "GET RelationshipDefinitions/Microsoft.Dynamics.CRM.OneToManyRelationshipMetadata",
+      "GET RetrieveCurrentOrganization()",
+      "GET RetrieveRolePrivilegesRole()",
+      "GET RetrieveTotalRecordCount()",
+      "GET RetrieveVersion",
+      "GET adx_contentsnippets",
+      "GET adx_entitypermissions",
+      "GET adx_sitesettings",
+      "GET adx_webpages",
+      "GET adx_webroles",
+      "GET adx_websites",
+      "GET adx_webtemplates",
+      "GET applications",
+      "GET appmodules",
+      "GET asyncoperations",
+      "GET bulkdeleteoperations",
+      "GET connectionreferences",
+      "GET customapis",
+      "GET duplicaterules",
+      "GET environmentvariabledefinitions",
+      "GET flowruns",
+      "GET importjobs",
+      "GET incidents",
+      "GET knowledgearticles",
+      "GET mailboxes",
+      "GET msdyn_analysisresults",
+      "GET msdyn_solutioncomponentsummaries",
+      "GET organizations",
+      "GET pluginassemblies",
+      "GET pluginassemblies()",
+      "GET pluginpackages()",
+      "GET plugintracelogs",
+      "GET powerpagecomponents",
+      "GET powerpagecomponents()/powerpagecomponent_mspp_webrole_contact",
+      "GET powerpagesites",
+      "GET privileges",
+      "GET roles",
+      "GET savedqueries",
+      "GET sdkmessageprocessingstepimages",
+      "GET sdkmessageprocessingsteps",
+      "GET serviceendpoints",
+      "GET solutioncomponentdefinitions",
+      "GET solutioncomponents",
+      "GET solutions",
+      "GET systemforms",
+      "GET systemforms()",
+      "GET systemusers",
+      "GET teams",
+      "GET userqueries",
+      "GET usersettingscollection",
+      "GET webresourceset",
+      "GET webresourceset()",
+      "GET workflows"
+     ]
+    },
+    {
+     "kind": "route",
+     "name": "GET /api/health/powerbi",
+     "endpoints": [
+      "GET EntityDefinitions",
+      "GET EntityDefinitions()",
+      "GET EntityDefinitions()/Attributes",
+      "GET GlobalOptionSetDefinitions",
+      "GET RelationshipDefinitions/Microsoft.Dynamics.CRM.OneToManyRelationshipMetadata",
+      "GET RetrieveCurrentOrganization()",
+      "GET RetrieveRolePrivilegesRole()",
+      "GET RetrieveTotalRecordCount()",
+      "GET RetrieveVersion",
+      "GET adx_contentsnippets",
+      "GET adx_entitypermissions",
+      "GET adx_sitesettings",
+      "GET adx_webpages",
+      "GET adx_webroles",
+      "GET adx_websites",
+      "GET adx_webtemplates",
+      "GET applications",
+      "GET appmodules",
+      "GET asyncoperations",
+      "GET bulkdeleteoperations",
+      "GET connectionreferences",
+      "GET customapis",
+      "GET duplicaterules",
+      "GET environmentvariabledefinitions",
+      "GET flowruns",
+      "GET importjobs",
+      "GET incidents",
+      "GET knowledgearticles",
+      "GET mailboxes",
+      "GET msdyn_analysisresults",
+      "GET msdyn_solutioncomponentsummaries",
+      "GET organizations",
+      "GET pluginassemblies",
+      "GET pluginassemblies()",
+      "GET pluginpackages()",
+      "GET plugintracelogs",
+      "GET powerpagecomponents",
+      "GET powerpagecomponents()/powerpagecomponent_mspp_webrole_contact",
+      "GET powerpagesites",
+      "GET privileges",
+      "GET roles",
+      "GET savedqueries",
+      "GET sdkmessageprocessingstepimages",
+      "GET sdkmessageprocessingsteps",
+      "GET serviceendpoints",
+      "GET solutioncomponentdefinitions",
+      "GET solutioncomponents",
+      "GET solutions",
+      "GET systemforms",
+      "GET systemforms()",
+      "GET systemusers",
+      "GET teams",
+      "GET userqueries",
+      "GET usersettingscollection",
+      "GET webresourceset",
+      "GET webresourceset()",
+      "GET workflows"
+     ]
+    },
+    {
+     "kind": "route",
+     "name": "GET /api/health/model",
+     "endpoints": [
+      "GET incidents",
+      "GET solutions",
+      "GET workflows"
+     ]
+    },
+    {
+     "kind": "route",
+     "name": "PUT /api/health/model",
+     "endpoints": [
+      "GET incidents",
+      "GET solutions",
+      "GET workflows"
+     ]
+    },
+    {
+     "kind": "route",
+     "name": "GET /api/health/rules",
+     "endpoints": [
+      "GET incidents",
+      "GET solutions",
+      "GET workflows"
+     ]
+    },
+    {
+     "kind": "route",
+     "name": "PUT /api/health/rules",
+     "endpoints": [
+      "GET incidents",
+      "GET solutions",
+      "GET workflows"
+     ]
+    },
+    {
+     "kind": "route",
+     "name": "POST /api/health/rules/preview",
+     "endpoints": [
+      "GET EntityDefinitions",
+      "GET EntityDefinitions()",
+      "GET EntityDefinitions()/Attributes",
+      "GET RetrieveTotalRecordCount()",
+      "GET asyncoperations",
+      "GET bulkdeleteoperations",
+      "GET connectionreferences",
+      "GET duplicaterules",
+      "GET environments",
+      "GET environments/{name}/recommendations",
+      "GET environmentvariabledefinitions",
+      "GET flowruns",
+      "GET importjobs",
+      "GET incidents",
+      "GET mailboxes",
+      "GET msdyn_recommendations",
+      "GET organizations",
+      "GET plugintracelogs",
+      "GET providers/Microsoft.BusinessAppPlatform/scopes/admin",
+      "GET savedqueries",
+      "GET sdkmessageprocessingsteps",
+      "GET solutions",
+      "GET synapselinkexternaltablestates",
+      "GET synapselinkprofileentitystates",
+      "GET synapselinkprofiles",
+      "GET systemforms",
+      "GET systemforms()",
+      "GET systemusers",
+      "GET teams",
+      "GET userqueries",
+      "GET usersettingscollection",
+      "GET workflows"
+     ]
+    },
+    {
+     "kind": "route",
+     "name": "GET /api/health/trend",
+     "endpoints": [
+      "GET incidents",
+      "GET solutions",
+      "GET workflows"
+     ]
+    },
+    {
+     "kind": "route",
+     "name": "GET /api/health/history",
+     "endpoints": [
+      "GET EntityDefinitions",
+      "GET EntityDefinitions()",
+      "GET EntityDefinitions()/Attributes",
+      "GET RetrieveTotalRecordCount()",
+      "GET asyncoperations",
+      "GET bulkdeleteoperations",
+      "GET connectionreferences",
+      "GET duplicaterules",
+      "GET environments",
+      "GET environments/{name}/recommendations",
+      "GET environmentvariabledefinitions",
+      "GET flowruns",
+      "GET importjobs",
+      "GET incidents",
+      "GET mailboxes",
+      "GET msdyn_recommendations",
+      "GET organizations",
+      "GET plugintracelogs",
+      "GET providers/Microsoft.BusinessAppPlatform/scopes/admin",
+      "GET savedqueries",
+      "GET sdkmessageprocessingsteps",
+      "GET solutions",
+      "GET synapselinkexternaltablestates",
+      "GET synapselinkprofileentitystates",
+      "GET synapselinkprofiles",
+      "GET systemforms",
+      "GET systemforms()",
+      "GET systemusers",
+      "GET teams",
+      "GET userqueries",
+      "GET usersettingscollection",
+      "GET workflows"
+     ]
+    },
+    {
+     "kind": "route",
+     "name": "GET /api/health/advisor",
+     "endpoints": [
+      "GET environments",
+      "GET environments/{name}/recommendations",
+      "GET msdyn_recommendations",
+      "GET providers/Microsoft.BusinessAppPlatform/scopes/admin"
+     ]
+    },
+    {
+     "kind": "route",
+     "name": "GET /api/health/synapse",
+     "endpoints": [
+      "GET synapselinkexternaltablestates",
+      "GET synapselinkprofileentitystates",
+      "GET synapselinkprofiles"
+     ]
+    },
+    {
+     "kind": "route",
+     "name": "POST /api/health/batch",
+     "endpoints": [
+      "GET EntityDefinitions",
+      "GET EntityDefinitions()",
+      "GET EntityDefinitions()/Attributes",
+      "GET GlobalOptionSetDefinitions",
+      "GET RelationshipDefinitions/Microsoft.Dynamics.CRM.OneToManyRelationshipMetadata",
+      "GET RetrieveCurrentOrganization()",
+      "GET RetrieveRolePrivilegesRole()",
+      "GET RetrieveTotalRecordCount()",
+      "GET RetrieveVersion",
+      "GET adx_contentsnippets",
+      "GET adx_entitypermissions",
+      "GET adx_sitesettings",
+      "GET adx_webpages",
+      "GET adx_webroles",
+      "GET adx_websites",
+      "GET adx_webtemplates",
+      "GET applications",
+      "GET appmodules",
+      "GET asyncoperations",
+      "GET bulkdeleteoperations",
+      "GET connectionreferences",
+      "GET customapis",
+      "GET duplicaterules",
+      "GET environments",
+      "GET environments/{name}/recommendations",
+      "GET environmentvariabledefinitions",
+      "GET flowruns",
+      "GET importjobs",
+      "GET incidents",
+      "GET knowledgearticles",
+      "GET mailboxes",
+      "GET msdyn_analysisresults",
+      "GET msdyn_recommendations",
+      "GET msdyn_solutioncomponentsummaries",
+      "GET organizations",
+      "GET pluginassemblies",
+      "GET pluginassemblies()",
+      "GET pluginpackages()",
+      "GET plugintracelogs",
+      "GET powerpagecomponents",
+      "GET powerpagecomponents()/powerpagecomponent_mspp_webrole_contact",
+      "GET powerpagesites",
+      "GET privileges",
+      "GET providers/Microsoft.BusinessAppPlatform/scopes/admin",
+      "GET roles",
+      "GET savedqueries",
+      "GET sdkmessageprocessingstepimages",
+      "GET sdkmessageprocessingsteps",
+      "GET serviceendpoints",
+      "GET solutioncomponentdefinitions",
+      "GET solutioncomponents",
+      "GET solutions",
+      "GET synapselinkexternaltablestates",
+      "GET synapselinkprofileentitystates",
+      "GET synapselinkprofiles",
+      "GET systemforms",
+      "GET systemforms()",
+      "GET systemusers",
+      "GET teams",
+      "GET userqueries",
+      "GET usersettingscollection",
+      "GET webresourceset",
+      "GET webresourceset()",
+      "GET workflows"
+     ]
+    },
+    {
+     "kind": "route",
+     "name": "POST /api/health/run",
+     "endpoints": [
+      "GET EntityDefinitions",
+      "GET EntityDefinitions()",
+      "GET EntityDefinitions()/Attributes",
+      "GET GlobalOptionSetDefinitions",
+      "GET RelationshipDefinitions/Microsoft.Dynamics.CRM.OneToManyRelationshipMetadata",
+      "GET RetrieveCurrentOrganization()",
+      "GET RetrieveRolePrivilegesRole()",
+      "GET RetrieveTotalRecordCount()",
+      "GET RetrieveVersion",
+      "GET adx_contentsnippets",
+      "GET adx_entitypermissions",
+      "GET adx_sitesettings",
+      "GET adx_webpages",
+      "GET adx_webroles",
+      "GET adx_websites",
+      "GET adx_webtemplates",
+      "GET applications",
+      "GET appmodules",
+      "GET asyncoperations",
+      "GET bulkdeleteoperations",
+      "GET connectionreferences",
+      "GET customapis",
+      "GET duplicaterules",
+      "GET environments",
+      "GET environments/{name}/recommendations",
+      "GET environmentvariabledefinitions",
+      "GET flowruns",
+      "GET importjobs",
+      "GET incidents",
+      "GET knowledgearticles",
+      "GET mailboxes",
+      "GET msdyn_analysisresults",
+      "GET msdyn_recommendations",
+      "GET msdyn_solutioncomponentsummaries",
+      "GET organizations",
+      "GET pluginassemblies",
+      "GET pluginassemblies()",
+      "GET pluginpackages()",
+      "GET plugintracelogs",
+      "GET powerpagecomponents",
+      "GET powerpagecomponents()/powerpagecomponent_mspp_webrole_contact",
+      "GET powerpagesites",
+      "GET privileges",
+      "GET providers/Microsoft.BusinessAppPlatform/scopes/admin",
+      "GET roles",
+      "GET savedqueries",
+      "GET sdkmessageprocessingstepimages",
+      "GET sdkmessageprocessingsteps",
+      "GET serviceendpoints",
+      "GET solutioncomponentdefinitions",
+      "GET solutioncomponents",
+      "GET solutions",
+      "GET synapselinkexternaltablestates",
+      "GET synapselinkprofileentitystates",
+      "GET synapselinkprofiles",
+      "GET systemforms",
+      "GET systemforms()",
+      "GET systemusers",
+      "GET teams",
+      "GET userqueries",
+      "GET usersettingscollection",
+      "GET webresourceset",
+      "GET webresourceset()",
+      "GET workflows"
+     ]
+    },
+    {
+     "kind": "runner",
+     "name": "health.",
+     "endpoints": [
+      "GET organizations",
+      "GET sdkmessageprocessingsteps",
+      "GET workflows",
+      "PATCH organizations()",
+      "PATCH sdkmessageprocessingsteps()",
+      "PATCH workflows()",
+      "POST PublishXml",
+      "POST RemoveActiveCustomizations"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "components",
+   "name": "Flows & plug-ins",
+   "endpointCount": 6,
+   "services": {
+    "Dataverse Web API": [
+     {
+      "method": "PATCH",
+      "path": "{entitySet}()",
+      "change": true,
+      "from": "modules/dataverse/components/index.ts:328"
+     },
+     {
+      "method": "GET",
+      "path": "asyncoperations",
+      "change": false,
+      "from": "modules/dataverse/components/index.ts:220"
+     },
+     {
+      "method": "GET",
+      "path": "flowruns",
+      "change": false,
+      "from": "modules/dataverse/components/index.ts:209"
+     },
+     {
+      "method": "GET",
+      "path": "sdkmessageprocessingsteps",
+      "change": false,
+      "from": "modules/dataverse/components/index.ts:112"
+     },
+     {
+      "method": "GET",
+      "path": "solutions",
+      "change": false,
+      "from": "modules/dataverse/components/index.ts:91"
+     },
+     {
+      "method": "GET",
+      "path": "workflows",
+      "change": false,
+      "from": "modules/dataverse/components/index.ts:134"
+     }
+    ]
+   },
+   "startPoints": [
+    {
+     "kind": "route",
+     "name": "GET /api/components/list",
+     "endpoints": [
+      "GET sdkmessageprocessingsteps",
+      "GET solutions",
+      "GET workflows"
+     ]
+    },
+    {
+     "kind": "route",
+     "name": "GET /api/components/all",
+     "endpoints": [
+      "GET asyncoperations",
+      "GET flowruns",
+      "GET sdkmessageprocessingsteps",
+      "GET solutions",
+      "GET workflows"
+     ]
+    },
+    {
+     "kind": "route",
+     "name": "POST /api/components/state",
+     "endpoints": [
+      "PATCH {entitySet}()"
+     ]
+    },
+    {
+     "kind": "route",
+     "name": "GET /api/components/bulk/plan",
+     "endpoints": [
+      "GET sdkmessageprocessingsteps",
+      "GET solutions",
+      "GET workflows"
+     ]
+    },
+    {
+     "kind": "route",
+     "name": "POST /api/components/bulk",
+     "endpoints": [
+      "GET sdkmessageprocessingsteps",
+      "GET solutions",
+      "GET workflows"
+     ]
+    },
+    {
+     "kind": "runner",
+     "name": "components.",
+     "endpoints": [
+      "GET sdkmessageprocessingsteps",
+      "GET solutions",
+      "GET workflows",
+      "PATCH {entitySet}()"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "variables",
+   "name": "Connections & variables",
+   "endpointCount": 5,
+   "services": {
+    "Dataverse Web API": [
+     {
+      "method": "GET",
+      "path": "connectionreferences",
+      "change": false,
+      "from": "modules/dataverse/variables/index.ts:122"
+     },
+     {
+      "method": "GET",
+      "path": "environmentvariabledefinitions",
+      "change": false,
+      "from": "modules/dataverse/variables/index.ts:94"
+     },
+     {
+      "method": "POST",
+      "path": "environmentvariablevalues",
+      "change": true,
+      "from": "modules/dataverse/variables/index.ts:260"
+     },
+     {
+      "method": "PATCH",
+      "path": "environmentvariablevalues()",
+      "change": true,
+      "from": "modules/dataverse/variables/index.ts:258"
+     },
+     {
+      "method": "GET",
+      "path": "workflows",
+      "change": false,
+      "from": "modules/dataverse/variables/index.ts:205"
+     }
+    ]
+   },
+   "startPoints": [
+    {
+     "kind": "route",
+     "name": "GET /api/variables/list",
+     "endpoints": [
+      "GET environmentvariabledefinitions"
+     ]
+    },
+    {
+     "kind": "route",
+     "name": "GET /api/variables/connections",
+     "endpoints": [
+      "GET connectionreferences"
+     ]
+    },
+    {
+     "kind": "route",
+     "name": "GET /api/variables/all",
+     "endpoints": [
+      "GET connectionreferences",
+      "GET environmentvariabledefinitions",
+      "GET workflows"
+     ]
+    },
+    {
+     "kind": "route",
+     "name": "POST /api/variables/set",
+     "endpoints": [
+      "GET environmentvariabledefinitions",
+      "PATCH environmentvariablevalues()",
+      "POST environmentvariablevalues"
+     ]
+    },
+    {
+     "kind": "runner",
+     "name": "variables.",
+     "endpoints": [
+      "GET environmentvariabledefinitions",
+      "PATCH environmentvariablevalues()",
+      "POST environmentvariablevalues"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "forget",
+   "name": "Right to be forgotten",
+   "endpointCount": 9,
+   "services": {
+    "Dataverse Web API": [
+     {
+      "method": "GET",
+      "path": "{entitySet}()",
+      "change": false,
+      "from": "modules/dataverse/forget/index.ts:300"
+     },
+     {
+      "method": "PATCH",
+      "path": "{entitySet}()",
+      "change": true,
+      "from": "modules/dataverse/forget/index.ts:378"
+     },
+     {
+      "method": "PATCH",
+      "path": "contact{toLowerCase}",
+      "change": true,
+      "from": "modules/dataverse/forget/index.ts:101"
+     },
+     {
+      "method": "PATCH",
+      "path": "contact{toLowerCase}{field}",
+      "change": true,
+      "from": "modules/dataverse/forget/index.ts:99"
+     },
+     {
+      "method": "GET",
+      "path": "EntityDefinitions",
+      "change": false,
+      "from": "modules/dataverse/forget/index.ts:416"
+     },
+     {
+      "method": "GET",
+      "path": "EntityDefinitions()",
+      "change": false,
+      "from": "modules/dataverse/forget/index.ts:190"
+     },
+     {
+      "method": "GET",
+      "path": "EntityDefinitions()/Attributes",
+      "change": false,
+      "from": "modules/dataverse/forget/index.ts:198"
+     },
+     {
+      "method": "GET",
+      "path": "EntityDefinitions()/Attributes/Microsoft.Dynamics.CRM.StringAttributeMetadata",
+      "change": false,
+      "from": "modules/dataverse/forget/index.ts:202"
+     },
+     {
+      "method": "GET",
+      "path": "EntityDefinitions()/OneToManyRelationships",
+      "change": false,
+      "from": "modules/dataverse/forget/index.ts:436"
+     }
+    ]
+   },
+   "startPoints": [
+    {
+     "kind": "route",
+     "name": "GET /api/forget/tables",
+     "endpoints": [
+      "GET EntityDefinitions"
+     ]
+    },
+    {
+     "kind": "route",
+     "name": "GET /api/forget/examples",
+     "endpoints": [
+      "PATCH contact{toLowerCase}",
+      "PATCH contact{toLowerCase}{field}"
+     ]
+    },
+    {
+     "kind": "route",
+     "name": "GET /api/forget/fields",
+     "endpoints": [
+      "GET EntityDefinitions()/Attributes",
+      "GET EntityDefinitions()/Attributes/Microsoft.Dynamics.CRM.StringAttributeMetadata"
+     ]
+    },
+    {
+     "kind": "route",
+     "name": "GET /api/forget/related",
+     "endpoints": [
+      "GET EntityDefinitions()/OneToManyRelationships"
+     ]
+    },
+    {
+     "kind": "route",
+     "name": "POST /api/forget/preview",
+     "endpoints": [
+      "GET EntityDefinitions()",
+      "GET {entitySet}()",
+      "PATCH contact{toLowerCase}",
+      "PATCH contact{toLowerCase}{field}"
+     ]
+    },
+    {
+     "kind": "route",
+     "name": "POST /api/forget/run",
+     "endpoints": [
+      "GET EntityDefinitions()",
+      "GET {entitySet}()",
+      "PATCH contact{toLowerCase}",
+      "PATCH contact{toLowerCase}{field}",
+      "PATCH {entitySet}()"
+     ]
+    },
+    {
+     "kind": "runner",
+     "name": "forget.",
+     "endpoints": [
+      "PATCH contact{toLowerCase}",
+      "PATCH contact{toLowerCase}{field}",
+      "PATCH {entitySet}()"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "datacheck",
+   "name": "Data checks",
+   "endpointCount": 7,
+   "services": {
+    "Dataverse Web API": [
+     {
+      "method": "GET",
+      "path": "$filter",
+      "change": false,
+      "from": "modules/dataverse/datacheck/index.ts:131"
+     },
+     {
+      "method": "GET",
+      "path": "customapis",
+      "change": false,
+      "from": "modules/dataverse/datacheck/process.ts:111"
+     },
+     {
+      "method": "GET",
+      "path": "EntityDefinitions",
+      "change": false,
+      "from": "modules/dataverse/datacheck/process.ts:112"
+     },
+     {
+      "method": "GET",
+      "path": "EntityDefinitions()",
+      "change": false,
+      "from": "modules/dataverse/datacheck/index.ts:351"
+     },
+     {
+      "method": "GET",
+      "path": "EntityDefinitions()/Attributes",
+      "change": false,
+      "from": "modules/dataverse/datacheck/index.ts:350"
+     },
+     {
+      "method": "GET",
+      "path": "sdkmessageprocessingsteps",
+      "change": false,
+      "from": "modules/dataverse/datacheck/process.ts:110"
+     },
+     {
+      "method": "GET",
+      "path": "workflows",
+      "change": false,
+      "from": "modules/dataverse/datacheck/process.ts:108"
+     }
+    ]
+   },
+   "startPoints": [
+    {
+     "kind": "route",
+     "name": "GET /api/datacheck/processes",
+     "endpoints": [
+      "GET EntityDefinitions",
+      "GET customapis",
+      "GET sdkmessageprocessingsteps",
+      "GET workflows"
+     ]
+    },
+    {
+     "kind": "route",
+     "name": "GET /api/datacheck/columns",
+     "endpoints": [
+      "GET EntityDefinitions()",
+      "GET EntityDefinitions()/Attributes"
+     ]
+    },
+    {
+     "kind": "route",
+     "name": "POST /api/datacheck/run",
+     "endpoints": [
+      "GET $filter",
+      "GET EntityDefinitions()",
+      "GET EntityDefinitions()/Attributes"
+     ]
+    },
+    {
+     "kind": "route",
+     "name": "POST /api/datacheck/compare",
+     "endpoints": [
+      "GET $filter",
+      "GET EntityDefinitions()",
+      "GET EntityDefinitions()/Attributes"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "roles",
+   "name": "Role builder",
+   "endpointCount": 12,
+   "services": {
+    "Dataverse Web API": [
+     {
+      "method": "POST",
+      "path": "AddSolutionComponent",
+      "change": true,
+      "from": "modules/dataverse/roles/index.ts:241"
+     },
+     {
+      "method": "GET",
+      "path": "businessunits",
+      "change": false,
+      "from": "modules/dataverse/roles/builder.ts:125"
+     },
+     {
+      "method": "GET",
+      "path": "EntityDefinitions",
+      "change": false,
+      "from": "modules/dataverse/roles/builder.ts:123"
+     },
+     {
+      "method": "GET",
+      "path": "privileges",
+      "change": false,
+      "from": "modules/dataverse/roles/builder.ts:124"
+     },
+     {
+      "method": "GET",
+      "path": "RetrieveRolePrivilegesRole()",
+      "change": false,
+      "from": "modules/dataverse/roles/builder.ts:167"
+     },
+     {
+      "method": "GET",
+      "path": "roles",
+      "change": false,
+      "from": "modules/dataverse/roles/builder.ts:160"
+     },
+     {
+      "method": "POST",
+      "path": "roles",
+      "change": true,
+      "from": "modules/dataverse/roles/index.ts:226"
+     },
+     {
+      "method": "DELETE",
+      "path": "roles()",
+      "change": true,
+      "from": "modules/dataverse/roles/index.ts:268"
+     },
+     {
+      "method": "POST",
+      "path": "roles()/Microsoft.Dynamics.CRM.AddPrivilegesRole",
+      "change": true,
+      "from": "modules/dataverse/roles/index.ts:239"
+     },
+     {
+      "method": "POST",
+      "path": "roles()/Microsoft.Dynamics.CRM.RemovePrivilegeRole",
+      "change": true,
+      "from": "modules/dataverse/roles/index.ts:237"
+     },
+     {
+      "method": "POST",
+      "path": "roles()/Microsoft.Dynamics.CRM.ReplacePrivilegesRole",
+      "change": true,
+      "from": "modules/dataverse/roles/index.ts:233"
+     },
+     {
+      "method": "GET",
+      "path": "solutions",
+      "change": false,
+      "from": "modules/dataverse/roles/index.ts:160"
+     }
+    ]
+   },
+   "startPoints": [
+    {
+     "kind": "route",
+     "name": "GET /api/roles/list",
+     "endpoints": [
+      "GET roles"
+     ]
+    },
+    {
+     "kind": "route",
+     "name": "GET /api/roles/spec",
+     "endpoints": [
+      "GET EntityDefinitions",
+      "GET RetrieveRolePrivilegesRole()",
+      "GET businessunits",
+      "GET privileges",
+      "GET roles"
+     ]
+    },
+    {
+     "kind": "route",
+     "name": "GET /api/roles/workbook",
+     "endpoints": [
+      "GET EntityDefinitions",
+      "GET RetrieveRolePrivilegesRole()",
+      "GET businessunits",
+      "GET privileges",
+      "GET roles"
+     ]
+    },
+    {
+     "kind": "route",
+     "name": "POST /api/roles/import",
+     "endpoints": [
+      "GET EntityDefinitions",
+      "GET RetrieveRolePrivilegesRole()",
+      "GET businessunits",
+      "GET privileges",
+      "GET roles"
+     ]
+    },
+    {
+     "kind": "route",
+     "name": "POST /api/roles/plan",
+     "endpoints": [
+      "GET EntityDefinitions",
+      "GET RetrieveRolePrivilegesRole()",
+      "GET businessunits",
+      "GET privileges",
+      "GET roles"
+     ]
+    },
+    {
+     "kind": "route",
+     "name": "POST /api/roles/apply",
+     "endpoints": [
+      "GET EntityDefinitions",
+      "GET RetrieveRolePrivilegesRole()",
+      "GET businessunits",
+      "GET privileges",
+      "GET roles",
+      "GET solutions",
+      "POST AddSolutionComponent",
+      "POST roles",
+      "POST roles()/Microsoft.Dynamics.CRM.AddPrivilegesRole",
+      "POST roles()/Microsoft.Dynamics.CRM.RemovePrivilegeRole",
+      "POST roles()/Microsoft.Dynamics.CRM.ReplacePrivilegesRole"
+     ]
+    },
+    {
+     "kind": "route",
+     "name": "POST /api/roles/undo",
+     "endpoints": [
+      "DELETE roles()",
+      "GET businessunits",
+      "GET roles",
+      "POST roles()/Microsoft.Dynamics.CRM.ReplacePrivilegesRole"
+     ]
+    },
+    {
+     "kind": "runner",
+     "name": "roles.",
+     "endpoints": [
+      "DELETE roles()",
+      "GET EntityDefinitions",
+      "GET RetrieveRolePrivilegesRole()",
+      "GET businessunits",
+      "GET privileges",
+      "GET roles",
+      "GET solutions",
+      "POST AddSolutionComponent",
+      "POST roles",
+      "POST roles()/Microsoft.Dynamics.CRM.AddPrivilegesRole",
+      "POST roles()/Microsoft.Dynamics.CRM.RemovePrivilegeRole",
+      "POST roles()/Microsoft.Dynamics.CRM.ReplacePrivilegesRole"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "capacity",
+   "name": "Capacity",
+   "endpointCount": 9,
+   "services": {
+    "Dataverse Web API": [
+     {
+      "method": "GET",
+      "path": "audits",
+      "change": false,
+      "from": "modules/dataverse/capacity/recommendations.ts:100"
+     },
+     {
+      "method": "GET",
+      "path": "EntityDefinitions",
+      "change": false,
+      "from": "modules/dataverse/capacity/counts.ts:11"
+     },
+     {
+      "method": "GET",
+      "path": "RetrieveCurrentOrganization()",
+      "change": false,
+      "from": "modules/dataverse/capacity/counts.ts:4"
+     },
+     {
+      "method": "GET",
+      "path": "RetrieveTotalRecordCount()",
+      "change": false,
+      "from": "modules/dataverse/capacity/counts.ts:19"
+     }
+    ],
+    "Power Platform admin": [
+     {
+      "method": "GET",
+      "path": "environments",
+      "change": false,
+      "from": "modules/dataverse/capacity/tenant.ts:118"
+     },
+     {
+      "method": "GET",
+      "path": "environments/{id}",
+      "change": false,
+      "from": "modules/dataverse/capacity/index.ts:102"
+     },
+     {
+      "method": "GET",
+      "path": "environments/{id}/storage/tables",
+      "change": false,
+      "from": "modules/dataverse/capacity/tenant.ts:57"
+     },
+     {
+      "method": "GET",
+      "path": "licensing/tenantCapacity",
+      "change": false,
+      "from": "modules/dataverse/capacity/tenant.ts:85"
+     },
+     {
+      "method": "GET",
+      "path": "providers/Microsoft.BusinessAppPlatform/scopes/admin",
+      "change": false,
+      "host": "api.bap.microsoft.com",
+      "from": "connectors/power-automate/index.ts:28"
+     }
+    ]
+   },
+   "startPoints": [
+    {
+     "kind": "route",
+     "name": "GET /api/capacity/tenant",
+     "endpoints": [
+      "GET EntityDefinitions",
+      "GET RetrieveCurrentOrganization()",
+      "GET RetrieveTotalRecordCount()",
+      "GET audits",
+      "GET environments",
+      "GET environments/{id}",
+      "GET environments/{id}/storage/tables",
+      "GET licensing/tenantCapacity",
+      "GET providers/Microsoft.BusinessAppPlatform/scopes/admin"
+     ]
+    },
+    {
+     "kind": "route",
+     "name": "POST /api/capacity/tenant",
+     "endpoints": [
+      "GET EntityDefinitions",
+      "GET RetrieveCurrentOrganization()",
+      "GET RetrieveTotalRecordCount()",
+      "GET audits",
+      "GET environments",
+      "GET environments/{id}",
+      "GET environments/{id}/storage/tables",
+      "GET licensing/tenantCapacity",
+      "GET providers/Microsoft.BusinessAppPlatform/scopes/admin"
+     ]
+    },
+    {
+     "kind": "route",
+     "name": "GET /api/capacity/workbook",
+     "endpoints": [
+      "GET EntityDefinitions",
+      "GET RetrieveCurrentOrganization()",
+      "GET RetrieveTotalRecordCount()",
+      "GET environments/{id}",
+      "GET providers/Microsoft.BusinessAppPlatform/scopes/admin"
+     ]
+    },
+    {
+     "kind": "route",
+     "name": "GET /api/capacity/report",
+     "endpoints": [
+      "GET EntityDefinitions",
+      "GET RetrieveCurrentOrganization()",
+      "GET RetrieveTotalRecordCount()",
+      "GET environments/{id}",
+      "GET providers/Microsoft.BusinessAppPlatform/scopes/admin"
+     ]
+    },
+    {
+     "kind": "job",
+     "name": "capacity.daily",
+     "endpoints": [
+      "GET RetrieveCurrentOrganization()",
+      "GET environments/{id}",
+      "GET providers/Microsoft.BusinessAppPlatform/scopes/admin"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "jobs",
+   "name": "Background jobs",
+   "endpointCount": 2,
+   "services": {
+    "Dataverse Web API": [
+     {
+      "method": "GET",
+      "path": "asyncoperations",
+      "change": false,
+      "from": "legacy/src/core/jobs.ts:47"
+     },
+     {
+      "method": "PATCH",
+      "path": "asyncoperations()",
+      "change": true,
+      "from": "modules/dataverse/jobs/index.ts:96"
+     }
+    ]
+   },
+   "startPoints": [
+    {
+     "kind": "route",
+     "name": "GET /api/jobs/list",
+     "endpoints": [
+      "GET asyncoperations"
+     ]
+    },
+    {
+     "kind": "route",
+     "name": "GET /api/jobs/csv",
+     "endpoints": [
+      "GET asyncoperations"
+     ]
+    },
+    {
+     "kind": "route",
+     "name": "POST /api/jobs/action",
+     "endpoints": [
+      "PATCH asyncoperations()"
+     ]
+    },
+    {
+     "kind": "runner",
+     "name": "jobs.",
+     "endpoints": [
+      "PATCH asyncoperations()"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "runs",
+   "name": "Run history",
+   "endpointCount": 6,
+   "services": {
+    "Dataverse Web API": [
+     {
+      "method": "GET",
+      "path": "flowruns",
+      "change": false,
+      "from": "legacy/src/core/runs.ts:78"
+     },
+     {
+      "method": "GET",
+      "path": "organizations",
+      "change": false,
+      "from": "legacy/src/core/runs.ts:126"
+     },
+     {
+      "method": "PATCH",
+      "path": "organizations()",
+      "change": true,
+      "from": "modules/dataverse/runs/tracing.ts:34"
+     },
+     {
+      "method": "GET",
+      "path": "plugintracelogs",
+      "change": false,
+      "from": "legacy/src/core/runs.ts:155"
+     },
+     {
+      "method": "GET",
+      "path": "RetrieveCurrentOrganization()",
+      "change": false,
+      "from": "legacy/src/core/runs.ts:64"
+     },
+     {
+      "method": "GET",
+      "path": "workflows",
+      "change": false,
+      "from": "legacy/src/core/runs.ts:95"
+     }
+    ]
+   },
+   "startPoints": [
+    {
+     "kind": "route",
+     "name": "POST /api/runs/trace",
+     "endpoints": [
+      "GET organizations",
+      "PATCH organizations()"
+     ]
+    },
+    {
+     "kind": "route",
+     "name": "GET /api/runs/report",
+     "endpoints": [
+      "GET RetrieveCurrentOrganization()",
+      "GET flowruns",
+      "GET organizations",
+      "GET plugintracelogs",
+      "GET workflows"
+     ]
+    },
+    {
+     "kind": "route",
+     "name": "GET /api/runs/workbook",
+     "endpoints": [
+      "GET RetrieveCurrentOrganization()",
+      "GET flowruns",
+      "GET organizations",
+      "GET plugintracelogs",
+      "GET workflows"
+     ]
+    },
+    {
+     "kind": "route",
+     "name": "GET /api/runs/csv",
+     "endpoints": [
+      "GET RetrieveCurrentOrganization()",
+      "GET flowruns",
+      "GET organizations",
+      "GET plugintracelogs",
+      "GET workflows"
+     ]
+    },
+    {
+     "kind": "runner",
+     "name": "runs.",
+     "endpoints": [
+      "GET organizations",
+      "PATCH organizations()"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "solutions",
+   "name": "Solutions",
+   "endpointCount": 1,
+   "services": {
+    "Dataverse Web API": [
+     {
+      "method": "GET",
+      "path": "solutions",
+      "change": false,
+      "from": "legacy/src/core/solutions.ts:40"
+     }
+    ]
+   },
+   "startPoints": [
+    {
+     "kind": "route",
+     "name": "GET /api/solutions/all",
+     "endpoints": [
+      "GET solutions"
+     ]
+    },
+    {
+     "kind": "route",
+     "name": "GET /api/solutions/csv",
+     "endpoints": [
+      "GET solutions"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "appsfeatures",
+   "name": "Apps & features",
+   "endpointCount": 4,
+   "services": {
+    "Dataverse Web API": [
+     {
+      "method": "GET",
+      "path": "appmodules",
+      "change": false,
+      "from": "legacy/src/core/appsfeatures.ts:163"
+     },
+     {
+      "method": "GET",
+      "path": "EntityDefinitions()/Attributes/Microsoft.Dynamics.CRM.BooleanAttributeMetadata",
+      "change": false,
+      "from": "legacy/src/core/appsfeatures.ts:123"
+     },
+     {
+      "method": "GET",
+      "path": "organizations",
+      "change": false,
+      "from": "legacy/src/core/appsfeatures.ts:122"
+     },
+     {
+      "method": "GET",
+      "path": "solutions",
+      "change": false,
+      "from": "legacy/src/core/solutions.ts:40"
+     }
+    ]
+   },
+   "startPoints": [
+    {
+     "kind": "route",
+     "name": "GET /api/appsfeatures/all",
+     "endpoints": [
+      "GET EntityDefinitions()/Attributes/Microsoft.Dynamics.CRM.BooleanAttributeMetadata",
+      "GET appmodules",
+      "GET organizations",
+      "GET solutions"
+     ]
+    },
+    {
+     "kind": "route",
+     "name": "GET /api/appsfeatures/csv",
+     "endpoints": [
+      "GET EntityDefinitions()/Attributes/Microsoft.Dynamics.CRM.BooleanAttributeMetadata",
+      "GET appmodules",
+      "GET organizations",
+      "GET solutions"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "envcompare",
+   "name": "Environment compare",
+   "endpointCount": 22,
+   "services": {
+    "Dataverse Web API": [
+     {
+      "method": "GET",
+      "path": "adx_contentsnippets",
+      "change": false,
+      "from": "legacy/src/core/powerpages.ts:241"
+     },
+     {
+      "method": "GET",
+      "path": "adx_entitypermissions",
+      "change": false,
+      "from": "legacy/src/core/powerpages.ts:238"
+     },
+     {
+      "method": "GET",
+      "path": "adx_sitesettings",
+      "change": false,
+      "from": "legacy/src/core/powerpages.ts:234"
+     },
+     {
+      "method": "GET",
+      "path": "adx_webpages",
+      "change": false,
+      "from": "legacy/src/core/powerpages.ts:240"
+     },
+     {
+      "method": "GET",
+      "path": "adx_webroles",
+      "change": false,
+      "from": "legacy/src/core/powerpages.ts:236"
+     },
+     {
+      "method": "GET",
+      "path": "adx_websites",
+      "change": false,
+      "from": "legacy/src/core/powerpages.ts:229"
+     },
+     {
+      "method": "GET",
+      "path": "adx_webtemplates",
+      "change": false,
+      "from": "legacy/src/core/powerpages.ts:239"
+     },
+     {
+      "method": "GET",
+      "path": "appmodules",
+      "change": false,
+      "from": "legacy/src/core/appsfeatures.ts:163"
+     },
+     {
+      "method": "GET",
+      "path": "connectionreferences",
+      "change": false,
+      "from": "legacy/src/core/configdata.ts:116"
+     },
+     {
+      "method": "GET",
+      "path": "EntityDefinitions",
+      "change": false,
+      "from": "legacy/src/core/drift.ts:83"
+     },
+     {
+      "method": "GET",
+      "path": "EntityDefinitions()/Attributes/Microsoft.Dynamics.CRM.BooleanAttributeMetadata",
+      "change": false,
+      "from": "legacy/src/core/appsfeatures.ts:123"
+     },
+     {
+      "method": "GET",
+      "path": "environmentvariabledefinitions",
+      "change": false,
+      "from": "legacy/src/core/configdata.ts:46"
+     },
+     {
+      "method": "GET",
+      "path": "organizations",
+      "change": false,
+      "from": "legacy/src/core/appsfeatures.ts:122"
+     },
+     {
+      "method": "GET",
+      "path": "powerpagecomponents",
+      "change": false,
+      "from": "legacy/src/core/powerpages.ts:217"
+     },
+     {
+      "method": "GET",
+      "path": "powerpagecomponents()/powerpagecomponent_mspp_webrole_contact",
+      "change": false,
+      "from": "legacy/src/core/powerpages.ts:222"
+     },
+     {
+      "method": "GET",
+      "path": "powerpagesites",
+      "change": false,
+      "from": "legacy/src/core/powerpages.ts:214"
+     },
+     {
+      "method": "GET",
+      "path": "privileges",
+      "change": false,
+      "from": "legacy/src/core/security.ts:90"
+     },
+     {
+      "method": "GET",
+      "path": "RetrieveRolePrivilegesRole()",
+      "change": false,
+      "from": "legacy/src/core/security.ts:87"
+     },
+     {
+      "method": "GET",
+      "path": "roles",
+      "change": false,
+      "from": "legacy/src/core/security.ts:66"
+     },
+     {
+      "method": "GET",
+      "path": "sdkmessageprocessingsteps",
+      "change": false,
+      "from": "legacy/src/core/components.ts:99"
+     },
+     {
+      "method": "GET",
+      "path": "solutions",
+      "change": false,
+      "from": "legacy/src/core/components.ts:71"
+     },
+     {
+      "method": "GET",
+      "path": "workflows",
+      "change": false,
+      "from": "legacy/src/core/components.ts:121"
+     }
+    ]
+   },
+   "startPoints": [
+    {
+     "kind": "route",
+     "name": "GET /api/envcompare/run",
+     "endpoints": [
+      "GET EntityDefinitions",
+      "GET EntityDefinitions()/Attributes/Microsoft.Dynamics.CRM.BooleanAttributeMetadata",
+      "GET RetrieveRolePrivilegesRole()",
+      "GET adx_contentsnippets",
+      "GET adx_entitypermissions",
+      "GET adx_sitesettings",
+      "GET adx_webpages",
+      "GET adx_webroles",
+      "GET adx_websites",
+      "GET adx_webtemplates",
+      "GET appmodules",
+      "GET connectionreferences",
+      "GET environmentvariabledefinitions",
+      "GET organizations",
+      "GET powerpagecomponents",
+      "GET powerpagecomponents()/powerpagecomponent_mspp_webrole_contact",
+      "GET powerpagesites",
+      "GET privileges",
+      "GET roles",
+      "GET sdkmessageprocessingsteps",
+      "GET solutions",
+      "GET workflows"
+     ]
+    },
+    {
+     "kind": "route",
+     "name": "GET /api/envcompare/csv",
+     "endpoints": [
+      "GET EntityDefinitions",
+      "GET EntityDefinitions()/Attributes/Microsoft.Dynamics.CRM.BooleanAttributeMetadata",
+      "GET RetrieveRolePrivilegesRole()",
+      "GET adx_contentsnippets",
+      "GET adx_entitypermissions",
+      "GET adx_sitesettings",
+      "GET adx_webpages",
+      "GET adx_webroles",
+      "GET adx_websites",
+      "GET adx_webtemplates",
+      "GET appmodules",
+      "GET connectionreferences",
+      "GET environmentvariabledefinitions",
+      "GET organizations",
+      "GET powerpagecomponents",
+      "GET powerpagecomponents()/powerpagecomponent_mspp_webrole_contact",
+      "GET powerpagesites",
+      "GET privileges",
+      "GET roles",
+      "GET sdkmessageprocessingsteps",
+      "GET solutions",
+      "GET workflows"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "solutioncompare",
+   "name": "Solution compare",
+   "endpointCount": 15,
+   "services": {
+    "Dataverse Web API": [
+     {
+      "method": "GET",
+      "path": "EntityDefinitions",
+      "change": false,
+      "from": "legacy/src/core/compare.ts:150"
+     },
+     {
+      "method": "GET",
+      "path": "EntityDefinitions()",
+      "change": false,
+      "from": "legacy/src/core/compare.ts:174"
+     },
+     {
+      "method": "GET",
+      "path": "environmentvariabledefinitions()",
+      "change": false,
+      "from": "legacy/src/core/compare.ts:299"
+     },
+     {
+      "method": "GET",
+      "path": "GlobalOptionSetDefinitions",
+      "change": false,
+      "from": "legacy/src/core/compare.ts:162"
+     },
+     {
+      "method": "GET",
+      "path": "msdyn_solutioncomponentsummaries",
+      "change": false,
+      "from": "legacy/src/core/compare.ts:213"
+     },
+     {
+      "method": "GET",
+      "path": "pluginassemblies()",
+      "change": false,
+      "from": "legacy/src/core/compare.ts:298"
+     },
+     {
+      "method": "GET",
+      "path": "savedqueries()",
+      "change": false,
+      "from": "legacy/src/core/compare.ts:271"
+     },
+     {
+      "method": "GET",
+      "path": "sdkmessageprocessingsteps()",
+      "change": false,
+      "from": "legacy/src/core/compare.ts:287"
+     },
+     {
+      "method": "GET",
+      "path": "sitemaps()",
+      "change": false,
+      "from": "legacy/src/core/compare.ts:285"
+     },
+     {
+      "method": "GET",
+      "path": "solutioncomponentdefinitions",
+      "change": false,
+      "from": "legacy/src/core/compare.ts:142"
+     },
+     {
+      "method": "GET",
+      "path": "solutioncomponents",
+      "change": false,
+      "from": "legacy/src/core/compare.ts:235"
+     },
+     {
+      "method": "GET",
+      "path": "solutions",
+      "change": false,
+      "from": "legacy/src/core/compare.ts:87"
+     },
+     {
+      "method": "GET",
+      "path": "systemforms()",
+      "change": false,
+      "from": "legacy/src/core/compare.ts:269"
+     },
+     {
+      "method": "GET",
+      "path": "webresourceset()",
+      "change": false,
+      "from": "legacy/src/core/compare.ts:279"
+     },
+     {
+      "method": "GET",
+      "path": "workflows()",
+      "change": false,
+      "from": "legacy/src/core/compare.ts:275"
+     }
+    ]
+   },
+   "startPoints": [
+    {
+     "kind": "route",
+     "name": "GET /api/solutioncompare/solutions",
+     "endpoints": [
+      "GET solutions"
+     ]
+    },
+    {
+     "kind": "route",
+     "name": "GET /api/solutioncompare/run",
+     "endpoints": [
+      "GET EntityDefinitions",
+      "GET EntityDefinitions()",
+      "GET GlobalOptionSetDefinitions",
+      "GET environmentvariabledefinitions()",
+      "GET msdyn_solutioncomponentsummaries",
+      "GET pluginassemblies()",
+      "GET savedqueries()",
+      "GET sdkmessageprocessingsteps()",
+      "GET sitemaps()",
+      "GET solutioncomponentdefinitions",
+      "GET solutioncomponents",
+      "GET solutions",
+      "GET systemforms()",
+      "GET webresourceset()",
+      "GET workflows()"
+     ]
+    },
+    {
+     "kind": "route",
+     "name": "GET /api/solutioncompare/diff",
+     "endpoints": [
+      "GET environmentvariabledefinitions()",
+      "GET pluginassemblies()",
+      "GET savedqueries()",
+      "GET sdkmessageprocessingsteps()",
+      "GET sitemaps()",
+      "GET systemforms()",
+      "GET webresourceset()",
+      "GET workflows()"
+     ]
+    },
+    {
+     "kind": "route",
+     "name": "GET /api/solutioncompare/csv",
+     "endpoints": [
+      "GET EntityDefinitions",
+      "GET EntityDefinitions()",
+      "GET GlobalOptionSetDefinitions",
+      "GET environmentvariabledefinitions()",
+      "GET msdyn_solutioncomponentsummaries",
+      "GET pluginassemblies()",
+      "GET savedqueries()",
+      "GET sdkmessageprocessingsteps()",
+      "GET sitemaps()",
+      "GET solutioncomponentdefinitions",
+      "GET solutioncomponents",
+      "GET solutions",
+      "GET systemforms()",
+      "GET webresourceset()",
+      "GET workflows()"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "readiness",
+   "name": "Deployment readiness",
+   "endpointCount": 12,
+   "services": {
+    "Dataverse Web API": [
+     {
+      "method": "GET",
+      "path": "connectionreferences",
+      "change": false,
+      "from": "legacy/src/core/configdata.ts:116"
+     },
+     {
+      "method": "GET",
+      "path": "EntityDefinitions",
+      "change": false,
+      "from": "legacy/src/core/compare.ts:150"
+     },
+     {
+      "method": "GET",
+      "path": "EntityDefinitions()",
+      "change": false,
+      "from": "legacy/src/core/compare.ts:174"
+     },
+     {
+      "method": "GET",
+      "path": "environmentvariabledefinitions",
+      "change": false,
+      "from": "legacy/src/core/configdata.ts:46"
+     },
+     {
+      "method": "GET",
+      "path": "GlobalOptionSetDefinitions",
+      "change": false,
+      "from": "legacy/src/core/compare.ts:162"
+     },
+     {
+      "method": "GET",
+      "path": "msdyn_solutioncomponentsummaries",
+      "change": false,
+      "from": "legacy/src/core/compare.ts:213"
+     },
+     {
+      "method": "GET",
+      "path": "RetrieveDependenciesForUninstall()",
+      "change": false,
+      "from": "legacy/src/core/dependencies.ts:171"
+     },
+     {
+      "method": "GET",
+      "path": "RetrieveDependentComponents()",
+      "change": false,
+      "from": "legacy/src/core/dependencies.ts:115"
+     },
+     {
+      "method": "GET",
+      "path": "RetrieveRequiredComponents()",
+      "change": false,
+      "from": "legacy/src/core/dependencies.ts:115"
+     },
+     {
+      "method": "GET",
+      "path": "solutioncomponentdefinitions",
+      "change": false,
+      "from": "legacy/src/core/compare.ts:142"
+     },
+     {
+      "method": "GET",
+      "path": "solutioncomponents",
+      "change": false,
+      "from": "legacy/src/core/compare.ts:235"
+     },
+     {
+      "method": "GET",
+      "path": "solutions",
+      "change": false,
+      "from": "legacy/src/core/compare.ts:87"
+     }
+    ]
+   },
+   "startPoints": [
+    {
+     "kind": "route",
+     "name": "GET /api/readiness/solutions",
+     "endpoints": [
+      "GET solutions"
+     ]
+    },
+    {
+     "kind": "route",
+     "name": "GET /api/readiness/check",
+     "endpoints": [
+      "GET EntityDefinitions",
+      "GET EntityDefinitions()",
+      "GET GlobalOptionSetDefinitions",
+      "GET RetrieveDependenciesForUninstall()",
+      "GET RetrieveDependentComponents()",
+      "GET RetrieveRequiredComponents()",
+      "GET connectionreferences",
+      "GET environmentvariabledefinitions",
+      "GET msdyn_solutioncomponentsummaries",
+      "GET solutioncomponentdefinitions",
+      "GET solutioncomponents",
+      "GET solutions"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "whatchanged",
+   "name": "What changed",
+   "endpointCount": 16,
+   "services": {
+    "Dataverse Web API": [
+     {
+      "method": "GET",
+      "path": "appmodules",
+      "change": false,
+      "from": "legacy/src/core/appsfeatures.ts:163"
+     },
+     {
+      "method": "GET",
+      "path": "asyncoperations",
+      "change": false,
+      "from": "legacy/src/core/jobs.ts:47"
+     },
+     {
+      "method": "GET",
+      "path": "EntityDefinitions",
+      "change": false,
+      "from": "legacy/src/core/compare.ts:150"
+     },
+     {
+      "method": "GET",
+      "path": "EntityDefinitions()",
+      "change": false,
+      "from": "legacy/src/core/compare.ts:174"
+     },
+     {
+      "method": "GET",
+      "path": "EntityDefinitions()/Attributes/Microsoft.Dynamics.CRM.BooleanAttributeMetadata",
+      "change": false,
+      "from": "legacy/src/core/appsfeatures.ts:123"
+     },
+     {
+      "method": "GET",
+      "path": "flowruns",
+      "change": false,
+      "from": "legacy/src/core/runs.ts:78"
+     },
+     {
+      "method": "GET",
+      "path": "GlobalOptionSetDefinitions",
+      "change": false,
+      "from": "legacy/src/core/compare.ts:162"
+     },
+     {
+      "method": "GET",
+      "path": "msdyn_solutioncomponentsummaries",
+      "change": false,
+      "from": "legacy/src/core/compare.ts:213"
+     },
+     {
+      "method": "GET",
+      "path": "organizations",
+      "change": false,
+      "from": "legacy/src/core/appsfeatures.ts:122"
+     },
+     {
+      "method": "GET",
+      "path": "plugintracelogs",
+      "change": false,
+      "from": "legacy/src/core/runs.ts:155"
+     },
+     {
+      "method": "GET",
+      "path": "RetrieveCurrentOrganization()",
+      "change": false,
+      "from": "legacy/src/core/runs.ts:64"
+     },
+     {
+      "method": "GET",
+      "path": "sdkmessageprocessingsteps",
+      "change": false,
+      "from": "legacy/src/core/components.ts:99"
+     },
+     {
+      "method": "GET",
+      "path": "solutioncomponentdefinitions",
+      "change": false,
+      "from": "legacy/src/core/compare.ts:142"
+     },
+     {
+      "method": "GET",
+      "path": "solutioncomponents",
+      "change": false,
+      "from": "legacy/src/core/compare.ts:235"
+     },
+     {
+      "method": "GET",
+      "path": "solutions",
+      "change": false,
+      "from": "legacy/src/core/cmdb.ts:215"
+     },
+     {
+      "method": "GET",
+      "path": "workflows",
+      "change": false,
+      "from": "legacy/src/core/components.ts:121"
+     }
+    ]
+   },
+   "startPoints": [
+    {
+     "kind": "route",
+     "name": "POST /api/whatchanged/record",
+     "endpoints": [
+      "GET EntityDefinitions",
+      "GET EntityDefinitions()",
+      "GET EntityDefinitions()/Attributes/Microsoft.Dynamics.CRM.BooleanAttributeMetadata",
+      "GET GlobalOptionSetDefinitions",
+      "GET RetrieveCurrentOrganization()",
+      "GET appmodules",
+      "GET asyncoperations",
+      "GET flowruns",
+      "GET msdyn_solutioncomponentsummaries",
+      "GET organizations",
+      "GET plugintracelogs",
+      "GET sdkmessageprocessingsteps",
+      "GET solutioncomponentdefinitions",
+      "GET solutioncomponents",
+      "GET solutions",
+      "GET workflows"
+     ]
+    },
+    {
+     "kind": "route",
+     "name": "POST /api/whatchanged/snapshot",
+     "endpoints": [
+      "GET sdkmessageprocessingsteps",
+      "GET solutions",
+      "GET workflows"
+     ]
+    },
+    {
+     "kind": "job",
+     "name": "whatchanged.daily",
+     "endpoints": [
+      "GET EntityDefinitions",
+      "GET EntityDefinitions()",
+      "GET EntityDefinitions()/Attributes/Microsoft.Dynamics.CRM.BooleanAttributeMetadata",
+      "GET GlobalOptionSetDefinitions",
+      "GET RetrieveCurrentOrganization()",
+      "GET appmodules",
+      "GET asyncoperations",
+      "GET flowruns",
+      "GET msdyn_solutioncomponentsummaries",
+      "GET organizations",
+      "GET plugintracelogs",
+      "GET sdkmessageprocessingsteps",
+      "GET solutioncomponentdefinitions",
+      "GET solutioncomponents",
+      "GET solutions",
+      "GET workflows"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "alerts",
+   "name": "Alerts",
+   "endpointCount": 12,
+   "services": {
+    "Dataverse Web API": [
+     {
+      "method": "GET",
+      "path": "asyncoperations",
+      "change": false,
+      "from": "legacy/src/core/jobs.ts:47"
+     },
+     {
+      "method": "GET",
+      "path": "connectionreferences",
+      "change": false,
+      "from": "legacy/src/core/configdata.ts:116"
+     },
+     {
+      "method": "GET",
+      "path": "environmentvariabledefinitions",
+      "change": false,
+      "from": "legacy/src/core/configdata.ts:46"
+     },
+     {
+      "method": "GET",
+      "path": "flowruns",
+      "change": false,
+      "from": "legacy/src/core/runs.ts:78"
+     },
+     {
+      "method": "GET",
+      "path": "organizations",
+      "change": false,
+      "from": "legacy/src/core/audit.ts:27"
+     },
+     {
+      "method": "GET",
+      "path": "plugintracelogs",
+      "change": false,
+      "from": "legacy/src/core/runs.ts:155"
+     },
+     {
+      "method": "GET",
+      "path": "RetrieveCurrentOrganization()",
+      "change": false,
+      "from": "legacy/src/core/runs.ts:64"
+     },
+     {
+      "method": "GET",
+      "path": "sdkmessageprocessingsteps",
+      "change": false,
+      "from": "legacy/src/core/firstparty.ts:48"
+     },
+     {
+      "method": "GET",
+      "path": "solutions",
+      "change": false,
+      "from": "legacy/src/core/firstparty.ts:24"
+     },
+     {
+      "method": "GET",
+      "path": "systemusers()",
+      "change": false,
+      "from": "legacy/src/core/environments.ts:95"
+     },
+     {
+      "method": "GET",
+      "path": "WhoAmI",
+      "change": false,
+      "from": "legacy/src/core/environments.ts:94"
+     },
+     {
+      "method": "GET",
+      "path": "workflows",
+      "change": false,
+      "from": "legacy/src/core/firstparty.ts:45"
+     }
+    ]
+   },
+   "startPoints": [
+    {
+     "kind": "route",
+     "name": "POST /api/alerts/check",
+     "endpoints": [
+      "GET RetrieveCurrentOrganization()",
+      "GET WhoAmI",
+      "GET asyncoperations",
+      "GET connectionreferences",
+      "GET environmentvariabledefinitions",
+      "GET flowruns",
+      "GET organizations",
+      "GET plugintracelogs",
+      "GET sdkmessageprocessingsteps",
+      "GET solutions",
+      "GET systemusers()",
+      "GET workflows"
+     ]
+    },
+    {
+     "kind": "job",
+     "name": "alerts.check",
+     "endpoints": [
+      "GET RetrieveCurrentOrganization()",
+      "GET WhoAmI",
+      "GET asyncoperations",
+      "GET connectionreferences",
+      "GET environmentvariabledefinitions",
+      "GET flowruns",
+      "GET organizations",
+      "GET plugintracelogs",
+      "GET sdkmessageprocessingsteps",
+      "GET solutions",
+      "GET systemusers()",
+      "GET workflows"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "risks",
+   "name": "Risk & tech debt register",
+   "endpointCount": 57,
+   "services": {
+    "Dataverse Web API": [
+     {
+      "method": "GET",
+      "path": "adx_contentsnippets",
+      "change": false,
+      "from": "legacy/src/core/powerpages.ts:241"
+     },
+     {
+      "method": "GET",
+      "path": "adx_entitypermissions",
+      "change": false,
+      "from": "legacy/src/core/powerpages.ts:238"
+     },
+     {
+      "method": "GET",
+      "path": "adx_sitesettings",
+      "change": false,
+      "from": "legacy/src/core/powerpages.ts:234"
+     },
+     {
+      "method": "GET",
+      "path": "adx_webpages",
+      "change": false,
+      "from": "legacy/src/core/powerpages.ts:240"
+     },
+     {
+      "method": "GET",
+      "path": "adx_webroles",
+      "change": false,
+      "from": "legacy/src/core/powerpages.ts:236"
+     },
+     {
+      "method": "GET",
+      "path": "adx_websites",
+      "change": false,
+      "from": "legacy/src/core/powerpages.ts:229"
+     },
+     {
+      "method": "GET",
+      "path": "adx_webtemplates",
+      "change": false,
+      "from": "legacy/src/core/powerpages.ts:239"
+     },
+     {
+      "method": "GET",
+      "path": "appmodules",
+      "change": false,
+      "from": "legacy/src/core/health.ts:392"
+     },
+     {
+      "method": "GET",
+      "path": "asyncoperations",
+      "change": false,
+      "from": "legacy/src/core/jobs.ts:47"
+     },
+     {
+      "method": "GET",
+      "path": "bulkdeleteoperations",
+      "change": false,
+      "from": "legacy/src/core/healthmore.ts:731"
+     },
+     {
+      "method": "GET",
+      "path": "connectionreferences",
+      "change": false,
+      "from": "legacy/src/core/configdata.ts:116"
+     },
+     {
+      "method": "GET",
+      "path": "customapis",
+      "change": false,
+      "from": "legacy/src/core/healthmore.ts:473"
+     },
+     {
+      "method": "GET",
+      "path": "duplicaterules",
+      "change": false,
+      "from": "legacy/src/core/healthmore.ts:729"
+     },
+     {
+      "method": "GET",
+      "path": "EntityDefinitions",
+      "change": false,
+      "from": "legacy/src/core/compare.ts:150"
+     },
+     {
+      "method": "GET",
+      "path": "EntityDefinitions()",
+      "change": false,
+      "from": "legacy/src/core/compare.ts:174"
+     },
+     {
+      "method": "GET",
+      "path": "EntityDefinitions()/Attributes",
+      "change": false,
+      "from": "legacy/src/core/healthmore.ts:706"
+     },
+     {
+      "method": "GET",
+      "path": "environmentvariabledefinitions",
+      "change": false,
+      "from": "legacy/src/core/configdata.ts:46"
+     },
+     {
+      "method": "GET",
+      "path": "flowruns",
+      "change": false,
+      "from": "legacy/src/core/runs.ts:78"
+     },
+     {
+      "method": "GET",
+      "path": "GlobalOptionSetDefinitions",
+      "change": false,
+      "from": "legacy/src/core/compare.ts:162"
+     },
+     {
+      "method": "GET",
+      "path": "importjobs",
+      "change": false,
+      "from": "legacy/src/core/health.ts:1224"
+     },
+     {
+      "method": "GET",
+      "path": "incidents",
+      "change": false,
+      "from": "legacy/src/core/health.ts:1173"
+     },
+     {
+      "method": "GET",
+      "path": "knowledgearticles",
+      "change": false,
+      "from": "legacy/src/core/health.ts:1011"
+     },
+     {
+      "method": "GET",
+      "path": "mailboxes",
+      "change": false,
+      "from": "legacy/src/core/healthmore.ts:596"
+     },
+     {
+      "method": "GET",
+      "path": "msdyn_analysisresults",
+      "change": false,
+      "from": "legacy/src/core/health.ts:1043"
+     },
+     {
+      "method": "GET",
+      "path": "msdyn_solutioncomponentsummaries",
+      "change": false,
+      "from": "legacy/src/core/unmanagedlayers.ts:111"
+     },
+     {
+      "method": "GET",
+      "path": "organizations",
+      "change": false,
+      "from": "legacy/src/core/audit.ts:27"
+     },
+     {
+      "method": "GET",
+      "path": "pluginassemblies",
+      "change": false,
+      "from": "legacy/src/core/healthmore.ts:190"
+     },
+     {
+      "method": "GET",
+      "path": "pluginassemblies()",
+      "change": false,
+      "from": "legacy/src/core/healthmore.ts:217"
+     },
+     {
+      "method": "GET",
+      "path": "pluginpackages()",
+      "change": false,
+      "from": "legacy/src/core/healthmore.ts:198"
+     },
+     {
+      "method": "GET",
+      "path": "plugintracelogs",
+      "change": false,
+      "from": "legacy/src/core/runs.ts:155"
+     },
+     {
+      "method": "GET",
+      "path": "powerpagecomponents",
+      "change": false,
+      "from": "legacy/src/core/powerpages.ts:217"
+     },
+     {
+      "method": "GET",
+      "path": "powerpagecomponents()/powerpagecomponent_mspp_webrole_contact",
+      "change": false,
+      "from": "legacy/src/core/powerpages.ts:222"
+     },
+     {
+      "method": "GET",
+      "path": "powerpagesites",
+      "change": false,
+      "from": "legacy/src/core/powerpages.ts:214"
+     },
+     {
+      "method": "GET",
+      "path": "privileges",
+      "change": false,
+      "from": "legacy/src/core/security.ts:90"
+     },
+     {
+      "method": "GET",
+      "path": "RelationshipDefinitions/Microsoft.Dynamics.CRM.OneToManyRelationshipMetadata",
+      "change": false,
+      "from": "legacy/src/core/health.ts:1242"
+     },
+     {
+      "method": "GET",
+      "path": "RetrieveCurrentOrganization()",
+      "change": false,
+      "from": "legacy/src/core/runs.ts:64"
+     },
+     {
+      "method": "GET",
+      "path": "RetrieveRolePrivilegesRole()",
+      "change": false,
+      "from": "legacy/src/core/security.ts:87"
+     },
+     {
+      "method": "GET",
+      "path": "RetrieveTotalRecordCount()",
+      "change": false,
+      "from": "legacy/src/core/health.ts:1117"
+     },
+     {
+      "method": "GET",
+      "path": "RetrieveVersion",
+      "change": false,
+      "from": "legacy/src/core/health.ts:1442"
+     },
+     {
+      "method": "GET",
+      "path": "roles",
+      "change": false,
+      "from": "legacy/src/core/health.ts:358"
+     },
+     {
+      "method": "GET",
+      "path": "savedqueries",
+      "change": false,
+      "from": "legacy/src/core/health.ts:1261"
+     },
+     {
+      "method": "GET",
+      "path": "sdkmessageprocessingstepimages",
+      "change": false,
+      "from": "legacy/src/core/healthmore.ts:380"
+     },
+     {
+      "method": "GET",
+      "path": "sdkmessageprocessingsteps",
+      "change": false,
+      "from": "legacy/src/core/health.ts:288"
+     },
+     {
+      "method": "GET",
+      "path": "serviceendpoints",
+      "change": false,
+      "from": "legacy/src/core/healthmore.ts:441"
+     },
+     {
+      "method": "GET",
+      "path": "solutioncomponentdefinitions",
+      "change": false,
+      "from": "legacy/src/core/compare.ts:142"
+     },
+     {
+      "method": "GET",
+      "path": "solutioncomponents",
+      "change": false,
+      "from": "legacy/src/core/unmanagedlayers.ts:131"
+     },
+     {
+      "method": "GET",
+      "path": "solutions",
+      "change": false,
+      "from": "legacy/src/core/firstparty.ts:24"
+     },
+     {
+      "method": "GET",
+      "path": "systemforms",
+      "change": false,
+      "from": "legacy/src/core/healthmore.ts:665"
+     },
+     {
+      "method": "GET",
+      "path": "systemforms()",
+      "change": false,
+      "from": "legacy/src/core/healthmore.ts:670"
+     },
+     {
+      "method": "GET",
+      "path": "systemusers",
+      "change": false,
+      "from": "legacy/src/core/health.ts:348"
+     },
+     {
+      "method": "GET",
+      "path": "teams",
+      "change": false,
+      "from": "legacy/src/core/health.ts:353"
+     },
+     {
+      "method": "GET",
+      "path": "userqueries",
+      "change": false,
+      "from": "legacy/src/core/health.ts:1262"
+     },
+     {
+      "method": "GET",
+      "path": "usersettingscollection",
+      "change": false,
+      "from": "legacy/src/core/healthmore.ts:291"
+     },
+     {
+      "method": "GET",
+      "path": "webresourceset",
+      "change": false,
+      "from": "legacy/src/core/health.ts:400"
+     },
+     {
+      "method": "GET",
+      "path": "webresourceset()",
+      "change": false,
+      "from": "legacy/src/core/health.ts:403"
+     },
+     {
+      "method": "GET",
+      "path": "workflows",
+      "change": false,
+      "from": "legacy/src/core/health.ts:272"
+     }
+    ],
+    "Microsoft Graph": [
+     {
+      "method": "GET",
+      "path": "applications",
+      "change": false,
+      "from": "legacy/src/core/healthmore.ts:507"
+     }
+    ]
+   },
+   "startPoints": [
+    {
+     "kind": "route",
+     "name": "POST /api/risks/refresh",
+     "endpoints": [
+      "GET EntityDefinitions",
+      "GET EntityDefinitions()",
+      "GET EntityDefinitions()/Attributes",
+      "GET GlobalOptionSetDefinitions",
+      "GET RelationshipDefinitions/Microsoft.Dynamics.CRM.OneToManyRelationshipMetadata",
+      "GET RetrieveCurrentOrganization()",
+      "GET RetrieveRolePrivilegesRole()",
+      "GET RetrieveTotalRecordCount()",
+      "GET RetrieveVersion",
+      "GET adx_contentsnippets",
+      "GET adx_entitypermissions",
+      "GET adx_sitesettings",
+      "GET adx_webpages",
+      "GET adx_webroles",
+      "GET adx_websites",
+      "GET adx_webtemplates",
+      "GET applications",
+      "GET appmodules",
+      "GET asyncoperations",
+      "GET bulkdeleteoperations",
+      "GET connectionreferences",
+      "GET customapis",
+      "GET duplicaterules",
+      "GET environmentvariabledefinitions",
+      "GET flowruns",
+      "GET importjobs",
+      "GET incidents",
+      "GET knowledgearticles",
+      "GET mailboxes",
+      "GET msdyn_analysisresults",
+      "GET msdyn_solutioncomponentsummaries",
+      "GET organizations",
+      "GET pluginassemblies",
+      "GET pluginassemblies()",
+      "GET pluginpackages()",
+      "GET plugintracelogs",
+      "GET powerpagecomponents",
+      "GET powerpagecomponents()/powerpagecomponent_mspp_webrole_contact",
+      "GET powerpagesites",
+      "GET privileges",
+      "GET roles",
+      "GET savedqueries",
+      "GET sdkmessageprocessingstepimages",
+      "GET sdkmessageprocessingsteps",
+      "GET serviceendpoints",
+      "GET solutioncomponentdefinitions",
+      "GET solutioncomponents",
+      "GET solutions",
+      "GET systemforms",
+      "GET systemforms()",
+      "GET systemusers",
+      "GET teams",
+      "GET userqueries",
+      "GET usersettingscollection",
+      "GET webresourceset",
+      "GET webresourceset()",
+      "GET workflows"
+     ]
+    },
+    {
+     "kind": "route",
+     "name": "GET /api/risks/workbook",
+     "endpoints": [
+      "GET EntityDefinitions",
+      "GET EntityDefinitions()",
+      "GET EntityDefinitions()/Attributes",
+      "GET GlobalOptionSetDefinitions",
+      "GET RelationshipDefinitions/Microsoft.Dynamics.CRM.OneToManyRelationshipMetadata",
+      "GET RetrieveCurrentOrganization()",
+      "GET RetrieveRolePrivilegesRole()",
+      "GET RetrieveTotalRecordCount()",
+      "GET RetrieveVersion",
+      "GET adx_contentsnippets",
+      "GET adx_entitypermissions",
+      "GET adx_sitesettings",
+      "GET adx_webpages",
+      "GET adx_webroles",
+      "GET adx_websites",
+      "GET adx_webtemplates",
+      "GET applications",
+      "GET appmodules",
+      "GET asyncoperations",
+      "GET bulkdeleteoperations",
+      "GET connectionreferences",
+      "GET customapis",
+      "GET duplicaterules",
+      "GET environmentvariabledefinitions",
+      "GET flowruns",
+      "GET importjobs",
+      "GET incidents",
+      "GET knowledgearticles",
+      "GET mailboxes",
+      "GET msdyn_analysisresults",
+      "GET msdyn_solutioncomponentsummaries",
+      "GET organizations",
+      "GET pluginassemblies",
+      "GET pluginassemblies()",
+      "GET pluginpackages()",
+      "GET plugintracelogs",
+      "GET powerpagecomponents",
+      "GET powerpagecomponents()/powerpagecomponent_mspp_webrole_contact",
+      "GET powerpagesites",
+      "GET privileges",
+      "GET roles",
+      "GET savedqueries",
+      "GET sdkmessageprocessingstepimages",
+      "GET sdkmessageprocessingsteps",
+      "GET serviceendpoints",
+      "GET solutioncomponentdefinitions",
+      "GET solutioncomponents",
+      "GET solutions",
+      "GET systemforms",
+      "GET systemforms()",
+      "GET systemusers",
+      "GET teams",
+      "GET userqueries",
+      "GET usersettingscollection",
+      "GET webresourceset",
+      "GET webresourceset()",
+      "GET workflows"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "investigate",
+   "name": "Record investigation",
+   "endpointCount": 6,
+   "services": {
+    "Dataverse Web API": [
+     {
+      "method": "GET",
+      "path": "asyncoperations",
+      "change": false,
+      "from": "legacy/src/core/runs.ts:221"
+     },
+     {
+      "method": "GET",
+      "path": "organizations",
+      "change": false,
+      "from": "legacy/src/core/runs.ts:126"
+     },
+     {
+      "method": "GET",
+      "path": "plugintracelogs",
+      "change": false,
+      "from": "legacy/src/core/runs.ts:237"
+     },
+     {
+      "method": "GET",
+      "path": "RetrieveCurrentOrganization()",
+      "change": false,
+      "from": "legacy/src/core/runs.ts:64"
+     },
+     {
+      "method": "GET",
+      "path": "workflows",
+      "change": false,
+      "from": "legacy/src/core/recordruns.ts:301"
+     }
+    ],
+    "Power Platform admin": [
+     {
+      "method": "GET",
+      "path": "providers/Microsoft.ProcessSimple/environments/{id}/flows/{id}",
+      "change": false,
+      "host": "api.flow.microsoft.com",
+      "from": "legacy/src/core/recordruns.ts:244"
+     }
+    ]
+   },
+   "startPoints": [
+    {
+     "kind": "route",
+     "name": "POST /api/investigate/record",
+     "endpoints": [
+      "GET RetrieveCurrentOrganization()",
+      "GET asyncoperations",
+      "GET organizations",
+      "GET plugintracelogs",
+      "GET providers/Microsoft.ProcessSimple/environments/{id}/flows/{id}",
+      "GET workflows"
+     ]
+    },
+    {
+     "kind": "route",
+     "name": "GET /api/investigate/steps",
+     "endpoints": [
+      "GET RetrieveCurrentOrganization()",
+      "GET providers/Microsoft.ProcessSimple/environments/{id}/flows/{id}"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "monthly",
+   "name": "Monthly service",
+   "endpointCount": 58,
+   "services": {
+    "Dataverse Web API": [
+     {
+      "method": "GET",
+      "path": "adx_contentsnippets",
+      "change": false,
+      "from": "legacy/src/core/powerpages.ts:241"
+     },
+     {
+      "method": "GET",
+      "path": "adx_entitypermissions",
+      "change": false,
+      "from": "legacy/src/core/powerpages.ts:238"
+     },
+     {
+      "method": "GET",
+      "path": "adx_sitesettings",
+      "change": false,
+      "from": "legacy/src/core/powerpages.ts:234"
+     },
+     {
+      "method": "GET",
+      "path": "adx_webpages",
+      "change": false,
+      "from": "legacy/src/core/powerpages.ts:240"
+     },
+     {
+      "method": "GET",
+      "path": "adx_webroles",
+      "change": false,
+      "from": "legacy/src/core/powerpages.ts:236"
+     },
+     {
+      "method": "GET",
+      "path": "adx_websites",
+      "change": false,
+      "from": "legacy/src/core/powerpages.ts:229"
+     },
+     {
+      "method": "GET",
+      "path": "adx_webtemplates",
+      "change": false,
+      "from": "legacy/src/core/powerpages.ts:239"
+     },
+     {
+      "method": "GET",
+      "path": "appmodules",
+      "change": false,
+      "from": "legacy/src/core/health.ts:392"
+     },
+     {
+      "method": "GET",
+      "path": "asyncoperations",
+      "change": false,
+      "from": "legacy/src/core/jobs.ts:47"
+     },
+     {
+      "method": "GET",
+      "path": "audits",
+      "change": false,
+      "from": "legacy/src/core/useractivity.ts:146"
+     },
+     {
+      "method": "GET",
+      "path": "bulkdeleteoperations",
+      "change": false,
+      "from": "legacy/src/core/healthmore.ts:731"
+     },
+     {
+      "method": "GET",
+      "path": "connectionreferences",
+      "change": false,
+      "from": "legacy/src/core/configdata.ts:116"
+     },
+     {
+      "method": "GET",
+      "path": "customapis",
+      "change": false,
+      "from": "legacy/src/core/healthmore.ts:473"
+     },
+     {
+      "method": "GET",
+      "path": "duplicaterules",
+      "change": false,
+      "from": "legacy/src/core/healthmore.ts:729"
+     },
+     {
+      "method": "GET",
+      "path": "EntityDefinitions",
+      "change": false,
+      "from": "legacy/src/core/compare.ts:150"
+     },
+     {
+      "method": "GET",
+      "path": "EntityDefinitions()",
+      "change": false,
+      "from": "legacy/src/core/compare.ts:174"
+     },
+     {
+      "method": "GET",
+      "path": "EntityDefinitions()/Attributes",
+      "change": false,
+      "from": "legacy/src/core/healthmore.ts:706"
+     },
+     {
+      "method": "GET",
+      "path": "environmentvariabledefinitions",
+      "change": false,
+      "from": "legacy/src/core/configdata.ts:46"
+     },
+     {
+      "method": "GET",
+      "path": "flowruns",
+      "change": false,
+      "from": "legacy/src/core/runs.ts:78"
+     },
+     {
+      "method": "GET",
+      "path": "GlobalOptionSetDefinitions",
+      "change": false,
+      "from": "legacy/src/core/compare.ts:162"
+     },
+     {
+      "method": "GET",
+      "path": "importjobs",
+      "change": false,
+      "from": "legacy/src/core/health.ts:1224"
+     },
+     {
+      "method": "GET",
+      "path": "incidents",
+      "change": false,
+      "from": "legacy/src/core/health.ts:1173"
+     },
+     {
+      "method": "GET",
+      "path": "knowledgearticles",
+      "change": false,
+      "from": "legacy/src/core/health.ts:1011"
+     },
+     {
+      "method": "GET",
+      "path": "mailboxes",
+      "change": false,
+      "from": "legacy/src/core/healthmore.ts:596"
+     },
+     {
+      "method": "GET",
+      "path": "msdyn_analysisresults",
+      "change": false,
+      "from": "legacy/src/core/health.ts:1043"
+     },
+     {
+      "method": "GET",
+      "path": "msdyn_solutioncomponentsummaries",
+      "change": false,
+      "from": "legacy/src/core/unmanagedlayers.ts:111"
+     },
+     {
+      "method": "GET",
+      "path": "organizations",
+      "change": false,
+      "from": "legacy/src/core/audit.ts:27"
+     },
+     {
+      "method": "GET",
+      "path": "pluginassemblies",
+      "change": false,
+      "from": "legacy/src/core/healthmore.ts:190"
+     },
+     {
+      "method": "GET",
+      "path": "pluginassemblies()",
+      "change": false,
+      "from": "legacy/src/core/healthmore.ts:217"
+     },
+     {
+      "method": "GET",
+      "path": "pluginpackages()",
+      "change": false,
+      "from": "legacy/src/core/healthmore.ts:198"
+     },
+     {
+      "method": "GET",
+      "path": "plugintracelogs",
+      "change": false,
+      "from": "legacy/src/core/runs.ts:155"
+     },
+     {
+      "method": "GET",
+      "path": "powerpagecomponents",
+      "change": false,
+      "from": "legacy/src/core/powerpages.ts:217"
+     },
+     {
+      "method": "GET",
+      "path": "powerpagecomponents()/powerpagecomponent_mspp_webrole_contact",
+      "change": false,
+      "from": "legacy/src/core/powerpages.ts:222"
+     },
+     {
+      "method": "GET",
+      "path": "powerpagesites",
+      "change": false,
+      "from": "legacy/src/core/powerpages.ts:214"
+     },
+     {
+      "method": "GET",
+      "path": "privileges",
+      "change": false,
+      "from": "legacy/src/core/security.ts:90"
+     },
+     {
+      "method": "GET",
+      "path": "RelationshipDefinitions/Microsoft.Dynamics.CRM.OneToManyRelationshipMetadata",
+      "change": false,
+      "from": "legacy/src/core/health.ts:1242"
+     },
+     {
+      "method": "GET",
+      "path": "RetrieveCurrentOrganization()",
+      "change": false,
+      "from": "legacy/src/core/runs.ts:64"
+     },
+     {
+      "method": "GET",
+      "path": "RetrieveRolePrivilegesRole()",
+      "change": false,
+      "from": "legacy/src/core/security.ts:87"
+     },
+     {
+      "method": "GET",
+      "path": "RetrieveTotalRecordCount()",
+      "change": false,
+      "from": "legacy/src/core/health.ts:1117"
+     },
+     {
+      "method": "GET",
+      "path": "RetrieveVersion",
+      "change": false,
+      "from": "legacy/src/core/health.ts:1442"
+     },
+     {
+      "method": "GET",
+      "path": "roles",
+      "change": false,
+      "from": "legacy/src/core/health.ts:358"
+     },
+     {
+      "method": "GET",
+      "path": "savedqueries",
+      "change": false,
+      "from": "legacy/src/core/health.ts:1261"
+     },
+     {
+      "method": "GET",
+      "path": "sdkmessageprocessingstepimages",
+      "change": false,
+      "from": "legacy/src/core/healthmore.ts:380"
+     },
+     {
+      "method": "GET",
+      "path": "sdkmessageprocessingsteps",
+      "change": false,
+      "from": "legacy/src/core/health.ts:288"
+     },
+     {
+      "method": "GET",
+      "path": "serviceendpoints",
+      "change": false,
+      "from": "legacy/src/core/healthmore.ts:441"
+     },
+     {
+      "method": "GET",
+      "path": "solutioncomponentdefinitions",
+      "change": false,
+      "from": "legacy/src/core/compare.ts:142"
+     },
+     {
+      "method": "GET",
+      "path": "solutioncomponents",
+      "change": false,
+      "from": "legacy/src/core/unmanagedlayers.ts:131"
+     },
+     {
+      "method": "GET",
+      "path": "solutions",
+      "change": false,
+      "from": "legacy/src/core/firstparty.ts:24"
+     },
+     {
+      "method": "GET",
+      "path": "systemforms",
+      "change": false,
+      "from": "legacy/src/core/healthmore.ts:665"
+     },
+     {
+      "method": "GET",
+      "path": "systemforms()",
+      "change": false,
+      "from": "legacy/src/core/healthmore.ts:670"
+     },
+     {
+      "method": "GET",
+      "path": "systemusers",
+      "change": false,
+      "from": "legacy/src/core/health.ts:348"
+     },
+     {
+      "method": "GET",
+      "path": "teams",
+      "change": false,
+      "from": "legacy/src/core/health.ts:353"
+     },
+     {
+      "method": "GET",
+      "path": "userqueries",
+      "change": false,
+      "from": "legacy/src/core/health.ts:1262"
+     },
+     {
+      "method": "GET",
+      "path": "usersettingscollection",
+      "change": false,
+      "from": "legacy/src/core/healthmore.ts:291"
+     },
+     {
+      "method": "GET",
+      "path": "webresourceset",
+      "change": false,
+      "from": "legacy/src/core/health.ts:400"
+     },
+     {
+      "method": "GET",
+      "path": "webresourceset()",
+      "change": false,
+      "from": "legacy/src/core/health.ts:403"
+     },
+     {
+      "method": "GET",
+      "path": "workflows",
+      "change": false,
+      "from": "legacy/src/core/health.ts:272"
+     }
+    ],
+    "Microsoft Graph": [
+     {
+      "method": "GET",
+      "path": "applications",
+      "change": false,
+      "from": "legacy/src/core/healthmore.ts:507"
+     }
+    ]
+   },
+   "startPoints": [
+    {
+     "kind": "route",
+     "name": "POST /api/monthly/run",
+     "endpoints": [
+      "GET EntityDefinitions",
+      "GET EntityDefinitions()",
+      "GET EntityDefinitions()/Attributes",
+      "GET GlobalOptionSetDefinitions",
+      "GET RelationshipDefinitions/Microsoft.Dynamics.CRM.OneToManyRelationshipMetadata",
+      "GET RetrieveCurrentOrganization()",
+      "GET RetrieveRolePrivilegesRole()",
+      "GET RetrieveTotalRecordCount()",
+      "GET RetrieveVersion",
+      "GET adx_contentsnippets",
+      "GET adx_entitypermissions",
+      "GET adx_sitesettings",
+      "GET adx_webpages",
+      "GET adx_webroles",
+      "GET adx_websites",
+      "GET adx_webtemplates",
+      "GET applications",
+      "GET appmodules",
+      "GET asyncoperations",
+      "GET audits",
+      "GET bulkdeleteoperations",
+      "GET connectionreferences",
+      "GET customapis",
+      "GET duplicaterules",
+      "GET environmentvariabledefinitions",
+      "GET flowruns",
+      "GET importjobs",
+      "GET incidents",
+      "GET knowledgearticles",
+      "GET mailboxes",
+      "GET msdyn_analysisresults",
+      "GET msdyn_solutioncomponentsummaries",
+      "GET organizations",
+      "GET pluginassemblies",
+      "GET pluginassemblies()",
+      "GET pluginpackages()",
+      "GET plugintracelogs",
+      "GET powerpagecomponents",
+      "GET powerpagecomponents()/powerpagecomponent_mspp_webrole_contact",
+      "GET powerpagesites",
+      "GET privileges",
+      "GET roles",
+      "GET savedqueries",
+      "GET sdkmessageprocessingstepimages",
+      "GET sdkmessageprocessingsteps",
+      "GET serviceendpoints",
+      "GET solutioncomponentdefinitions",
+      "GET solutioncomponents",
+      "GET solutions",
+      "GET systemforms",
+      "GET systemforms()",
+      "GET systemusers",
+      "GET teams",
+      "GET userqueries",
+      "GET usersettingscollection",
+      "GET webresourceset",
+      "GET webresourceset()",
+      "GET workflows"
+     ]
+    },
+    {
+     "kind": "job",
+     "name": "monthly.audit",
+     "endpoints": [
+      "GET EntityDefinitions",
+      "GET EntityDefinitions()",
+      "GET EntityDefinitions()/Attributes",
+      "GET GlobalOptionSetDefinitions",
+      "GET RelationshipDefinitions/Microsoft.Dynamics.CRM.OneToManyRelationshipMetadata",
+      "GET RetrieveCurrentOrganization()",
+      "GET RetrieveRolePrivilegesRole()",
+      "GET RetrieveTotalRecordCount()",
+      "GET RetrieveVersion",
+      "GET adx_contentsnippets",
+      "GET adx_entitypermissions",
+      "GET adx_sitesettings",
+      "GET adx_webpages",
+      "GET adx_webroles",
+      "GET adx_websites",
+      "GET adx_webtemplates",
+      "GET applications",
+      "GET appmodules",
+      "GET asyncoperations",
+      "GET audits",
+      "GET bulkdeleteoperations",
+      "GET connectionreferences",
+      "GET customapis",
+      "GET duplicaterules",
+      "GET environmentvariabledefinitions",
+      "GET flowruns",
+      "GET importjobs",
+      "GET incidents",
+      "GET knowledgearticles",
+      "GET mailboxes",
+      "GET msdyn_analysisresults",
+      "GET msdyn_solutioncomponentsummaries",
+      "GET organizations",
+      "GET pluginassemblies",
+      "GET pluginassemblies()",
+      "GET pluginpackages()",
+      "GET plugintracelogs",
+      "GET powerpagecomponents",
+      "GET powerpagecomponents()/powerpagecomponent_mspp_webrole_contact",
+      "GET powerpagesites",
+      "GET privileges",
+      "GET roles",
+      "GET savedqueries",
+      "GET sdkmessageprocessingstepimages",
+      "GET sdkmessageprocessingsteps",
+      "GET serviceendpoints",
+      "GET solutioncomponentdefinitions",
+      "GET solutioncomponents",
+      "GET solutions",
+      "GET systemforms",
+      "GET systemforms()",
+      "GET systemusers",
+      "GET teams",
+      "GET userqueries",
+      "GET usersettingscollection",
+      "GET webresourceset",
+      "GET webresourceset()",
+      "GET workflows"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "supportview",
+   "name": "Support view",
+   "endpointCount": 20,
+   "services": {
+    "Microsoft Graph": [
+     {
+      "method": "GET",
+      "path": "admin/serviceAnnouncement/messages",
+      "change": false,
+      "from": "legacy/src/core/messagecenter.ts:81"
+     }
+    ],
+    "Dataverse Web API": [
+     {
+      "method": "GET",
+      "path": "asyncoperations",
+      "change": false,
+      "from": "legacy/src/core/jobs.ts:47"
+     },
+     {
+      "method": "GET",
+      "path": "EntityDefinitions",
+      "change": false,
+      "from": "legacy/src/core/compare.ts:150"
+     },
+     {
+      "method": "GET",
+      "path": "EntityDefinitions()",
+      "change": false,
+      "from": "legacy/src/core/compare.ts:174"
+     },
+     {
+      "method": "GET",
+      "path": "flowruns",
+      "change": false,
+      "from": "legacy/src/core/runs.ts:78"
+     },
+     {
+      "method": "GET",
+      "path": "GlobalOptionSetDefinitions",
+      "change": false,
+      "from": "legacy/src/core/compare.ts:162"
+     },
+     {
+      "method": "GET",
+      "path": "msdyn_solutioncomponentsummaries",
+      "change": false,
+      "from": "legacy/src/core/compare.ts:213"
+     },
+     {
+      "method": "GET",
+      "path": "organizations",
+      "change": false,
+      "from": "legacy/src/core/runs.ts:126"
+     },
+     {
+      "method": "GET",
+      "path": "plugintracelogs",
+      "change": false,
+      "from": "legacy/src/core/runs.ts:155"
+     },
+     {
+      "method": "GET",
+      "path": "RetrieveCurrentOrganization()",
+      "change": false,
+      "from": "legacy/src/core/runs.ts:64"
+     },
+     {
+      "method": "GET",
+      "path": "solutioncomponentdefinitions",
+      "change": false,
+      "from": "legacy/src/core/compare.ts:142"
+     },
+     {
+      "method": "GET",
+      "path": "solutioncomponents",
+      "change": false,
+      "from": "legacy/src/core/compare.ts:235"
+     },
+     {
+      "method": "GET",
+      "path": "solutions",
+      "change": false,
+      "from": "legacy/src/core/cmdb.ts:215"
+     },
+     {
+      "method": "GET",
+      "path": "workflows",
+      "change": false,
+      "from": "legacy/src/core/runs.ts:95"
+     }
+    ],
+    "Release planner (public)": [
+     {
+      "method": "GET",
+      "path": "en-US/allreleaseplans",
+      "change": false,
+      "host": "releaseplans.microsoft.com",
+      "from": "legacy/src/core/releaseplans.ts:41"
+     }
+    ],
+    "Microsoft public feeds": [
+     {
+      "method": "GET",
+      "path": "en-us/blog/feed",
+      "change": false,
+      "host": "blog.fabric.microsoft.com",
+      "from": "legacy/src/core/digest.ts:34"
+     },
+     {
+      "method": "GET",
+      "path": "en-us/dynamics-365/blog/feed",
+      "change": false,
+      "host": "www.microsoft.com",
+      "from": "legacy/src/core/digest.ts:31"
+     },
+     {
+      "method": "GET",
+      "path": "en-us/microsoft-copilot/blog/copilot-studio/feed",
+      "change": false,
+      "host": "www.microsoft.com",
+      "from": "legacy/src/core/digest.ts:33"
+     },
+     {
+      "method": "GET",
+      "path": "en-us/power-platform/blog/feed",
+      "change": false,
+      "host": "www.microsoft.com",
+      "from": "legacy/src/core/digest.ts:32"
+     },
+     {
+      "method": "GET",
+      "path": "update-guide/rss",
+      "change": false,
+      "host": "api.msrc.microsoft.com",
+      "from": "legacy/src/core/digest.ts:35"
+     }
+    ]
+   },
+   "startPoints": [
+    {
+     "kind": "route",
+     "name": "POST /api/supportview/updates/collect",
+     "endpoints": [
+      "GET en-us/blog/feed",
+      "GET en-us/dynamics-365/blog/feed",
+      "GET en-us/microsoft-copilot/blog/copilot-studio/feed",
+      "GET en-us/power-platform/blog/feed",
+      "GET update-guide/rss"
+     ]
+    },
+    {
+     "kind": "route",
+     "name": "POST /api/supportview/updates/messages",
+     "endpoints": [
+      "GET admin/serviceAnnouncement/messages"
+     ]
+    },
+    {
+     "kind": "route",
+     "name": "POST /api/supportview/updates/plans",
+     "endpoints": [
+      "GET en-US/allreleaseplans"
+     ]
+    },
+    {
+     "kind": "route",
+     "name": "POST /api/supportview/discover",
+     "endpoints": [
+      "GET EntityDefinitions",
+      "GET EntityDefinitions()",
+      "GET GlobalOptionSetDefinitions",
+      "GET RetrieveCurrentOrganization()",
+      "GET asyncoperations",
+      "GET flowruns",
+      "GET msdyn_solutioncomponentsummaries",
+      "GET organizations",
+      "GET plugintracelogs",
+      "GET solutioncomponentdefinitions",
+      "GET solutioncomponents",
+      "GET solutions",
+      "GET workflows"
+     ]
+    },
+    {
+     "kind": "job",
+     "name": "supportview.daily",
+     "endpoints": [
+      "GET EntityDefinitions",
+      "GET EntityDefinitions()",
+      "GET GlobalOptionSetDefinitions",
+      "GET RetrieveCurrentOrganization()",
+      "GET asyncoperations",
+      "GET flowruns",
+      "GET msdyn_solutioncomponentsummaries",
+      "GET organizations",
+      "GET plugintracelogs",
+      "GET solutioncomponentdefinitions",
+      "GET solutioncomponents",
+      "GET solutions",
+      "GET workflows"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "dependencies",
+   "name": "Dependency impact",
+   "endpointCount": 10,
+   "services": {
+    "Dataverse Web API": [
+     {
+      "method": "GET",
+      "path": "EntityDefinitions",
+      "change": false,
+      "from": "legacy/src/core/compare.ts:150"
+     },
+     {
+      "method": "GET",
+      "path": "EntityDefinitions()",
+      "change": false,
+      "from": "legacy/src/core/compare.ts:174"
+     },
+     {
+      "method": "GET",
+      "path": "GlobalOptionSetDefinitions",
+      "change": false,
+      "from": "legacy/src/core/compare.ts:162"
+     },
+     {
+      "method": "GET",
+      "path": "msdyn_solutioncomponentsummaries",
+      "change": false,
+      "from": "legacy/src/core/compare.ts:213"
+     },
+     {
+      "method": "GET",
+      "path": "RetrieveDependenciesForUninstall()",
+      "change": false,
+      "from": "legacy/src/core/dependencies.ts:171"
+     },
+     {
+      "method": "GET",
+      "path": "RetrieveDependentComponents()",
+      "change": false,
+      "from": "legacy/src/core/dependencies.ts:115"
+     },
+     {
+      "method": "GET",
+      "path": "RetrieveRequiredComponents()",
+      "change": false,
+      "from": "legacy/src/core/dependencies.ts:115"
+     },
+     {
+      "method": "GET",
+      "path": "solutioncomponentdefinitions",
+      "change": false,
+      "from": "legacy/src/core/compare.ts:142"
+     },
+     {
+      "method": "GET",
+      "path": "solutioncomponents",
+      "change": false,
+      "from": "legacy/src/core/compare.ts:235"
+     },
+     {
+      "method": "GET",
+      "path": "solutions",
+      "change": false,
+      "from": "legacy/src/core/compare.ts:87"
+     }
+    ]
+   },
+   "startPoints": [
+    {
+     "kind": "route",
+     "name": "GET /api/dependencies/solutions",
+     "endpoints": [
+      "GET solutions"
+     ]
+    },
+    {
+     "kind": "route",
+     "name": "GET /api/dependencies/solution",
+     "endpoints": [
+      "GET EntityDefinitions",
+      "GET EntityDefinitions()",
+      "GET GlobalOptionSetDefinitions",
+      "GET RetrieveDependenciesForUninstall()",
+      "GET RetrieveDependentComponents()",
+      "GET RetrieveRequiredComponents()",
+      "GET msdyn_solutioncomponentsummaries",
+      "GET solutioncomponentdefinitions",
+      "GET solutioncomponents",
+      "GET solutions"
+     ]
+    },
+    {
+     "kind": "route",
+     "name": "GET /api/dependencies/component",
+     "endpoints": [
+      "GET EntityDefinitions",
+      "GET EntityDefinitions()",
+      "GET GlobalOptionSetDefinitions",
+      "GET RetrieveDependentComponents()",
+      "GET RetrieveRequiredComponents()",
+      "GET solutioncomponentdefinitions",
+      "GET solutions"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "datamodel",
+   "name": "Data model",
+   "endpointCount": 2,
+   "services": {
+    "Dataverse Web API": [
+     {
+      "method": "GET",
+      "path": "EntityDefinitions",
+      "change": false,
+      "from": "legacy/src/core/datamodel.ts:96"
+     },
+     {
+      "method": "GET",
+      "path": "EntityDefinitions()",
+      "change": false,
+      "from": "legacy/src/core/datamodel.ts:138"
+     }
+    ]
+   },
+   "startPoints": [
+    {
+     "kind": "route",
+     "name": "POST /api/datamodel/check",
+     "endpoints": [
+      "GET EntityDefinitions",
+      "GET EntityDefinitions()"
+     ]
+    },
+    {
+     "kind": "route",
+     "name": "POST /api/datamodel/xlsx",
+     "endpoints": [
+      "GET EntityDefinitions",
+      "GET EntityDefinitions()"
+     ]
+    },
+    {
+     "kind": "route",
+     "name": "POST /api/datamodel/mermaid",
+     "endpoints": [
+      "GET EntityDefinitions",
+      "GET EntityDefinitions()"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "cascade",
+   "name": "Delete & update check",
+   "endpointCount": 6,
+   "services": {
+    "Dataverse Web API": [
+     {
+      "method": "GET",
+      "path": "EntityDefinitions",
+      "change": false,
+      "from": "legacy/src/core/cascade.ts:132"
+     },
+     {
+      "method": "GET",
+      "path": "EntityDefinitions()",
+      "change": false,
+      "from": "legacy/src/core/cascade.ts:225"
+     },
+     {
+      "method": "GET",
+      "path": "EntityDefinitions()/ManyToManyRelationships",
+      "change": false,
+      "from": "legacy/src/core/cascade.ts:260"
+     },
+     {
+      "method": "GET",
+      "path": "EntityDefinitions()/OneToManyRelationships",
+      "change": false,
+      "from": "legacy/src/core/cascade.ts:143"
+     },
+     {
+      "method": "GET",
+      "path": "sdkmessageprocessingsteps",
+      "change": false,
+      "from": "legacy/src/core/cascade.ts:296"
+     },
+     {
+      "method": "GET",
+      "path": "workflows",
+      "change": false,
+      "from": "legacy/src/core/cascade.ts:309"
+     }
+    ]
+   },
+   "startPoints": [
+    {
+     "kind": "route",
+     "name": "GET /api/cascade/tables",
+     "endpoints": [
+      "GET EntityDefinitions"
+     ]
+    },
+    {
+     "kind": "route",
+     "name": "POST /api/cascade/check",
+     "endpoints": [
+      "GET EntityDefinitions",
+      "GET EntityDefinitions()",
+      "GET EntityDefinitions()/ManyToManyRelationships",
+      "GET EntityDefinitions()/OneToManyRelationships",
+      "GET sdkmessageprocessingsteps",
+      "GET workflows"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "security",
+   "name": "Security roles",
+   "endpointCount": 14,
+   "services": {
+    "Dataverse Web API": [
+     {
+      "method": "DELETE",
+      "path": "{set}()/{nav}()/$ref",
+      "change": true,
+      "from": "modules/dataverse/security/index.ts:143"
+     },
+     {
+      "method": "POST",
+      "path": "{set}()/{nav}/$ref",
+      "change": true,
+      "from": "modules/dataverse/security/index.ts:142"
+     },
+     {
+      "method": "GET",
+      "path": "businessunits",
+      "change": false,
+      "from": "modules/dataverse/roles/builder.ts:125"
+     },
+     {
+      "method": "GET",
+      "path": "EntityDefinitions",
+      "change": false,
+      "from": "modules/dataverse/roles/builder.ts:123"
+     },
+     {
+      "method": "GET",
+      "path": "privileges",
+      "change": false,
+      "from": "legacy/src/core/security.ts:90"
+     },
+     {
+      "method": "GET",
+      "path": "RetrieveRolePrivilegesRole()",
+      "change": false,
+      "from": "legacy/src/core/security.ts:87"
+     },
+     {
+      "method": "GET",
+      "path": "roles",
+      "change": false,
+      "from": "legacy/src/core/roleassign.ts:86"
+     },
+     {
+      "method": "GET",
+      "path": "systemusers",
+      "change": false,
+      "from": "legacy/src/core/roleassign.ts:77"
+     },
+     {
+      "method": "GET",
+      "path": "systemusers()",
+      "change": false,
+      "from": "legacy/src/core/environments.ts:95"
+     },
+     {
+      "method": "GET",
+      "path": "systemusers()/systemuserroles_association",
+      "change": false,
+      "from": "legacy/src/core/roleassign.ts:92"
+     },
+     {
+      "method": "GET",
+      "path": "teams",
+      "change": false,
+      "from": "legacy/src/core/roleassign.ts:74"
+     },
+     {
+      "method": "GET",
+      "path": "teams()/teamroles_association",
+      "change": false,
+      "from": "legacy/src/core/roleassign.ts:92"
+     },
+     {
+      "method": "GET",
+      "path": "WhoAmI",
+      "change": false,
+      "from": "legacy/src/core/environments.ts:94"
+     }
+    ],
+    "Microsoft Graph": [
+     {
+      "method": "GET",
+      "path": "groups/{id}/members",
+      "change": false,
+      "from": "modules/dataverse/security/index.ts:289"
+     }
+    ]
+   },
+   "startPoints": [
+    {
+     "kind": "route",
+     "name": "GET /api/security/users",
+     "endpoints": [
+      "GET systemusers"
+     ]
+    },
+    {
+     "kind": "route",
+     "name": "GET /api/security/roles",
+     "endpoints": [
+      "GET roles"
+     ]
+    },
+    {
+     "kind": "route",
+     "name": "GET /api/security/teams",
+     "endpoints": [
+      "GET teams"
+     ]
+    },
+    {
+     "kind": "route",
+     "name": "GET /api/security/team",
+     "endpoints": [
+      "GET teams"
+     ]
+    },
+    {
+     "kind": "route",
+     "name": "GET /api/security/privileges",
+     "endpoints": [
+      "GET RetrieveRolePrivilegesRole()",
+      "GET privileges",
+      "GET roles"
+     ]
+    },
+    {
+     "kind": "route",
+     "name": "GET /api/security/access/roles",
+     "endpoints": [
+      "GET roles"
+     ]
+    },
+    {
+     "kind": "route",
+     "name": "GET /api/security/access",
+     "endpoints": [
+      "GET EntityDefinitions",
+      "GET RetrieveRolePrivilegesRole()",
+      "GET businessunits",
+      "GET privileges",
+      "GET roles"
+     ]
+    },
+    {
+     "kind": "route",
+     "name": "GET /api/security/group",
+     "endpoints": [
+      "GET groups/{id}/members"
+     ]
+    },
+    {
+     "kind": "route",
+     "name": "POST /api/security/assign/plan",
+     "endpoints": [
+      "GET WhoAmI",
+      "GET roles",
+      "GET systemusers",
+      "GET systemusers()",
+      "GET systemusers()/systemuserroles_association",
+      "GET teams",
+      "GET teams()/teamroles_association"
+     ]
+    },
+    {
+     "kind": "route",
+     "name": "POST /api/security/assign/apply",
+     "endpoints": [
+      "DELETE {set}()/{nav}()/$ref",
+      "GET WhoAmI",
+      "GET roles",
+      "GET systemusers",
+      "GET systemusers()",
+      "GET systemusers()/systemuserroles_association",
+      "GET teams",
+      "GET teams()/teamroles_association",
+      "POST {set}()/{nav}/$ref"
+     ]
+    },
+    {
+     "kind": "route",
+     "name": "POST /api/security/assign/undo",
+     "endpoints": [
+      "DELETE {set}()/{nav}()/$ref",
+      "POST {set}()/{nav}/$ref"
+     ]
+    },
+    {
+     "kind": "runner",
+     "name": "security.",
+     "endpoints": [
+      "DELETE {set}()/{nav}()/$ref",
+      "POST {set}()/{nav}/$ref"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "usersettings",
+   "name": "User settings",
+   "endpointCount": 9,
+   "services": {
+    "Dataverse Web API": [
+     {
+      "method": "PATCH",
+      "path": "{x}()",
+      "change": true,
+      "from": "modules/dataverse/usersettings/index.ts:170"
+     },
+     {
+      "method": "GET",
+      "path": "businessunits",
+      "change": false,
+      "from": "legacy/src/core/usersettings.ts:131"
+     },
+     {
+      "method": "GET",
+      "path": "organizations",
+      "change": false,
+      "from": "legacy/src/core/usersettings.ts:139"
+     },
+     {
+      "method": "GET",
+      "path": "roles",
+      "change": false,
+      "from": "legacy/src/core/usersettings.ts:121"
+     },
+     {
+      "method": "GET",
+      "path": "systemuserrolescollection",
+      "change": false,
+      "from": "legacy/src/core/usersettings.ts:120"
+     },
+     {
+      "method": "GET",
+      "path": "systemusers",
+      "change": false,
+      "from": "legacy/src/core/usersettings.ts:132"
+     },
+     {
+      "method": "GET",
+      "path": "teammemberships",
+      "change": false,
+      "from": "legacy/src/core/usersettings.ts:129"
+     },
+     {
+      "method": "GET",
+      "path": "teams",
+      "change": false,
+      "from": "legacy/src/core/usersettings.ts:128"
+     },
+     {
+      "method": "GET",
+      "path": "usersettingscollection",
+      "change": false,
+      "from": "legacy/src/core/usersettings.ts:160"
+     }
+    ]
+   },
+   "startPoints": [
+    {
+     "kind": "route",
+     "name": "GET /api/usersettings/users",
+     "endpoints": [
+      "GET businessunits",
+      "GET organizations",
+      "GET roles",
+      "GET systemuserrolescollection",
+      "GET systemusers",
+      "GET teammemberships",
+      "GET teams",
+      "GET usersettingscollection"
+     ]
+    },
+    {
+     "kind": "route",
+     "name": "POST /api/usersettings/plan",
+     "endpoints": [
+      "GET businessunits",
+      "GET organizations",
+      "GET roles",
+      "GET systemuserrolescollection",
+      "GET systemusers",
+      "GET teammemberships",
+      "GET teams",
+      "GET usersettingscollection"
+     ]
+    },
+    {
+     "kind": "route",
+     "name": "POST /api/usersettings/apply",
+     "endpoints": [
+      "GET businessunits",
+      "GET organizations",
+      "GET roles",
+      "GET systemuserrolescollection",
+      "GET systemusers",
+      "GET teammemberships",
+      "GET teams",
+      "GET usersettingscollection",
+      "PATCH {x}()"
+     ]
+    },
+    {
+     "kind": "route",
+     "name": "POST /api/usersettings/undo",
+     "endpoints": [
+      "PATCH {x}()"
+     ]
+    },
+    {
+     "kind": "runner",
+     "name": "usersettings.",
+     "endpoints": [
+      "PATCH {x}()"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "auditexplorer",
+   "name": "Audit explorer",
+   "endpointCount": 14,
+   "services": {
+    "Dataverse Web API": [
+     {
+      "method": "GET",
+      "path": "{EntitySetName}()",
+      "change": false,
+      "from": "modules/dataverse/auditexplorer/index.ts:156"
+     },
+     {
+      "method": "GET",
+      "path": "asyncoperations",
+      "change": false,
+      "from": "legacy/src/core/auditexplorer.ts:346"
+     },
+     {
+      "method": "GET",
+      "path": "audits",
+      "change": false,
+      "from": "legacy/src/core/auditexplorer.ts:152"
+     },
+     {
+      "method": "GET",
+      "path": "bulkdeleteoperations",
+      "change": false,
+      "from": "legacy/src/core/auditexplorer.ts:344"
+     },
+     {
+      "method": "GET",
+      "path": "EntityDefinitions",
+      "change": false,
+      "from": "legacy/src/core/audit.ts:57"
+     },
+     {
+      "method": "GET",
+      "path": "EntityDefinitions()",
+      "change": false,
+      "from": "legacy/src/core/auditorigin.ts:74"
+     },
+     {
+      "method": "GET",
+      "path": "flowruns",
+      "change": false,
+      "from": "legacy/src/core/auditorigin.ts:118"
+     },
+     {
+      "method": "GET",
+      "path": "organizations",
+      "change": false,
+      "from": "legacy/src/core/audit.ts:27"
+     },
+     {
+      "method": "GET",
+      "path": "sdkmessageprocessingsteps",
+      "change": false,
+      "from": "legacy/src/core/auditorigin.ts:65"
+     },
+     {
+      "method": "GET",
+      "path": "systemusers",
+      "change": false,
+      "from": "legacy/src/core/auditexplorer.ts:101"
+     },
+     {
+      "method": "GET",
+      "path": "workflows",
+      "change": false,
+      "from": "legacy/src/core/auditorigin.ts:61"
+     }
+    ],
+    "Microsoft Graph": [
+     {
+      "method": "GET",
+      "path": "security/auditLog/queries",
+      "change": false,
+      "from": "modules/dataverse/auditexplorer/index.ts:316"
+     },
+     {
+      "method": "POST",
+      "path": "security/auditLog/queries",
+      "change": true,
+      "from": "modules/dataverse/auditexplorer/index.ts:377"
+     },
+     {
+      "method": "GET",
+      "path": "security/auditLog/queries/{id}/records",
+      "change": false,
+      "from": "modules/dataverse/auditexplorer/index.ts:302"
+     }
+    ]
+   },
+   "startPoints": [
+    {
+     "kind": "route",
+     "name": "GET /api/auditexplorer/summary",
+     "endpoints": [
+      "GET EntityDefinitions",
+      "GET audits",
+      "GET organizations",
+      "GET systemusers"
+     ]
+    },
+    {
+     "kind": "route",
+     "name": "GET /api/auditexplorer/people",
+     "endpoints": [
+      "GET systemusers"
+     ]
+    },
+    {
+     "kind": "route",
+     "name": "GET /api/auditexplorer/activity",
+     "endpoints": [
+      "GET audits",
+      "GET systemusers"
+     ]
+    },
+    {
+     "kind": "route",
+     "name": "GET /api/auditexplorer/record",
+     "endpoints": [
+      "GET EntityDefinitions",
+      "GET EntityDefinitions()",
+      "GET audits",
+      "GET {EntitySetName}()"
+     ]
+    },
+    {
+     "kind": "route",
+     "name": "GET /api/auditexplorer/jobs",
+     "endpoints": [
+      "GET asyncoperations",
+      "GET bulkdeleteoperations",
+      "GET systemusers"
+     ]
+    },
+    {
+     "kind": "route",
+     "name": "GET /api/auditexplorer/origin",
+     "endpoints": [
+      "GET EntityDefinitions()",
+      "GET asyncoperations",
+      "GET flowruns",
+      "GET sdkmessageprocessingsteps",
+      "GET workflows"
+     ]
+    },
+    {
+     "kind": "route",
+     "name": "GET /api/auditexplorer/purview",
+     "endpoints": [
+      "GET security/auditLog/queries",
+      "GET security/auditLog/queries/{id}/records"
+     ]
+    },
+    {
+     "kind": "route",
+     "name": "POST /api/auditexplorer/purview/start",
+     "endpoints": [
+      "POST security/auditLog/queries"
+     ]
+    },
+    {
+     "kind": "runner",
+     "name": "auditexplorer.",
+     "endpoints": [
+      "POST security/auditLog/queries"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "usage",
+   "name": "Usage & performance",
+   "endpointCount": 15,
+   "services": {
+    "Dataverse Web API": [
+     {
+      "method": "GET",
+      "path": "adx_contentsnippets",
+      "change": false,
+      "from": "legacy/src/core/powerpages.ts:241"
+     },
+     {
+      "method": "GET",
+      "path": "adx_entitypermissions",
+      "change": false,
+      "from": "legacy/src/core/powerpages.ts:238"
+     },
+     {
+      "method": "GET",
+      "path": "adx_sitesettings",
+      "change": false,
+      "from": "legacy/src/core/powerpages.ts:234"
+     },
+     {
+      "method": "GET",
+      "path": "adx_webpages",
+      "change": false,
+      "from": "legacy/src/core/powerpages.ts:240"
+     },
+     {
+      "method": "GET",
+      "path": "adx_webroles",
+      "change": false,
+      "from": "legacy/src/core/powerpages.ts:236"
+     },
+     {
+      "method": "GET",
+      "path": "adx_websites",
+      "change": false,
+      "from": "legacy/src/core/powerpages.ts:229"
+     },
+     {
+      "method": "GET",
+      "path": "adx_webtemplates",
+      "change": false,
+      "from": "legacy/src/core/powerpages.ts:239"
+     },
+     {
+      "method": "GET",
+      "path": "audits",
+      "change": false,
+      "from": "legacy/src/core/useractivity.ts:146"
+     },
+     {
+      "method": "GET",
+      "path": "organizations",
+      "change": false,
+      "from": "legacy/src/core/useractivity.ts:172"
+     },
+     {
+      "method": "GET",
+      "path": "powerpagecomponents",
+      "change": false,
+      "from": "legacy/src/core/powerpages.ts:217"
+     },
+     {
+      "method": "GET",
+      "path": "powerpagecomponents()/powerpagecomponent_mspp_webrole_contact",
+      "change": false,
+      "from": "legacy/src/core/powerpages.ts:222"
+     },
+     {
+      "method": "GET",
+      "path": "powerpagesites",
+      "change": false,
+      "from": "legacy/src/core/powerpages.ts:214"
+     },
+     {
+      "method": "GET",
+      "path": "systemusers",
+      "change": false,
+      "from": "legacy/src/core/useractivity.ts:193"
+     }
+    ],
+    "Application Insights": [
+     {
+      "method": "GET",
+      "path": "apps/{id}",
+      "change": false,
+      "host": "api.applicationinsights.io",
+      "from": "connectors/app-insights/index.ts:23"
+     },
+     {
+      "method": "GET",
+      "path": "query",
+      "change": false,
+      "from": "connectors/app-insights/index.ts:28"
+     }
+    ]
+   },
+   "startPoints": [
+    {
+     "kind": "route",
+     "name": "GET /api/usage/summary",
+     "endpoints": [
+      "GET apps/{id}",
+      "GET audits",
+      "GET organizations",
+      "GET query",
+      "GET systemusers"
+     ]
+    },
+    {
+     "kind": "route",
+     "name": "GET /api/usage/powerpages",
+     "endpoints": [
+      "GET adx_contentsnippets",
+      "GET adx_entitypermissions",
+      "GET adx_sitesettings",
+      "GET adx_webpages",
+      "GET adx_webroles",
+      "GET adx_websites",
+      "GET adx_webtemplates",
+      "GET powerpagecomponents",
+      "GET powerpagecomponents()/powerpagecomponent_mspp_webrole_contact",
+      "GET powerpagesites"
+     ]
+    },
+    {
+     "kind": "route",
+     "name": "GET /api/usage/powerpages/compare",
+     "endpoints": [
+      "GET adx_contentsnippets",
+      "GET adx_entitypermissions",
+      "GET adx_sitesettings",
+      "GET adx_webpages",
+      "GET adx_webroles",
+      "GET adx_websites",
+      "GET adx_webtemplates",
+      "GET powerpagecomponents",
+      "GET powerpagecomponents()/powerpagecomponent_mspp_webrole_contact",
+      "GET powerpagesites"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "expiring",
+   "name": "Expiring & broken",
+   "endpointCount": 7,
+   "services": {
+    "Dataverse Web API": [
+     {
+      "method": "GET",
+      "path": "connectionreferences",
+      "change": false,
+      "from": "modules/dataverse/expiring/index.ts:196"
+     },
+     {
+      "method": "GET",
+      "path": "RetrieveCurrentOrganization()",
+      "change": false,
+      "from": "modules/dataverse/capacity/counts.ts:4"
+     },
+     {
+      "method": "GET",
+      "path": "workflows",
+      "change": false,
+      "from": "modules/dataverse/expiring/index.ts:183"
+     }
+    ],
+    "Power Platform admin": [
+     {
+      "method": "GET",
+      "path": "connections",
+      "change": false,
+      "from": "modules/dataverse/expiring/index.ts:224"
+     },
+     {
+      "method": "GET",
+      "path": "environments",
+      "change": false,
+      "from": "modules/dataverse/expiring/index.ts:213"
+     },
+     {
+      "method": "GET",
+      "path": "providers/Microsoft.BusinessAppPlatform/scopes/admin",
+      "change": false,
+      "host": "api.bap.microsoft.com",
+      "from": "connectors/power-automate/index.ts:28"
+     },
+     {
+      "method": "GET",
+      "path": "providers/Microsoft.PowerApps/scopes/admin/environments/{id}",
+      "change": false,
+      "host": "api.powerapps.com",
+      "from": "connectors/power-automate/index.ts:39"
+     }
+    ]
+   },
+   "startPoints": [
+    {
+     "kind": "route",
+     "name": "POST /api/expiring/check",
+     "endpoints": [
+      "GET RetrieveCurrentOrganization()",
+      "GET connectionreferences",
+      "GET connections",
+      "GET environments",
+      "GET providers/Microsoft.BusinessAppPlatform/scopes/admin",
+      "GET providers/Microsoft.PowerApps/scopes/admin/environments/{id}",
+      "GET workflows"
+     ]
+    },
+    {
+     "kind": "job",
+     "name": "expiring.daily",
+     "endpoints": [
+      "GET RetrieveCurrentOrganization()",
+      "GET connectionreferences",
+      "GET connections",
+      "GET environments",
+      "GET providers/Microsoft.BusinessAppPlatform/scopes/admin",
+      "GET providers/Microsoft.PowerApps/scopes/admin/environments/{id}",
+      "GET workflows"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "handover",
+   "name": "Connection handover",
+   "endpointCount": 10,
+   "services": {
+    "Dataverse Web API": [
+     {
+      "method": "GET",
+      "path": "connectionreferences",
+      "change": false,
+      "from": "modules/dataverse/handover/index.ts:182"
+     },
+     {
+      "method": "GET",
+      "path": "connectionreferences()",
+      "change": false,
+      "from": "modules/dataverse/handover/index.ts:412"
+     },
+     {
+      "method": "PATCH",
+      "path": "connectionreferences()",
+      "change": true,
+      "from": "modules/dataverse/handover/index.ts:415"
+     },
+     {
+      "method": "GET",
+      "path": "RetrieveCurrentOrganization()",
+      "change": false,
+      "from": "modules/dataverse/capacity/counts.ts:4"
+     },
+     {
+      "method": "GET",
+      "path": "systemusers",
+      "change": false,
+      "from": "modules/dataverse/handover/index.ts:140"
+     },
+     {
+      "method": "GET",
+      "path": "workflows",
+      "change": false,
+      "from": "modules/dataverse/handover/index.ts:173"
+     },
+     {
+      "method": "GET",
+      "path": "workflows()",
+      "change": false,
+      "from": "modules/dataverse/handover/index.ts:425"
+     },
+     {
+      "method": "PATCH",
+      "path": "workflows()",
+      "change": true,
+      "from": "modules/dataverse/handover/index.ts:432"
+     }
+    ],
+    "Power Platform admin": [
+     {
+      "method": "GET",
+      "path": "connections",
+      "change": false,
+      "from": "modules/dataverse/handover/index.ts:121"
+     },
+     {
+      "method": "GET",
+      "path": "providers/Microsoft.PowerApps/scopes/admin/environments/{id}",
+      "change": false,
+      "host": "api.powerapps.com",
+      "from": "connectors/power-automate/index.ts:39"
+     }
+    ]
+   },
+   "startPoints": [
+    {
+     "kind": "route",
+     "name": "POST /api/handover/plan",
+     "endpoints": [
+      "GET RetrieveCurrentOrganization()",
+      "GET connectionreferences",
+      "GET connections",
+      "GET providers/Microsoft.PowerApps/scopes/admin/environments/{id}",
+      "GET systemusers",
+      "GET workflows"
+     ]
+    },
+    {
+     "kind": "route",
+     "name": "POST /api/handover/apply",
+     "endpoints": [
+      "GET RetrieveCurrentOrganization()",
+      "GET connectionreferences",
+      "GET connectionreferences()",
+      "GET connections",
+      "GET providers/Microsoft.PowerApps/scopes/admin/environments/{id}",
+      "GET systemusers",
+      "GET workflows",
+      "GET workflows()",
+      "PATCH connectionreferences()",
+      "PATCH workflows()"
+     ]
+    },
+    {
+     "kind": "route",
+     "name": "POST /api/handover/undo",
+     "endpoints": [
+      "PATCH connectionreferences()",
+      "PATCH workflows()"
+     ]
+    },
+    {
+     "kind": "runner",
+     "name": "handover.",
+     "endpoints": [
+      "GET connectionreferences()",
+      "GET workflows()",
+      "PATCH connectionreferences()",
+      "PATCH workflows()"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "servicehealth",
+   "name": "Microsoft service health",
+   "endpointCount": 2,
+   "services": {
+    "Microsoft Graph": [
+     {
+      "method": "GET",
+      "path": "admin/serviceAnnouncement/healthOverviews",
+      "change": false,
+      "from": "modules/tenant/servicehealth/index.ts:28"
+     },
+     {
+      "method": "GET",
+      "path": "admin/serviceAnnouncement/issues",
+      "change": false,
+      "from": "modules/tenant/servicehealth/index.ts:29"
+     }
+    ]
+   },
+   "startPoints": [
+    {
+     "kind": "route",
+     "name": "GET /api/servicehealth/status",
+     "endpoints": [
+      "GET admin/serviceAnnouncement/healthOverviews",
+      "GET admin/serviceAnnouncement/issues"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "connectionreview",
+   "name": "Connection read access",
+   "endpointCount": 13,
+   "services": {
+    "Business Central": [
+     {
+      "method": "GET",
+      "path": "admin",
+      "change": false,
+      "host": "api.businesscentral.dynamics.com",
+      "from": "connectors/business-central/index.ts:16"
+     },
+     {
+      "method": "GET",
+      "path": "applications/BusinessCentral/environments",
+      "change": false,
+      "from": "modules/tenant/servicehealth/probes.ts:38"
+     },
+     {
+      "method": "GET",
+      "path": "companies",
+      "change": false,
+      "from": "modules/tenant/servicehealth/probes.ts:47"
+     }
+    ],
+    "Microsoft Graph": [
+     {
+      "method": "GET",
+      "path": "admin/serviceAnnouncement/healthOverviews",
+      "change": false,
+      "from": "modules/tenant/servicehealth/probes.ts:36"
+     },
+     {
+      "method": "GET",
+      "path": "organization",
+      "change": false,
+      "from": "modules/tenant/servicehealth/probes.ts:35"
+     }
+    ],
+    "Application Insights": [
+     {
+      "method": "GET",
+      "path": "apps/{id}",
+      "change": false,
+      "host": "api.applicationinsights.io",
+      "from": "connectors/app-insights/index.ts:23"
+     },
+     {
+      "method": "GET",
+      "path": "query",
+      "change": false,
+      "from": "modules/tenant/servicehealth/probes.ts:44"
+     }
+    ],
+    "Power Platform admin": [
+     {
+      "method": "GET",
+      "path": "environments",
+      "change": false,
+      "from": "modules/tenant/servicehealth/probes.ts:37"
+     },
+     {
+      "method": "GET",
+      "path": "providers/Microsoft.BusinessAppPlatform/scopes/admin",
+      "change": false,
+      "host": "api.bap.microsoft.com",
+      "from": "connectors/power-automate/index.ts:28"
+     }
+    ],
+    "Azure Resource Manager": [
+     {
+      "method": "GET",
+      "path": "resources",
+      "change": false,
+      "from": "modules/tenant/servicehealth/probes.ts:45"
+     },
+     {
+      "method": "GET",
+      "path": "subscriptions/{id}",
+      "change": false,
+      "host": "management.azure.com",
+      "from": "connectors/azure/index.ts:16"
+     }
+    ],
+    "SharePoint": [
+     {
+      "method": "GET",
+      "path": "web",
+      "change": false,
+      "from": "modules/tenant/servicehealth/probes.ts:46"
+     }
+    ],
+    "Dataverse Web API": [
+     {
+      "method": "GET",
+      "path": "WhoAmI",
+      "change": false,
+      "from": "connectors/dataverse/index.ts:26"
+     }
+    ]
+   },
+   "startPoints": [
+    {
+     "kind": "route",
+     "name": "GET /api/connectionreview/check",
+     "endpoints": [
+      "GET WhoAmI",
+      "GET admin",
+      "GET admin/serviceAnnouncement/healthOverviews",
+      "GET applications/BusinessCentral/environments",
+      "GET apps/{id}",
+      "GET companies",
+      "GET environments",
+      "GET organization",
+      "GET providers/Microsoft.BusinessAppPlatform/scopes/admin",
+      "GET query",
+      "GET resources",
+      "GET subscriptions/{id}",
+      "GET web"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "governance",
+   "name": "Environments & DLP",
+   "endpointCount": 4,
+   "services": {
+    "Dataverse Web API": [
+     {
+      "method": "GET",
+      "path": "connectionreferences",
+      "change": false,
+      "from": "legacy/src/core/configdata.ts:116"
+     },
+     {
+      "method": "GET",
+      "path": "workflows",
+      "change": false,
+      "from": "modules/tenant/governance/index.ts:60"
+     }
+    ],
+    "Power Platform admin": [
+     {
+      "method": "GET",
+      "path": "providers/Microsoft.BusinessAppPlatform/scopes/admin/environments",
+      "change": false,
+      "host": "api.bap.microsoft.com",
+      "from": "legacy/src/core/governance.ts:153"
+     },
+     {
+      "method": "GET",
+      "path": "providers/PowerPlatform.Governance/policies",
+      "change": false,
+      "host": "api.bap.microsoft.com",
+      "from": "legacy/src/core/governance.ts:202"
+     }
+    ]
+   },
+   "startPoints": [
+    {
+     "kind": "route",
+     "name": "GET /api/governance/report",
+     "endpoints": [
+      "GET providers/Microsoft.BusinessAppPlatform/scopes/admin/environments",
+      "GET providers/PowerPlatform.Governance/policies"
+     ]
+    },
+    {
+     "kind": "route",
+     "name": "GET /api/governance/flows",
+     "endpoints": [
+      "GET connectionreferences",
+      "GET providers/Microsoft.BusinessAppPlatform/scopes/admin/environments",
+      "GET providers/PowerPlatform.Governance/policies",
+      "GET workflows"
+     ]
+    },
+    {
+     "kind": "route",
+     "name": "GET /api/governance/workbook",
+     "endpoints": [
+      "GET providers/Microsoft.BusinessAppPlatform/scopes/admin/environments",
+      "GET providers/PowerPlatform.Governance/policies"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "registrations",
+   "endpointCount": 3,
+   "services": {
+    "Microsoft Graph": [
+     {
+      "method": "GET",
+      "path": "applications",
+      "change": false,
+      "from": "legacy/src/core/expiring.ts:67"
+     },
+     {
+      "method": "GET",
+      "path": "users",
+      "change": false,
+      "from": "modules/tenant/registrations/index.ts:48"
+     }
+    ],
+    "Dataverse Web API": [
+     {
+      "method": "GET",
+      "path": "systemusers",
+      "change": false,
+      "from": "legacy/src/core/expiring.ts:90"
+     }
+    ]
+   },
+   "startPoints": [
+    {
+     "kind": "route",
+     "name": "GET /api/registrations/expiry",
+     "endpoints": [
+      "GET applications",
+      "GET systemusers"
+     ]
+    },
+    {
+     "kind": "route",
+     "name": "GET /api/registrations/guests",
+     "endpoints": [
+      "GET users"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "licences",
+   "name": "Licences",
+   "endpointCount": 5,
+   "services": {
+    "Dataverse Web API": [
+     {
+      "method": "GET",
+      "path": "audits",
+      "change": false,
+      "from": "legacy/src/core/useractivity.ts:146"
+     },
+     {
+      "method": "GET",
+      "path": "organizations",
+      "change": false,
+      "from": "legacy/src/core/useractivity.ts:172"
+     },
+     {
+      "method": "GET",
+      "path": "systemusers",
+      "change": false,
+      "from": "legacy/src/core/useractivity.ts:193"
+     }
+    ],
+    "Microsoft Graph": [
+     {
+      "method": "GET",
+      "path": "subscribedSkus",
+      "change": false,
+      "from": "modules/tenant/licences/index.ts:117"
+     },
+     {
+      "method": "GET",
+      "path": "users",
+      "change": false,
+      "from": "modules/tenant/licences/index.ts:146"
+     }
+    ]
+   },
+   "startPoints": [
+    {
+     "kind": "route",
+     "name": "GET /api/licences/activity",
+     "endpoints": [
+      "GET audits",
+      "GET organizations",
+      "GET subscribedSkus",
+      "GET systemusers",
+      "GET users"
+     ]
+    },
+    {
+     "kind": "route",
+     "name": "GET /api/licences/activity-book",
+     "endpoints": [
+      "GET audits",
+      "GET organizations",
+      "GET subscribedSkus",
+      "GET systemusers",
+      "GET users"
+     ]
+    },
+    {
+     "kind": "route",
+     "name": "GET /api/licences/workbook",
+     "endpoints": [
+      "GET subscribedSkus",
+      "GET users"
+     ]
+    },
+    {
+     "kind": "route",
+     "name": "GET /api/licences/environments",
+     "endpoints": [
+      "GET systemusers"
+     ]
+    },
+    {
+     "kind": "route",
+     "name": "GET /api/licences/summary",
+     "endpoints": [
+      "GET subscribedSkus"
+     ]
+    },
+    {
+     "kind": "route",
+     "name": "GET /api/licences/holders",
+     "endpoints": [
+      "GET users"
+     ]
+    }
+   ]
+  }
+ ]
+}

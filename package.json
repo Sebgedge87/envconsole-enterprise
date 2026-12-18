@@ -15,7 +15,8 @@
     "hosted": "node dist/apps/hosted/main.js",
     "demo": "npm run build && node dist/apps/local/demo.js",
     "local": "npm run build && node dist/apps/local/main.js",
-    "help-shots": "npm run build && node scripts/help-shots.mjs && node scripts/build-web.mjs"
+    "help-shots": "npm run build && node scripts/help-shots.mjs && node scripts/build-web.mjs",
+    "api-endpoints": "node scripts/api-endpoints.mjs"
   },
   "license": "UNLICENSED",
   "devDependencies": {
