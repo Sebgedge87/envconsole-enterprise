@@ -47,7 +47,7 @@ To run it on your own PC (local mode: one organisation, data in `.data/`, you ar
 npm run local
 ```
 
-To make a ready-to-run Windows copy (portable Node included, nothing to install), run the command below and unzip `release/AdminConsole-win-x64.zip` on the PC. Then double-click `Admin Console.cmd`. Its data lives in `%LOCALAPPDATA%\Admin Console\data`; copy an existing `.data` folder's contents there to keep your clients.
+A ready-to-run Windows copy (portable Node included, nothing to install) is committed as `release/AdminConsole-win-x64.zip`: download it from GitHub and unzip it on the PC. To refresh it after changes, run the command below and commit the new zip. Then double-click `Admin Console.cmd`. Its data lives in `%LOCALAPPDATA%\Admin Console\data`; copy an existing `.data` folder's contents there to keep your clients.
 
 ```bash
 npm run package-windows
