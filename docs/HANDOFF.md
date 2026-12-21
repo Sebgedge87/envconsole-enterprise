@@ -503,4 +503,12 @@ Then three gaps across the app (agreed 21 December):
    - **Azure Functions behind integrations.** Runtime versions near end of support and settings that aren't Key Vault references (only through GET reads; app settings that need a POST "list" call are left out and the page says so).
    Business Central extension code and canvas app formulas can't be read through the APIs; say so on the page.
 
-After these, carry on with: finishing Linked records (demo data, docs, screenshots, full suite), planning Merge records, and the final step (api-endpoints, deck, Windows zip).
+After these, carry on with: finishing Linked records (demo data, docs, screenshots, full suite) and Merge records.
+
+11. **Code review of this repo — last** (agreed 21 December), once everything above is done so all new code is covered:
+   - `/code-review` at high effort, area by area: platform, then each group of modules, then the web app;
+   - `/security-review` on sign-in, the HTTP server, the change route and every route that changes a client system;
+   - `npm audit` on the production packages;
+   - each confirmed bug fixed with a test, one commit per area; anything left listed here.
+
+Then the final step: api-endpoints, deck, and the Windows zip (rebuilt after the review fixes).
