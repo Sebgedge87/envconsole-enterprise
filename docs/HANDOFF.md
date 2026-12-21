@@ -480,4 +480,17 @@ Then three gaps across the app (agreed 21 December):
    - **Executive summary.** A one- or two-page branded Word document: health score and its trend, top risks, what's expiring soon, and capacity.
    - **The pack.** On the Reports page: choose client, environments, month and audience (your team or the client), and download one zip. It starts with the executive summary as the contents page, holds every report that has data, and ends with a list of the reports left out and why. Add the pack as a report in Report delivery so it can be made monthly. Reads only; making it never changes client systems.
 
+8. **New functions** (agreed 21 December). Each follows the usual rules: reads only, or the change route with reason, permission, approval and an audit entry per item.
+   - **Duplicate accounts and contacts.** Likely duplicates by name, email or phone, each pair linking to Linked records and Merge records. Reads only.
+   - **Environment lifecycle.** Create an environment (the one function the original console had that Enterprise lacks), take a manual backup, list backups, restore, and copy to a sandbox, through the Power Platform API. All changes; restoring over production needs two approvers.
+   - **Free up storage.** Carry out the Capacity page's clean-ups: delete audit logs before a date, and bulk deletes of old system jobs, email attachments and plug-in trace logs, each showing the expected saving first.
+   - **Administration mode.** Turn it on (optionally stopping background jobs) and off for deployments, with an alert if an environment is left in it.
+   - **Mailbox and email health.** Every mailbox's approval and test status, server-side sync errors and email server profiles. Reads only.
+   - **Deployment pipelines.** Power Platform Pipelines and their run history, and starting an approved deployment (the console starts Microsoft's pipeline; it never imports solutions itself).
+9. **More functions** (agreed 21 December):
+   - **Deprecated client script.** Scan JavaScript web resources for deprecated client API (`Xrm.Page`, `getServerUrl`, old `ClientGlobalContext` use and similar), listed by form and file, with the replacement for each. Reads only; a health finding as well as a page.
+   - **Column security and sharing.** Field security profiles and who they cover, plus records shared directly with people or teams (principalobjectaccess counts by table) as an access and storage risk. Reads only.
+   - **Copilot Studio and AI usage.** Agents in each environment, their owners and when they last ran, and AI Builder and Copilot credit use against what's included. Reads only.
+   - **Managed Environments settings.** Which environments are Managed Environments, and their sharing limits, solution checker enforcement, usage insights and IP firewall settings, compared with good practice. Reads only.
+
 After these, carry on with: finishing Linked records (demo data, docs, screenshots, full suite), planning Merge records, and the final step (api-endpoints, deck, Windows zip).
