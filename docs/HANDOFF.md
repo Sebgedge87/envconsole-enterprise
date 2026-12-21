@@ -465,51 +465,7 @@ Edge 159 / Chrome 158 turned off browser XSLT (Microsoft MC1592704: legacy Advan
 
 Agreed on 21 December after an architecture review. The console is already API-first: the modules call Microsoft's REST APIs directly and don't run PAC CLI or PowerShell. No rewrite in C#; these smaller changes instead:
 
-1. **Power Platform API.** Move the remaining calls to `api.bap.microsoft.com`, `api.powerapps.com` and `service.powerapps.com` to `api.powerplatform.com` where the Power Platform API covers them. Keep the old call as a fallback where it doesn't, and list which here.
-2. **Azure Resource Graph.** Find resources across subscriptions with one Resource Graph query in place of an ARM read per subscription (`platform/connect/discovery.ts` and the Azure modules). A Resource Graph query is sent by POST but only reads; record it as an exception to the GET-only rule.
-3. **Token fallbacks.** Retire the `pwsh` and `az` token routes in `legacy/src/core/auth.ts` and `azureidentity.ts` once hosted Entra sign-in (task 62) is done; until then, leave them in place.
-
-Then three gaps across the app (agreed 21 December):
-
-4. **Accessibility checks.** Add axe-core (as a dev dependency) to the page-open run so every page is checked for missing labels, contrast and keyboard problems; fix what it finds, page by page.
-5. **Export on every table.** A "Download Excel" button in the shared `DataTable` (kit.tsx), exporting the rows as filtered and sorted, through `platform/documents/xlsx`. Pages with their own richer download keep it.
-6. **How old the data is.** A "Read 10:42 today" line with a Refresh button on every page that reads from Microsoft, through one shared component, so screenshots and reports show when the data was read.
-
-7. **Client report pack** (agreed 21 December), in three parts:
-   - **Every download on the Reports page.** Register the downloads that pages already have but the Reports page doesn't list (Licences, Flows & plug-ins, Quotas & limits, Updates & hotfixes, Vulnerabilities, Customer Insights – Journeys, Linked records, and any others found) as manifest reports.
-   - **Executive summary.** A one- or two-page branded Word document: health score and its trend, top risks, what's expiring soon, and capacity.
-   - **The pack.** On the Reports page: choose client, environments, month and audience (your team or the client), and download one zip. It starts with the executive summary as the contents page, holds every report that has data, and ends with a list of the reports left out and why. Add the pack as a report in Report delivery so it can be made monthly. Reads only; making it never changes client systems.
-
-8. **New functions** (agreed 21 December). Each follows the usual rules: reads only, or the change route with reason, permission, approval and an audit entry per item.
-   - **Duplicate accounts and contacts.** Likely duplicates by name, email or phone, each pair linking to Linked records and Merge records. Reads only.
-   - **Environment lifecycle.** Create an environment (the one function the original console had that Enterprise lacks), take a manual backup, list backups, restore, and copy to a sandbox, through the Power Platform API. All changes; restoring over production needs two approvers.
-   - **Free up storage.** Carry out the Capacity page's clean-ups: delete audit logs before a date, and bulk deletes of old system jobs, email attachments and plug-in trace logs, each showing the expected saving first.
-   - **Administration mode.** Turn it on (optionally stopping background jobs) and off for deployments, with an alert if an environment is left in it.
-   - **Mailbox and email health.** Every mailbox's approval and test status, server-side sync errors and email server profiles. Reads only.
-   - **Deployment pipelines.** Power Platform Pipelines and their run history, and starting an approved deployment (the console starts Microsoft's pipeline; it never imports solutions itself).
-9. **More functions** (agreed 21 December):
-   - **Deprecated client script.** Scan JavaScript web resources for deprecated client API (`Xrm.Page`, `getServerUrl`, old `ClientGlobalContext` use and similar), listed by form and file, with the replacement for each. Reads only; a health finding as well as a page.
-   - **Column security and sharing.** Field security profiles and who they cover, plus records shared directly with people or teams (principalobjectaccess counts by table) as an access and storage risk. Reads only.
-   - **Copilot Studio and AI usage.** Agents in each environment, their owners and when they last ran, and AI Builder and Copilot credit use against what's included. Reads only.
-   - **Managed Environments settings.** Which environments are Managed Environments, and their sharing limits, solution checker enforcement, usage insights and IP firewall settings, compared with good practice. Reads only.
-
-10. **Client code review** (agreed 21 December): a review of the client's own code, not this repo. One "Code review" page per environment, optionally limited to one solution, listing findings by component and file with severity and the fix; Excel and Word downloads; findings feed the health score and the report pack. Reads only (GET); it never changes the client's code. It brings together what exists and adds:
-   - **Plug-ins.** The existing assembly scan (framework, secrets, fixed web addresses, old libraries) and step checks, plus: synchronous steps on Retrieve and RetrieveMultiple, Update steps with no filtering columns, images that take every column, one assembly registered on many tables, and the plug-ins throwing most often in the trace log.
-   - **JavaScript web resources.** Deprecated client API (item 9's scan), synchronous XMLHttpRequest, `eval` and `new Function`, fixed organisation addresses, GUIDs and secrets, old library versions (jQuery and similar), `console.log` left in, and web resources no form uses.
-   - **Cloud flows** (from the flow definition). No error handling (no Scope with run-after on failure), loops without concurrency settings over large lists, fixed addresses, emails and GUIDs where an environment variable belongs, connections not through connection references, HTTP actions with secrets and no secure inputs, triggers with no filter, and Do until without limits.
-   - **Classic workflows and business rules.** Counts, and which should move to flows (wording per the XSLT rule).
-   - **Custom APIs and custom connectors.** Who can call them and how they authenticate.
-   - **Microsoft Solution Checker** results from the existing tab, in the same list.
-   - **Azure Functions behind integrations.** Runtime versions near end of support and settings that aren't Key Vault references (only through GET reads; app settings that need a POST "list" call are left out and the page says so).
-   Business Central extension code and canvas app formulas can't be read through the APIs; say so on the page.
-
-11. **Functions by area** (agreed 21 December). All read only.
-   - **Tenant:** admin account security (Conditional Access and MFA coverage for admins and the service accounts that own flows and connections, for Cyber Essentials); Power Platform tenant settings (who can create environments and trials, tenant isolation, Copilot settings); the effect of a DLP change (which flows and apps a proposed policy would break).
-   - **Business Central:** users with SUPER and permission sets that give wide access; extensions (per-tenant and AppSource, available updates, readiness for the next major version); database size by company and table against capacity.
-   - **SharePoint:** Dataverse document locations pointing at deleted or moved sites and folders; site storage against quota, with large or old versions that could be cleared; sensitivity and retention label coverage.
-   - **Azure:** monthly cost by resource group with integration resources (Functions, Logic Apps, Service Bus) shown separately (needs Cost Management Reader; the cost query is sent by POST but only reads, an exception like Resource Graph); Azure Advisor recommendations and the Defender for Cloud secure score; Function and Logic App failures over time, linked to the Dataverse runs they affect.
-
-12. **Data model for the Data Model Explorer** (agreed 21 December). Reads only. The Explorer is the user's own standalone ERD and model designer (not in this repo); it imports its model JSON, whose shape is:
+1. **First: Data model for the Data Model Explorer** (agreed 21 December; do this before everything else). Reads only. The Explorer is the user's own standalone ERD and model designer (not in this repo); it imports its model JSON, whose shape is:
    - **Model JSON** (best fit: no Excel layout to match). Checked on import: an object with a `tables` array and a `publisher`.
      - Top level: `{ name, updatedAt, publisher: { prefix, uniqueName, displayName, optionValuePrefix }, tables: [...], globalChoices?: [{ name, displayName, options: [{ value, label }] }] }`.
      - Table: `id, logicalName, schemaName, displayName, pluralName, description, area, isCustom, ownershipType ("UserOwned"|"OrganizationOwned"), auditEnabled, primaryNameColumn, primaryKeyColumn, isActivity, hasNotes, hasActivities, objectTypeCode, showInErd, purpose, comments, staticData, extraColumns: string[], alternateKeys?: [{ name, displayName, columns }], fields: [...]`.
@@ -549,6 +505,50 @@ Then three gaps across the app (agreed 21 December):
      - With `fakeMicrosoft`: app → tables, counts, the JSON shape (a fixture that passes the Explorer's own check: a `tables` array, a `publisher`, the field keys), snapshot diff, and GET only.
      - A manual check: import the JSON into the Explorer and confirm the ERD draws.
    - **Don't commit** the Explorer HTML (5.5 MB, the user's own tool). Record its JSON shape in HANDOFF instead, as above.
+
+2. **Power Platform API.** Move the remaining calls to `api.bap.microsoft.com`, `api.powerapps.com` and `service.powerapps.com` to `api.powerplatform.com` where the Power Platform API covers them. Keep the old call as a fallback where it doesn't, and list which here.
+3. **Azure Resource Graph.** Find resources across subscriptions with one Resource Graph query in place of an ARM read per subscription (`platform/connect/discovery.ts` and the Azure modules). A Resource Graph query is sent by POST but only reads; record it as an exception to the GET-only rule.
+4. **Token fallbacks.** Retire the `pwsh` and `az` token routes in `legacy/src/core/auth.ts` and `azureidentity.ts` once hosted Entra sign-in (task 62) is done; until then, leave them in place.
+
+Then three gaps across the app (agreed 21 December):
+
+5. **Accessibility checks.** Add axe-core (as a dev dependency) to the page-open run so every page is checked for missing labels, contrast and keyboard problems; fix what it finds, page by page.
+6. **Export on every table.** A "Download Excel" button in the shared `DataTable` (kit.tsx), exporting the rows as filtered and sorted, through `platform/documents/xlsx`. Pages with their own richer download keep it.
+7. **How old the data is.** A "Read 10:42 today" line with a Refresh button on every page that reads from Microsoft, through one shared component, so screenshots and reports show when the data was read.
+
+8. **Client report pack** (agreed 21 December), in three parts:
+   - **Every download on the Reports page.** Register the downloads that pages already have but the Reports page doesn't list (Licences, Flows & plug-ins, Quotas & limits, Updates & hotfixes, Vulnerabilities, Customer Insights – Journeys, Linked records, and any others found) as manifest reports.
+   - **Executive summary.** A one- or two-page branded Word document: health score and its trend, top risks, what's expiring soon, and capacity.
+   - **The pack.** On the Reports page: choose client, environments, month and audience (your team or the client), and download one zip. It starts with the executive summary as the contents page, holds every report that has data, and ends with a list of the reports left out and why. Add the pack as a report in Report delivery so it can be made monthly. Reads only; making it never changes client systems.
+
+9. **New functions** (agreed 21 December). Each follows the usual rules: reads only, or the change route with reason, permission, approval and an audit entry per item.
+   - **Duplicate accounts and contacts.** Likely duplicates by name, email or phone, each pair linking to Linked records and Merge records. Reads only.
+   - **Environment lifecycle.** Create an environment (the one function the original console had that Enterprise lacks), take a manual backup, list backups, restore, and copy to a sandbox, through the Power Platform API. All changes; restoring over production needs two approvers.
+   - **Free up storage.** Carry out the Capacity page's clean-ups: delete audit logs before a date, and bulk deletes of old system jobs, email attachments and plug-in trace logs, each showing the expected saving first.
+   - **Administration mode.** Turn it on (optionally stopping background jobs) and off for deployments, with an alert if an environment is left in it.
+   - **Mailbox and email health.** Every mailbox's approval and test status, server-side sync errors and email server profiles. Reads only.
+   - **Deployment pipelines.** Power Platform Pipelines and their run history, and starting an approved deployment (the console starts Microsoft's pipeline; it never imports solutions itself).
+10. **More functions** (agreed 21 December):
+   - **Deprecated client script.** Scan JavaScript web resources for deprecated client API (`Xrm.Page`, `getServerUrl`, old `ClientGlobalContext` use and similar), listed by form and file, with the replacement for each. Reads only; a health finding as well as a page.
+   - **Column security and sharing.** Field security profiles and who they cover, plus records shared directly with people or teams (principalobjectaccess counts by table) as an access and storage risk. Reads only.
+   - **Copilot Studio and AI usage.** Agents in each environment, their owners and when they last ran, and AI Builder and Copilot credit use against what's included. Reads only.
+   - **Managed Environments settings.** Which environments are Managed Environments, and their sharing limits, solution checker enforcement, usage insights and IP firewall settings, compared with good practice. Reads only.
+
+11. **Client code review** (agreed 21 December): a review of the client's own code, not this repo. One "Code review" page per environment, optionally limited to one solution, listing findings by component and file with severity and the fix; Excel and Word downloads; findings feed the health score and the report pack. Reads only (GET); it never changes the client's code. It brings together what exists and adds:
+   - **Plug-ins.** The existing assembly scan (framework, secrets, fixed web addresses, old libraries) and step checks, plus: synchronous steps on Retrieve and RetrieveMultiple, Update steps with no filtering columns, images that take every column, one assembly registered on many tables, and the plug-ins throwing most often in the trace log.
+   - **JavaScript web resources.** Deprecated client API (item 10's scan), synchronous XMLHttpRequest, `eval` and `new Function`, fixed organisation addresses, GUIDs and secrets, old library versions (jQuery and similar), `console.log` left in, and web resources no form uses.
+   - **Cloud flows** (from the flow definition). No error handling (no Scope with run-after on failure), loops without concurrency settings over large lists, fixed addresses, emails and GUIDs where an environment variable belongs, connections not through connection references, HTTP actions with secrets and no secure inputs, triggers with no filter, and Do until without limits.
+   - **Classic workflows and business rules.** Counts, and which should move to flows (wording per the XSLT rule).
+   - **Custom APIs and custom connectors.** Who can call them and how they authenticate.
+   - **Microsoft Solution Checker** results from the existing tab, in the same list.
+   - **Azure Functions behind integrations.** Runtime versions near end of support and settings that aren't Key Vault references (only through GET reads; app settings that need a POST "list" call are left out and the page says so).
+   Business Central extension code and canvas app formulas can't be read through the APIs; say so on the page.
+
+12. **Functions by area** (agreed 21 December). All read only.
+   - **Tenant:** admin account security (Conditional Access and MFA coverage for admins and the service accounts that own flows and connections, for Cyber Essentials); Power Platform tenant settings (who can create environments and trials, tenant isolation, Copilot settings); the effect of a DLP change (which flows and apps a proposed policy would break).
+   - **Business Central:** users with SUPER and permission sets that give wide access; extensions (per-tenant and AppSource, available updates, readiness for the next major version); database size by company and table against capacity.
+   - **SharePoint:** Dataverse document locations pointing at deleted or moved sites and folders; site storage against quota, with large or old versions that could be cleared; sensitivity and retention label coverage.
+   - **Azure:** monthly cost by resource group with integration resources (Functions, Logic Apps, Service Bus) shown separately (needs Cost Management Reader; the cost query is sent by POST but only reads, an exception like Resource Graph); Azure Advisor recommendations and the Defender for Cloud secure score; Function and Logic App failures over time, linked to the Dataverse runs they affect.
 
 After these, carry on with: finishing Linked records (demo data, docs, screenshots, full suite) and Merge records.
 
