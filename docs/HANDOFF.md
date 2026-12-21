@@ -509,9 +509,50 @@ Then three gaps across the app (agreed 21 December):
    - **SharePoint:** Dataverse document locations pointing at deleted or moved sites and folders; site storage against quota, with large or old versions that could be cleared; sensitivity and retention label coverage.
    - **Azure:** monthly cost by resource group with integration resources (Functions, Logic Apps, Service Bus) shown separately (needs Cost Management Reader; the cost query is sent by POST but only reads, an exception like Resource Graph); Azure Advisor recommendations and the Defender for Cloud secure score; Function and Logic App failures over time, linked to the Dataverse runs they affect.
 
+12. **Data model for the Data Model Explorer** (agreed 21 December). Reads only. The Explorer is the user's own standalone ERD and model designer (not in this repo); it imports its model JSON, whose shape is:
+   - **Model JSON** (best fit: no Excel layout to match). Checked on import: an object with a `tables` array and a `publisher`.
+     - Top level: `{ name, updatedAt, publisher: { prefix, uniqueName, displayName, optionValuePrefix }, tables: [...], globalChoices?: [{ name, displayName, options: [{ value, label }] }] }`.
+     - Table: `id, logicalName, schemaName, displayName, pluralName, description, area, isCustom, ownershipType ("UserOwned"|"OrganizationOwned"), auditEnabled, primaryNameColumn, primaryKeyColumn, isActivity, hasNotes, hasActivities, objectTypeCode, showInErd, purpose, comments, staticData, extraColumns: string[], alternateKeys?: [{ name, displayName, columns }], fields: [...]`.
+     - Field: `id, logicalName, schemaName, displayName, attributeType, description, isCustom, sourceType ("Simple"|"Calculated"|"Rollup"|"Formula"), requiredLevel, secured, additionalData (multi-line "Key: value", e.g. "Targets: contact", "Max Length: 100", "Options:\n1: A"), showInErd, addToForm, comment, relationshipType ("N:1"|"N:N"|""), relationshipName, cascadeDelete, extras: Record<string,string>`.
+     - `extraColumns` on the table, with matching `extras` keys on fields, carry custom data that the Explorer keeps and shows. That's where record counts, app use and versions go without changing the Explorer.
+   - **Choose the scope:** one environment, then the apps to model.
+     - Every model-driven app comes from `appmodules`, and the tables each app uses from `appmodulecomponents` (component type 1 = table).
+     - App use (users and opens in the last 30/90 days) comes from the existing Usage & performance readings, so the client can pick the apps actually used.
+     - Optionally add a solution's tables, or type extra tables.
+   - **What's read for each table:**
+     - Table metadata, columns and relationships. Reuse the Data model page's reader (`legacy/src/core/datamodel.ts` `checkDataModel` through `modules/dataverse/datamodel`), extended with column types, required level, max length, choices, lookup targets and alternate keys.
+     - Record counts through `RetrieveTotalRecordCount`, in batches as `modules/dataverse/capacity/counts.ts` does.
+     - Which solutions each table is in, with the solution versions.
+     - Custom vs standard, and which of the chosen apps use the table.
+   - **Part of Support view's discovery** (the user asked for this). The discovery snapshot already keeps a small `dataModel` (custom tables and columns), and `dataModelChanges` (`legacy/src/core/cmdb.ts`) already lists what changed between snapshots. Build on that rather than a separate store:
+     - The daily discovery job adds the richer model to each snapshot: apps → tables, relationships, record counts, solution versions and app use.
+     - Do this in `modules/dataverse/supportview`, keeping the `legacy/` file unchanged: store it as an extra snapshot part (for example `appModel`) beside the legacy snapshot.
+     - Support view gets a "Data model" section: tables by app, counts, and what changed since the snapshot before.
+     - Changes in record counts go in too: a table growing fast, or a new custom table.
+     - The Configuration discovery report (Excel and zip) gains a Data model sheet, and the zip gains the Explorer JSON.
+   - **Versioning:**
+     - Every discovery snapshot is a version of the model, so the Explorer JSON can be downloaded from any snapshot, not just today's.
+     - Changes between any two snapshots show on Support view.
+     - The model name carries the environment, the snapshot date and the solution versions.
+   - **Export:**
+     - Explorer model JSON. Standard tables use `isCustom: false`. The publisher comes from the most common custom prefix, marked as inferred.
+     - `area` is the app name, or "Shared" when several apps use a table.
+     - `showInErd` is true for the chosen apps' tables and their lookup columns.
+     - Relationships are written as N:1 lookup fields with `Targets:`, plus N:N rows.
+     - `extraColumns` hold Record count, Apps, Solutions (versions) and Last modified, so they show in the Explorer.
+     - Also an Excel data dictionary (the existing workbook plus the new columns), and a Mermaid ERD, which the page already makes.
+   - **Pages:**
+     - The Data model page gets a "From apps" mode alongside today's typed list, for an on-demand model.
+     - Support view shows the model from each discovery snapshot, with "Download for Data Model Explorer" on each.
+     - Both use the same reader and the same JSON builder (a new `modules/dataverse/datamodel/explorer.ts`). Support view may import it, because both are dataverse modules.
+   - **Tests:**
+     - With `fakeMicrosoft`: app → tables, counts, the JSON shape (a fixture that passes the Explorer's own check: a `tables` array, a `publisher`, the field keys), snapshot diff, and GET only.
+     - A manual check: import the JSON into the Explorer and confirm the ERD draws.
+   - **Don't commit** the Explorer HTML (5.5 MB, the user's own tool). Record its JSON shape in HANDOFF instead, as above.
+
 After these, carry on with: finishing Linked records (demo data, docs, screenshots, full suite) and Merge records.
 
-12. **Code review of this repo — last** (agreed 21 December), once everything above is done so all new code is covered:
+13. **Code review of this repo — last** (agreed 21 December), once everything above is done so all new code is covered:
    - `/code-review` at high effort, area by area: platform, then each group of modules, then the web app;
    - `/security-review` on sign-in, the HTTP server, the change route and every route that changes a client system;
    - `npm audit` on the production packages;
