@@ -460,3 +460,13 @@ The user pointed out that Microsoft retired the release planner (15 November 202
 ## XSLT removal (21 December 2026)
 Edge 159 / Chrome 158 turned off browser XSLT (Microsoft MC1592704: legacy Advanced Find and report viewer online; Form Editor and Manage Roles on-premises). `modules/dataverse/health/deprecated.ts` gains probe `classic-reports` (`reports?$filter=reporttypecode eq 1 and iscustomreport eq true`, a count only), so the check's version is 3; probes after `deprecated-products` keep earlier finding positions. `workflow.ts` advice: classic background workflows → cloud flows; real-time workflows stay valid. Wording rule (owner, 21 December 2026): re-enabling XSLT is only ever a "temporary workaround" with a migration plan; alternatives are modern flows and PBIRS. Not checked against Microsoft's docs page itself (only the Message Center text through third-party mirrors): the "classic workflows no longer work" point isn't in MC1592704; background workflows still run, and only editing them in the classic designer is reported as affected.
 
+
+## Staged for Friday 25 December 2026
+
+Agreed on 21 December after an architecture review. The console is already API-first: the modules call Microsoft's REST APIs directly and don't run PAC CLI or PowerShell. No rewrite in C#; these smaller changes instead:
+
+1. **Power Platform API.** Move the remaining calls to `api.bap.microsoft.com`, `api.powerapps.com` and `service.powerapps.com` to `api.powerplatform.com` where the Power Platform API covers them. Keep the old call as a fallback where it doesn't, and list which here.
+2. **Azure Resource Graph.** Find resources across subscriptions with one Resource Graph query in place of an ARM read per subscription (`platform/connect/discovery.ts` and the Azure modules). A Resource Graph query is sent by POST but only reads; record it as an exception to the GET-only rule.
+3. **Token fallbacks.** Retire the `pwsh` and `az` token routes in `legacy/src/core/auth.ts` and `azureidentity.ts` once hosted Entra sign-in (task 62) is done; until then, leave them in place.
+
+After these, carry on with: finishing Linked records (demo data, docs, screenshots, full suite), planning Merge records, and the final step (api-endpoints, deck, Windows zip).
