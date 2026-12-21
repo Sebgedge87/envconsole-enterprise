@@ -38,6 +38,7 @@ const topics: Record<string, string> = {
   "#/datamodel": "data-model",
   "#/cascade": "delete-update-check",
   "#/forget": "right-to-be-forgotten",
+  "#/linked": "linked-records",
   "#/datacheck": "data-checks",
   "#/handover": "connection-handover",
   "#/security": "security-roles",
