@@ -456,3 +456,7 @@ The user pointed out that Microsoft retired the release planner (15 November 202
 - Not done from the plan: the Word release wave report doesn't have the timeline; the Roadmap page has its own Excel download.
 - Release wave impact keeps its name and route; its text and import now say AI at Work.
 - Demo: six made-up roadmap items.
+
+## XSLT removal (21 December 2026)
+Edge 159 / Chrome 158 turned off browser XSLT (Microsoft MC1592704: legacy Advanced Find and report viewer online; Form Editor and Manage Roles on-premises). `modules/dataverse/health/deprecated.ts` gains probe `classic-reports` (`reports?$filter=reporttypecode eq 1 and iscustomreport eq true`, a count only), so the check's version is 3; probes after `deprecated-products` keep earlier finding positions. `workflow.ts` advice: classic background workflows → cloud flows; real-time workflows stay valid. Wording rule (owner, 21 December 2026): re-enabling XSLT is only ever a "temporary workaround" with a migration plan; alternatives are modern flows and PBIRS. Not checked against Microsoft's docs page itself (only the Message Center text through third-party mirrors): the "classic workflows no longer work" point isn't in MC1592704; background workflows still run, and only editing them in the classic designer is reported as affected.
+

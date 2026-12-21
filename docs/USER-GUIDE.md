@@ -111,6 +111,17 @@ The **Word** and **HTML** health reports are the original console's full report.
 
 **Synapse Link** shows Azure Synapse Link and Fabric data export profiles, per-table synchronisation state, failures, stale tables (no sync for over 24 hours) and the last synchronisation time (read-only). Failed profiles or tables and stale or paused tables also raise alerts in the **Alerts** centre.
 
+## Browsers without XSLT (Edge 159, Chrome 158)
+Edge 159 and Chrome 158 no longer run XSLT, and Edge 159 is now widely rolled out. Microsoft's message MC1592704 says these legacy screens degrade as a result: the old Advanced Find and the report viewer in Power Apps, and the Form Editor and Manage Roles in Dynamics 365 on-premises. Microsoft isn't updating them and points to modern advanced find, the modern form designer and Power Platform environment settings.
+
+The health check's **Deprecated Microsoft products** check now counts the client's own classic (SSRS) reports. The **Classic background workflows** advice recommends moving them to Power Automate cloud flows. **Real-time workflows** remain a valid choice where logic must run inside the save.
+
+What we recommend to clients:
+
+- Move classic reports to Power BI or Power BI Report Server (PBIRS), or to documents made by Power Automate flows. Move classic background workflows to cloud flows.
+- Don't recommend turning XSLT back on through browser flags or the browser policy, except as a **temporary workaround** together with a plan to move to the alternatives as soon as possible. Microsoft supports the policy for Power Platform only until August 2027.
+- If a client asks why: XSLT in the browser is an insecure, often-targeted technology. Automated agents now probe systems daily, rather than an attacker having to pick a system out. Keeping it on works against Cyber Essentials and ISO 27001 obligations, for the client and for us. Firefox still runs XSLT for now, but Mozilla says this is to give people time to move, not because its version is secure.
+
 ## Reports
 Use the client Word summaries for Business Central, Azure or SharePoint to share priorities and recommended actions. Check coverage first. Partial results omit the overall score.
 Word and HTML reports carry your branding: your logo and product name in the page header on every page, and the client's logo with a "Prepared by … for …" line on page 1. Logos come from Settings › Branding and Settings › Clients.

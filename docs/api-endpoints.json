@@ -1,5 +1,5 @@
 {
- "generated": "2026-12-18",
+ "generated": "2026-12-21",
  "note": "Read from the code by scripts/api-endpoints.mjs. Each endpoint is one the function can call; how many calls it makes depends on the data and the buttons used.",
  "modules": [
   {
@@ -1118,7 +1118,7 @@
   {
    "id": "health",
    "name": "Dataverse health check",
-   "endpointCount": 75,
+   "endpointCount": 76,
    "services": {
     "Dataverse Web API": [
      {
@@ -1366,6 +1366,12 @@
       "path": "RemoveActiveCustomizations",
       "change": true,
       "from": "modules/dataverse/health/changes.ts:169"
+     },
+     {
+      "method": "GET",
+      "path": "reports",
+      "change": false,
+      "from": "modules/dataverse/health/deprecated.ts:28"
      },
      {
       "method": "GET",
@@ -1672,6 +1678,7 @@
      "name": "GET /api/health/value",
      "endpoints": [
       "GET incidents",
+      "GET reports",
       "GET solutions",
       "GET workflows"
      ]
@@ -1720,6 +1727,7 @@
       "GET powerpagecomponents()/powerpagecomponent_mspp_webrole_contact",
       "GET powerpagesites",
       "GET privileges",
+      "GET reports",
       "GET roles",
       "GET savedqueries",
       "GET sdkmessageprocessingstepimages",
@@ -1783,6 +1791,7 @@
       "GET powerpagecomponents()/powerpagecomponent_mspp_webrole_contact",
       "GET powerpagesites",
       "GET privileges",
+      "GET reports",
       "GET roles",
       "GET savedqueries",
       "GET sdkmessageprocessingstepimages",
@@ -1846,6 +1855,7 @@
       "GET powerpagecomponents()/powerpagecomponent_mspp_webrole_contact",
       "GET powerpagesites",
       "GET privileges",
+      "GET reports",
       "GET roles",
       "GET savedqueries",
       "GET sdkmessageprocessingstepimages",
@@ -1870,6 +1880,7 @@
      "name": "GET /api/health/model",
      "endpoints": [
       "GET incidents",
+      "GET reports",
       "GET solutions",
       "GET workflows"
      ]
@@ -1879,6 +1890,7 @@
      "name": "PUT /api/health/model",
      "endpoints": [
       "GET incidents",
+      "GET reports",
       "GET solutions",
       "GET workflows"
      ]
@@ -1888,6 +1900,7 @@
      "name": "GET /api/health/rules",
      "endpoints": [
       "GET incidents",
+      "GET reports",
       "GET solutions",
       "GET workflows"
      ]
@@ -1897,6 +1910,7 @@
      "name": "PUT /api/health/rules",
      "endpoints": [
       "GET incidents",
+      "GET reports",
       "GET solutions",
       "GET workflows"
      ]
@@ -1924,6 +1938,7 @@
       "GET organizations",
       "GET plugintracelogs",
       "GET providers/Microsoft.BusinessAppPlatform/scopes/admin",
+      "GET reports",
       "GET savedqueries",
       "GET sdkmessageprocessingsteps",
       "GET solutions",
@@ -1944,6 +1959,7 @@
      "name": "GET /api/health/trend",
      "endpoints": [
       "GET incidents",
+      "GET reports",
       "GET solutions",
       "GET workflows"
      ]
@@ -1971,6 +1987,7 @@
       "GET organizations",
       "GET plugintracelogs",
       "GET providers/Microsoft.BusinessAppPlatform/scopes/admin",
+      "GET reports",
       "GET savedqueries",
       "GET sdkmessageprocessingsteps",
       "GET solutions",
@@ -2053,6 +2070,7 @@
       "GET powerpagesites",
       "GET privileges",
       "GET providers/Microsoft.BusinessAppPlatform/scopes/admin",
+      "GET reports",
       "GET roles",
       "GET savedqueries",
       "GET sdkmessageprocessingstepimages",
@@ -2123,6 +2141,7 @@
       "GET powerpagesites",
       "GET privileges",
       "GET providers/Microsoft.BusinessAppPlatform/scopes/admin",
+      "GET reports",
       "GET roles",
       "GET savedqueries",
       "GET sdkmessageprocessingstepimages",

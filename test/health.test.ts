@@ -130,13 +130,18 @@ it("recognises all six retired product families and excludes Microsoft dialogs a
     ["GET", /workflows/, 200, { value: [{ solutionid: "MS" }] }],
     ["GET", /solutions.*publisherid/, 200, { value: [{ solutionid: "ms", publisherid: { customizationprefix: "msdyn" } }] }],
     ["GET", /solutions/, 200, { value: solutions }],
-    ["GET", /incidents/, 200, { value: [] }]
+    ["GET", /incidents/, 200, { value: [] }],
+    ["GET", /reports\?.*reporttypecode eq 1/, 200, { value: [{ reportid: "r1" }, { reportid: "r2" }] }]
   ]);
   const s = await moduleServer([health], ms);
   t.after(s.close);
   const run = async () => (await s.call(path, "con", post)).json;
   const first = await run();
-  assert.equal(first.checks[0].version, 2);
+  assert.equal(first.checks[0].version, 3);
+  const reports = first.findings[3];
+  assert.equal(reports.id, "classic-reports");
+  assert.equal(reports.rating, "amber");
+  assert.match(reports.detail, /^2 custom classic reports\. .*XSLT.*temporary workaround/);
   assert.equal(first.findings[0].rating, "green");
   assert.doesNotMatch(decodeURIComponent(ms.sent[0]!.url), /statecode/);
   const products = first.findings[2];
@@ -183,26 +188,26 @@ it("rates customer workflows at both thresholds and preserves open findings acro
   t.after(s.close);
   const run = async () => (await s.call(path, "con", post)).json;
   const first = await run();
-  assert.deepEqual(first.findings.slice(3, 5).map((f: CheckResult) => f.rating), ["amber", "amber"]);
+  assert.deepEqual(first.findings.slice(4, 6).map((f: CheckResult) => f.rating), ["amber", "amber"]);
   assert.doesNotMatch(JSON.stringify(first), /private-workflow-fixture/);
   const calls = ms.sent.filter((r) => r.url.includes("workflows") && r.url.includes("mode"));
   assert.equal(calls.length, 1);
   assert.match(decodeURIComponent(calls[0]!.url), /type eq 1 and category eq 0 and statecode eq 1/);
   rows.push({}, { mode: 1 });
   const red = await run();
-  assert.deepEqual(red.findings.slice(3, 5).map((f: CheckResult) => f.rating), ["red", "red"]);
-  assert.equal(red.findings[3].change, "Still open");
+  assert.deepEqual(red.findings.slice(4, 6).map((f: CheckResult) => f.rating), ["red", "red"]);
+  assert.equal(red.findings[4].change, "Still open");
   assert.equal((await s.call("/api/me?overview=1", "vic")).json[0].environments.find((e: { id: string }) => e.id === "dev").health.red, 2);
   denied = true;
   const failed = await run();
   assert.equal(failed.coverage.ran, first.coverage.ran - 2);
-  assert.equal(failed.findings[3].rating, "not-run");
-  assert.equal(failed.findings[3].change, undefined);
+  assert.equal(failed.findings[4].rating, "not-run");
+  assert.equal(failed.findings[4].change, undefined);
   denied = false;
   rows.length = 0;
   const clear = await run();
-  assert.equal(clear.findings[3].change, "Fixed");
   assert.equal(clear.findings[4].change, "Fixed");
+  assert.equal(clear.findings[5].change, "Fixed");
   assert.ok(ms.sent.every((r) => r.method === "GET"));
 });
 

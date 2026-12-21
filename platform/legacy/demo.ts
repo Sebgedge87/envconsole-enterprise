@@ -77,6 +77,8 @@ export function demoTransport():FetchLike {
       else daysAgo = 0;
       return Response.json({value:[{createdon:new Date(Date.now()-daysAgo*86400000).toISOString()}]});
     }
+    // Custom classic (SSRS) reports for the health check's XSLT finding; none in DEV.
+    if(u.pathname.endsWith("/reports") && u.searchParams.get("$filter")?.includes("reporttypecode eq 1"))return Response.json({value:u.hostname.includes("-dev.")?[]:[{reportid:id(5001)},{reportid:id(5002)},{reportid:id(5003)}]});
     const dc=datacheckDemo(u);
     if(dc)return Response.json(dc);
     const forget=forgetDemo(u);

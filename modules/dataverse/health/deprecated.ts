@@ -3,7 +3,7 @@ import { ConnectorError, type Reader } from "../../../platform/connect/contract.
 /** Keep the shipped ID for history. The original c28 belongs to ALM and absorbs c8 and c38. */
 export const deprecated = {
   id: "process-design.deprecated-microsoft-products",
-  version: 2,
+  version: 3,
   legacy: ["c8", "c28", "c38"],
   name: "Deprecated Microsoft products",
   area: "configuration",
@@ -22,6 +22,11 @@ export const deprecated = {
       id: "deprecated-products", title: "Retired products in installed solutions", permission: "Read access to solutions",
       path: "solutions?$select=uniquename,friendlyname&$filter=isvisible eq true",
       recommendation: "Review dependencies before removing unused solutions. Plan migration for products still in use."
+    },
+    {
+      id: "classic-reports", title: "Classic (SSRS) reports", permission: "Read access to reports",
+      path: "reports?$select=reportid&$filter=reporttypecode eq 1 and iscustomreport eq true",
+      recommendation: "The classic report viewer no longer works now that Edge 159 and Chrome 158 have removed XSLT (Microsoft message MC1592704). Move these reports to Power BI or Power BI Report Server (PBIRS), or to documents made by Power Automate flows. Turning XSLT back on through the browser policy is a temporary workaround only, supported by Microsoft until August 2027: plan the move as soon as possible. Browser XSLT is a known attack target, so keeping it on works against Cyber Essentials and ISO 27001 obligations."
     }
   ]
 } as const;
@@ -90,6 +95,10 @@ export async function inspect(reader: Source, probe: typeof deprecated.probes[nu
   const found: Finding = { id, title, rating: "amber", detail: probe.recommendation };
   try {
     if (id === "dialogs") return (await customerProcesses(reader, probe.path)).length ? found : clear;
+    if (id === "classic-reports") {
+      const n = (await rows<unknown>(reader, probe.path)).length;
+      return n ? { ...found, detail: `${n} custom classic report${n === 1 ? "" : "s"}. ${found.detail}` } : clear;
+    }
     if (id === "deprecated-products") {
       const hits = retiredProducts(await rows<{ uniquename: string; friendlyname?: string }>(reader, probe.path));
       return hits.length ? { ...found, detail: hits.join(". ") + ". " + found.detail } : clear;

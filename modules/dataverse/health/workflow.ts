@@ -3,8 +3,8 @@ import { catalogue } from "./catalogue.js";
 import { customerProcesses, type Finding } from "./deprecated.js";
 
 export const workflowChecks = [
-  { id: "design.classic-workflows", mode: 0, red: 25, advice: "Plan a move to cloud flows, starting with the busiest workflows." },
-  { id: "design.realtime-workflows", mode: 1, red: 10, advice: "Review delays during saves. Consider business rules or Power Fx for simple logic and plug-ins for transactional work." }
+  { id: "design.classic-workflows", mode: 0, red: 25, advice: "Microsoft recommends replacing classic background workflows with Power Automate cloud flows, and the classic process screens depend on browser XSLT, which Edge 159 and Chrome 158 removed. Plan the move, starting with the busiest workflows." },
+  { id: "design.realtime-workflows", mode: 1, red: 10, advice: "Real-time workflows are still a valid choice where logic must run inside the save, as flows can't. Review delays during saves, and use business rules or Power Fx for simple logic and plug-ins for heavy transactional work." }
 ] as const;
 
 /** Read both modes together once per run. Keep only counts in the saved findings. */

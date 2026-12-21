@@ -143,7 +143,7 @@ export function CascadeCheck({ me, client }: Readonly<PageProps>) {
           <details className="count-box">
             <summary>Count the records your job would touch (optional)</summary>
             <Choice label="Which records" value={scopeKind} onChange={(v) => setScopeKind(v as typeof scopeKind)} options={[{ value: "all", label: "Every row" }, { value: "fetchxml", label: "FetchXML" }, { value: "ids", label: "Record IDs" }]} />
-            {scopeKind === "fetchxml" && <label className="field-block">The FetchXML your job uses to choose its records (from Advanced Find, XrmToolBox or your script). Only its filters are used; columns and sorting are ignored.
+            {scopeKind === "fetchxml" && <label className="field-block">The FetchXML your job uses to choose its records (from modern advanced find’s Download FetchXML, XrmToolBox or your script). Only its filters are used; columns and sorting are ignored.
               <Textarea className="table-list" rows={6} value={fetchXml} onChange={(_, d) => setFetchXml(d.value)} placeholder={'<fetch><entity name="account"><filter><condition attribute="statecode" operator="eq" value="1"/></filter></entity></fetch>'} /></label>}
             {scopeKind === "ids" && <label className="field-block">Record IDs (GUIDs), one per line, up to 250
               <Textarea className="table-list" rows={4} value={ids} onChange={(_, d) => setIds(d.value)} placeholder="One record ID per line" /></label>}
