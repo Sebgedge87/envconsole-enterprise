@@ -214,6 +214,18 @@ const SYNONYMS: Record<string, string> = {
   "#/me": "theme dark light colour pinned hidden pages appearance"
 };
 
+/** Tabs inside a page that Go to can open directly: route with ?tab=, name, the page it belongs to, other words. */
+const TABS: { route: string; name: string; parent: string; words: string }[] = [
+  { route: "#/health?tab=checklist", name: "Build checklist", parent: "#/health", words: "checklist build standard environment template manual confirm" },
+  { route: "#/health?tab=layers", name: "Unmanaged layers", parent: "#/health", words: "layer active customisation solution managed" },
+  { route: "#/health?tab=audit", name: "Auditing settings", parent: "#/health", words: "audit table column retention" },
+  { route: "#/health?tab=checker", name: "Solution Checker", parent: "#/health", words: "solution checker analysis" },
+  { route: "#/health?tab=synapse", name: "Synapse Link", parent: "#/health", words: "synapse fabric export data lake" },
+  { route: "#/health?tab=advisor", name: "Advisor", parent: "#/health", words: "recommendation advisor" },
+  { route: "#/health?tab=rules", name: "Health rules", parent: "#/health", words: "custom rule threshold" },
+  { route: "#/health?tab=trend", name: "Health trend", parent: "#/health", words: "trend score over time" }
+];
+
 type GoToEnv = { id: string; name: string; kind: string; production: boolean };
 /** What the Go to box needs to list its choices. */
 interface HitContext { me: Me; client: string; envs: GoToEnv[]; p: ReturnType<typeof usePrefs>; route: string; onClient: (id: string) => void }
@@ -232,6 +244,7 @@ function everyHit({ me, client, envs, p, route, onClient }: HitContext, withRece
     const area = x.group === "Admin" && x.route !== "#/admin/approvals" ? "Settings" : (x.group ?? "Pages");
     out.push({ key: "page:" + x.route, name: x.title, area, run: goTo(x.route), words: SYNONYMS[x.route] ?? "", help: helpText(x.route) });
   }
+  if (!withRecent) for (const t of TABS) if (title(t.parent)) out.push({ key: "tab:" + t.route, name: t.name, area: title(t.parent)!, run: goTo(t.route), words: t.words });
   out.push({ key: "page:#/me", name: "Your settings", area: "You", run: goTo("#/me"), words: SYNONYMS["#/me"]!, help: helpText("#/me") });
   for (const c of me.clients) if (c.id !== client) out.push({ key: "client:" + c.id, name: c.name, area: "Clients", run: () => onClient(c.id) });
   if (title("#/overview")) for (const e of envs.filter((x) => x.kind === "dataverse")) {

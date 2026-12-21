@@ -567,10 +567,23 @@ export function ScoreModel() {
   </State>;
 }
 
+const HEALTH_TABS = new Set<HealthTab>(["checks", "trend", "rules", "advisor", "synapse", "checker", "audit", "layers", "checklist"]);
+/** The tab named in the address (#/health?tab=…), or Checks. */
+function tabFromHash(): HealthTab {
+  const t = new URLSearchParams((location.hash.split("?")[1] ?? "")).get("tab") as HealthTab | null;
+  return t && HEALTH_TABS.has(t) ? t : "checks";
+}
+
 /** Read-only Dataverse health findings and previous runs for the selected client. */
 export function Health({ me, client }: Readonly<PageProps>) {
   const power = useAction();
-  const [tab, setTab] = useState<HealthTab>("checks");
+  const [tab, setTab] = useState<HealthTab>(tabFromHash);
+  // A link such as #/health?tab=checklist (from Go to) opens that tab, also when already on the page.
+  useEffect(() => {
+    const on = () => setTab(tabFromHash());
+    addEventListener("hashchange", on);
+    return () => removeEventListener("hashchange", on);
+  }, []);
   const { env, list, picker, loading, error } = useEnvironment(client);
   if (!client) return <NeedClient me={me} />;
   return (
