@@ -503,9 +503,15 @@ Then three gaps across the app (agreed 21 December):
    - **Azure Functions behind integrations.** Runtime versions near end of support and settings that aren't Key Vault references (only through GET reads; app settings that need a POST "list" call are left out and the page says so).
    Business Central extension code and canvas app formulas can't be read through the APIs; say so on the page.
 
+11. **Functions by area** (agreed 21 December). All read only.
+   - **Tenant:** admin account security (Conditional Access and MFA coverage for admins and the service accounts that own flows and connections, for Cyber Essentials); Power Platform tenant settings (who can create environments and trials, tenant isolation, Copilot settings); the effect of a DLP change (which flows and apps a proposed policy would break).
+   - **Business Central:** users with SUPER and permission sets that give wide access; extensions (per-tenant and AppSource, available updates, readiness for the next major version); database size by company and table against capacity.
+   - **SharePoint:** Dataverse document locations pointing at deleted or moved sites and folders; site storage against quota, with large or old versions that could be cleared; sensitivity and retention label coverage.
+   - **Azure:** monthly cost by resource group with integration resources (Functions, Logic Apps, Service Bus) shown separately (needs Cost Management Reader; the cost query is sent by POST but only reads, an exception like Resource Graph); Azure Advisor recommendations and the Defender for Cloud secure score; Function and Logic App failures over time, linked to the Dataverse runs they affect.
+
 After these, carry on with: finishing Linked records (demo data, docs, screenshots, full suite) and Merge records.
 
-11. **Code review of this repo — last** (agreed 21 December), once everything above is done so all new code is covered:
+12. **Code review of this repo — last** (agreed 21 December), once everything above is done so all new code is covered:
    - `/code-review` at high effort, area by area: platform, then each group of modules, then the web app;
    - `/security-review` on sign-in, the HTTP server, the change route and every route that changes a client system;
    - `npm audit` on the production packages;
