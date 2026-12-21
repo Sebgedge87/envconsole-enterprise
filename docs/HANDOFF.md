@@ -493,4 +493,6 @@ Then three gaps across the app (agreed 21 December):
    - **Copilot Studio and AI usage.** Agents in each environment, their owners and when they last ran, and AI Builder and Copilot credit use against what's included. Reads only.
    - **Managed Environments settings.** Which environments are Managed Environments, and their sharing limits, solution checker enforcement, usage insights and IP firewall settings, compared with good practice. Reads only.
 
+10. **Code review** (agreed 21 December). The SonarJS clean-up (17 December) covered style; no review has checked correctness across the repo. Run `/code-review` at high effort area by area (platform, then each module group, then the web app), with `/security-review` on platform/http, platform/identity, platform/changes and every route that changes a client system. Also run `npm audit` on the production dependencies. Fix confirmed bugs, one commit per area, with a test for each fix; list anything left in HANDOFF. Run it after items 1 to 9, so the new code is reviewed too.
+
 After these, carry on with: finishing Linked records (demo data, docs, screenshots, full suite), planning Merge records, and the final step (api-endpoints, deck, Windows zip).
