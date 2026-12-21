@@ -475,4 +475,9 @@ Then three gaps across the app (agreed 21 December):
 5. **Export on every table.** A "Download Excel" button in the shared `DataTable` (kit.tsx), exporting the rows as filtered and sorted, through `platform/documents/xlsx`. Pages with their own richer download keep it.
 6. **How old the data is.** A "Read 10:42 today" line with a Refresh button on every page that reads from Microsoft, through one shared component, so screenshots and reports show when the data was read.
 
+7. **Client report pack** (agreed 21 December), in three parts:
+   - **Every download on the Reports page.** Register the downloads that pages already have but the Reports page doesn't list (Licences, Flows & plug-ins, Quotas & limits, Updates & hotfixes, Vulnerabilities, Customer Insights – Journeys, Linked records, and any others found) as manifest reports.
+   - **Executive summary.** A one- or two-page branded Word document: health score and its trend, top risks, what's expiring soon, and capacity.
+   - **The pack.** On the Reports page: choose client, environments, month and audience (your team or the client), and download one zip. It starts with the executive summary as the contents page, holds every report that has data, and ends with a list of the reports left out and why. Add the pack as a report in Report delivery so it can be made monthly. Reads only; making it never changes client systems.
+
 After these, carry on with: finishing Linked records (demo data, docs, screenshots, full suite), planning Merge records, and the final step (api-endpoints, deck, Windows zip).
