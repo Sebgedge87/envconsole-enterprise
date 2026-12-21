@@ -469,4 +469,10 @@ Agreed on 21 December after an architecture review. The console is already API-f
 2. **Azure Resource Graph.** Find resources across subscriptions with one Resource Graph query in place of an ARM read per subscription (`platform/connect/discovery.ts` and the Azure modules). A Resource Graph query is sent by POST but only reads; record it as an exception to the GET-only rule.
 3. **Token fallbacks.** Retire the `pwsh` and `az` token routes in `legacy/src/core/auth.ts` and `azureidentity.ts` once hosted Entra sign-in (task 62) is done; until then, leave them in place.
 
+Then three gaps across the app (agreed 21 December):
+
+4. **Accessibility checks.** Add axe-core (as a dev dependency) to the page-open run so every page is checked for missing labels, contrast and keyboard problems; fix what it finds, page by page.
+5. **Export on every table.** A "Download Excel" button in the shared `DataTable` (kit.tsx), exporting the rows as filtered and sorted, through `platform/documents/xlsx`. Pages with their own richer download keep it.
+6. **How old the data is.** A "Read 10:42 today" line with a Refresh button on every page that reads from Microsoft, through one shared component, so screenshots and reports show when the data was read.
+
 After these, carry on with: finishing Linked records (demo data, docs, screenshots, full suite), planning Merge records, and the final step (api-endpoints, deck, Windows zip).
