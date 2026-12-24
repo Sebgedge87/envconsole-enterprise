@@ -345,6 +345,21 @@ Active accounts or contacts in one Dataverse environment that share an email add
 
 Reads only. Nothing is merged here.
 
+## Managed Environments
+Menu: Tenant › Managed Environments.
+
+Every Dataverse environment for the client, with its Managed Environments settings compared with good practice. Production is held to the full standard: a gap there is amber. In other environments a gap is grey, for information.
+
+- **Managed**: whether it's a Managed Environment. The other settings only apply when it is.
+- **Sharing limits**: whether canvas apps can be shared with security groups, and the most people an app can be shared with. No limit is a gap.
+- **Solution checker**: Off, Warn or Block when solutions are imported. Block is good practice for production.
+- **Usage insights**: whether the environment is in the weekly usage insights email.
+- **IP firewall**: whether Dataverse only accepts requests from allowed IP ranges, in audit mode or enforced, and how many ranges. Run it in audit mode first, then enforce it.
+- **Advice** lists each gap with what to change. Change these in the Power Platform admin centre.
+- **Download Excel** saves every setting with its rating and advice. The report is also on the Reports page.
+
+Reads only.
+
 ## Free up storage
 Menu: Tenant › Free up storage.
 

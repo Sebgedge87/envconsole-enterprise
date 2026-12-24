@@ -100,6 +100,8 @@ export function demoTransport():FetchLike {
       if(old[1]==="audits" && u.hostname.startsWith("example-prod."))return Response.json({error:{message:"AggregateQueryRecordLimit exceeded. Cannot perform this operation."}},{status:400});
       return Response.json({value:[{n:({audits:38200,asyncoperations:61250,activitymimeattachments:2310,plugintracelogs:12900} as Record<string,number>)[old[1]!]}]});
     }
+    if(u.pathname.endsWith("/organizations")&&decodeURIComponent(u.search).includes("orgdborgsettings"))
+      return Response.json({value:[{orgdborgsettings:u.hostname.includes("-uat.")?"<OrgSettings></OrgSettings>":"<OrgSettings><EnableIpBasedFirewallRule>true</EnableIpBasedFirewallRule><EnableIpBasedFirewallRuleInAuditMode>true</EnableIpBasedFirewallRuleInAuditMode><AllowedIpRangeForFirewall>198.51.100.0/24,203.0.113.0/24</AllowedIpRangeForFirewall></OrgSettings>"}]});
     const ai=aiDemo(u);
     if(ai)return Response.json(ai);
     const cols=colSecurityDemo(u);
@@ -139,6 +141,9 @@ export function demoTransport():FetchLike {
           const uat=meta.instanceUrl.includes("example-uat.");
           meta.backgroundOperationsState=uat?"Disabled":"Enabled";
           if(uat && e.properties)e.properties.states={runtime:{id:"AdminMode"}};
+          // Managed Environments settings: production is managed with open sharing and the firewall in audit mode.
+          const gov=(e.properties as {governanceConfiguration?:{protectionLevel?:string;settings?:unknown}}|undefined)?.governanceConfiguration;
+          if(gov?.protectionLevel==="Standard")gov.settings={extendedSettings:uat?{limitSharingMode:"excludeSharingToSecurityGroups",maxLimitUserSharing:"20",solutionCheckerMode:"warn",excludeEnvironmentFromAnalysis:"true"}:{limitSharingMode:"noLimit",maxLimitUserSharing:"-1",solutionCheckerMode:"block",excludeEnvironmentFromAnalysis:"false"}};
         }
         return Response.json(body);
       }

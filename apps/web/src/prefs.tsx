@@ -196,6 +196,7 @@ const SYNONYMS: Record<string, string> = {
   "#/security": "role access report security report privileges permissions table access create read write delete share",
   "#/datacheck": "validate validation data quality pre-run renewal membership exceptions dry run before after fetchxml flow workflow plug-in",
   "#/linked": "linked related associated records account contact children child",
+  "#/managedenv": "managed environments governance sharing limits solution checker usage insights ip firewall protection level",
   "#/aiusage": "copilot studio agents bots ai builder credits models gen ai usage conversations authentication",
   "#/colsecurity": "column security field security profile secured columns sharing shared records principalobjectaccess poa access",
   "#/clientscript": "deprecated client script javascript js web resource xrm.page getserverurl formcontext clientglobalcontext odata 2011 upgrade",
