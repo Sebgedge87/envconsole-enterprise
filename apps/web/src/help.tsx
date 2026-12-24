@@ -42,6 +42,7 @@ const topics: Record<string, string> = {
   "#/duplicates": "duplicate-records",
   "#/lifecycle": "backups-copies",
   "#/storage": "free-up-storage",
+  "#/adminmode": "administration-mode",
   "#/datacheck": "data-checks",
   "#/handover": "connection-handover",
   "#/security": "security-roles",

@@ -363,6 +363,17 @@ Shows how much deleting old records would free in one Dataverse environment, the
 
 Deleted records can't be brought back. Export audit logs that auditors need first (Audit explorer), and try this on a sandbox before production.
 
+## Administration mode
+Menu: Change & release › Administration mode.
+
+Each Dataverse environment, whether it's in administration mode, whether background operations run, and when the console first saw it in administration mode.
+
+- **Turn on** puts the environment in administration mode: only System Administrators and System Customizers can sign in. Tick **Also stop background operations** to hold flows, asynchronous plug-in steps and system jobs too. A reason is always needed; in production it waits for approval.
+- **Turn off** lets everyone back in and starts background operations again. It's low risk, so it's carried out straight away (production still asks for a reason).
+- Every hour the console checks, and an environment left in administration mode for 4 hours or more shows in the **Alerts centre**: a warning, or critical in production.
+
+Every change is in the audit log.
+
 ## Backups & copies
 Menu: Change & release › Backups & copies.
 

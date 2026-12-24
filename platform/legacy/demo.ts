@@ -120,8 +120,18 @@ export function demoTransport():FetchLike {
         return Response.json({value:Array.from({length:count},(_,i)=>({userPrincipalName:"user"+(i+1)+"@example.com",displayName:"Example user "+(i+1),accountEnabled:true}))});
       }
       // The admin API lists the demo environments at the addresses the console knows them by.
-      if (u.hostname==="api.bap.microsoft.com" && /\/scopes\/admin\/environments$/.test(u.pathname) && response.ok)
-        return new Response((await response.text()).replace(/example-(dev|uat|prod)\.example\.invalid/g,"example-$1.crm11.dynamics.com"),{status:200,headers:{"content-type":"application/json"}});
+      if (u.hostname==="api.bap.microsoft.com" && /\/scopes\/admin\/environments$/.test(u.pathname) && response.ok){
+        const body=JSON.parse((await response.text()).replace(/example-(dev|uat|prod)\.example\.invalid/g,"example-$1.crm11.dynamics.com")) as {value?:{properties?:{linkedEnvironmentMetadata?:{instanceUrl?:string;backgroundOperationsState?:string};states?:{runtime?:{id?:string}}}}[]};
+        // UAT is in administration mode with background operations stopped, for Administration mode.
+        for(const e of body.value??[]){
+          const meta=e.properties?.linkedEnvironmentMetadata;
+          if(!meta?.instanceUrl)continue;
+          const uat=meta.instanceUrl.includes("example-uat.");
+          meta.backgroundOperationsState=uat?"Disabled":"Enabled";
+          if(uat && e.properties)e.properties.states={runtime:{id:"AdminMode"}};
+        }
+        return Response.json(body);
+      }
       return response;
     }
     finally { calls.length=0; }
