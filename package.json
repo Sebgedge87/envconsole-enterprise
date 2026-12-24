@@ -17,7 +17,8 @@
     "local": "npm run build && node dist/apps/local/main.js",
     "help-shots": "npm run build && node scripts/help-shots.mjs && node scripts/build-web.mjs",
     "api-endpoints": "node scripts/api-endpoints.mjs",
-    "package-windows": "node scripts/package-windows.mjs"
+    "package-windows": "node scripts/package-windows.mjs",
+    "a11y": "npm run build && node scripts/a11y.mjs"
   },
   "license": "UNLICENSED",
   "devDependencies": {
@@ -27,6 +28,7 @@
     "@types/node": "^22.19.0",
     "@types/react": "18.3.32",
     "@types/react-dom": "18.3.7",
+    "axe-core": "^4.14.1",
     "echarts": "6.1.0",
     "esbuild": "0.28.2",
     "react": "18.3.1",

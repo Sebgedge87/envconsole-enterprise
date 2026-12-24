@@ -142,7 +142,7 @@ function ReportCard({ r, environments, me }: Readonly<{ me: PageProps["me"]; r: 
   };
   const ready = !ask.environment || !!env;
   // A report made on its own page: the whole card opens that page.
-  if (!r.route) return <a className="report-link" href={r.page} aria-label={`${r.name}: open its page`}>
+  if (!r.route) return <a className="report-link" href={r.page}>
     <Section title={r.name} sub={<><span className="chip">{AUDIENCE[r.audience]}</span> {r.description}</>}>
       <p className="tile-sub">Made on its page, where you choose what goes in it. <span className="open-link">Open page →</span></p>
     </Section>
@@ -171,7 +171,7 @@ function ReportCard({ r, environments, me }: Readonly<{ me: PageProps["me"]; r: 
           }}>
           {dl.busy ? "Making…" : `Download ${FORMAT[format] ?? format}`}
         </Button>
-        <a className="open-link" href={r.page} aria-label={`Open the page for ${r.name}`}>Open page →</a>
+        <a className="open-link" href={r.page} aria-label={`Open page → for ${r.name}`}>Open page →</a>
       </div>
       {needsRun && r.run && <div className="report-run" role="group" aria-label={`Run ${r.name} first`}>
         <p className="tile-sub">This hasn't been run{ask.month ? ` for ${month}` : ""} yet. {r.run.environments ? "Choose the environments, then run it. The file downloads when it finishes." : "Run it now. The file downloads when it finishes."}</p>

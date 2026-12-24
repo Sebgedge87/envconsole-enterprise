@@ -386,7 +386,7 @@ function App() {
           <span className="product">{b.productName}</span>
         </a>
         {narrow && <Button appearance="subtle" className="menubtn" icon={<Navigation20Regular />} aria-label="Open the menu" onClick={() => setDrawer(true)} />}
-        <button type="button" className="searchbtn" onClick={() => setGoTo(true)} aria-haspopup="dialog" aria-keyshortcuts="Control+K /" aria-label="Go to a page, client or environment (Ctrl+K)">
+        <button type="button" className="searchbtn" onClick={() => setGoTo(true)} aria-haspopup="dialog" aria-keyshortcuts="Control+K /" aria-label="Go to a page or environment… (Ctrl K)">
           <Search20Regular aria-hidden="true" />
           <span className="searchbtn-text">Go to a page or environment…</span>
           <kbd>Ctrl K</kbd>

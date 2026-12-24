@@ -240,7 +240,7 @@ function WholeEnvironment({ envs, done }: Readonly<{ envs: MatrixEnv[]; done: ()
             <li key={e.id}>
               <div>
                 <strong>{e.name}</strong>
-                {e.production && <span className="prod-dot" title="Production" aria-label="(production)" />}
+                {e.production && <span className="prod-dot" role="img" title="Production" aria-label="(production)" />}
                 {l && <div className="tile-sub">{plural(l.items.length, "item")} turned off {day(l.at)} by {l.by}{l.reason ? ` (${l.reason})` : ""}</div>}
               </div>
               <div className="row-form">

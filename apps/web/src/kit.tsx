@@ -35,7 +35,7 @@ export function EnvBadge({ env }: Readonly<{ env: Pick<Env, "id" | "name" | "pro
     <span className="env-badge">
       <span className="env-dot" style={{ background: `var(${envTint(env.id)})` }} aria-hidden="true" />
       {env.name}
-      {env.production && <span className="prod-dot" title="Production" aria-label="(production)" />}
+      {env.production && <span className="prod-dot" role="img" title="Production" aria-label="(production)" />}
     </span>
   );
 }
@@ -69,7 +69,7 @@ export function useEnvironment(client: string): { env: Env | undefined; list: En
         <Button key={e.id} appearance={e.id === env?.id ? "primary" : "secondary"} aria-pressed={e.id === env?.id} onClick={() => choose(e.id)}>
           <span className="env-dot" style={{ background: `var(${envTint(e.id)})` }} aria-hidden="true" />
           {e.name}
-          {e.production && <span className="prod-dot" title="Production" aria-label="(production)" />}
+          {e.production && <span className="prod-dot" role="img" title="Production" aria-label="(production)" />}
         </Button>
       ))}
     </div>;
@@ -178,7 +178,7 @@ export function DataTable<T>({ pageSize, rows, columns: source, viewOwner, label
                 };
                 return (
                 <th key={c.key} scope="col" className={c.numeric ? "num" : undefined} style={c.width ? { width: c.width } : undefined} aria-sort={ariasortValue()}>
-                  <button type="button" className="dt-sort" onClick={() => click(c.key, c.numeric)}>
+                  <button type="button" className="dt-sort" aria-label={typeof c.label === "string" && !c.label.trim() ? `Sort by ${c.key}` : undefined} onClick={() => click(c.key, c.numeric)}>
                     {c.label}
                     {content2()}
                   </button>
@@ -348,7 +348,7 @@ export function EnvMatrix<R>({ rows, envs, rowKey, label, columns, cell, differs
                 <th key={e.id} scope="col" className="envcol" style={{ borderTopColor: `var(${envTint(e.id)})` }}>
                   <span className="env-dot" style={{ background: `var(${envTint(e.id)})` }} aria-hidden="true" />
                   {e.name}
-                  {e.production && <span className="prod-dot" title="Production" aria-label="(production)" />}
+                  {e.production && <span className="prod-dot" role="img" title="Production" aria-label="(production)" />}
                   {headSub && <div className="envcol-sub">{headSub(e)}</div>}
                 </th>
               ))}
@@ -399,7 +399,7 @@ export function EnvPills({ envs, chosen, onChange, label = "Environments" }: Rea
         <Button key={e.id} size="small" appearance={chosen.has(e.id) ? "primary" : "secondary"} aria-pressed={chosen.has(e.id)} onClick={() => { const n = new Set(chosen); if (n.has(e.id)) n.delete(e.id); else { n.add(e.id); } onChange(n); }}>
           <span className="env-dot" style={{ background: `var(${envTint(e.id)})` }} aria-hidden="true" />
           {e.name}
-          {e.production && <span className="prod-dot" title="Production" aria-label="(production)" />}
+          {e.production && <span className="prod-dot" role="img" title="Production" aria-label="(production)" />}
         </Button>
       ))}
     </div>

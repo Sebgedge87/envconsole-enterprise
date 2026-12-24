@@ -104,7 +104,7 @@ export function Wave() {
         <Section title="Microsoft roadmap" sub="Dynamics 365 and Power Platform items from the AI at Work roadmap. Fetch reads its public feed; or export it from the roadmap site as CSV and import the file. Old release planner downloads still import.">
           <p>{d.meta?d.meta.count+" items from "+(d.meta.source??"an import")+", loaded on "+d.meta.importedAt.slice(0,10):"No roadmap loaded."}</p>
           {d.canRun && <><Button disabled={a.busy} onClick={()=>importPlans()}>Fetch from Microsoft</Button>
-            <Field label="Replace from an AI at Work export (CSV) or a release planner download"><input style={{maxWidth:"100%"}} type="file" accept=".csv,.xlsx,.json" disabled={a.busy}
+            <Field label="Replace from an AI at Work export (CSV) or a release planner download"><input style={{maxWidth:"100%"}} type="file" aria-label="Roadmap file" accept=".csv,.xlsx,.json" disabled={a.busy}
               onChange={e=>{const f=e.target.files?.[0];e.target.value="";if(f) void importPlans(f);}}/></Field></>}
           {!d.snapshotAt?<p>Run discovery in <a href="#/supportview">Support view</a> first.</p>:<p>Snapshot from {d.snapshotAt.slice(0,10)} · {d.products.join(", ")||"Platform only"}</p>}
           {!!d.missing.length && <p role="alert">Incomplete discovery · {d.missing.join(", ")}</p>}

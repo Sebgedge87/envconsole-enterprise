@@ -234,7 +234,7 @@ export function TenantCapacity() {
           <p>Table sizes are populated automatically where Microsoft exposes them. Otherwise, download the template (or select an environment above and drop a CSV downloaded directly from Power Platform Admin Center › Licensing › Dataverse). Leave unknown sizes blank.</p>
           <Button onClick={()=>save("template")} disabled={action.busy}>Download size template</Button>
           <Field label="Import completed CSV or PPAC table export">
-            <input style={{maxWidth:"100%"}} type="file" accept=".csv" disabled={action.busy} onChange={e=>{
+            <input style={{maxWidth:"100%"}} type="file" aria-label="Capacity CSV file" accept=".csv" disabled={action.busy} onChange={e=>{
               const file=e.target.files?.[0];e.target.value="";
               if(file)void action.run(async()=>{
                 if(file.size>950000)throw new Error("Keep the CSV below 950 KB. Remove rows without measurements.");

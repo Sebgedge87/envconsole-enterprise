@@ -58,9 +58,10 @@ function Calendar({ month, days, chosen, onChoose }: Readonly<{ month: string; d
   const cells = [...Array(lead).fill(null), ...Array.from({ length: count }, (_, i) => `${month}-${String(i + 1).padStart(2, "0")}`)];
   return (
     <div className="calendar" role="grid" aria-label={`Changes in ${monthName(month)}`}>
-      {["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"].map((w) => <div key={w} className="cal-head" role="columnheader">{w}</div>)}
-      {cells.map((d, i) => {
-        if (!d) return <div key={`x${i}`} className="cal-cell empty" aria-hidden="true" />;
+      <div role="row" className="cal-row">{["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"].map((w) => <div key={w} className="cal-head" role="columnheader">{w}</div>)}</div>
+      {Array.from({ length: Math.ceil(cells.length / 7) }, (_, w) => cells.slice(w * 7, w * 7 + 7)).map((week, w) => <div role="row" className="cal-row" key={`w${w}`}>{week.map((d, j) => {
+        const i = w * 7 + j;
+        if (!d) return <div key={`x${i}`} className="cal-cell empty" role="gridcell" aria-label="" />;
         const r = byDay.get(d);
         const label = `${dayName(d)}: ${r ? n(r.counts.total, "change") : "no picture taken"}`;
         return r ? (
@@ -71,7 +72,7 @@ function Calendar({ month, days, chosen, onChoose }: Readonly<{ month: string; d
         ) : (
           <div key={d} role="gridcell" aria-label={label} className="cal-cell"><span className="cal-day">{Number(d.slice(8))}</span></div>
         );
-      })}
+      })}</div>)}
     </div>
   );
 }

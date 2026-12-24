@@ -294,7 +294,7 @@ export const JOURNEYS_TILES: Record<string, TileWork> = {
       sub: all.length ? [red && `${red} red`, amber && `${amber} amber`].filter(Boolean).join(", ") : `${live} live journey${live === 1 ? "" : "s"}, nothing needs attention`,
       tone,
       parts: on.map((e) => ({ name: e.env, v: e.findings.length, tone: e.findings.some((f) => f.level === "red") ? ("bad" as const) : ("warn" as const) })),
-      partsLabel: "Findings by environment"
+      partsLabel: "Journeys findings by environment"
     };
   }
 };

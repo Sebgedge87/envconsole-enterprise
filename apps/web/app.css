@@ -1,5 +1,5 @@
 /* The soft shell (design direction 01): header and menu on one tint of the brand colour, the page on one white panel. */
-:root { color-scheme: light dark; --tint: 10%; --base: #fff; --panel: #fff; --tile: #f7f7f7; --chip: #f3f3f3; --line: #f0f0f0; --line-head: #e6e6e6; --text: #242424; --text2: #616161; --text3: #707070; --link: #0f6cbd; --good: #107c10; --red: #c50f1f; --amber: #e8862b; --panel-shadow: 0 0 2px rgba(0,0,0,.08), 0 2px 6px rgba(0,0,0,.04); }
+:root { color-scheme: light dark; --tint: 10%; --base: #fff; --panel: #fff; --tile: #f7f7f7; --chip: #f3f3f3; --line: #f0f0f0; --line-head: #e6e6e6; --text: #242424; --text2: #616161; --text3: #636363; --link: #0f6cbd; --good: #107c10; --red: #c50f1f; --amber: #e8862b; --panel-shadow: 0 0 2px rgba(0,0,0,.08), 0 2px 6px rgba(0,0,0,.04); }
 @media (prefers-color-scheme: dark) { :root:not([data-theme]) { --tint: 22%; --base: #141414; --panel: #232323; --tile: #2b2b2b; --chip: #303030; --line: #2e2e2e; --line-head: #3a3a3a; --text: #f5f5f5; --text2: #b3b3b3; --text3: #8f8f8f; --link: #479ef5; --good: #6ccb5f; --red: #e5484d; --amber: #f0a04b; --panel-shadow: 0 0 0 1px rgba(255,255,255,.04); } }
 :root[data-theme=dark] { --tint: 22%; --base: #141414; --panel: #232323; --tile: #2b2b2b; --chip: #303030; --line: #2e2e2e; --line-head: #3a3a3a; --text: #f5f5f5; --text2: #b3b3b3; --text3: #8f8f8f; --link: #479ef5; --good: #6ccb5f; --red: #e5484d; --amber: #f0a04b; --panel-shadow: 0 0 0 1px rgba(255,255,255,.04); }
 * { box-sizing: border-box; min-width: 0; }
@@ -832,3 +832,5 @@ p.tone-warn { color: var(--text); border-left: 3px solid var(--amber); padding-l
 .setup-guide ol { margin: 10px 0 6px; padding-left: 22px; }
 .setup-guide li { margin: 4px 0; overflow-wrap: anywhere; }
 .setup-guide ul { margin: 4px 0; padding-left: 18px; }
+
+.cal-row { display: contents; }

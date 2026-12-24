@@ -4,3 +4,4 @@ dist/
 *.log
 release/*
 !release/AdminConsole-win-x64.zip
+scratch/
