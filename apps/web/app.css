@@ -160,7 +160,8 @@ body { font: 14px/1.45 "Segoe UI Variable", "Segoe UI", Inter, system-ui, sans-s
 .dt-sort { all: unset; cursor: pointer; display: inline-flex; align-items: center; gap: 4px; }
 .dt-sort:focus-visible { outline: 2px solid var(--link); outline-offset: 2px; border-radius: 2px; }
 .dt-table th.num .dt-sort { justify-content: flex-end; }
-.card.flush .dt-bar, .card.flush > p { padding: 0 20px; }
+.card.flush .dt-bar, .card.flush > p, .card.flush .flush-pad { padding: 0 20px; }
+.card.flush .flush-pad { margin: 12px 0 16px; }
 .card.flush .dt-table th:first-child, .card.flush .dt-table td:first-child { padding-left: 20px; }
 .card.flush .dt-table th:last-child, .card.flush .dt-table td:last-child { padding-right: 20px; }
 .cap-charts { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 16px; }

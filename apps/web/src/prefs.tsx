@@ -196,6 +196,7 @@ const SYNONYMS: Record<string, string> = {
   "#/security": "role access report security report privileges permissions table access create read write delete share",
   "#/datacheck": "validate validation data quality pre-run renewal membership exceptions dry run before after fetchxml flow workflow plug-in",
   "#/linked": "linked related associated records account contact children child",
+  "#/datamodel": "erd entity relationship diagram data model explorer dictionary tables apps columns mermaid schema",
   "#/forget": "gdpr erase erasure anonymise anonymize delete personal data pii subject access dsar",
   "#/cascade": "bulk delete cascade restrict",
   "#/governance": "dlp data policy policies data loss prevention",

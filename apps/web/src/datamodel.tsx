@@ -12,11 +12,14 @@ import { api, download } from "./api.js";
 import { Choice } from "./choice.js";
 import { DataTable, Section, useEnvironment, type Column } from "./kit.js";
 import { Head, NeedClient, State, useAction, type PageProps } from "./pages.js";
+import { FromApps } from "./datamodelapps.js";
 
 const CRUMB = "Dataverse & Power Platform";
 
-interface ModelTable { requested: string; found: boolean; logicalName?: string; schemaName?: string; displayName?: string; collectionName?: string; custom?: boolean; managed?: boolean; ownership?: string; isActivity?: boolean; primaryId?: string; primaryName?: string; suggestions?: string[] }
-interface Rel { schemaName: string; type: "1:N" | "N:N"; from: string; to: string; via: string; cascade?: { delete?: string; assign?: string; share?: string; reparent?: string }; custom: boolean; managed?: boolean; withinList: boolean }
+/** One table in the check, as the page shows it. */
+export interface ModelTable { requested: string; found: boolean; logicalName?: string; schemaName?: string; displayName?: string; collectionName?: string; custom?: boolean; managed?: boolean; ownership?: string; isActivity?: boolean; primaryId?: string; primaryName?: string; suggestions?: string[] }
+/** One relationship, as the page shows it. */
+export interface Rel { schemaName: string; type: "1:N" | "N:N"; from: string; to: string; via: string; cascade?: { delete?: string; assign?: string; share?: string; reparent?: string }; custom: boolean; managed?: boolean; withinList: boolean }
 interface Model { tables: ModelTable[]; relationships: Rel[]; missing: string[]; env: string }
 interface Sheet { name: string; rows: string[][] }
 
@@ -61,7 +64,7 @@ function parseCsv(text: string): string[][] {
 }
 
 /** How the tables connect: parents on the left, children to the right, many-to-many dashed. Click a table to pick out its links. */
-function ModelDiagram({ tables, rels, focus, onFocus }: Readonly<{ tables: ModelTable[]; rels: Rel[]; focus: string; onFocus: (t: string) => void }>) {
+export function ModelDiagram({ tables, rels, focus, onFocus }: Readonly<{ tables: ModelTable[]; rels: Rel[]; focus: string; onFocus: (t: string) => void }>) {
   const ids = tables.map((t) => t.logicalName!);
   const level = new Map(ids.map((id) => [id, 0]));
   const oneMany = rels.filter((r) => r.type === "1:N");
@@ -141,6 +144,7 @@ export function DataModel({ me, client }: Readonly<PageProps>) {
   const [within, setWithin] = useState(true);
   const [kind, setKind] = useState("");
   const [focus, setFocus] = useState("");
+  const [mode, setMode] = useState<"list" | "apps">("list");
   const input = useRef<HTMLInputElement>(null);
   const checking = useAction();
   const reading = useAction();
@@ -202,9 +206,14 @@ export function DataModel({ me, client }: Readonly<PageProps>) {
   const diagramRels = between.filter((r) => r.from !== r.to);
   return (
     <section>
-      <Head crumb={CRUMB} title="Data model" lede="Check a list of tables against an environment: which are there, what they are, and every relationship they take part in, with its cardinality, lookup column and what happens on delete. Reads only." />
+      <Head crumb={CRUMB} title="Data model" lede="Check a list of tables against an environment, or model the tables an environment's apps use: which are there, what they are, record counts, and every relationship they take part in, with its cardinality, lookup column and what happens on delete. Download the model for the Data Model Explorer. Reads only." />
       <State loading={loading} error={error} empty={!env && "This client has no Dataverse environments yet."}>
         {picker}
+        <div className="pills" role="group" aria-label="Choose the tables">
+          {([["list", "Your list"], ["apps", "From apps"]] as const).map(([v, t]) => <Button key={v} aria-pressed={mode === v} appearance={mode === v ? "primary" : "secondary"} onClick={() => setMode(v)}>{t}</Button>)}
+        </div>
+        {mode === "apps" && env && <FromApps key={env.id} me={me} env={env} />}
+        {mode === "list" && <>
         <Section title="Tables to check" sub="Type or paste one table per line (logical name, schema name or display name), or import a spreadsheet. The console reads the file and keeps nothing; only the table names are checked."
           actions={<>
             <Button icon={<DocumentTable20Regular />} disabled={reading.busy} onClick={() => input.current?.click()}>{reading.busy ? "Reading…" : "Import Excel or CSV…"}</Button>
@@ -259,6 +268,7 @@ export function DataModel({ me, client }: Readonly<PageProps>) {
             </Section>
           </>
         )}
+        </>}
       </State>
     </section>
   );

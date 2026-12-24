@@ -465,12 +465,15 @@ Edge 159 / Chrome 158 turned off browser XSLT (Microsoft MC1592704: legacy Advan
 
 Agreed on 21 December after an architecture review. The console is already API-first: the modules call Microsoft's REST APIs directly and don't run PAC CLI or PowerShell. No rewrite in C#; these smaller changes instead:
 
-1. **First: Data model for the Data Model Explorer** (agreed 21 December; do this before everything else). Reads only. The Explorer is the user's own standalone ERD and model designer (not in this repo); it imports its model JSON, whose shape is:
+1. **First: Data model for the Data Model Explorer** (agreed 21 December; do this before everything else). Reads only.
+   - **Progress, 24 December:**
+     - Part 1 is done: `modules/dataverse/datamodel/explorer.ts` (`readAppModel`, `explorerJson`, `modelWorkbook`, `modelMermaid`, `appModelChanges`), the Data model page's "From apps" mode with Explorer JSON, Excel and Mermaid downloads, demo answers (`modelDemo` in `platform/legacy/demo.ts`), and `test/explorer.test.ts`.
+     - Next is part 2: Support view keeps a model with every discovery snapshot, with changes and downloads, and the Configuration discovery report gains it. The Explorer is the user's own standalone ERD and model designer (not in this repo); it imports its model JSON, whose shape is:
    - **Model JSON** (best fit: no Excel layout to match). Checked on import: an object with a `tables` array and a `publisher`.
      - Top level: `{ name, updatedAt, publisher: { prefix, uniqueName, displayName, optionValuePrefix }, tables: [...], globalChoices?: [{ name, displayName, options: [{ value, label }] }] }`.
      - Table: `id, logicalName, schemaName, displayName, pluralName, description, area, isCustom, ownershipType ("UserOwned"|"OrganizationOwned"), auditEnabled, primaryNameColumn, primaryKeyColumn, isActivity, hasNotes, hasActivities, objectTypeCode, showInErd, purpose, comments, staticData, extraColumns: string[], alternateKeys?: [{ name, displayName, columns }], fields: [...]`.
      - Field: `id, logicalName, schemaName, displayName, attributeType, description, isCustom, sourceType ("Simple"|"Calculated"|"Rollup"|"Formula"), requiredLevel, secured, additionalData (multi-line "Key: value", e.g. "Targets: contact", "Max Length: 100", "Options:\n1: A"), showInErd, addToForm, comment, relationshipType ("N:1"|"N:N"|""), relationshipName, cascadeDelete, extras: Record<string,string>`.
-     - `extraColumns` on the table, with matching `extras` keys on fields, carry custom data that the Explorer keeps and shows. That's where record counts, app use and versions go without changing the Explorer.
+     - `extraColumns` on the table name extra **field-level** columns, with values in each field's `extras`; they aren't table values. Tables and fields also take `solutionHistory: string[]` ("Included in solutions"). So solutions with versions go in `solutionHistory`, and record count, apps and last modified go in the table's `comments` (checked against the Explorer's code on 24 December).
    - **Choose the scope:** one environment, then the apps to model.
      - Every model-driven app comes from `appmodules`, and the tables each app uses from `appmodulecomponents` (component type 1 = table).
      - App use (users and opens in the last 30/90 days) comes from the existing Usage & performance readings, so the client can pick the apps actually used.
@@ -495,7 +498,7 @@ Agreed on 21 December after an architecture review. The console is already API-f
      - `area` is the app name, or "Shared" when several apps use a table.
      - `showInErd` is true for the chosen apps' tables and their lookup columns.
      - Relationships are written as N:1 lookup fields with `Targets:`, plus N:N rows.
-     - `extraColumns` hold Record count, Apps, Solutions (versions) and Last modified, so they show in the Explorer.
+     - Solutions (with versions) go in `solutionHistory`; record count, apps and last modified in the table's `comments`.
      - Also an Excel data dictionary (the existing workbook plus the new columns), and a Mermaid ERD, which the page already makes.
    - **Pages:**
      - The Data model page gets a "From apps" mode alongside today's typed list, for an on-demand model.

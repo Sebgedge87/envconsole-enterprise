@@ -79,6 +79,8 @@ export function demoTransport():FetchLike {
     }
     // Custom classic (SSRS) reports for the health check's XSLT finding; none in DEV.
     if(u.pathname.endsWith("/reports") && u.searchParams.get("$filter")?.includes("reporttypecode eq 1"))return Response.json({value:u.hostname.includes("-dev.")?[]:[{reportid:id(5001)},{reportid:id(5002)},{reportid:id(5003)}]});
+    const dm=modelDemo(u);
+    if(dm)return Response.json(dm);
     const dc=datacheckDemo(u);
     if(dc)return Response.json(dc);
     const forget=forgetDemo(u);
@@ -201,6 +203,65 @@ const FORGET_COLUMNS:Record<string,[string,string,number?][]>={
 };
 const id=(n:number)=>"00000000-0000-4000-8000-"+String(n).padStart(12,"0");
 /** Fictional rows for the right-to-be-forgotten page: one person, two cases, notes. */
+/** Demo tables for Data model › From apps: [logical, display, custom, MetadataId number, apps by unique name]. */
+const MODEL_TABLES:[string,string,boolean,number,string[]][]=[
+  ["account","Account",false,7001,["ex_OrderApp","msdynce_saleshub","msdynce_CustomerServiceHub"]],
+  ["contact","Contact",false,7002,["ex_OrderApp","msdynce_saleshub","msdynce_CustomerServiceHub"]],
+  ["opportunity","Opportunity",false,7003,["msdynce_saleshub"]],
+  ["incident","Case",false,7004,["msdynce_CustomerServiceHub"]],
+  ["ex_order","Order",true,7005,["ex_OrderApp"]],
+  ["ex_orderline","Order line",true,7006,["ex_OrderApp"]],
+  ["ex_product","Product",true,7007,["ex_OrderApp"]]
+];
+/** Demo lookups: [child table, lookup column, parent table, relationship, delete rule]. */
+const MODEL_LOOKUPS:[string,string,string,string,string][]=[
+  ["contact","parentcustomerid","account","contact_customer_accounts","Cascade"],
+  ["opportunity","customerid","account","opportunity_customer_accounts","Restrict"],
+  ["incident","customerid","account","incident_customer_accounts","Cascade"],
+  ["incident","primarycontactid","contact","contact_as_primary_contact","RemoveLink"],
+  ["ex_order","ex_accountid","account","ex_account_order","Restrict"],
+  ["ex_order","ex_contactid","contact","ex_contact_order","RemoveLink"],
+  ["ex_orderline","ex_orderid","ex_order","ex_order_orderline","Cascade"],
+  ["ex_orderline","ex_productid","ex_product","ex_product_orderline","Restrict"]
+];
+const MODEL_APP_IDS:Record<string,number>={ex_OrderApp:7101,msdynce_saleshub:7102,msdynce_CustomerServiceHub:7103};
+
+/** Answers Data model › From apps reads in the demo: apps, the tables they use, columns, lookups, choices, keys and solutions. */
+function modelDemo(u:URL):unknown {
+  if(!/\.crm11\.dynamics\.com$/.test(u.hostname))return undefined;
+  const p=decodeURIComponent(u.pathname), q=decodeURIComponent(u.search);
+  const lab=(l:string)=>({UserLocalizedLabel:{Label:l}});
+  if(p.endsWith("/appmodules"))return {value:[["ex_OrderApp","Order management",false],["msdynce_saleshub","Sales Hub",true],["msdynce_CustomerServiceHub","Customer Service Hub",true]].map(([un,name,m])=>({appmoduleid:id(MODEL_APP_IDS[un as string]!),appmoduleidunique:id(MODEL_APP_IDS[un as string]!+100),name,uniquename:un,ismanaged:m}))};
+  if(p.endsWith("/appmodulecomponents"))return {value:MODEL_TABLES.flatMap(([,, ,n,apps])=>apps.map(a=>({objectid:id(n),_appmoduleidunique_value:id(MODEL_APP_IDS[a]!+100)})))};
+  if(p.endsWith("/EntityDefinitions") && q.startsWith("?$select=MetadataId"))return {value:MODEL_TABLES.map(([t,d,c,n])=>({MetadataId:id(n),LogicalName:t,SchemaName:c?t.replace(/^ex_(\w)/,(_,x:string)=>"ex_"+x.toUpperCase()):t[0]!.toUpperCase()+t.slice(1),
+    LogicalCollectionName:t+"s",DisplayName:lab(d),DisplayCollectionName:lab(d+"s"),Description:lab(`${d} records`),IsCustomEntity:c,IsManaged:!c,OwnershipType:"UserOwned",IsAuditEnabled:{Value:true},
+    IsActivity:false,HasNotes:true,HasActivities:!c,ObjectTypeCode:c?10000+n-7000:n-7000,PrimaryIdAttribute:t+"id",PrimaryNameAttribute:c||t==="account"?"name":t==="contact"?"fullname":"title",ModifiedOn:new Date(Date.now()-(n-7000)*86400000*3).toISOString(),IsIntersect:false,IsPrivate:false}))};
+  if(p.endsWith("/solutioncomponents") && q.includes("componenttype eq 1"))return {value:MODEL_TABLES.filter(([,,c])=>c).map(([,,,n])=>({objectid:id(n),solutionid:{uniquename:"ExampleOrders",friendlyname:"Example orders",version:"2.3.1.0"}}))};
+  const m=/EntityDefinitions\(LogicalName='(\w+)'\)(\/.*)?$/.exec(p);
+  const t=m?MODEL_TABLES.find(x=>x[0]===m[1]):undefined;
+  if(!m||!t)return undefined;
+  const [logical,,custom]=t;
+  if(!m[2] && q.includes("Keys(")){
+    const a=(n:string,type:string,c=custom,extra:Record<string,unknown>={})=>({LogicalName:n,SchemaName:n,DisplayName:lab(n.replace(/^ex_/,"").replace(/id$/,"")),AttributeType:type,AttributeTypeName:{Value:type+"Type"},RequiredLevel:{Value:"None"},IsCustomAttribute:c,IsSecured:false,SourceType:0,AttributeOf:null,...extra});
+    const lookups=MODEL_LOOKUPS.filter(l=>l[0]===logical);
+    const attrs=[a(logical+"id","Uniqueidentifier",false,{RequiredLevel:{Value:"SystemRequired"}}),a(custom||logical==="account"?"name":logical==="contact"?"fullname":"title","String",false,{RequiredLevel:{Value:"ApplicationRequired"}}),
+      a("statecode","State",false),a("statuscode","Status",false),a("ownerid","Owner",false),a("createdon","DateTime",false),a("modifiedon","DateTime",false),
+      ...lookups.map(l=>a(l[1],"Lookup",l[1].startsWith("ex_"))),
+      ...(logical==="ex_order"?[a("ex_stage","Picklist"),a("ex_total","Money",true,{SourceType:2}),a("ex_ordernumber","String",true,{RequiredLevel:{Value:"ApplicationRequired"}})]:[]),
+      ...(logical==="ex_product"?[a("ex_sku","String"),a("ex_price","Money")]:[]),
+      ...(logical==="ex_orderline"?[a("ex_quantity","Integer"),a("ex_linetotal","Money",true,{SourceType:1})]:[]),
+      ...(custom?[]:[a("ex_region","Picklist",true)])];
+    return {Attributes:attrs,
+      ManyToOneRelationships:lookups.map(l=>({SchemaName:l[3],ReferencedEntity:l[2],ReferencingEntity:l[0],ReferencingAttribute:l[1],IsCustomRelationship:l[3].startsWith("ex_"),IsManaged:!l[3].startsWith("ex_"),CascadeConfiguration:{Delete:l[4],Assign:"NoCascade",Share:"NoCascade",Reparent:"NoCascade"}})),
+      ManyToManyRelationships:logical==="ex_product"?[{SchemaName:"ex_product_account",Entity1LogicalName:"ex_product",Entity2LogicalName:"account",IntersectEntityName:"ex_product_account",IsCustomRelationship:true,IsManaged:false}]:[],
+      Keys:logical==="ex_order"?[{LogicalName:"ex_ordernumberkey",DisplayName:lab("Order number"),KeyAttributes:["ex_ordernumber"]}]:logical==="ex_product"?[{LogicalName:"ex_skukey",DisplayName:lab("SKU"),KeyAttributes:["ex_sku"]}]:[]};
+  }
+  if(m[2]?.endsWith("PicklistAttributeMetadata") && !m[2].includes("MultiSelect"))return {value:logical==="ex_order"?[{LogicalName:"ex_stage",OptionSet:{Options:[[1,"Draft"],[2,"Confirmed"],[3,"Shipped"],[4,"Invoiced"]].map(([v,l])=>({Value:v,Label:lab(l as string)}))}}]:custom?[]:[{LogicalName:"ex_region",OptionSet:{Options:[[100000000,"North"],[100000001,"South"],[100000002,"Midlands"]].map(([v,l])=>({Value:v,Label:lab(l as string)}))}}]};
+  if(m[2]?.endsWith("StringAttributeMetadata"))return {value:[{LogicalName:custom||logical==="account"?"name":logical==="contact"?"fullname":"title",MaxLength:160},...(logical==="ex_order"?[{LogicalName:"ex_ordernumber",MaxLength:20}]:[]),...(logical==="ex_product"?[{LogicalName:"ex_sku",MaxLength:40}]:[])]};
+  if(m[2]?.includes("/Attributes/Microsoft.Dynamics.CRM."))return {value:[]};
+  return undefined;
+}
+
 function forgetDemo(u:URL):unknown {
   if(!/\.crm11\.dynamics\.com$/.test(u.hostname))return undefined;
   const p=decodeURIComponent(u.pathname), q=decodeURIComponent(u.search);

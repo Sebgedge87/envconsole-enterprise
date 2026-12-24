@@ -296,6 +296,18 @@ Pick an environment and a solution. The page checks each of the solution's compo
 
 Under **One component**, choose any component of the solution to see what uses it and what it uses, drawn as three columns with the same links in tables underneath. Use it before deleting or changing a column, form or flow. A large solution takes a minute, as each component is checked in turn. It only reads the environment.
 
+## Linked records
+See everything linked to one account or contact. Choose the environment, **Account** or **Contact**, then search by name, email or phone, or paste the record's GUID or its link from Dataverse, and choose **Find**. Choose **Show links** on a result.
+
+For the record you see:
+- a summary (owner, status, created and modified) with **Open in Dataverse** and **Download Excel**;
+- **Points to:** the records its lookups point at, such as its parent account or primary contact;
+- the records that point at it, grouped by table and relationship, with how many there are and the latest 50 of each. For an account or contact among them, choose **Its links** to move to that record;
+- activities regarding it and activities it takes part in, and many-to-many links such as marketing lists;
+- **Relationships with nothing linked**, hidden unless you tick the box.
+
+Tables you have no permission to read show "Couldn't read" rather than stopping the page. System tables are left out. It only reads the environment.
+
 ## Data model
 Check a list of tables against an environment. Type or paste one table per line (logical name, schema name or display name), or choose **Import Excel or CSV…** and pick the sheet and the column that holds the table names. The console reads the file and keeps nothing; only the table names are checked.
 
@@ -305,6 +317,21 @@ Check a list of tables against an environment. Type or paste one table per line 
 - **Relationships:** each with its cardinality, lookup column and what happens to the children when the parent is deleted, assigned, shared or re-parented.
 
 **Download Excel** saves a data dictionary (summary, tables, relationships and a matrix). **Download diagram** saves a Mermaid diagram that draw.io, Azure DevOps and GitHub wikis can import. It only reads the environment.
+
+### From apps
+Choose **From apps** to model the tables an environment's apps use, rather than typing a list:
+1. Tick the model-driven apps to model. Each shows how many tables it uses.
+2. Optionally add a solution's tables (**Add a solution's tables**) or extra tables by logical name.
+3. Choose **Build model**.
+
+The page shows the apps, tables, records and relationships, then each table with its record count, the apps that use it, the solutions it's in (with versions) and how many columns it has, followed by the diagram and the relationships between the tables.
+
+Downloads:
+- **Download for Data Model Explorer** saves the model JSON that the Data Model Explorer imports. Lookups are fields of type N:1 with their target tables, many-to-many relationships are N:N rows, and each table's solutions are in its solution history. Each table's comments hold its record count, the apps that use it and when it was last changed. The publisher prefix is the one most custom tables use, and the area is the app's name, or "Shared" when several of the chosen apps use the table.
+- **Download Excel** saves a data dictionary with apps, tables, columns (type, required level, maximum length, lookup targets and choices) and relationships.
+- **Download diagram** saves the Mermaid diagram.
+
+App use (users and page views) comes from the Application Insights months the Usage & performance page keeps, when Application Insights is connected. It only reads the environment.
 
 ## Delete & update check
 Before a bulk delete, owner change, share or re-parent, see what else it would do. Pick an environment, a table, what your job will do, and how many levels of relationships to follow. The page shows, table by table, what would be deleted too, which lookups would be cleared, what would block the delete, and what would change with it, as a tree you can fold. Under **Count the records your job would touch**, choose every row, the FetchXML your job uses, or a list of record IDs, and **Count** shows how many records each step would touch. If any related records would block the delete, a warning says so.
