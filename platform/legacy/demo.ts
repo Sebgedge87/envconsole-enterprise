@@ -89,6 +89,8 @@ export function demoTransport():FetchLike {
     }
     // Custom classic (SSRS) reports for the health check's XSLT finding; none in DEV.
     if(u.pathname.endsWith("/reports") && u.searchParams.get("$filter")?.includes("reporttypecode eq 1"))return Response.json({value:u.hostname.includes("-dev.")?[]:[{reportid:id(5001)},{reportid:id(5002)},{reportid:id(5003)}]});
+    const rd=recordsDemo(u);
+    if(rd)return Response.json(rd);
     const sc=secureScoreDemo(u);
     if(sc)return Response.json(sc);
     const dl=docLocationsDemo(u);
@@ -319,6 +321,65 @@ function modelDemo(u:URL):unknown {
 }
 
 /** Answers Duplicate records reads in the demo: active accounts and contacts, a few of them repeated. */
+/** Accounts, contacts and what links to them, for Linked records. */
+function recordsDemo(u:URL):unknown {
+  const p=decodeURIComponent(u.pathname), q=decodeURIComponent(u.search);
+  const id=(n:number)=>"00000000-0000-4000-8000-00000000e"+String(n).padStart(3,"0");
+  const FV="@OData.Community.Display.V1.FormattedValue", LN="@Microsoft.Dynamics.CRM.lookuplogicalname";
+  const ago=(d:number)=>new Date(Date.now()-d*86400000).toISOString();
+  const look=(k:string,table:string,i:string,name:string)=>({[`_${k}_value`]:i,[`_${k}_value${LN}`]:table,[`_${k}_value${FV}`]:name});
+  const accounts=[
+    {accountid:id(1),name:"Northwind Traders",emailaddress1:"info@northwind.example.com",accountnumber:"ACC-1001",address1_city:"Leeds",statecode:0,[`statecode${FV}`]:"Active",modifiedon:ago(3),...look("primarycontactid","contact",id(11),"Sam Example"),...look("ownerid","systemuser",id(90),"Alex Example")},
+    {accountid:id(2),name:"Northwind Traders (Leeds)",emailaddress1:"leeds@northwind.example.com",accountnumber:"ACC-1044",address1_city:"Leeds",statecode:0,[`statecode${FV}`]:"Active",modifiedon:ago(40),...look("parentaccountid","account",id(1),"Northwind Traders")}
+  ];
+  const contacts=[
+    {contactid:id(11),fullname:"Sam Example",emailaddress1:"sam@northwind.example.com",address1_city:"Leeds",statecode:0,[`statecode${FV}`]:"Active",modifiedon:ago(5),...look("parentcustomerid","account",id(1),"Northwind Traders")},
+    {contactid:id(12),fullname:"Jo Example",emailaddress1:"jo@northwind.example.com",address1_city:"York",statecode:0,[`statecode${FV}`]:"Active",modifiedon:ago(12),...look("parentcustomerid","account",id(1),"Northwind Traders")}
+  ];
+  const meta=(l:string,set:string,pid:string,pname:string,label:string,act=false)=>({LogicalName:l,EntitySetName:set,PrimaryIdAttribute:pid,PrimaryNameAttribute:pname,DisplayName:{UserLocalizedLabel:{Label:label}},IsActivity:act});
+  if(p.endsWith("/EntityDefinitions")&&q.includes("EntitySetName,PrimaryIdAttribute"))return {value:[
+    meta("account","accounts","accountid","name","Account"),meta("contact","contacts","contactid","fullname","Contact"),meta("opportunity","opportunities","opportunityid","name","Opportunity"),
+    meta("incident","incidents","incidentid","title","Case"),meta("activitypointer","activitypointers","activityid","subject","Activity",true),meta("email","emails","activityid","subject","Email",true),meta("list","lists","listid","listname","Marketing list")
+  ]};
+  const table=/EntityDefinitions\(LogicalName='(account|contact)'\)/.exec(p)?.[1];
+  if(table&&p.endsWith("LookupAttributeMetadata"))return {value:[{LogicalName:"primarycontactid",DisplayName:{UserLocalizedLabel:{Label:"Primary contact"}}},{LogicalName:"parentaccountid",DisplayName:{UserLocalizedLabel:{Label:"Parent account"}}},{LogicalName:"parentcustomerid",DisplayName:{UserLocalizedLabel:{Label:"Company name"}}}]};
+  if(table&&p.endsWith("/OneToManyRelationships"))return {value:table==="account"?[
+    {SchemaName:"contact_customer_accounts",ReferencingEntity:"contact",ReferencingAttribute:"parentcustomerid"},
+    {SchemaName:"account_parent_account",ReferencingEntity:"account",ReferencingAttribute:"parentaccountid"},
+    {SchemaName:"opportunity_customer_accounts",ReferencingEntity:"opportunity",ReferencingAttribute:"customerid"},
+    {SchemaName:"incident_customer_accounts",ReferencingEntity:"incident",ReferencingAttribute:"customerid"},
+    {SchemaName:"Account_ActivityPointers",ReferencingEntity:"activitypointer",ReferencingAttribute:"regardingobjectid"}
+  ]:[
+    {SchemaName:"incident_customer_contacts",ReferencingEntity:"incident",ReferencingAttribute:"customerid"},
+    {SchemaName:"Contact_ActivityPointers",ReferencingEntity:"activitypointer",ReferencingAttribute:"regardingobjectid"}
+  ]};
+  if(table&&p.endsWith("/ManyToManyRelationships"))return {value:[{SchemaName:`list${table}_association`,Entity1LogicalName:table,Entity2LogicalName:"list",Entity1NavigationPropertyName:`list${table}_association`,Entity2NavigationPropertyName:`list${table}_association`}]};
+  const counted=(rows:unknown[])=>({value:rows,"@odata.count":rows.length});
+  const one=/\/(accounts|contacts)\(([0-9a-f-]{36})\)(\/\w+)?$/.exec(p);
+  if(one){
+    const rec=(one[1]==="accounts"?accounts:contacts).find(r=>Object.values(r).includes(one[2]!));
+    if(!rec)return undefined;
+    if(one[3])return counted([{listid:id(70),listname:"Spring trade show 2026",statecode:0,modifiedon:ago(60)},{listid:id(71),listname:"Newsletter",statecode:0,modifiedon:ago(9)}]);
+    return rec;
+  }
+  if(/\/(accounts|contacts)$/.test(p)&&q.includes("contains(")){
+    const term=(/contains\(\w+,'([^']*)'\)/.exec(q)?.[1]??"").toLowerCase();
+    const list=p.endsWith("/accounts")?accounts:contacts;
+    return {value:list.filter(r=>Object.values(r).some(v=>typeof v==="string"&&v.toLowerCase().includes(term)))};
+  }
+  const by=(k:string)=>new RegExp(`_${k}_value eq ([0-9a-f-]{36})`).exec(q)?.[1];
+  if(p.endsWith("/contacts")&&by("parentcustomerid"))return counted(contacts.filter(c=>(c as Record<string,unknown>)._parentcustomerid_value===by("parentcustomerid")));
+  if(p.endsWith("/accounts")&&by("parentaccountid"))return counted(accounts.filter(a=>(a as Record<string,unknown>)._parentaccountid_value===by("parentaccountid")));
+  if(p.endsWith("/opportunities")&&by("customerid")===id(1))return counted([{opportunityid:id(30),name:"Conveyor upgrade 2027",statecode:0,[`statecode${FV}`]:"Open",modifiedon:ago(2)},{opportunityid:id(31),name:"Spare parts contract",statecode:1,[`statecode${FV}`]:"Won",modifiedon:ago(90)}]);
+  if(p.endsWith("/incidents")&&by("customerid"))return counted(by("customerid")===id(1)||by("customerid")===id(11)?[{incidentid:id(40),title:"Pump failure on line 2",statecode:0,[`statecode${FV}`]:"Active",modifiedon:ago(1)}]:[]);
+  if(p.endsWith("/activitypointers")&&by("regardingobjectid"))return counted(by("regardingobjectid")===id(1)?[
+    {activityid:id(50),subject:"Quarterly review",activitytypecode:"appointment",[`activitytypecode${FV}`]:"Appointment",statecode:1,[`statecode${FV}`]:"Completed",modifiedon:ago(14)},
+    {activityid:id(51),subject:"Quote for conveyor upgrade",activitytypecode:"email",[`activitytypecode${FV}`]:"Email",statecode:1,[`statecode${FV}`]:"Completed",modifiedon:ago(3)}
+  ]:[]);
+  if(p.endsWith("/activityparties")&&by("partyid"))return counted(by("partyid")===id(11)?[{participationtypemask:2,activityid_activitypointer:{activityid:id(51),subject:"Quote for conveyor upgrade",activitytypecode:"email",statecode:1,modifiedon:ago(3)}}]:[]);
+  return undefined;
+}
+
 /** Monthly cost by resource group and type for Cost and secure score: four months, gently rising integration cost. */
 function costDemo():Response {
   const now=new Date(), rows:unknown[][]=[];

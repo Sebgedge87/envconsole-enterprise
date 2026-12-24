@@ -595,6 +595,8 @@ Then three gaps across the app (agreed 21 December):
 
 After these, carry on with: finishing Linked records (demo data, docs, screenshots, full suite) and Merge records.
 
+- **Linked records finished, 24 December.** Demo answers in `recordsDemo` (Northwind Traders with a child account, two contacts, opportunities, a case, activities and two marketing lists; search "Northwind" or "Sam"). Find no longer says "Saved." after a search. The page is in the menu, so the accessibility run (`scripts/a11y.mjs`) opens it. Screenshots checked at 1280 light and 390 dark.
+
 13. **Code review of this repo — last** (agreed 21 December), once everything above is done so all new code is covered:
    - `/code-review` at high effort, area by area: platform, then each group of modules, then the web app;
    - `/security-review` on sign-in, the HTTP server, the change route and every route that changes a client system;

@@ -85,7 +85,7 @@ export function LinkedPage({ me, client }: Readonly<PageProps>) {
   const linked = useData<Answer>(path);
   if (!client) return <NeedClient me={me} />;
   const open = (t: Table, id: string) => { location.hash = `#/linked?table=${t}&id=${id}`; setTarget({ table: t, id }); setTable(t); setFound(undefined); scrollTo(0, 0); };
-  const search = () => find.run(async () => setFound((await api<{ results: Found[] }>(`/api/records/find?environment=${env!.id}&table=${table}&q=${encodeURIComponent(q.trim())}`)).results));
+  const search = () => find.run(async () => setFound((await api<{ results: Found[] }>(`/api/records/find?environment=${env!.id}&table=${table}&q=${encodeURIComponent(q.trim())}`)).results), "");
   const a = linked.data;
   return (
     <section>
