@@ -512,8 +512,15 @@ Agreed on 21 December after an architecture review. The console is already API-f
    - **Don't commit** the Explorer HTML (5.5 MB, the user's own tool). Record its JSON shape in HANDOFF instead, as above.
 
 2. **Power Platform API.** Move the remaining calls to `api.bap.microsoft.com`, `api.powerapps.com` and `service.powerapps.com` to `api.powerplatform.com` where the Power Platform API covers them. Keep the old call as a fallback where it doesn't, and list which here.
+   - **Done, 24 December.** Checked against Microsoft's own Power Platform Terraform provider (github.com/microsoft/terraform-provider-power-platform, main on 24 December), which calls these APIs; Microsoft Learn can't be reached from the build session.
+     - Already on `api.powerplatform.com`: tenant licensing and capacity allowances (`licensing/tenantCapacity`, Capacity and Quotas & limits). Connection check now also probes it.
+     - Stays on `api.bap.microsoft.com` (no Power Platform API equivalent; Microsoft's provider uses the same calls): list and read environments with `$expand=properties.capacity` (Capacity, Expiring, Health Advisor, connection check), per-table storage (`environments/{id}/storage/tables`), Advisor recommendations, and creating or changing environments (item 9).
+     - Stays on `api.powerapps.com`: the admin list of every connection in an environment (Connection handover, Expiring). The Power Platform API's `connectivity/connections` on the environment host lists only the signed-in person's own connections.
+     - `service.powerapps.com` is the token audience for the two hosts above, not a call; it stays.
+     - Revisit when Microsoft adds environment and admin connection reads to the Power Platform API.
 3. **Azure Resource Graph.** Find resources across subscriptions with one Resource Graph query in place of an ARM read per subscription (`platform/connect/discovery.ts` and the Azure modules). A Resource Graph query is sent by POST but only reads; record it as an exception to the GET-only rule.
 4. **Token fallbacks.** Retire the `pwsh` and `az` token routes in `legacy/src/core/auth.ts` and `azureidentity.ts` once hosted Entra sign-in (task 62) is done; until then, leave them in place.
+   - **Skipped on 24 December, as agreed with the user:** task 62 isn't done, so the fallbacks stay.
 
 Then three gaps across the app (agreed 21 December):
 

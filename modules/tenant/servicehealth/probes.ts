@@ -1,7 +1,7 @@
 import { azureSubscriptionId } from "../../../platform/kernel/address.js";
 import { GRAPH,graphReader } from "../../../connectors/graph/index.js";
 import { DATAVERSE,dataverseReader,whoAmI } from "../../../connectors/dataverse/index.js";
-import { POWER_AUTOMATE,adminReader } from "../../../connectors/power-automate/index.js";
+import { POWER_AUTOMATE,adminReader,powerPlatformReader } from "../../../connectors/power-automate/index.js";
 import { AZURE,azureReader } from "../../../connectors/azure/index.js";
 import { BUSINESS_CENTRAL,bcAdminReader,bcEnvironmentReader } from "../../../connectors/business-central/index.js";
 import { SHAREPOINT,siteReader } from "../../../connectors/sharepoint/index.js";
@@ -35,6 +35,7 @@ export async function probeConnection(c:RouteCall){
   await test(GRAPH,"Organisation",()=>graphReader(use(GRAPH)).get("organization?$select=id"));
   await test(GRAPH,"Service health",()=>graphReader(use(GRAPH)).get("admin/serviceAnnouncement/healthOverviews?$select=id&$top=1"));
   await test(POWER_AUTOMATE,"Power Platform environments",()=>adminReader(use(POWER_AUTOMATE)).get("environments?api-version=2021-04-01&$top=1"));
+  await test(POWER_AUTOMATE,"Power Platform API (licensing)",()=>powerPlatformReader(use(POWER_AUTOMATE)).get("licensing/tenantCapacity?api-version=2024-10-01"));
   await test(BUSINESS_CENTRAL,"Admin centre",()=>bcAdminReader(use(BUSINESS_CENTRAL)).get("applications/BusinessCentral/environments"));
   let insights=false;
   for(const env of envs){

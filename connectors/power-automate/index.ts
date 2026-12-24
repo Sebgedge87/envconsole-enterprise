@@ -1,6 +1,14 @@
 /**
  * Power Automate (flows and run history) and the Power Platform admin API (environments and
  * capacity), read only. Turning flows on or off, and the trace log setting, go through the change route.
+ *
+ * Which host each read uses (checked 24 December 2026 against Microsoft's own Power Platform
+ * Terraform provider, which calls these APIs): the Power Platform API (`api.powerplatform.com`)
+ * is used wherever it covers the read, today tenant licensing and capacity allowances. Listing and
+ * reading environments with their capacity, per-table storage, Advisor recommendations and creating
+ * or changing environments are still only on the admin API (`api.bap.microsoft.com`). Its
+ * connections call lists only the signed-in person's own connections, so the admin list of every
+ * connection in an environment stays on `api.powerapps.com`. See HANDOFF, staged item 2.
  */
 import { createReader, type ConnectorManifest, type Reader, type ReaderOptions } from "../../platform/connect/contract.js";
 
