@@ -88,6 +88,8 @@ export function demoTransport():FetchLike {
     }
     // Custom classic (SSRS) reports for the health check's XSLT finding; none in DEV.
     if(u.pathname.endsWith("/reports") && u.searchParams.get("$filter")?.includes("reporttypecode eq 1"))return Response.json({value:u.hostname.includes("-dev.")?[]:[{reportid:id(5001)},{reportid:id(5002)},{reportid:id(5003)}]});
+    const ts=tenantSecurityDemo(u);
+    if(ts)return Response.json(ts);
     const cr=codeReviewDemo(u);
     if(cr)return Response.json(cr);
     const dm=modelDemo(u);
@@ -312,6 +314,28 @@ function modelDemo(u:URL):unknown {
 }
 
 /** Answers Duplicate records reads in the demo: active accounts and contacts, a few of them repeated. */
+/** Directory roles, Conditional Access, MFA registration, flow owners and tenant isolation for Tenant security. */
+function tenantSecurityDemo(u:URL):unknown {
+  const p=u.pathname, g=(n:number)=>"00000000-0000-4000-8000-00000000b"+String(n).padStart(3,"0");
+  const GA="62e90394-69f5-4237-9190-012177145e10", PPA="11648597-926c-4cf3-9c36-bcebb0ba8dcc";
+  if(u.hostname==="graph.microsoft.com"){
+    if(p.endsWith("/directoryRoles"))return {value:[
+      {roleTemplateId:GA,displayName:"Global Administrator",members:[{id:g(1),displayName:"Sam Example",userPrincipalName:"sam@example.com",accountEnabled:true},{id:g(2),displayName:"Break Glass",userPrincipalName:"breakglass@example.com",accountEnabled:true}]},
+      {roleTemplateId:PPA,displayName:"Power Platform Administrator",members:[{id:g(3),displayName:"Alex Example",userPrincipalName:"alex@example.com",accountEnabled:true}]}
+    ]};
+    if(p.endsWith("/conditionalAccess/policies"))return {value:[
+      {displayName:"Require MFA for admins",state:"enabled",conditions:{users:{includeRoles:[GA,PPA],excludeUsers:[g(2)]},applications:{includeApplications:["All"]}},grantControls:{builtInControls:["mfa"]}},
+      {displayName:"Require MFA for everyone (report only)",state:"enabledForReportingButNotEnforced",conditions:{users:{includeUsers:["All"]},applications:{includeApplications:["All"]}},grantControls:{builtInControls:["mfa"]}}
+    ]};
+    if(p.endsWith("/userRegistrationDetails"))return {value:[{id:g(1),isMfaRegistered:true,methodsRegistered:["microsoftAuthenticatorPush"]},{id:g(2),isMfaRegistered:false,methodsRegistered:[]},{id:g(3),isMfaRegistered:false,methodsRegistered:[]},{id:g(4),isMfaRegistered:false,methodsRegistered:[]}]};
+  }
+  if(p.endsWith("/workflows")&&u.search.includes("_ownerid_value")&&!u.search.includes("clientdata"))return {value:Array.from({length:u.hostname.includes("-dev.")?2:6},()=>({_ownerid_value:g(50)}))};
+  if(p.endsWith("/connectionreferences")&&u.search.includes("_ownerid_value"))return {value:[{_ownerid_value:g(50)}]};
+  if(p.endsWith("/systemusers")&&decodeURIComponent(u.search).includes(g(50)))return {value:[{systemuserid:g(50),fullname:"Integration Service",domainname:"svc-integration@example.com",azureactivedirectoryobjectid:g(4)}]};
+  if(p.endsWith("/tenantIsolationPolicy"))return {properties:{isDisabled:true,allowedTenants:[]}};
+  return undefined;
+}
+
 /** Cloud flow definitions, a custom connector and function apps for Code review. */
 function codeReviewDemo(u:URL):unknown {
   const q=decodeURIComponent(u.search);

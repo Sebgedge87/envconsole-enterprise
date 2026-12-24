@@ -69,6 +69,7 @@ const ICONS: Record<string, ReactElement> = {
   "#/aiusage": <Bot20Regular />,
   "#/managedenv": <ShieldCheckmark20Regular />,
   "#/codereview": <DocumentSearch20Regular />,
+  "#/adminsecurity": <ShieldPerson20Regular />,
   "#/datacheck": <TaskListSquareLtr20Regular />,
   "#/handover": <PersonSwap20Regular />,
   "#/security": <ShieldKeyhole20Regular />,

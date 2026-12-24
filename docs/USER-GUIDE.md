@@ -345,6 +345,18 @@ Active accounts or contacts in one Dataverse environment that share an email add
 
 Reads only. Nothing is merged here.
 
+## Tenant security
+Menu: Tenant › Tenant security.
+
+The accounts that matter most if they're taken over, checked the way Cyber Essentials and similar schemes ask. Reads only.
+
+- **Accounts** lists everyone in a privileged directory role (Global, Privileged Role, Power Platform, Dynamics 365, Exchange, SharePoint, User, Security, Application and Conditional Access administrators, and others), plus the accounts that own cloud flows or connection references in the client's environments, with how many flows each owns.
+- For each account: whether MFA is registered and with which methods, which enabled Conditional Access policies require MFA of it (report-only policies don't count), and whether a policy covers all cloud apps. Red means neither; amber means one but not the other, or only some apps. Accounts whose names look like service accounts are marked, because a flow owned by a person stops when they leave.
+- **Power Platform** says whether tenant isolation is on, and how many other tenants are allowed.
+- **Download Excel** saves the list with the advice for each account.
+- Needs the Graph permissions Policy.Read.All and AuditLog.Read.All (MFA registration also needs Entra ID P1). Where one is missing the page says so and shows what it can.
+- Power Platform tenant settings (who can create environments and trials) aren't shown: Microsoft only offers them through a POST call that isn't one of the agreed read exceptions.
+
 ## Managed Environments
 Menu: Tenant › Managed Environments.
 

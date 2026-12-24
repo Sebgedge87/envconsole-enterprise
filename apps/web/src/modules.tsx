@@ -42,6 +42,7 @@ import { ColSecurityPage } from "./colsecurity.js";
 import { AiUsagePage } from "./aiusage.js";
 import { ManagedEnvPage } from "./managedenv.js";
 import { CodeReviewPage } from "./codereview.js";
+import { AdminSecurityPage } from "./adminsecurity.js";
 import { DataCheckPage } from "./datacheck.js";
 import { ConnectionHandover } from "./handover.js";
 import { SecurityRoles } from "./security.js";
@@ -818,6 +819,7 @@ export const MODULE_PAGES: Record<string, { component: (p: PageProps) => ReactNo
   "#/aiusage": { component: AiUsagePage },
   "#/managedenv": { component: ManagedEnvPage },
   "#/codereview": { component: CodeReviewPage },
+  "#/adminsecurity": { component: AdminSecurityPage },
   "#/datacheck": { component: DataCheckPage },
   "#/handover": { component: ConnectionHandover },
   "#/security": { component: SecurityRoles },

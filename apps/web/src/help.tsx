@@ -50,6 +50,7 @@ const topics: Record<string, string> = {
   "#/aiusage": "copilot-studio-ai",
   "#/managedenv": "managed-environments",
   "#/codereview": "code-review",
+  "#/adminsecurity": "tenant-security",
   "#/datacheck": "data-checks",
   "#/handover": "connection-handover",
   "#/security": "security-roles",

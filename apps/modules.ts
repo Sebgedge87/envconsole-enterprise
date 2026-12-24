@@ -55,6 +55,7 @@ import { COLSECURITY_HANDLERS, COLSECURITY_MANIFEST } from "../modules/dataverse
 import { AIUSAGE_HANDLERS, AIUSAGE_MANIFEST } from "../modules/dataverse/aiusage/index.js";
 import { MANAGEDENV_HANDLERS, MANAGEDENV_MANIFEST } from "../modules/dataverse/managedenv/index.js";
 import { CODEREVIEW_HANDLERS, CODEREVIEW_MANIFEST } from "../modules/dataverse/codereview/index.js";
+import { ADMINSECURITY_HANDLERS, ADMINSECURITY_MANIFEST } from "../modules/tenant/adminsecurity/index.js";
 import { LIFECYCLE_HANDLERS, LIFECYCLE_MANIFEST, LIFECYCLE_RUNNER } from "../modules/dataverse/lifecycle/index.js";
 import { DATACHECK_HANDLERS, DATACHECK_MANIFEST } from "../modules/dataverse/datacheck/index.js";
 import type { ChangeRunner } from "../platform/changes/runners.js";
@@ -114,6 +115,7 @@ export const CORE_MODULES: LoadedModule[] = [
   { manifest: AIUSAGE_MANIFEST, handlers: AIUSAGE_HANDLERS },
   { manifest: MANAGEDENV_MANIFEST, handlers: MANAGEDENV_HANDLERS },
   { manifest: CODEREVIEW_MANIFEST, handlers: CODEREVIEW_HANDLERS },
+  { manifest: ADMINSECURITY_MANIFEST, handlers: ADMINSECURITY_HANDLERS },
   { manifest: LIFECYCLE_MANIFEST, handlers: LIFECYCLE_HANDLERS, runners: { "lifecycle.": LIFECYCLE_RUNNER } },
   { manifest: DATACHECK_MANIFEST, handlers: DATACHECK_HANDLERS },
   { manifest: ROLES_MANIFEST, handlers: ROLES_HANDLERS, runners: { "roles.": ROLES_RUNNER } },
