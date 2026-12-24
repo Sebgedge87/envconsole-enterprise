@@ -100,6 +100,8 @@ export function demoTransport():FetchLike {
       if(old[1]==="audits" && u.hostname.startsWith("example-prod."))return Response.json({error:{message:"AggregateQueryRecordLimit exceeded. Cannot perform this operation."}},{status:400});
       return Response.json({value:[{n:({audits:38200,asyncoperations:61250,activitymimeattachments:2310,plugintracelogs:12900} as Record<string,number>)[old[1]!]}]});
     }
+    const ai=aiDemo(u);
+    if(ai)return Response.json(ai);
     const cols=colSecurityDemo(u);
     if(cols)return Response.json(cols);
     const scripts=clientScriptDemo(u);
@@ -303,6 +305,20 @@ function modelDemo(u:URL):unknown {
 }
 
 /** Answers Duplicate records reads in the demo: active accounts and contacts, a few of them repeated. */
+/** Copilot Studio agents, conversations and AI Builder use for Copilot Studio & AI. */
+function aiDemo(u:URL):unknown {
+  const set=u.pathname.split("/").pop()??"", f="@OData.Community.Display.V1.FormattedValue";
+  const g=(n:number)=>"00000000-0000-4000-8000-00000000a"+String(n).padStart(3,"0");
+  const ago=(d:number)=>new Date(Date.now()-d*86400000).toISOString();
+  const prod=!u.hostname.includes("-dev.")&&!u.hostname.includes("-uat.");
+  const bot=(n:number,name:string,auth:number,authName:string,owner:string,pub:number|null)=>({botid:g(n),name,authenticationmode:auth,["authenticationmode"+f]:authName,["_ownerid_value"+f]:owner,["statuscode"+f]:"Provisioned",...(pub===null?{}:{publishedon:ago(pub)}),modifiedon:ago(2)});
+  if(set==="bots")return {value:prod?[bot(1,"IT help desk",2,"Authenticate with Microsoft","Sam Example",20),bot(2,"Order status",2,"Authenticate with Microsoft","Alex Example",45),bot(3,"Website FAQ",1,"No authentication","Riley Example",90)]:[bot(4,"IT help desk (test)",2,"Authenticate with Microsoft","Sam Example",3),bot(5,"Supplier onboarding",2,"Authenticate with Microsoft","Alex Example",null)]};
+  if(set==="conversationtranscripts")return {value:prod?[{b:g(1),n:1240,last:ago(0.1)},{b:g(2),n:310,last:ago(1)}]:[{b:g(4),n:28,last:ago(2)}]};
+  if(set==="msdyn_aimodels")return {value:[{msdyn_aimodelid:g(21),msdyn_name:"Supplier invoice reader",["_msdyn_templateid_value"+f]:"Invoice processing",["statecode"+f]:"Active",["_ownerid_value"+f]:"Sam Example",modifiedon:ago(30)},{msdyn_aimodelid:g(22),msdyn_name:"Case category",["_msdyn_templateid_value"+f]:"Category classification",["statecode"+f]:"Active",["_ownerid_value"+f]:"Alex Example",modifiedon:ago(60)}]};
+  if(set==="msdyn_aievents")return {value:prod?[{m:g(21),c:18450,n:615},{m:g(22),c:2210,n:4420}]:[{m:g(21),c:310,n:12}]};
+  return undefined;
+}
+
 /** Field security profiles, secured columns and sharing for Column security & sharing. */
 function colSecurityDemo(u:URL):unknown {
   const set=u.pathname.split("/").pop()??"", q=decodeURIComponent(u.search);

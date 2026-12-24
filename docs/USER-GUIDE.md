@@ -363,6 +363,18 @@ Shows how much deleting old records would free in one Dataverse environment, the
 
 Deleted records can't be brought back. Export audit logs that auditors need first (Audit explorer), and try this on a sandbox before production.
 
+## Copilot Studio & AI
+Menu: Apps & automation › Copilot Studio & AI.
+
+Copilot Studio agents and AI Builder in one Dataverse environment.
+
+- **Agents** lists each agent with its owner and status, how it signs people in, when it was published, and how many conversations it had in the last 30 days (with the last one). An agent with no sign-in is red: anyone with the link can use it. Agents never published, or published with no conversations in 30 days, are listed under Needs attention.
+- **AI Builder** lists each model with its type, owner, and the credits and runs it used in the last 30 days, largest first, with the total.
+- The tenant's included Copilot and AI Builder credits aren't available through an API the console can read; see Licensing in the Power Platform admin centre.
+- **Download Excel** saves both lists. The report is also on the Reports page.
+
+Reads only.
+
 ## Column security & sharing
 Menu: Access & security › Column security & sharing.
 

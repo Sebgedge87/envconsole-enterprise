@@ -47,6 +47,7 @@ const topics: Record<string, string> = {
   "#/pipelines": "deployment-pipelines",
   "#/clientscript": "deprecated-client-script",
   "#/colsecurity": "column-security-sharing",
+  "#/aiusage": "copilot-studio-ai",
   "#/datacheck": "data-checks",
   "#/handover": "connection-handover",
   "#/security": "security-roles",
