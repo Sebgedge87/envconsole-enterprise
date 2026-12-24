@@ -41,6 +41,7 @@ import { ClientScriptPage } from "./clientscript.js";
 import { ColSecurityPage } from "./colsecurity.js";
 import { AiUsagePage } from "./aiusage.js";
 import { ManagedEnvPage } from "./managedenv.js";
+import { CodeReviewPage } from "./codereview.js";
 import { DataCheckPage } from "./datacheck.js";
 import { ConnectionHandover } from "./handover.js";
 import { SecurityRoles } from "./security.js";
@@ -816,6 +817,7 @@ export const MODULE_PAGES: Record<string, { component: (p: PageProps) => ReactNo
   "#/colsecurity": { component: ColSecurityPage },
   "#/aiusage": { component: AiUsagePage },
   "#/managedenv": { component: ManagedEnvPage },
+  "#/codereview": { component: CodeReviewPage },
   "#/datacheck": { component: DataCheckPage },
   "#/handover": { component: ConnectionHandover },
   "#/security": { component: SecurityRoles },

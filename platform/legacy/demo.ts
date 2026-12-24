@@ -88,6 +88,8 @@ export function demoTransport():FetchLike {
     }
     // Custom classic (SSRS) reports for the health check's XSLT finding; none in DEV.
     if(u.pathname.endsWith("/reports") && u.searchParams.get("$filter")?.includes("reporttypecode eq 1"))return Response.json({value:u.hostname.includes("-dev.")?[]:[{reportid:id(5001)},{reportid:id(5002)},{reportid:id(5003)}]});
+    const cr=codeReviewDemo(u);
+    if(cr)return Response.json(cr);
     const dm=modelDemo(u);
     if(dm)return Response.json(dm);
     const dc=datacheckDemo(u);
@@ -310,6 +312,41 @@ function modelDemo(u:URL):unknown {
 }
 
 /** Answers Duplicate records reads in the demo: active accounts and contacts, a few of them repeated. */
+/** Cloud flow definitions, a custom connector and function apps for Code review. */
+function codeReviewDemo(u:URL):unknown {
+  const q=decodeURIComponent(u.search);
+  if(u.pathname.endsWith("/workflows")&&q.includes("clientdata")&&q.includes("category eq 5")){
+    const def=(definition:unknown,refs:unknown)=>JSON.stringify({properties:{connectionReferences:refs,definition}});
+    const dv={shared_commondataserviceforapps:{api:{name:"shared_commondataserviceforapps"},connection:{connectionReferenceLogicalName:"ex_dataverse"}}};
+    return {value:[
+      {workflowid:"00000000-0000-4000-8000-00000000c001",name:"Order approval",clientdata:def({triggers:{When_an_order_changes:{type:"OpenApiConnectionWebhook",inputs:{host:{operationId:"SubscribeWebhookTrigger"},parameters:{"subscriptionRequest/message":3,"subscriptionRequest/entityname":"ex_order"}}}},actions:{
+        Get_lines:{type:"OpenApiConnection",inputs:{parameters:{entityName:"ex_orderlines"}}},
+        For_each_line:{type:"Foreach",actions:{Post_to_ERP:{type:"Http",inputs:{uri:"https://erp.example.com/api/orders",headers:{"x-api-key":"demo-key-123456"}}}}},
+        Tell_finance:{type:"OpenApiConnection",inputs:{parameters:{emailMessage:{To:"finance@example.com"}}}}}},{...dv,shared_office365:{api:{name:"shared_office365"},connection:{connectionName:"shared-office365-1"}}})},
+      {workflowid:"00000000-0000-4000-8000-00000000c002",name:"Case escalation",clientdata:def({triggers:{Recurrence:{type:"Recurrence"}},actions:{
+        Try:{type:"Scope",actions:{List_cases:{type:"OpenApiConnection",inputs:{parameters:{entityName:"incidents"}}},Wait_for_owner:{type:"Until",actions:{}}}},
+        Catch:{type:"Scope",runAfter:{Try:["Failed","TimedOut"]},actions:{}}}},dv)}
+    ]};
+  }
+  if(u.pathname.endsWith("/connectors")&&q.includes("connectionparameters"))return {value:[
+    {connectorid:"00000000-0000-4000-8000-00000000c101",displayname:"Example ERP",connectionparameters:JSON.stringify({api_key:{type:"securestring"}})},
+    {connectorid:"00000000-0000-4000-8000-00000000c102",displayname:"Example rates feed",connectionparameters:"{}"},
+    {connectorid:"00000000-0000-4000-8000-00000000c103",displayname:"Example Graph helper",connectionparameters:JSON.stringify({token:{type:"oauthSetting"}})}
+  ]};
+  if(u.hostname==="management.azure.com"&&/\/providers\/Microsoft\.Web\/sites$/.test(u.pathname)){
+    const sub=/subscriptions\/([^/]+)/.exec(u.pathname)?.[1]??"";
+    return {value:[
+      {id:`/subscriptions/${sub}/resourceGroups/rg-integration/providers/Microsoft.Web/sites/fn-example-orders`,name:"fn-example-orders",kind:"functionapp,linux"},
+      {id:`/subscriptions/${sub}/resourceGroups/rg-integration/providers/Microsoft.Web/sites/fn-example-sync`,name:"fn-example-sync",kind:"functionapp"}
+    ]};
+  }
+  if(u.hostname==="management.azure.com"&&u.pathname.endsWith("/config/web")){
+    const orders=u.pathname.includes("fn-example-orders");
+    return {properties:orders?{linuxFxVersion:"DOTNET-ISOLATED|8.0",ftpsState:"FtpsOnly",minTlsVersion:"1.2"}:{linuxFxVersion:"",netFrameworkVersion:"v4.0",ftpsState:"AllAllowed",minTlsVersion:"1.2"}};
+  }
+  return undefined;
+}
+
 /** Copilot Studio agents, conversations and AI Builder use for Copilot Studio & AI. */
 function aiDemo(u:URL):unknown {
   const set=u.pathname.split("/").pop()??"", f="@OData.Community.Display.V1.FormattedValue";

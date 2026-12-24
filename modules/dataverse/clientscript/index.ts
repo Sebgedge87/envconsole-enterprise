@@ -129,7 +129,7 @@ const mapLimit = async <T, R>(items: T[], n: number, fn: (t: T) => Promise<R>): 
 };
 
 /** Scans the environment's custom scripts. Reads only. */
-export async function scanEnvironment(dv: Reader): Promise<{ scripts: number; scanned: number; files: { name: string; hits: number; removed: number; forms: string[] }[]; hits: Hit[] }> {
+export async function scanEnvironment(dv: Reader): Promise<{ scripts: number; scanned: number; files: { name: string; hits: number; removed: number; forms: string[] }[]; hits: Hit[]; unused: string[] }> {
   const all = await dv.all<{ webresourceid: string; name: string }>("webresourceset?$select=webresourceid,name&$filter=webresourcetype eq 3", 10000);
   const custom = all.filter((w) => !MS_PREFIX.test(w.name) && /^[a-z0-9]+_/i.test(w.name));
   const take = custom.slice(0, MAX_SCRIPTS);
@@ -146,7 +146,8 @@ export async function scanEnvironment(dv: Reader): Promise<{ scripts: number; sc
     const mine = hits.filter((h) => h.file === w.name);
     return { name: w.name, hits: mine.length, removed: mine.filter((h) => h.removed).length, forms: used.get(w.name) ?? [] };
   }).filter((f) => f.hits).sort((a, b) => b.removed - a.removed || b.hits - a.hits || a.name.localeCompare(b.name));
-  return { scripts: custom.length, scanned: take.length, files, hits };
+  const unused = take.map((w) => w.name).filter((n) => !used.has(n) && /\.js$/i.test(n));
+  return { scripts: custom.length, scanned: take.length, files, hits, unused };
 }
 
 /** The module's route handlers. */

@@ -49,6 +49,7 @@ const topics: Record<string, string> = {
   "#/colsecurity": "column-security-sharing",
   "#/aiusage": "copilot-studio-ai",
   "#/managedenv": "managed-environments",
+  "#/codereview": "code-review",
   "#/datacheck": "data-checks",
   "#/handover": "connection-handover",
   "#/security": "security-roles",

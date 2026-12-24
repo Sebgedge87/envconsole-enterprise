@@ -402,6 +402,25 @@ Who can see secured columns, and how much is shared record by record, in one Dat
 
 Reads only. Change profiles and sharing in Dataverse.
 
+## Code review
+Menu: Apps & automation › Code review.
+
+A review of the client's own code in one Dataverse environment, or in one solution. It reads the code and its settings only; nothing is changed.
+
+- **Solution**: the whole environment, or one solution. With a solution, plug-in findings are matched by assembly name and Azure Functions are left out.
+- **Summary** counts high, medium and low findings in each area, and says how much was read.
+- **Findings** lists each finding with its severity, the component (and file, line or step where known), what was found and the fix. Choose an area to narrow it; information-only findings are hidden unless you show them.
+- The areas:
+  - **Plug-ins**: the assembly scan (framework, secrets, fixed addresses, old libraries), step set-up (run-as user, images with every column, duplicates), Update steps with no filtering columns, synchronous steps on Retrieve and RetrieveMultiple, the plug-ins failing most, and service endpoints and webhooks.
+  - **JavaScript**: deprecated and removed client API with line numbers (as on Deprecated client script), synchronous requests, `eval`, secrets, fixed addresses and IDs, old jQuery, debug logging, and scripts no form loads.
+  - **Cloud flows**, from each flow's definition: no error handling, loops with no concurrency setting, Do until with no limits, HTTP actions with a secret typed in and inputs not secured, fixed addresses, email addresses and IDs that belong in environment variables, connections not through connection references, and Dataverse triggers with no filter.
+  - **Classic workflows**: real-time and background workflows, dialogs, and how many business rules are active.
+  - **Custom APIs & connectors**: custom APIs anyone can call, and how custom connectors sign in (none, API key, user name and password, OAuth).
+  - **Solution Checker**: the issues from each solution's latest Solution Checker run.
+  - **Azure Functions**: function apps in the client's Azure subscriptions whose language version is out of support or soon will be, plain FTP and old TLS.
+- **Excel** saves every finding; **Word** gives a client-ready review by area. The review is also in the report pack.
+- **Not covered** says what the APIs can't show: Business Central extension code, canvas app formulas, and function app settings (which need a call the console doesn't make).
+
 ## Deprecated client script
 Menu: Apps & automation › Deprecated client script.
 
