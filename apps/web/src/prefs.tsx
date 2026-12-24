@@ -196,6 +196,7 @@ const SYNONYMS: Record<string, string> = {
   "#/security": "role access report security report privileges permissions table access create read write delete share",
   "#/datacheck": "validate validation data quality pre-run renewal membership exceptions dry run before after fetchxml flow workflow plug-in",
   "#/linked": "linked related associated records account contact children child",
+  "#/colsecurity": "column security field security profile secured columns sharing shared records principalobjectaccess poa access",
   "#/clientscript": "deprecated client script javascript js web resource xrm.page getserverurl formcontext clientglobalcontext odata 2011 upgrade",
   "#/pipelines": "pipelines deployment deploy release stage run alm power platform pipelines host",
   "#/mailboxes": "mailbox mailboxes email server-side sync synchronisation exchange approve test profile queue",

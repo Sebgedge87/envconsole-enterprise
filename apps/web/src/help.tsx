@@ -46,6 +46,7 @@ const topics: Record<string, string> = {
   "#/mailboxes": "mailbox-health",
   "#/pipelines": "deployment-pipelines",
   "#/clientscript": "deprecated-client-script",
+  "#/colsecurity": "column-security-sharing",
   "#/datacheck": "data-checks",
   "#/handover": "connection-handover",
   "#/security": "security-roles",

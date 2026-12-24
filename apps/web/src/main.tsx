@@ -65,6 +65,7 @@ const ICONS: Record<string, ReactElement> = {
   "#/mailboxes": <MailArrowForward20Regular />,
   "#/pipelines": <Rocket20Regular />,
   "#/clientscript": <Braces20Regular />,
+  "#/colsecurity": <ShieldKeyhole20Regular />,
   "#/datacheck": <TaskListSquareLtr20Regular />,
   "#/handover": <PersonSwap20Regular />,
   "#/security": <ShieldKeyhole20Regular />,

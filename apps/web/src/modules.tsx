@@ -38,6 +38,7 @@ import { AdminModePage } from "./adminmode.js";
 import { MailboxesPage } from "./mailboxes.js";
 import { PipelinesPage } from "./pipelines.js";
 import { ClientScriptPage } from "./clientscript.js";
+import { ColSecurityPage } from "./colsecurity.js";
 import { DataCheckPage } from "./datacheck.js";
 import { ConnectionHandover } from "./handover.js";
 import { SecurityRoles } from "./security.js";
@@ -810,6 +811,7 @@ export const MODULE_PAGES: Record<string, { component: (p: PageProps) => ReactNo
   "#/mailboxes": { component: MailboxesPage },
   "#/pipelines": { component: PipelinesPage },
   "#/clientscript": { component: ClientScriptPage },
+  "#/colsecurity": { component: ColSecurityPage },
   "#/datacheck": { component: DataCheckPage },
   "#/handover": { component: ConnectionHandover },
   "#/security": { component: SecurityRoles },

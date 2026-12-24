@@ -363,6 +363,18 @@ Shows how much deleting old records would free in one Dataverse environment, the
 
 Deleted records can't be brought back. Export audit logs that auditors need first (Audit explorer), and try this on a sandbox before production.
 
+## Column security & sharing
+Menu: Access & security › Column security & sharing.
+
+Who can see secured columns, and how much is shared record by record, in one Dataverse environment.
+
+- **Field security profiles** lists each profile with the people (and how many disabled people are still in it), the teams, and how many columns it opens. System Administrator opens every secured column to everyone with that role.
+- **Secured columns** lists every column with column security turned on and what each profile allows (read, create, update). A column no profile opens is amber: only system administrators can see it, which is usually a set-up that was never finished.
+- **Sharing** counts records shared directly with people or teams, by table. Over 100,000 on one table is amber and over 1,000,000 red: heavy sharing slows every access check and uses storage, and access through teams or business units usually works better. Dataverse can only count up to 50,000 at a time by table; above that the page shows the total instead.
+- **Download Excel** saves all three. The report is also on the Reports page.
+
+Reads only. Change profiles and sharing in Dataverse.
+
 ## Deprecated client script
 Menu: Apps & automation › Deprecated client script.
 

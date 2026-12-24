@@ -100,6 +100,8 @@ export function demoTransport():FetchLike {
       if(old[1]==="audits" && u.hostname.startsWith("example-prod."))return Response.json({error:{message:"AggregateQueryRecordLimit exceeded. Cannot perform this operation."}},{status:400});
       return Response.json({value:[{n:({audits:38200,asyncoperations:61250,activitymimeattachments:2310,plugintracelogs:12900} as Record<string,number>)[old[1]!]}]});
     }
+    const cols=colSecurityDemo(u);
+    if(cols)return Response.json(cols);
     const scripts=clientScriptDemo(u);
     if(scripts)return Response.json(scripts);
     const pipes=pipelinesDemo(u);
@@ -301,6 +303,31 @@ function modelDemo(u:URL):unknown {
 }
 
 /** Answers Duplicate records reads in the demo: active accounts and contacts, a few of them repeated. */
+/** Field security profiles, secured columns and sharing for Column security & sharing. */
+function colSecurityDemo(u:URL):unknown {
+  const set=u.pathname.split("/").pop()??"", q=decodeURIComponent(u.search);
+  const big=u.hostname.startsWith("example.")||u.hostname.startsWith("example-prod.");
+  const g=(n:number)=>"00000000-0000-4000-8000-00000000f"+String(n).padStart(3,"0");
+  const person=(fullname:string,isdisabled=false)=>({fullname,isdisabled});
+  if(set==="fieldsecurityprofiles"&&q.includes("systemuserprofiles_association"))return {value:[
+    {fieldsecurityprofileid:g(1),name:"System Administrator",description:"Full access to all secured columns",systemuserprofiles_association:[],teamprofiles_association:[]},
+    {fieldsecurityprofileid:g(2),name:"Finance",description:"Credit limits and payment terms",systemuserprofiles_association:[person("Sam Example"),person("Alex Example"),person("Jo Leaver",true)],teamprofiles_association:[{name:"Finance team"}]},
+    {fieldsecurityprofileid:g(3),name:"HR",description:"Personal details on contacts",systemuserprofiles_association:[person("Riley Example")],teamprofiles_association:[]}
+  ]};
+  if(set==="fieldpermissions")return {value:[
+    ...["ex_creditlimit","ex_paymentterms","ex_bankaccount"].flatMap((c)=>[{entityname:"account",attributelogicalname:c,canread:4,cancreate:4,canupdate:4,_fieldsecurityprofileid_value:g(1)},{entityname:"account",attributelogicalname:c,canread:4,cancreate:0,canupdate:c==="ex_bankaccount"?0:4,_fieldsecurityprofileid_value:g(2)}]),
+    {entityname:"contact",attributelogicalname:"ex_dateofbirth",canread:4,cancreate:4,canupdate:4,_fieldsecurityprofileid_value:g(3)},
+    {entityname:"contact",attributelogicalname:"ex_dateofbirth",canread:4,cancreate:4,canupdate:4,_fieldsecurityprofileid_value:g(1)}
+  ]};
+  if(set==="EntityDefinitions"&&q.includes("IsSecured"))return {value:[{LogicalName:"account",Attributes:[{LogicalName:"ex_creditlimit"},{LogicalName:"ex_paymentterms"},{LogicalName:"ex_bankaccount"}]},{LogicalName:"contact",Attributes:[{LogicalName:"ex_dateofbirth"},{LogicalName:"ex_nationalinsurance"}]},{LogicalName:"ex_order",Attributes:[]}]};
+  if(set==="principalobjectaccessset"&&q.includes("principaltypecode"))return {value:[
+    {t:"account",p:"systemuser",n:big?184_200:12_400},{t:"account",p:"team",n:big?22_900:1_100},{t:"ex_order",p:"systemuser",n:big?61_300:3_900},
+    {t:"contact",p:"systemuser",n:big?9_800:640},{t:"incident",p:"team",n:big?4_200:210},{t:"opportunity",p:"systemuser",n:big?2_750:95}
+  ]};
+  if(u.pathname.includes("RetrieveTotalRecordCount")&&q.includes("principalobjectattributeaccess"))return {EntityRecordCountCollection:{Keys:["principalobjectaccess","principalobjectattributeaccess"],Values:[big?285_150:18_345,big?37:4]}};
+  return undefined;
+}
+
 /** Custom scripts and forms for Deprecated client script (only the reads that page makes). */
 function clientScriptDemo(u:URL):unknown {
   const q=decodeURIComponent(u.search);
