@@ -621,6 +621,19 @@ After these, carry on with: finishing Linked records (demo data, docs, screensho
   - environment variables: Number, Yes/No and JSON values must fit their type;
   - environment copies refuse a target that Power Platform says is Production, whatever the console's own flag.
   Left for later: a handover undo of a flow that a team owned rebinds the owner as a user and fails (rare).
+- **Repo review, security (item 13, part 3).** Security review of sign-in, the HTTP server, the admin routes and connection status. Fixed, with tests in `test/securityreview.test.ts`:
+  - only an organisation admin can mark a production environment as not production (otherwise a client admin could skip approval);
+  - only an organisation admin can point a client's connection at a tenant other than the one recorded on the client;
+  - request bodies must be JSON (or one of the file types), so a form or text post from another site is refused with 415; a change whose `Sec-Fetch-Site` says another site is refused even without Origin;
+  - an oversized body closes the connection once it passes twice the limit, instead of being read to the end; admin routes refuse a file body where they expect JSON;
+  - audit months must be real (01 to 12), and one read covers at most 24 months;
+  - the Excel export of a page table needs `client.read`;
+  - a page address with broken percent-encoding gets 404, not a logged 500;
+  - connection status shows only the console's own error messages; anything else shows a plain line.
+  Left for later, because each changes how people start or sign in:
+  - local mode trusts anything on the PC that can reach 127.0.0.1 (another Windows user on a shared or Remote Desktop host, for example). Fix: a random key per start, given to the browser in the launch address and kept in an HttpOnly, SameSite=Strict cookie. Until then, run local mode only on a PC with one user;
+  - on macOS and Linux the key that seals saved Microsoft sign-ins sits in the same data folder; use the OS keychain (Keychain or libsecret). Windows uses DPAPI already. Signing out doesn't revoke the token with Microsoft;
+  - the sign-in callback page can show an unexpected error's text; it should show a reference instead.
 
 13. **Code review of this repo — last** (agreed 21 December), once everything above is done so all new code is covered:
    - `/code-review` at high effort, area by area: platform, then each group of modules, then the web app;

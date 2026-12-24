@@ -10,7 +10,7 @@ import type { EventBus } from "../kernel/events.js";
 import type { OrgStore } from "../storage/store.js";
 import type { TenantContext } from "../tenancy/context.js";
 import { ConnectorError, type ConnectorId, type ConnectorManifest } from "./contract.js";
-import { appProvider, type AppCredential, type TokenProvider } from "./tokens.js";
+import { appProvider, SignInError, type AppCredential, type TokenProvider } from "./tokens.js";
 
 /** One client's connection. */
 export interface Connection {
@@ -129,7 +129,9 @@ export async function checkConnection(store: OrgStore, ctx: TenantContext, clien
       else if (ce?.kind === "permission") state = "missing-permission";
       else if (ce?.kind === "sign-in" || !ce) state = "sign-in-failed";
       else state = "unavailable";
-      out.push({ ...base, state, message: (e as Error).message, ...(ce?.fix ? { fix: ce.fix } : {}) });
+      // Only errors the console wrote are shown; anything else (a file or code error) gets a plain line.
+      const known = ce || e instanceof SignInError || e instanceof ConnectionError;
+      out.push({ ...base, state, message: known ? (e as Error).message : "Something went wrong checking this. See the console's log.", ...(ce?.fix ? { fix: ce.fix } : {}) });
     }
   }
   const summary = JSON.stringify(out.map((s) => [s.connector, s.state]));

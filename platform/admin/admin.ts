@@ -89,7 +89,7 @@ export const ADMIN_MANIFEST: ModuleManifest = {
 type Body = Record<string, unknown>;
 
 function obj(body: unknown): Body {
-  if (!body || typeof body !== "object" || Array.isArray(body)) throw new HttpError(400, "Send a JSON object.");
+  if (!body || typeof body !== "object" || Array.isArray(body) || Buffer.isBuffer(body)) throw new HttpError(400, "Send a JSON object.");
   return body as Body;
 }
 
@@ -114,7 +114,9 @@ function needClient(clientId: string | undefined): string {
   return clientId;
 }
 
-const MONTH = /^\d{6}$/;
+const MONTH = /^\d{4}(0[1-9]|1[0-2])$/;
+/** The most months one audit read covers. */
+const MAX_MONTHS = 24;
 
 function months(q: URLSearchParams): string[] {
   const from = q.get("from") ?? q.get("month");
@@ -123,7 +125,7 @@ function months(q: URLSearchParams): string[] {
   const out: string[] = [];
   let y = Number(from.slice(0, 4));
   let m = Number(from.slice(4));
-  while (out.length < 120) {
+  while (out.length < MAX_MONTHS) {
     const id = `${y}${String(m).padStart(2, "0")}`;
     out.push(id);
     if (id === to) break;
@@ -195,8 +197,13 @@ export const ADMIN_HANDLERS: Record<string, RouteHandler> = {
     return { ...out, signedOut };
   },
   "GET /api/admin/environments": async ({ ctx, directory }) => directory.environments(needClient(ctx.clientId)),
-  "PATCH /api/admin/environments": async ({ ctx, directory, body }) => {
+  "PATCH /api/admin/environments": async ({ ctx, directory, body, access }) => {
     const b = obj(body);
+    // Production changes need approval, so only an organisation admin can say an environment isn't production.
+    if (b.production === false && !can(ctx, access, "org.manage")) {
+      const now = (await directory.environments(needClient(ctx.clientId))).find((e) => e.id === b.id);
+      if (now?.production) throw new HttpError(403, "Only an organisation admin can mark a production environment as not production.");
+    }
     return directory.updateEnvironment(needClient(ctx.clientId), str(b, "id") as string, { ...(str(b, "name", false) ? { name: str(b, "name") as string } : {}), ...(typeof b.production === "boolean" ? { production: b.production } : {}) });
   },
   // Removes an environment from the console's list. Nothing in the client's systems changes.
@@ -323,8 +330,12 @@ export const ADMIN_HANDLERS: Record<string, RouteHandler> = {
       consentUrl: connection?.route === "partner-app" && partner && /^[0-9a-f-]{36}$/i.test(partner) ? `https://login.microsoftonline.com/${encodeURIComponent(connection.tenantId)}/adminconsent?client_id=${partner}` : null
     };
   },
-  "PUT /api/admin/connection": async ({ ctx, store, body }) => {
+  "PUT /api/admin/connection": async ({ ctx, store, body, access, directory }) => {
     const b = obj(body);
+    // A client admin can't point this client at another tenant: only an organisation admin can change the tenant.
+    const recorded = (await directory.client(needClient(ctx.clientId)))?.tenantId;
+    if (recorded && typeof b.tenantId === "string" && b.tenantId.toLowerCase() !== recorded.toLowerCase() && !can(ctx, access, "org.manage"))
+      throw new HttpError(403, "This client's tenant is set on the client. Ask an organisation admin to change it.");
     const c: Connection = {
       clientId: needClient(ctx.clientId),
       tenantId: str(b, "tenantId") as string,

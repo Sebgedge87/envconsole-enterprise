@@ -174,7 +174,8 @@ export function securityHeaders(hosted: boolean): Record<string, string> {
 
 function readBody(req: IncomingMessage): Promise<unknown> {
   if (req.method === "GET" || req.method === "HEAD") return Promise.resolve(undefined);
-  const isFile = FILE_TYPES.includes(String(req.headers["content-type"] ?? "").split(";")[0]!.trim().toLowerCase());
+  const type = String(req.headers["content-type"] ?? "").split(";")[0]!.trim().toLowerCase();
+  const isFile = FILE_TYPES.includes(type);
   const cap = isFile ? MAX_FILE_BODY : MAX_BODY;
   return new Promise((resolve, reject) => {
     const chunks: Buffer[] = [];
@@ -182,14 +183,19 @@ function readBody(req: IncomingMessage): Promise<unknown> {
     let tooBig = false;
     req.on("data", (c: Buffer) => {
       size += c.length;
-      // Past the cap the rest is read and dropped, so the sender gets the answer instead of a broken connection.
-      if (size > cap) tooBig = true;
+      // Past the cap a little more is read and dropped, so the sender usually gets the answer; past twice the cap the connection is closed.
+      if (size > cap * 2) {
+        req.destroy();
+        reject(new HttpError(413, "The request is too large."));
+      } else if (size > cap) tooBig = true;
       else chunks.push(c);
     });
     req.on("error", reject);
     req.on("end", () => {
       if (tooBig) return reject(new HttpError(413, "The request is too large."));
       if (!size) return resolve(undefined);
+      // Only JSON or a file: a form or plain text body (which another site can send without asking) is refused.
+      if (!isFile && type !== "application/json") return reject(new HttpError(415, "Send JSON."));
       if (isFile) return resolve(Buffer.concat(chunks));
       try {
         resolve(JSON.parse(Buffer.concat(chunks).toString("utf8")));
@@ -499,10 +505,14 @@ export function createApiServer(o: ServerOptions): Server {
     // A change sent from another site's page is refused (the browser always sends Origin on those).
     const origin = req.headers.origin;
     if (req.method !== "GET" && origin && origin !== `${o.hosted ? "https" : "http"}://${req.headers.host}`) throw new HttpError(403, "Changes must come from this site.");
+    // Without Origin (stripped by some extensions), the browser's Sec-Fetch-Site still says where it came from.
+    const site = req.headers["sec-fetch-site"];
+    if (req.method !== "GET" && !origin && typeof site === "string" && site !== "same-origin" && site !== "none") throw new HttpError(403, "Changes must come from this site.");
     const s = await scopeOf(req);
     const own = req.method === "GET" ? builtIn[url.pathname] : undefined;
     if (own) return own(s, res, url);
     if (req.method === "POST" && url.pathname === "/api/export/xlsx") {
+      if (!can(s.ctx, s.access, "client.read")) throw new HttpError(403, "Not allowed.");
       // Any table on a page, as shown, to Excel. The page already holds the rows; nothing touches a client system.
       const t = readTableExport(await readBody(req));
       const b = await s.directory.branding();
@@ -528,7 +538,12 @@ export function createApiServer(o: ServerOptions): Server {
 
   const files = async (res: ServerResponse, url: URL) => {
     if (!o.staticDir) throw new HttpError(404, "There's nothing here.");
-    const rel = url.pathname === "/" ? "index.html" : decodeURIComponent(url.pathname.slice(1));
+    let rel: string;
+    try {
+      rel = url.pathname === "/" ? "index.html" : decodeURIComponent(url.pathname.slice(1));
+    } catch {
+      throw new HttpError(404, "There's nothing here.");
+    }
     const full = normalize(join(o.staticDir, rel));
     if (!full.startsWith(normalize(o.staticDir) + sep)) throw new HttpError(404, "There's nothing here.");
     try {
