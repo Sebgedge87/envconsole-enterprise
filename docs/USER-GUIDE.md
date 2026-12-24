@@ -387,6 +387,17 @@ Each Dataverse environment, whether it's in administration mode, whether backgro
 
 Every change is in the audit log.
 
+## Deployment pipelines
+Menu: Change & release › Deployment pipelines.
+
+Power Platform Pipelines, read from the environment where Pipelines is installed (the pipelines host). Choose that environment; any other says it isn't a host.
+
+- **Pipelines** lists each pipeline with its stages in the order a solution moves through them, and the environment each stage deploys to.
+- **Runs** lists deployments asked for in the last 90 days, newest first, with status, who asked, when it started and finished, and any error.
+- **Deploy** shows on a run that Microsoft has validated and is waiting to be deployed. It always needs a reason and waits for approval; once approved, the console asks Microsoft's pipeline to carry out that run. The console never imports solutions itself, and only validated runs can be deployed.
+
+Every request, approval and result is in the audit log. Try it with a test stage before production.
+
 ## Backups & copies
 Menu: Change & release › Backups & copies.
 

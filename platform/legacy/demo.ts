@@ -100,6 +100,8 @@ export function demoTransport():FetchLike {
       if(old[1]==="audits" && u.hostname.startsWith("example-prod."))return Response.json({error:{message:"AggregateQueryRecordLimit exceeded. Cannot perform this operation."}},{status:400});
       return Response.json({value:[{n:({audits:38200,asyncoperations:61250,activitymimeattachments:2310,plugintracelogs:12900} as Record<string,number>)[old[1]!]}]});
     }
+    const pipes=pipelinesDemo(u);
+    if(pipes)return Response.json(pipes,{status:(pipes as {error?:unknown}).error?404:200});
     const mail=mailboxDemo(u);
     if(mail)return Response.json(mail);
     const dup=duplicatesDemo(u);
@@ -297,6 +299,30 @@ function modelDemo(u:URL):unknown {
 }
 
 /** Answers Duplicate records reads in the demo: active accounts and contacts, a few of them repeated. */
+/** Pipelines, stages and runs for Deployment pipelines; DEV is the pipelines host. */
+function pipelinesDemo(u:URL):unknown {
+  const set=u.pathname.split("/").pop();
+  if(!["deploymentpipelines","deploymentstages","deploymentstageruns"].includes(set??""))return undefined;
+  if(!u.hostname.startsWith("example-dev."))return {error:{code:"0x80060888",message:"Resource not found for the segment 'deploymentpipelines'."}};
+  const f="@OData.Community.Display.V1.FormattedValue", g=(n:number)=>"00000000-0000-4000-8000-00000000d"+String(n).padStart(3,"0");
+  const ago=(d:number,h=0)=>new Date(Date.now()-(d*24+h)*3600000).toISOString();
+  if(set==="deploymentpipelines")return {value:[{deploymentpipelineid:g(1),name:"Sales and service",description:"Core customer apps"},{deploymentpipelineid:g(2),name:"Manufacturing",description:"Shop floor and orders"}]};
+  if(set==="deploymentstages")return {value:[
+    {deploymentstageid:g(11),name:"Test",_deploymentpipelineid_value:g(1),["_targetdeploymentenvironmentid_value"+f]:"UAT"},
+    {deploymentstageid:g(12),name:"Production",_deploymentpipelineid_value:g(1),_previousdeploymentstageid_value:g(11),["_targetdeploymentenvironmentid_value"+f]:"PROD"},
+    {deploymentstageid:g(21),name:"Production",_deploymentpipelineid_value:g(2),["_targetdeploymentenvironmentid_value"+f]:"PROD"}
+  ]};
+  const run=(n:number,stage:number,name:string,v:string,status:string,d:number,o:Record<string,unknown>={})=>({deploymentstagerunid:g(100+n),artifactname:name,artifactversion:v,["statuscode"+f]:status,_deploymentstageid_value:g(stage),["_createdby_value"+f]:"Sam Example",starttime:ago(d),...(/succeeded$|Failed/.test(status)&&!/Validation/.test(status)?{endtime:ago(d,-1)}:{}),...o});
+  return {value:[
+    run(1,12,"SalesCore","1.4.0.0","Validation succeeded",0.1),
+    run(2,11,"SalesCore","1.4.0.0","Succeeded",1),
+    run(3,21,"ShopFloor","2.1.3.0","Failed",3,{errormessage:"Missing dependency: the Orders table needs the column ex_priority."}),
+    run(4,12,"SalesCore","1.3.2.0","Succeeded",12),
+    run(5,11,"SalesCore","1.3.2.0","Succeeded",13),
+    run(6,21,"ShopFloor","2.1.2.0","Succeeded",20)
+  ]};
+}
+
 /** Mailboxes, synchronisation errors and server profiles for Mailbox health. */
 function mailboxDemo(u:URL):unknown {
   const set=u.pathname.split("/").pop();

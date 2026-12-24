@@ -196,6 +196,7 @@ const SYNONYMS: Record<string, string> = {
   "#/security": "role access report security report privileges permissions table access create read write delete share",
   "#/datacheck": "validate validation data quality pre-run renewal membership exceptions dry run before after fetchxml flow workflow plug-in",
   "#/linked": "linked related associated records account contact children child",
+  "#/pipelines": "pipelines deployment deploy release stage run alm power platform pipelines host",
   "#/mailboxes": "mailbox mailboxes email server-side sync synchronisation exchange approve test profile queue",
   "#/adminmode": "administration mode admin mode maintenance deployment background operations lock sign in",
   "#/storage": "free up storage clean up delete audit logs system jobs attachments trace logs bulk delete capacity",
