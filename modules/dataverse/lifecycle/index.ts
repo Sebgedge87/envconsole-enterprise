@@ -160,6 +160,12 @@ async function idsFor(hub: ConnectorHub, envs: Environment[]): Promise<string[]>
   });
 }
 
+/** Refuses a copy into an environment Power Platform says is Production, even if the console isn't told it is. */
+async function refuseProductionSku(hub: ConnectorHub, env: Environment): Promise<void> {
+  const sku = (await powerPlatformIds(hub, [env])).get(env.id)?.sku;
+  if (sku?.toLowerCase() === "production") throw new HttpError(400, `${env.name} is a Production environment in Power Platform. Copies only go into a sandbox; mark it as production in the console too.`);
+}
+
 const reasonOf = (b: Record<string, unknown>) => (typeof b.reason === "string" && b.reason.trim() ? { reason: b.reason.trim().slice(0, 500) } : {});
 
 /** The module's route handlers. */
@@ -199,6 +205,7 @@ export const LIFECYCLE_HANDLERS: Record<string, RouteHandler> = {
     if (target.id === source.id) throw new HttpError(400, "Choose a different environment to copy from.");
     const copyType = b.copyType === "FullCopy" ? "FullCopy" : "MinimalCopy";
     const hub = await c.systems();
+    await refuseProductionSku(hub, target);
     const [targetPpId, sourcePpId] = await idsFor(hub, [target, source]);
     return c.change(COPY_CHANGE, { environmentId: target.id, items: [{ targetPpId: targetPpId!, target: target.name, sourcePpId: sourcePpId!, source: source.name, copyType }], ...reasonOf(b) }, copyWriter(hub));
   }
@@ -219,6 +226,7 @@ export const LIFECYCLE_RUNNER: ChangeRunner = async (call, kindId, raw) => {
   if (kindId === RESTORE_CHANGE.id) return { kind: RESTORE_CHANGE as ChangeKind<unknown>, items: checkItems<RestoreItem>(raw, ["targetPpId", "sourcePpId"]), writer: restoreWriter(hub) as Writer<unknown> };
   if (kindId === COPY_CHANGE.id) {
     if (call.environment.production) throw new HttpError(400, "Copies only go into a sandbox.");
+    await refuseProductionSku(hub, call.environment);
     return { kind: COPY_CHANGE as ChangeKind<unknown>, items: checkItems<CopyItem>(raw, ["targetPpId", "sourcePpId"]), writer: copyWriter(hub) as Writer<unknown> };
   }
   throw new HttpError(400, `Unknown lifecycle change "${kindId}".`);

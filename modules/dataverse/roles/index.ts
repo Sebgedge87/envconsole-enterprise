@@ -112,6 +112,9 @@ export function highRiskReasons(plan: Pick<RolePlan, "changes" | "managed">): st
   return out;
 }
 
+/** The most roles one change can plan, apply or undo. */
+export const MAX_ROLES = 25;
+
 /** The change kind for applying role plans: high when any plan is high risk, medium otherwise. */
 export function applyKind(risk: Risk): ChangeKind<RolePlan> {
   return {
@@ -120,6 +123,8 @@ export function applyKind(risk: Risk): ChangeKind<RolePlan> {
     risk,
     permission: "roles.change",
     alwaysReason: true,
+    // One plan is one role: a high-risk plan raises the approval, not a one-role limit.
+    maxItems: MAX_ROLES,
     describe: (p) => {
       const textPart = () => {
         if (p.managed) return "Break-glass: change";
@@ -138,6 +143,7 @@ export const UNDO_KIND: ChangeKind<RoleSnapshotEntry> = {
   risk: "medium",
   permission: "roles.change",
   alwaysReason: true,
+  maxItems: MAX_ROLES,
   describe: (r) => `${r.created ? "Delete" : "Restore"} ${r.role}`
 };
 
@@ -189,7 +195,7 @@ const dataverseEnv = (env: Environment) => {
 };
 
 const specsFrom = (v: unknown) => {
-  if (!Array.isArray(v) || !v.length || v.length > 50) throw new HttpError(400, '"specs" must be a list of 1 to 50 roles.');
+  if (!Array.isArray(v) || !v.length || v.length > MAX_ROLES) throw new HttpError(400, `"specs" must be a list of 1 to ${MAX_ROLES} roles.`);
   try {
     return v.map(specFromJson);
   } catch (e) {
@@ -364,7 +370,7 @@ export const ROLES_HANDLERS: Record<string, RouteHandler> = {
       throw new HttpError(400, `The file couldn't be read: ${(e as Error).message}.`);
     }
     const todo = read.specs.filter((s) => s.action !== "Leave");
-    if (todo.length > 50) throw new HttpError(400, "The workbook has more than 50 roles to change; split it into smaller files.");
+    if (todo.length > MAX_ROLES) throw new HttpError(400, `The workbook has more than ${MAX_ROLES} roles to change; split it into smaller files.`);
     if (!todo.length) return { specs: read.specs, problems: read.problems, plans: [] };
     const { plans } = await planRoles(dataverseReader(env.address, (await c.systems()).use(DATAVERSE)), todo);
     return { specs: read.specs, problems: read.problems, plans: plans.map((p) => ({ ...p, highRisk: highRiskReasons(p) })) };

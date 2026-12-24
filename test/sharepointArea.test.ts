@@ -51,10 +51,15 @@ it("attributes SharePoint item creators and removes sharing links and guests onl
     ["GET", /\$expand=Author,Editor/, 200, { Id: 7, Created: "2026-10-01T09:00:00Z", Modified: "2026-12-01T14:00:00Z", Author: { Title: "Sam Example", EMail: "sam@example.com" }, Editor: { Title: "Alex Example", EMail: "alex@example.com" } }],
     ["GET", /drives\/docs\/root:\/Budget\.xlsx:\/permissions/, 200, { value: [{ id: "perm-1", roles: ["read"], link: { scope: "anonymous", type: "view" } }] }],
     ["DELETE", /drives\/docs\/root:\/Budget\.xlsx:\/permissions\/perm-1/, 204, undefined],
-    ["GET", /web\/siteusers$/, 200, { value: [{ Id: 42, Title: "Guest Person", Email: "guest@partner.example.com", LoginName: "i:0#.f|membership|guest_partner.example.com#ext#@example.onmicrosoft.com" }] }],
+    ["GET", /sites\/example\.sharepoint\.com:\/sites\/team$/, 200, { id: "team" }],
+    ["GET", /sites\/team\/drives\?/, 200, { value: [{ id: "docs", driveType: "documentLibrary" }] }],
+    ["GET", /web\/siteusers$/, 200, { value: [
+      { Id: 42, Title: "Guest Person", Email: "guest@partner.example.com", LoginName: "i:0#.f|membership|guest_partner.example.com#ext#@example.onmicrosoft.com" },
+      { Id: 43, Title: "Guest Person Internal", Email: "guest@example.com", LoginName: "i:0#.f|membership|guest@example.com" }
+    ] }],
     ["POST", /web\/siteusers\/removebyid\(42\)/, 200, undefined],
     ["GET", /_api\/site\?\$select=GroupId/, 200, { GroupId: groupId }],
-    ["GET", new RegExp(`groups/${groupId}/members`), 200, { value: [{ id: "g-user", displayName: "Guest Person", mail: "guest@partner.example.com" }] }],
+    ["GET", new RegExp(`groups/${groupId}/members`), 200, { value: [{ id: "g-user", displayName: "Guest Person", mail: "guest@partner.example.com", userPrincipalName: "guest_partner.example.com#EXT#@example.onmicrosoft.com" }, { id: "owner", displayName: "Guest Person Internal", mail: "guest@example.com", userPrincipalName: "guest@example.com" }] }],
     ["DELETE", new RegExp(`groups/${groupId}/members/g-user/\\$ref`), 204, undefined],
     ["GET", /.*/, 200, { value: [] }]
   ]);
@@ -91,6 +96,12 @@ it("attributes SharePoint item creators and removes sharing links and guests onl
   assert.equal(linkDone.json.parts[0].results[0].ok, true);
   assert.equal(ms.sent.filter((r) => r.method === "DELETE" && r.url.includes("perm-1")).length, 1);
 
+  // A library from another site is refused when carried out.
+  const foreign = await s.call("/api/sharepoint/links/remove?site=team", "con", { method: "POST", body: { items: [{ driveId: "hr-drive", path: "Budget.xlsx", scope: "Anyone", roles: "read" }], reason: "Close link" } });
+  const foreignDone = await s.call("/api/admin/approvals/decide", "alex", { method: "POST", body: { id: foreign.json.approval.id, approve: true } });
+  assert.equal(foreignDone.json.status, "failed");
+  assert.match(JSON.stringify(foreignDone.json.parts), /isn't on this site/);
+
   // Guest removal waits for approval, then removes from site users and M365 group once.
   const guestReq = await s.call("/api/sharepoint/guests/remove?site=team", "con", { method: "POST", body: { items: [{ name: "Guest Person", email: "guest@partner.example.com", where: "Members" }], reason: "Project ended" } });
   assert.equal(guestReq.status, 200);
@@ -102,5 +113,7 @@ it("attributes SharePoint item creators and removes sharing links and guests onl
   assert.equal(guestDone.json.parts[0].results[0].ok, true);
   assert.equal(ms.sent.filter((r) => r.method === "POST" && r.url.includes("removebyid(42)")).length, 1);
   assert.equal(ms.sent.filter((r) => r.method === "DELETE" && r.url.includes("g-user/$ref")).length, 1);
+  // Never an internal account, even with a similar name.
+  assert.equal(ms.sent.filter((r) => r.url.includes("removebyid(43)") || r.url.includes("members/owner")).length, 0);
 });
 

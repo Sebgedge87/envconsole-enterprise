@@ -180,6 +180,9 @@ export const SECURITY_RUNNER: ChangeRunner = async (call, kindId, items) => {
     return { kind: ROLE_ASSIGN as ChangeKind<unknown>, items, writer: (item, _s, ticket) => write(item as AssignItem, ticket) };
   }
   if (kindId === ROLE_ASSIGN_UNDO.id) {
+    // Two undo requests can both be approved: only the first one runs.
+    const done = (await call.store.getRecord<AssignRecord>(assignCollection(call.environment), first?.change ?? ""))?.undoneAt;
+    if (done) throw new HttpError(409, `That change was already undone on ${done.slice(0, 16).replace("T", " ")}.`);
     const write = assignWriter(hub, call.environment, call.store, head, false);
     return { kind: ROLE_ASSIGN_UNDO as ChangeKind<unknown>, items, writer: (item, _s, ticket) => write(item as AssignItem, ticket), after: (results) => markUndone(call.store, call.environment, first?.change ?? "", results) };
   }

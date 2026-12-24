@@ -150,8 +150,8 @@ export function fakeValue(seed: string, table: string, id: string, field: string
   }
 }
 
-/** Whether a value already looks anonymised by this tool (so whole-table runs move on). */
-const looksDone = (v: unknown) => v === null || v === "" || v === "1900-01-01" || (typeof v === "string" && PREFIXES.some((p) => v.startsWith(p)));
+/** Whether a value already looks anonymised by this tool (so whole-table runs move on). A date and time column reads back as 1900-01-01T00:00:00Z, so any value on that day counts. */
+export const looksDone = (v: unknown): boolean => v === null || v === "" || (typeof v === "string" && (v.startsWith("1900-01-01") || PREFIXES.some((p) => v.startsWith(p))));
 
 const NAME_RE = /^(firstname|lastname|middlename|nickname|yomifirstname|yomilastname|yomimiddlename|salutation|suffix|spousesname|assistantname|managername|governmentid|employeeid)$/;
 const PII_WORDS = new Set(["email", "mobilephone", "fax", "pager", "firstname", "lastname", "middlename", "nickname", "birthdate", "anniversary", "governmentid", "spousesname", "assistantname", "assistantphone", "managername", "managerphone", "description", "notetext", "subject"]);
@@ -372,7 +372,12 @@ async function relatedRows(dv: Reader, part: Part, meta: TableMeta, select: stri
 /** Read the records for one part of the request. */
 async function readPart(dv: Reader, req: Request, part: Part, meta: TableMeta, idsByKey: Map<string, string[]>): Promise<Read> {
   const select = [meta.primaryId, ...part.fields.map((f) => f.name)].join(",");
-  if (req.mode === "tables") return { raw: await dv.all<Row>(meta.entitySet + "?$select=" + select + "&$orderby=" + meta.primaryId, MAX_RECORDS * 4), capped: false };
+  if (req.mode === "tables") {
+    // Read one more than the limit, so a table with more rows than one run reads says so.
+    const limit = MAX_RECORDS * 4;
+    const raw = await dv.all<Row>(meta.entitySet + "?$select=" + select + "&$orderby=" + meta.primaryId, limit + 1);
+    return raw.length > limit ? { raw: raw.slice(0, limit), capped: true } : { raw, capped: false };
+  }
   if (!part.parentKey) return startingRows(dv, req, part, meta, select);
   return relatedRows(dv, part, meta, select, idsByKey.get(part.parentKey) ?? []);
 }
@@ -548,7 +553,9 @@ export const FORGET_HANDLERS: Record<string, RouteHandler> = {
     if (env.production && (b.confirm ?? "").trim() !== env.name) throw new HttpError(400, `Type ${env.name} to confirm anonymising data in production.`);
     const req = parseRequest(c.body, env);
     const dv = await reader(c, env);
-    const items = itemsOf(await collect(dv, req, await auditSettings(dv)), req);
+    const found = await collect(dv, req, await auditSettings(dv));
+    const items = itemsOf(found, req);
+    if (!items.length && found.some((f) => f.capped)) throw new HttpError(400, `The ${(MAX_RECORDS * 4).toLocaleString("en-GB")} rows one run reads are already anonymised, but the table has more. Choose the remaining records another way (for example by id), or ask for the limit to be raised.`);
     if (!items.length) throw new HttpError(400, req.audit === "only" ? "Nothing to do: none of the chosen tables is audited." : "Nothing to anonymise: the chosen columns are empty or already anonymised.");
     const write = writerFor(await c.systems(), env);
     const result = await c.change(FORGET, { environmentId: env.id, items, ...(b.reason ? { reason: b.reason } : {}) }, (item, _signal, ticket) => write(item, ticket));

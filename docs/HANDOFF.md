@@ -608,6 +608,19 @@ After these, carry on with: finishing Linked records (demo data, docs, screensho
   - a successful write with a reply that isn't JSON (a 202 with text) is no longer reported as failed;
   - the token cache key includes the client's tenant, so correcting a client's tenant never reuses a token for the old one.
   Left for later: when carrying out an approval, the asker's groups come from the stored request, not their current groups (needs the hosted Entra sign-in, task 62, to refresh them); a change ticket isn't tied to one environment address (a runner bug could write to another environment of the same client under the first one's approval).
+- **Repo review, modules that change client systems (item 13, part 2).** `/code-review` at high effort on every module with a write route. `npm audit --omit=dev`: no known vulnerabilities. Fixed, with tests in `test/modulereview.test.ts`, `test/sharepointArea.test.ts`, `test/handover.test.ts`, `test/storagecleanup.test.ts` and `test/sidebyside.test.ts`:
+  - SharePoint guest removal matches the guest's email, login or UPN exactly (never part of a display name) and only removes external accounts (`#ext#`, `urn:spo:guest`); a refused group removal is now a failure, not a silent success;
+  - SharePoint link and item removals check the library belongs to the environment's own site, and a link removal without the link's id refuses when two links look alike;
+  - handover with "owner" changes the owner of the leaver's own flows only, never other people's flows that use a moved reference;
+  - administration mode keeps each environment's "since" time when another environment is read or changed;
+  - Right to be forgotten: date and time columns anonymised to 1900-01-01 count as done; a whole-table run says when the table has more rows than one run reads;
+  - Flows & plug-ins: an approved bulk switch-off (or turn back on) skips items already in the wanted state, so "turn back on" can't turn on what someone had turned off by hand;
+  - security roles: plans, imports, applies and undos are capped at 25 roles (`MAX_ROLES`), and a high-risk plan no longer limits the change to one role;
+  - approved undos (role assignments, user settings, handovers) check again that the change wasn't already undone;
+  - free up storage: the record count on the approval is counted by the server, not taken from the browser;
+  - environment variables: Number, Yes/No and JSON values must fit their type;
+  - environment copies refuse a target that Power Platform says is Production, whatever the console's own flag.
+  Left for later: a handover undo of a flow that a team owned rebinds the owner as a user and fails (rare).
 
 13. **Code review of this repo — last** (agreed 21 December), once everything above is done so all new code is covered:
    - `/code-review` at high effort, area by area: platform, then each group of modules, then the web app;

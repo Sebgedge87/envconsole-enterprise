@@ -114,22 +114,50 @@ function siteApiBase(siteUrl: string): string {
 
 const SCOPE_NAME: Record<string, string> = { anonymous: "Anyone", organization: "Organisation" };
 
+/** Refuses a library that isn't a document library of the environment's own site. */
+async function checkDrive(g: ReturnType<typeof graphReader>, env: Environment, driveId: string): Promise<void> {
+  const u = new URL(env.address);
+  const path = trimChar(u.pathname, "/", "end");
+  const site = await g.get<{ id?: string }>(path ? `sites/${u.host}:${path}` : `sites/${u.host}`);
+  const drives = site.id ? await g.all<{ id?: string; driveType?: string }>(`sites/${site.id}/drives?$select=id,driveType`) : [];
+  if (!drives.some((d) => d.id === driveId && d.driveType === "documentLibrary")) throw new HttpError(404, "That library isn't on this site.");
+}
+
+/** Whether a login or user principal name belongs to a guest (external) account. */
+export const isExternal = (...ids: (string | undefined)[]) => ids.some((v) => !!v && /#ext#|urn:spo:guest/i.test(v));
+
+/**
+ * Whether an account is the guest named in the item: the email, login or UPN must match exactly
+ * (a claims login ending in |email counts). A display name alone counts only when that is all the
+ * item has, and then exactly. Never a part of a name. Pure.
+ */
+export function sameGuest(item: Pick<SpGuestRemoveItem, "email" | "login" | "name">, ids: { email?: string | undefined; login?: string | undefined; upn?: string | undefined; name?: string | undefined }): boolean {
+  const lower = (v?: string) => (v ?? "").trim().toLowerCase();
+  const keys = [item.email, item.login].map(lower).filter(Boolean);
+  const theirs = [ids.email, ids.login, ids.upn].map(lower).filter(Boolean);
+  if (keys.length) return theirs.some((t) => keys.some((k) => t === k || t.endsWith(`|${k}`)));
+  return !!lower(item.name) && lower(ids.name) === lower(item.name);
+}
+
 /** Creates the ticketed writer that removes SharePoint sharing links via Microsoft Graph. */
-export function spRemoveLinkWriter(hub: ConnectorHub): Writer<SpLinkRemoveItem> {
+export function spRemoveLinkWriter(hub: ConnectorHub, env: Environment): Writer<SpLinkRemoveItem> {
   return async (item, _signal, ticket) => {
     const g = graphReader(hub.use(GRAPH));
+    await checkDrive(g, env, item.driveId);
     const enc = encodeItemPath(item.path);
     let permId = item.permissionId;
     if (!permId) {
       const perms = await g.all<{ id?: string; roles?: string[]; link?: { scope?: string; type?: string } }>(`drives/${item.driveId}/root:/${enc}:/permissions`);
-      const match = perms.find((p) => {
+      const found = perms.filter((p) => {
         if (!p.link || !p.id) return false;
         const scope = SCOPE_NAME[(p.link.scope ?? "").toLowerCase()] ?? "Specific people";
         const roles = (p.roles ?? []).join(", ") || p.link.type || "";
         return scope.toLowerCase() === item.scope.toLowerCase() && roles.toLowerCase() === item.roles.toLowerCase();
       });
-      if (!match?.id) throw new HttpError(404, `Sharing link on ${item.path} was not found.`);
-      permId = match.id;
+      if (!found[0]?.id) throw new HttpError(404, `Sharing link on ${item.path} was not found.`);
+      // Two links alike: without the link's own id the console can't tell which was chosen.
+      if (found.length > 1) throw new HttpError(409, `${item.path} has ${found.length} ${item.scope} links with ${item.roles} access; remove the one you mean in SharePoint.`);
+      permId = found[0].id;
     }
     await hub.writer(ticket, GRAPH, GRAPH_BASE).send("DELETE", `drives/${item.driveId}/root:/${enc}:/permissions/${encodeURIComponent(permId)}`);
     return { before: { scope: item.scope, roles: item.roles, path: item.path }, after: { removed: true, permissionId: permId } };
@@ -141,12 +169,10 @@ export function spRemoveGuestWriter(hub: ConnectorHub, env: Environment): Writer
   return async (item, _signal, ticket) => {
     const g = graphReader(hub.use(GRAPH));
     const gw = hub.writer(ticket, GRAPH, GRAPH_BASE);
-    const needles = [item.email, item.login, item.name].filter((v): v is string => !!v).map((v) => v.toLowerCase());
-    const matches = (...values: (string | undefined)[]) =>
-      values.some((v) => !!v && needles.some((n) => v.toLowerCase() === n || v.toLowerCase().includes(n)));
     const removedFrom: string[] = [];
 
     if (item.driveId && item.path) {
+      await checkDrive(g, env, item.driveId);
       const enc = encodeItemPath(item.path);
       const perms = await g.all<{ id?: string; grantedToV2?: { user?: { displayName?: string; email?: string }; siteUser?: { displayName?: string; email?: string; loginName?: string } }; grantedToIdentitiesV2?: { user?: { displayName?: string; email?: string }; siteUser?: { displayName?: string; email?: string; loginName?: string } }[] }>(`drives/${item.driveId}/root:/${enc}:/permissions`);
       for (const p of perms) {
@@ -154,7 +180,9 @@ export function spRemoveGuestWriter(hub: ConnectorHub, env: Environment): Writer
         const people = [p.grantedToV2, ...(p.grantedToIdentitiesV2 ?? [])].filter(Boolean);
         const hit = people.some((gr) => {
           const u = gr?.siteUser ?? gr?.user;
-          return matches(u?.email, (gr?.siteUser)?.loginName, u?.displayName);
+          const login = gr?.siteUser?.loginName;
+          // Only an external account, unless SharePoint gives no login to tell by and the email matches exactly.
+          return (login ? isExternal(login) : !!item.email) && sameGuest(item, { email: u?.email, login, name: u?.displayName });
         });
         if (hit) {
           await gw.send("DELETE", `drives/${item.driveId}/root:/${enc}:/permissions/${encodeURIComponent(p.id)}`);
@@ -169,25 +197,21 @@ export function spRemoveGuestWriter(hub: ConnectorHub, env: Environment): Writer
     const spw = hub.writer(ticket, SHAREPOINT, siteApiBase(env.address));
     const users = await sp.get<{ value?: { Id?: number; Title?: string; Email?: string; LoginName?: string }[] }>("web/siteusers");
     for (const u of users.value ?? []) {
-      if (typeof u.Id === "number" && matches(u.Email, u.LoginName, u.Title)) {
+      if (typeof u.Id === "number" && isExternal(u.LoginName) && sameGuest(item, { email: u.Email, login: u.LoginName, name: u.Title })) {
         await spw.send("POST", `web/siteusers/removebyid(${u.Id})`);
         removedFrom.push(`siteUser:${u.Id}`);
       }
     }
-    try {
-      const siteInfo = await sp.get<{ GroupId?: string }>("site?$select=GroupId");
-      const gid = siteInfo.GroupId;
-      if (gid && gid !== "00000000-0000-0000-0000-000000000000") {
-        const members = await g.all<{ id?: string; displayName?: string; mail?: string; userPrincipalName?: string }>(`groups/${gid}/members?$select=id,displayName,mail,userPrincipalName`);
-        for (const m of members) {
-          if (m.id && matches(m.mail, m.userPrincipalName, m.displayName)) {
-            await gw.send("DELETE", `groups/${gid}/members/${encodeURIComponent(m.id)}/$ref`);
-            removedFrom.push(`groupMember:${m.id}`);
-          }
-        }
+    // Only the reads may fail quietly (a site without a group); a refused removal is a failure.
+    const gid = await sp.get<{ GroupId?: string }>("site?$select=GroupId").then((s) => s.GroupId).catch(() => undefined);
+    const members = gid && gid !== "00000000-0000-0000-0000-000000000000"
+      ? await g.all<{ id?: string; displayName?: string; mail?: string; userPrincipalName?: string }>(`groups/${gid}/members?$select=id,displayName,mail,userPrincipalName`).catch(() => [])
+      : [];
+    for (const m of members) {
+      if (m.id && isExternal(m.userPrincipalName) && sameGuest(item, { email: m.mail, upn: m.userPrincipalName, name: m.displayName })) {
+        await gw.send("DELETE", `groups/${gid}/members/${encodeURIComponent(m.id)}/$ref`);
+        removedFrom.push(`groupMember:${m.id}`);
       }
-    } catch {
-      /* site may not be group-connected or group read may be unavailable */
     }
     if (!removedFrom.length) throw new HttpError(404, `Guest "${item.name}" was not found on this site.`);
     return { before: { guest: item.name, where: item.where }, after: { removedFrom } };
@@ -203,7 +227,7 @@ export const SP_RUNNER: ChangeRunner = async (call, kindId, rawItems) => {
     return {
       kind: SP_REMOVE_LINK_CHANGE as ChangeKind<unknown>,
       items: items as unknown[],
-      writer: spRemoveLinkWriter(hub) as Writer<unknown>
+      writer: spRemoveLinkWriter(hub, call.environment) as Writer<unknown>
     };
   }
   if (kindId === SP_REMOVE_GUEST_CHANGE.id) {

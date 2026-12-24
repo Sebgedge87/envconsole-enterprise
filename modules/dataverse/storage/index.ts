@@ -168,6 +168,12 @@ export function cleanupWriter(hub: ConnectorHub, env: Environment): Writer<Clean
   };
 }
 
+/** Counts each item's records on the server: the number on the approval never comes from the browser. */
+async function counted(hub: ConnectorHub, env: Environment, items: CleanupItem[]): Promise<CleanupItem[]> {
+  const dv = dataverseReader(env.address, hub.use(DATAVERSE));
+  return Promise.all(items.map(async (i) => ({ ...i, records: (await countOlder(dv, i.target, i.before)).records })));
+}
+
 function parseItems(raw: unknown, before: string): CleanupItem[] {
   if (!Array.isArray(raw) || !raw.length) throw new HttpError(400, "Choose at least one thing to clean up.");
   const seen = new Set<CleanupTarget>();
@@ -176,8 +182,7 @@ function parseItems(raw: unknown, before: string): CleanupItem[] {
     const target = o.target as CleanupTarget;
     if (!TARGETS.includes(target) || seen.has(target)) throw new HttpError(400, "Unknown or repeated clean-up.");
     seen.add(target);
-    const records = typeof o.records === "number" && Number.isSafeInteger(o.records) && o.records >= 0 ? o.records : null;
-    return { target, before, records };
+    return { target, before, records: null };
   });
 }
 
@@ -192,9 +197,10 @@ export const STORAGE_HANDLERS: Record<string, RouteHandler> = {
     const b = (c.body ?? {}) as Record<string, unknown>;
     const env = await dataverseEnv(c, b.environment);
     const before = checkBefore(b.before);
-    const items = parseItems(b.items, before);
+    const hub = await c.systems();
+    const items = await counted(hub, env, parseItems(b.items, before));
     const reason = typeof b.reason === "string" && b.reason.trim() ? { reason: b.reason.trim().slice(0, 500) } : {};
-    return c.change(CLEANUP_CHANGE, { environmentId: env.id, items, ...reason }, cleanupWriter(await c.systems(), env));
+    return c.change(CLEANUP_CHANGE, { environmentId: env.id, items, ...reason }, cleanupWriter(hub, env));
   }
 };
 
@@ -203,5 +209,6 @@ export const STORAGE_RUNNER: ChangeRunner = async (call, kindId, raw) => {
   if (kindId !== CLEANUP_CHANGE.id) throw new HttpError(400, `Unknown storage change "${kindId}".`);
   const first = (raw[0] ?? {}) as { before?: unknown };
   const before = checkBefore(first.before);
-  return { kind: CLEANUP_CHANGE as ChangeKind<unknown>, items: parseItems(raw, before), writer: cleanupWriter(await call.systems(), call.environment) as Writer<unknown> };
+  const hub = await call.systems();
+  return { kind: CLEANUP_CHANGE as ChangeKind<unknown>, items: await counted(hub, call.environment, parseItems(raw, before)), writer: cleanupWriter(hub, call.environment) as Writer<unknown> };
 };

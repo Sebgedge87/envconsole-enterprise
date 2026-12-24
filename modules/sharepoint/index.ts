@@ -162,7 +162,7 @@ export const SP_HANDLERS:Record<string,RouteHandler> = {
     const items = parseSpLinkRemovals(body.items, site.id);
     const reason = typeof body.reason === "string" && body.reason.trim() ? { reason: body.reason.trim() } : {};
     const hub = await c.systems();
-    return c.change(SP_REMOVE_LINK_CHANGE, { environmentId: env.id, items, ...reason }, spRemoveLinkWriter(hub));
+    return c.change(SP_REMOVE_LINK_CHANGE, { environmentId: env.id, items, ...reason }, spRemoveLinkWriter(hub, env));
   },
   "POST /api/sharepoint/guests/remove": async (c) => {
     const { site } = await selected(c);

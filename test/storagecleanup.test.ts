@@ -39,12 +39,13 @@ it("deleting always waits for approval and a reason, then sends one bulk delete 
   const ms = fakeMicrosoft(answers());
   const s = await moduleServer([module], ms);
   try {
-    const body = { environment: "dev", before: "2026-01-01", items: [{ target: "jobs", records: 2500 }, { target: "audit" }] };
+    const body = { environment: "dev", before: "2026-01-01", items: [{ target: "jobs", records: 12 }, { target: "audit" }] };
     assert.equal((await s.call("/api/storage/cleanup", "vic", { method: "POST", body: { ...body, reason: "x" } })).status, 403);
     assert.equal((await s.call("/api/storage/cleanup", "con", { method: "POST", body })).status, 400, "a reason is required");
     assert.equal((await s.call("/api/storage/cleanup", "con", { method: "POST", body: { ...body, items: [{ target: "accounts" }], reason: "x" } })).status, 400);
     const asked = await s.call("/api/storage/cleanup", "con", { method: "POST", body: { ...body, reason: "Database at 95%" } });
     assert.equal(asked.json.status, "approval-needed", JSON.stringify(asked.json));
+    assert.match(asked.json.approval.summary, /2,500 records/, "the count is the server's, not the 12 the browser sent");
     assert.ok(ms.sent.every((m) => m.method === "GET"), "nothing deleted before approval");
     const ok = await s.call("/api/admin/approvals/decide", "alex", { method: "POST", body: { id: asked.json.approval.id, approve: true } });
     assert.equal(ok.json.status, "applied", JSON.stringify(ok.json));

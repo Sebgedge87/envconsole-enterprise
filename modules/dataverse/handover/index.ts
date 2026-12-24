@@ -487,6 +487,9 @@ export const HANDOVER_RUNNER: ChangeRunner = async (call, kindId, items) => {
   if (kindId === HANDOVER_UNDO.id) {
     const write = undoWriter(hub, call.environment, call.store);
     const id = (items[0] as UndoItem | undefined)?.handover ?? "";
+    // Two undo requests can both be approved: only the first one runs.
+    const done = (await call.store.getRecord<HandoverSnapshot>(handoverCollection(call.environment), id))?.undoneAt;
+    if (done) throw new HttpError(409, `That handover was already undone on ${done.slice(0, 16).replace("T", " ")}.`);
     return { kind: HANDOVER_UNDO as ChangeKind<unknown>, items, writer: (item, _signal, ticket) => write(item as UndoItem, ticket), after: (results) => markUndone(call.store, call.environment, id, results) };
   }
   throw new HttpError(400, `Unknown change: ${kindId}.`);
@@ -526,12 +529,15 @@ export function itemsFor(plan: HandoverPlan, id: string, o: { restart: boolean; 
   const who = { handover: id, from: plan.from.login, to: plan.to.login };
   const refs: HandoverItem[] = plan.references.filter((r) => r.to).map((r) => ({ type: "reference", ...who, id: r.id, name: r.logicalName, connector: r.connector, connection: r.to! }));
   const flows = new Map<string, HandoverItem>();
+  // Only the leaver's own flows change owner; other people's flows that use a moved reference keep theirs.
+  const mine = new Set((plan.owned ?? []).map((f) => f.id));
+  const owner = (id: string) => (o.owner && mine.has(id) ? { ownerId: plan.to.id } : {});
   for (const f of plan.flows) {
     const swaps = f.swaps.filter((s) => s.to).map((s) => [s.from, s.to!] as [string, string]);
-    if (swaps.length || o.owner) flows.set(f.id, { type: "flow", ...who, id: f.id, name: f.name, swaps, restart: false, ...(o.owner ? { ownerId: plan.to.id } : {}) });
+    if (swaps.length || (o.owner && mine.has(f.id))) flows.set(f.id, { type: "flow", ...who, id: f.id, name: f.name, swaps, restart: false, ...owner(f.id) });
   }
   if (o.restart || o.owner)
-    for (const f of plan.referenceFlows) if (!flows.has(f.id)) flows.set(f.id, { type: "flow", ...who, id: f.id, name: f.name, swaps: [], restart: o.restart && f.on, ...(o.owner ? { ownerId: plan.to.id } : {}) });
+    for (const f of plan.referenceFlows) if (!flows.has(f.id) && ((o.restart && f.on) || (o.owner && mine.has(f.id)))) flows.set(f.id, { type: "flow", ...who, id: f.id, name: f.name, swaps: [], restart: o.restart && f.on, ...owner(f.id) });
   // Every flow the person owns changes owner too, even one that uses none of their connections.
   if (o.owner)
     for (const f of plan.owned ?? []) if (!flows.has(f.id)) flows.set(f.id, { type: "flow", ...who, id: f.id, name: f.name, swaps: [], restart: false, ownerId: plan.to.id });

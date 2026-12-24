@@ -234,6 +234,16 @@ const dataverseEnv = async (c: RouteCall, id: string | null | undefined, what = 
   return env;
 };
 
+/** Why a value doesn't fit a variable's type, or undefined when it fits. Pure. */
+export function valueProblem(type: string, value: string): string | undefined {
+  if (type === "Number" && (value.trim() === "" || !Number.isFinite(Number(value)))) return "needs a number";
+  if (type === "Yes/No" && !/^(yes|no|true|false)$/i.test(value.trim())) return "needs yes or no";
+  if (type === "JSON") {
+    try { JSON.parse(value); } catch { return "needs valid JSON"; }
+  }
+  return undefined;
+}
+
 const parseSetItems = (v: unknown): SetItem[] => {
   if (!Array.isArray(v)) throw new HttpError(400, '"items" must be a list of { schemaName, value }.');
   return v.map((i) => {
@@ -251,6 +261,8 @@ async function setWriter(hub: Awaited<ReturnType<RouteCall["systems"]>>, env: En
     const v = vars.get(i.schemaName);
     if (!v) throw new HttpError(400, `There's no environment variable "${i.schemaName}" in ${env.name}.`);
     if (v.secret) throw new HttpError(400, `${i.schemaName} is a secret: its value lives in Azure Key Vault and isn't set here.`);
+    const problem = valueProblem(v.type, i.value);
+    if (problem) throw new HttpError(400, `${i.schemaName} is a ${v.type} variable and ${problem}.`);
   }
   return async (item: SetItem, ticket: Parameters<typeof hub.writer>[0]) => {
     const v = vars.get(item.schemaName)!;

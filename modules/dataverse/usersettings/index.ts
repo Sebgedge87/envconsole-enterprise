@@ -196,6 +196,9 @@ export const USERSETTINGS_RUNNER: ChangeRunner = async (call, kindId, items) => 
     return { kind: SETTINGS_APPLY as ChangeKind<unknown>, items, writer: (item, _s, ticket) => write(item as SettingsItem, ticket), after: (results) => keepRecord(call.store, call.environment, head, list, results) };
   }
   if (kindId === SETTINGS_UNDO.id) {
+    // Two undo requests can both be approved: only the first one runs.
+    const done = (await call.store.getRecord<SettingsRecord>(settingsCollection(call.environment), list[0]?.change ?? ""))?.undoneAt;
+    if (done) throw new HttpError(409, `That change was already undone on ${done.slice(0, 16).replace("T", " ")}.`);
     return { kind: SETTINGS_UNDO as ChangeKind<unknown>, items, writer: (item, _s, ticket) => write(item as SettingsItem, ticket), after: (results) => markUndone(call.store, call.environment, list[0]?.change ?? "", results) };
   }
   throw new HttpError(400, `Unknown change: ${kindId}.`);

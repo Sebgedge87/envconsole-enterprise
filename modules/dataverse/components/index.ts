@@ -346,11 +346,14 @@ async function replayBulk(call: { ctx: { principal: { id: string; name?: string 
     const allowed = new Set(snapshot.items.map((i) => `${i.kind}:${i.id.toLowerCase()}`));
     if (stored.some((i) => !allowed.has(`${i.kind}:${i.id.toLowerCase()}`))) throw new HttpError(409, "This list has items the saved switch-off didn't turn off.");
   }
-  const known = new Map<string, BulkItem>();
-  for (const kind of new Set(stored.map((i) => i.kind))) for (const c of await listComponents(dv, kind, true)) known.set(`${kind}:${c.id.toLowerCase()}`, { kind, id: c.id, name: c.name });
   const on = mode !== "off";
+  // Only what still needs changing: something already in the wanted state is left alone, so a later
+  // "turn back on" can't turn on what someone had already turned off by hand.
+  const known = new Map<string, BulkItem>();
+  for (const kind of new Set(stored.map((i) => i.kind))) for (const c of await listComponents(dv, kind, true)) if (c.on !== on) known.set(`${kind}:${c.id.toLowerCase()}`, { kind, id: c.id, name: c.name });
   const order: ComponentKind[] = on ? ["flow", "rule", "workflow", "plugin"] : BULK_KINDS;
   const items = order.flatMap((k) => stored.filter((i) => i.kind === k).map((i) => known.get(`${k}:${i.id.toLowerCase()}`)).filter((i): i is BulkItem => !!i));
+  if (!items.length) throw new HttpError(409, on ? "Everything in this list is already on." : "Everything in this list is already off.");
   const write = stateWriter(hub, env, on);
   const kind = bulkChange(mode);
   return {

@@ -88,13 +88,15 @@ const sinceKey = (clientId: string) => `client/${clientId}/adminmode/since`;
 export async function readModes(hub: ConnectorHub, store: OrgStore, clientId: string, envs: Environment[], now = new Date()): Promise<ModeRow[]> {
   const list = (await adminReader(hub.use(POWER_AUTOMATE)).get<{ value?: PpEnv[] }>(`environments?${API}`)).value ?? [];
   const saved = JSON.parse((await store.getState(sinceKey(clientId))) ?? "{}") as Record<string, string>;
-  const since: Record<string, string> = {};
+  // Start from what was saved, so reading some environments keeps the others' times.
+  const since: Record<string, string> = { ...saved };
   const rows = envs.filter((e) => e.kind === "dataverse").map((e): ModeRow => {
     const m = list.find((p) => host(p.properties?.linkedEnvironmentMetadata?.instanceUrl) === host(e.address));
     if (!m) return { id: e.id, name: e.name, production: e.production, adminMode: null, background: null };
     const adminMode = m.properties?.states?.runtime?.id === "AdminMode";
     const bg = m.properties?.linkedEnvironmentMetadata?.backgroundOperationsState;
     if (adminMode) since[e.id] = saved[e.id] ?? now.toISOString();
+    else delete since[e.id];
     return { id: e.id, name: e.name, production: e.production, ppId: m.name, adminMode, background: bg ? bg !== "Disabled" : null, ...(adminMode ? { since: since[e.id]! } : {}) };
   });
   await store.putState(sinceKey(clientId), JSON.stringify(since));

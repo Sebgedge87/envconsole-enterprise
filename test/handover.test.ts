@@ -116,7 +116,9 @@ describe("connection handover", () => {
     const plan = buildPlan(env as any, from, to, conns, [], [], {});
     assert.equal(plan.connectors[0]!.to?.name, "svc-new");
     assert.equal(buildPlan(env as any, from, to, conns, [], [], { [O365]: "svc-old" }).connectors[0]!.to?.name, "svc-old");
-    const items = itemsFor({ ...plan, referenceFlows: [{ id: SOL_FLOW, name: "Solution flow", on: false }] }, "h1", { restart: true, owner: true });
+    const items = itemsFor({ ...plan, referenceFlows: [{ id: SOL_FLOW, name: "Solution flow", on: false }], owned: [{ id: SOL_FLOW, name: "Solution flow", on: false }] }, "h1", { restart: true, owner: true });
+    // Someone else's flow that uses a moved reference keeps its owner.
+    assert.deepEqual(itemsFor({ ...plan, referenceFlows: [{ id: SOL_FLOW, name: "Alex's flow", on: false }], owned: [] }, "h1", { restart: true, owner: true }), []);
     assert.deepEqual(items, [{ type: "flow", handover: "h1", from: "sam@example.com", to: "flows@example.com", id: SOL_FLOW, name: "Solution flow", swaps: [], restart: false, ownerId: SVC }]);
   });
 });

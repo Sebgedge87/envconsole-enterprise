@@ -155,21 +155,24 @@ describe("flows and plug-ins, every environment side by side", () => {
     const asked = await s.call("/api/components/bulk", "con", { method: "POST", body: { environment: "dev", mode: "off", reason: "Data migration tonight" } });
     assert.equal(asked.json.status, "approval-needed");
     assert.equal(writes(ms.sent).length, before);
+    // While it waits, someone turns F2 off by hand: the switch-off must not claim it.
+    ms.state.set(`acme-dev:${F2}`, false);
     const ok = await s.call("/api/admin/approvals/decide", "alex", { method: "POST", body: { id: asked.json.approval.id, approve: true } });
     assert.equal(ok.json.status, "applied", JSON.stringify(ok.json));
-    assert.equal(writes(ms.sent).length, before + 2);
+    assert.equal(writes(ms.sent).length, before + 1, "only F1 still needed turning off");
     assert.deepEqual([ms.state.get(`acme-dev:${F1}`), ms.state.get(`acme-dev:${F2}`), ms.state.get(`acme-dev:${F3}`)], [false, false, false]);
     const off = await s.call("/api/components/switched-off", "vic");
-    assert.deepEqual(off.json.dev.items.map((i: { id: string }) => i.id).sort(), [F1, F2]);
+    assert.deepEqual(off.json.dev.items.map((i: { id: string }) => i.id).sort(), [F1]);
     assert.equal(off.json.dev.reason, "Data migration tonight");
 
     const restore = await s.call("/api/components/bulk/plan?environment=dev&mode=restore", "vic");
-    assert.deepEqual(restore.json.items.map((i: { id: string }) => i.id).sort(), [F1, F2]);
+    assert.deepEqual(restore.json.items.map((i: { id: string }) => i.id).sort(), [F1]);
     const asked2 = await s.call("/api/components/bulk", "con", { method: "POST", body: { environment: "dev", mode: "restore", reason: "Migration done" } });
     const ok2 = await s.call("/api/admin/approvals/decide", "alex", { method: "POST", body: { id: asked2.json.approval.id, approve: true } });
     assert.equal(ok2.json.status, "applied", JSON.stringify(ok2.json));
-    // Back on: the two it turned off. Old import stays off, as it was before.
-    assert.deepEqual([ms.state.get(`acme-dev:${F1}`), ms.state.get(`acme-dev:${F2}`), ms.state.get(`acme-dev:${F3}`)], [true, true, false]);
+    // Back on: only the one it turned off. F2 and Old import stay off, as people left them.
+    assert.deepEqual([ms.state.get(`acme-dev:${F1}`), ms.state.get(`acme-dev:${F2}`), ms.state.get(`acme-dev:${F3}`)], [true, false, false]);
+    ms.state.set(`acme-dev:${F2}`, true);
     assert.equal((await s.call("/api/components/switched-off", "vic")).json.dev, null);
   });
 
