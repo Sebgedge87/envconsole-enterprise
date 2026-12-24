@@ -35,6 +35,7 @@ import { DuplicatesPage } from "./duplicates.js";
 import { LifecyclePage } from "./lifecycle.js";
 import { StoragePage } from "./storage.js";
 import { AdminModePage } from "./adminmode.js";
+import { MailboxesPage } from "./mailboxes.js";
 import { DataCheckPage } from "./datacheck.js";
 import { ConnectionHandover } from "./handover.js";
 import { SecurityRoles } from "./security.js";
@@ -804,6 +805,7 @@ export const MODULE_PAGES: Record<string, { component: (p: PageProps) => ReactNo
   "#/lifecycle": { component: LifecyclePage },
   "#/storage": { component: StoragePage },
   "#/adminmode": { component: AdminModePage },
+  "#/mailboxes": { component: MailboxesPage },
   "#/datacheck": { component: DataCheckPage },
   "#/handover": { component: ConnectionHandover },
   "#/security": { component: SecurityRoles },

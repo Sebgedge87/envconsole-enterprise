@@ -48,6 +48,7 @@ import { FORGET_HANDLERS, FORGET_MANIFEST, FORGET_RUNNER } from "../modules/data
 import { RECORDS_HANDLERS, RECORDS_MANIFEST } from "../modules/dataverse/records/index.js";
 import { STORAGE_HANDLERS, STORAGE_MANIFEST, STORAGE_RUNNER } from "../modules/dataverse/storage/index.js";
 import { ADMINMODE_HANDLERS, ADMINMODE_JOBS, ADMINMODE_MANIFEST, ADMINMODE_RUNNER } from "../modules/dataverse/adminmode/index.js";
+import { MAILBOXES_HANDLERS, MAILBOXES_MANIFEST } from "../modules/dataverse/mailboxes/index.js";
 import { LIFECYCLE_HANDLERS, LIFECYCLE_MANIFEST, LIFECYCLE_RUNNER } from "../modules/dataverse/lifecycle/index.js";
 import { DATACHECK_HANDLERS, DATACHECK_MANIFEST } from "../modules/dataverse/datacheck/index.js";
 import type { ChangeRunner } from "../platform/changes/runners.js";
@@ -100,6 +101,7 @@ export const CORE_MODULES: LoadedModule[] = [
   { manifest: RECORDS_MANIFEST, handlers: RECORDS_HANDLERS },
   { manifest: STORAGE_MANIFEST, handlers: STORAGE_HANDLERS, runners: { "storage.": STORAGE_RUNNER } },
   { manifest: ADMINMODE_MANIFEST, handlers: ADMINMODE_HANDLERS, jobs: ADMINMODE_JOBS, runners: { "adminmode.": ADMINMODE_RUNNER } },
+  { manifest: MAILBOXES_MANIFEST, handlers: MAILBOXES_HANDLERS },
   { manifest: LIFECYCLE_MANIFEST, handlers: LIFECYCLE_HANDLERS, runners: { "lifecycle.": LIFECYCLE_RUNNER } },
   { manifest: DATACHECK_MANIFEST, handlers: DATACHECK_HANDLERS },
   { manifest: ROLES_MANIFEST, handlers: ROLES_HANDLERS, runners: { "roles.": ROLES_RUNNER } },

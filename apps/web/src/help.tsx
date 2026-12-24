@@ -43,6 +43,7 @@ const topics: Record<string, string> = {
   "#/lifecycle": "backups-copies",
   "#/storage": "free-up-storage",
   "#/adminmode": "administration-mode",
+  "#/mailboxes": "mailbox-health",
   "#/datacheck": "data-checks",
   "#/handover": "connection-handover",
   "#/security": "security-roles",

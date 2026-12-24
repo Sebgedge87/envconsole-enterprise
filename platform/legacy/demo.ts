@@ -100,6 +100,8 @@ export function demoTransport():FetchLike {
       if(old[1]==="audits" && u.hostname.startsWith("example-prod."))return Response.json({error:{message:"AggregateQueryRecordLimit exceeded. Cannot perform this operation."}},{status:400});
       return Response.json({value:[{n:({audits:38200,asyncoperations:61250,activitymimeattachments:2310,plugintracelogs:12900} as Record<string,number>)[old[1]!]}]});
     }
+    const mail=mailboxDemo(u);
+    if(mail)return Response.json(mail);
     const dup=duplicatesDemo(u);
     if(dup)return Response.json(dup);
     const forget=forgetDemo(u);
@@ -295,6 +297,33 @@ function modelDemo(u:URL):unknown {
 }
 
 /** Answers Duplicate records reads in the demo: active accounts and contacts, a few of them repeated. */
+/** Mailboxes, synchronisation errors and server profiles for Mailbox health. */
+function mailboxDemo(u:URL):unknown {
+  const set=u.pathname.split("/").pop();
+  const ago=(h:number)=>new Date(Date.now()-h*3600000).toISOString();
+  const fmt="@OData.Community.Display.V1.FormattedValue", kind="@Microsoft.Dynamics.CRM.lookuplogicalname";
+  if(set==="mailboxes" && u.searchParams.get("$select")?.includes("actstatus")){
+    const box=(id:number,name:string,email:string,o:Record<string,unknown>={})=>({mailboxid:"00000000-0000-4000-8000-0000000c"+String(id).padStart(4,"0"),name,emailaddress:email,statecode:0,emailrouteraccessapproval:1,incomingemailstatus:1,outgoingemailstatus:1,actstatus:1,incomingemaildeliverymethod:2,outgoingemaildeliverymethod:2,["_emailserverprofile_value"+fmt]:"Microsoft Exchange Online",lastsuccessfulsynccompletedon:ago(0.2),["_regardingobjectid_value"+kind]:"systemuser",...o});
+    return {value:[
+      box(1,"Sam Example","sam@example.com"),box(2,"Alex Example","alex@example.com"),box(3,"Jo Example","jo@example.com",{actstatus:0}),
+      box(4,"Customer service","service@example.com",{["_regardingobjectid_value"+kind]:"queue",incomingemailstatus:2,lastsuccessfulsynccompletedon:ago(30)}),
+      box(5,"Sales enquiries","sales@example.com",{["_regardingobjectid_value"+kind]:"queue",emailrouteraccessapproval:2,incomingemailstatus:0,outgoingemailstatus:0,lastsuccessfulsynccompletedon:undefined}),
+      box(6,"Chris Example","chris@example.com",{lastsuccessfulsynccompletedon:ago(52)}),
+      box(7,"Former starter","former@example.com",{statecode:1,incomingemaildeliverymethod:0,outgoingemaildeliverymethod:0,incomingemailstatus:0,outgoingemailstatus:0,actstatus:0})
+    ]};
+  }
+  if(set==="tracelogs")return {value:[
+    {createdon:ago(1),level:3,text:"Email can't be received for the mailbox Customer service. The email server rejected the credentials.",["_regardingobjectid_value"+fmt]:"Customer service",["_regardingobjectid_value"+kind]:"mailbox"},
+    {createdon:ago(26),level:2,text:"The mailbox Chris Example is waiting: the user's Exchange mailbox is over its quota.",["_regardingobjectid_value"+fmt]:"Chris Example",["_regardingobjectid_value"+kind]:"mailbox"},
+    {createdon:ago(50),level:3,text:"Email can't be received for the mailbox Customer service. The email server rejected the credentials.",["_regardingobjectid_value"+fmt]:"Customer service",["_regardingobjectid_value"+kind]:"mailbox"}
+  ]};
+  if(set==="emailserverprofiles")return {value:[
+    {emailserverprofileid:"00000000-0000-4000-8000-0000000e0001",name:"Microsoft Exchange Online",servertype:4,statecode:0,incomingserverlocation:"https://outlook.office365.com/EWS/Exchange.asmx",outgoingserverlocation:"https://outlook.office365.com/EWS/Exchange.asmx"},
+    {emailserverprofileid:"00000000-0000-4000-8000-0000000e0002",name:"Old POP3 profile",servertype:1,statecode:1,incomingserverlocation:"pop.example.com",outgoingserverlocation:"smtp.example.com"}
+  ]};
+  return undefined;
+}
+
 function duplicatesDemo(u:URL):unknown {
   if(!/\.crm11\.dynamics\.com$/.test(u.hostname))return undefined;
   const p=decodeURIComponent(u.pathname), q=decodeURIComponent(u.search);

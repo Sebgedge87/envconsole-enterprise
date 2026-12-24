@@ -363,6 +363,19 @@ Shows how much deleting old records would free in one Dataverse environment, the
 
 Deleted records can't be brought back. Export audit logs that auditors need first (Audit explorer), and try this on a sandbox before production.
 
+## Mailbox health
+Menu: Health & monitoring › Mailbox health.
+
+Every mailbox in one Dataverse environment, for users and queues, with what needs attention listed first.
+
+- **Approval**, **Incoming**, **Outgoing** and **Appointments** are the mailbox's own status in Dataverse: whether its email address is approved, and how the last test of each went.
+- A mailbox needs attention (red) when its address isn't approved or a test failed; a warning (amber) when server-side synchronisation hasn't completed for over a day, or never has.
+- **Synchronisation errors** lists warnings and errors that Dataverse logged for mailboxes in the last 7 days, newest first.
+- **Email server profiles** lists each profile, its type and servers.
+- **Download Excel** saves all three as sheets. The report is also on the Reports page.
+
+Reads only. Approve or test mailboxes in Dataverse.
+
 ## Administration mode
 Menu: Change & release › Administration mode.
 
