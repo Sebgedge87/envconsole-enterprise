@@ -196,6 +196,7 @@ const SYNONYMS: Record<string, string> = {
   "#/security": "role access report security report privileges permissions table access create read write delete share",
   "#/datacheck": "validate validation data quality pre-run renewal membership exceptions dry run before after fetchxml flow workflow plug-in",
   "#/linked": "linked related associated records account contact children child",
+  "#/azurespend": "azure cost spend billing resource group secure score defender for cloud integration logic apps functions",
   "#/doclocations": "document locations sharepoint folders documents tab broken missing moved deleted document management",
   "#/adminsecurity": "tenant security admins mfa conditional access cyber essentials service accounts flow owners tenant isolation",
   "#/codereview": "code review plug-ins plugins javascript scripts cloud flows workflows custom api connectors solution checker azure functions runtime quality",

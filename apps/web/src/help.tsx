@@ -52,6 +52,7 @@ const topics: Record<string, string> = {
   "#/codereview": "code-review",
   "#/adminsecurity": "tenant-security",
   "#/doclocations": "document-locations",
+  "#/azurespend": "cost-and-secure-score",
   "#/datacheck": "data-checks",
   "#/handover": "connection-handover",
   "#/security": "security-roles",

@@ -57,6 +57,7 @@ import { MANAGEDENV_HANDLERS, MANAGEDENV_MANIFEST } from "../modules/dataverse/m
 import { CODEREVIEW_HANDLERS, CODEREVIEW_MANIFEST } from "../modules/dataverse/codereview/index.js";
 import { ADMINSECURITY_HANDLERS, ADMINSECURITY_MANIFEST } from "../modules/tenant/adminsecurity/index.js";
 import { DOCLOCATIONS_HANDLERS, DOCLOCATIONS_MANIFEST } from "../modules/dataverse/doclocations/index.js";
+import { AZURESPEND_HANDLERS, AZURESPEND_MANIFEST } from "../modules/azure/spend/index.js";
 import { LIFECYCLE_HANDLERS, LIFECYCLE_MANIFEST, LIFECYCLE_RUNNER } from "../modules/dataverse/lifecycle/index.js";
 import { DATACHECK_HANDLERS, DATACHECK_MANIFEST } from "../modules/dataverse/datacheck/index.js";
 import type { ChangeRunner } from "../platform/changes/runners.js";
@@ -118,6 +119,7 @@ export const CORE_MODULES: LoadedModule[] = [
   { manifest: CODEREVIEW_MANIFEST, handlers: CODEREVIEW_HANDLERS },
   { manifest: ADMINSECURITY_MANIFEST, handlers: ADMINSECURITY_HANDLERS },
   { manifest: DOCLOCATIONS_MANIFEST, handlers: DOCLOCATIONS_HANDLERS },
+  { manifest: AZURESPEND_MANIFEST, handlers: AZURESPEND_HANDLERS },
   { manifest: LIFECYCLE_MANIFEST, handlers: LIFECYCLE_HANDLERS, runners: { "lifecycle.": LIFECYCLE_RUNNER } },
   { manifest: DATACHECK_MANIFEST, handlers: DATACHECK_HANDLERS },
   { manifest: ROLES_MANIFEST, handlers: ROLES_HANDLERS, runners: { "roles.": ROLES_RUNNER } },

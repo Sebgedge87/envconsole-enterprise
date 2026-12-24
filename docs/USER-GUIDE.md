@@ -894,6 +894,17 @@ In **Tenant → Microsoft service health**, check the status Microsoft reports f
 
 In **Administration → Clients**, select a client and choose **Check read access**. Client managers can check the connection with small, read-only requests. Granted applies only to the listed read. Denied means the connection needs sign-in or permissions. Throttled means try again later. Untested covers missing configuration, disabled add-ons and unavailable resources. The console does not request consent or save the returned client data.
 
+## Cost and secure score
+Menu: Azure › Cost and secure score.
+
+For each Azure subscription added to the client (up to 10). Reads only.
+
+- **Cost** shows actual cost for the last three whole months and this month so far, split into integration resources (Functions and other App Service sites, Logic Apps, Service Bus, API Management, Data Factory, Event Grid, Event Hubs, Relay) and everything else. Cost Management doesn't say whether an App Service site is a function app or a web app, so both count as integration. The table lists each resource group's cost last whole month, the change from the month before, how much of it is integration, and its largest resource types.
+- **Secure score** is the Defender for Cloud score, with the controls that would gain the most points when fixed and how many resources each affects. A subscription without Defender for Cloud says so.
+- **Download Excel** saves cost by month, cost by resource group and the secure score controls.
+- Cost needs the Cost Management Reader role (or Reader) on the subscription. The cost query is sent by POST but only reads; it's one of the two agreed exceptions to the read-only rule, with Resource Graph.
+- Azure Advisor recommendations are in the Azure health check, and Logic App runs, function failures and Service Bus dead letters are under **Integrations** below.
+
 ## Azure integrations
 
 Choose a subscription and open **Integrations**. Review Consumption Logic App run outcomes and Azure Functions telemetry from the last day, plus current dead-letter counts for Service Bus queues and topic subscriptions. **Needs attention** includes failed function calls, unexpected workflow outcomes and nonzero or unknown dead-letter counts. Missing telemetry is inconclusive. The console never reads queue messages or workflow inputs and cannot retry a job.

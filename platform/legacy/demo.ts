@@ -17,6 +17,7 @@ export function demoTransport():FetchLike {
   for(const kind of demoKinds) demoEnvironment("example-"+kind+".example.invalid","Example Manufacturing",kind);
   return async (url,options)=>{
     if(options.method==="POST" && url.startsWith("https://management.azure.com/providers/Microsoft.ResourceGraph/resources?")) return resourceGraphDemo(fn,(options as {body?:string}).body);
+    if(options.method==="POST" && /^https:\/\/management\.azure\.com\/subscriptions\/[0-9a-f-]+\/providers\/Microsoft\.CostManagement\/query\?/.test(url)) return costDemo();
     if(options.method!=="GET") return new Response("Read-only demo",{status:405});
     const u=new URL(url);
     if(u.hostname==="example.sharepoint.com" && u.pathname.endsWith("/_api/web/RoleAssignments"))return Response.json({value:[{Member:{Title:"Example Owners"},RoleDefinitionBindings:[{Name:"Full Control"}]}]});
@@ -88,6 +89,8 @@ export function demoTransport():FetchLike {
     }
     // Custom classic (SSRS) reports for the health check's XSLT finding; none in DEV.
     if(u.pathname.endsWith("/reports") && u.searchParams.get("$filter")?.includes("reporttypecode eq 1"))return Response.json({value:u.hostname.includes("-dev.")?[]:[{reportid:id(5001)},{reportid:id(5002)},{reportid:id(5003)}]});
+    const sc=secureScoreDemo(u);
+    if(sc)return Response.json(sc);
     const dl=docLocationsDemo(u);
     if(dl)return dl;
     const ts=tenantSecurityDemo(u);
@@ -316,6 +319,30 @@ function modelDemo(u:URL):unknown {
 }
 
 /** Answers Duplicate records reads in the demo: active accounts and contacts, a few of them repeated. */
+/** Monthly cost by resource group and type for Cost and secure score: four months, gently rising integration cost. */
+function costDemo():Response {
+  const now=new Date(), rows:unknown[][]=[];
+  const groups:[string,string,number][]=[["rg-integration","microsoft.logic/workflows",182],["rg-integration","microsoft.web/sites",96],["rg-integration","microsoft.servicebus/namespaces",61],["rg-portal","microsoft.web/sites",240],["rg-portal","microsoft.sql/servers",310],["rg-data","microsoft.storage/storageaccounts",44],["rg-data","microsoft.datafactory/factories",128]];
+  for(let m=3;m>=0;m--){
+    const month=new Date(Date.UTC(now.getUTCFullYear(),now.getUTCMonth()-m,1)).toISOString().slice(0,10)+"T00:00:00";
+    const share=m===0?now.getUTCDate()/30:1;
+    for(const [rg,type,base] of groups)rows.push([Math.round(base*(1+(3-m)*(rg==="rg-integration"?0.12:0.02))*share*100)/100,month,rg,type,"GBP"]);
+  }
+  return Response.json({properties:{columns:[{name:"Cost"},{name:"BillingMonth"},{name:"ResourceGroupName"},{name:"ResourceType"},{name:"Currency"}],rows}});
+}
+
+/** Defender for Cloud secure score and controls for Cost and secure score. */
+function secureScoreDemo(u:URL):unknown {
+  if(u.hostname!=="management.azure.com")return undefined;
+  const sc=(name:string,displayName:string,current:number,max:number,unhealthy=0,healthy=0)=>({name,properties:{displayName,score:{current,max,percentage:current/max},unhealthyResourceCount:unhealthy,healthyResourceCount:healthy}});
+  if(u.pathname.endsWith("/providers/Microsoft.Security/secureScores"))return {value:[sc("ascScore","ASC score",31.5,52)]};
+  if(u.pathname.endsWith("/providers/Microsoft.Security/secureScoreControls"))return {value:[
+    sc("c1","Enable MFA",6,10,2,8),sc("c2","Secure management ports",2,8,3,1),sc("c3","Encrypt data in transit",3.5,4,1,9),
+    sc("c4","Restrict unauthorized network access",1,4,4,2),sc("c5","Apply system updates",6,6,0,12),sc("c6","Enable endpoint protection",0,2,2,0)
+  ]};
+  return undefined;
+}
+
 /** SharePoint sites, document locations and folder checks for Document locations. */
 function docLocationsDemo(u:URL):Response|undefined {
   const p=u.pathname, id=(n:number)=>"00000000-0000-4000-8000-00000000d"+String(n).padStart(3,"0");

@@ -47,3 +47,36 @@ export async function resourceGraph<T>(query: string, subscriptions: string[], o
   } while (skipToken && rows.length < max);
   return rows.slice(0, max);
 }
+
+/** The Cost Management query address for one subscription. A query is sent by POST but only reads (see HANDOFF, staged item 12). */
+export const costQueryUrl = (subscriptionId: string) => `https://management.azure.com/subscriptions/${subscriptionId}/providers/Microsoft.CostManagement/query?api-version=2023-11-01`;
+
+/**
+ * Actual cost for one subscription between two dates, by month, resource group and resource type.
+ * Read only: Cost Management queries change nothing, and this function can only POST to the one
+ * fixed query address. The second exception to the GET-only rule for Azure, recorded in HANDOFF and
+ * allowed by name in test/connectors.test.ts. Needs Cost Management Reader (or Reader) on the subscription.
+ */
+export async function costByResourceGroup(subscriptionId: string, from: string, to: string, o: Omit<ReaderOptions, "base">): Promise<{ month: string; resourceGroup: string; resourceType: string; cost: number; currency: string }[]> {
+  if (!/^[0-9a-f-]{36}$/i.test(subscriptionId)) throw new ConnectorError("refused", "Not a valid subscription id.", AZURE.id);
+  if (![from, to].every((d) => /^\d{4}-\d{2}-\d{2}$/.test(d))) throw new ConnectorError("refused", "Cost dates must be yyyy-mm-dd.", AZURE.id);
+  const f = o.fetch ?? (globalThis.fetch as FetchLike);
+  const COST_URL = costQueryUrl(subscriptionId);
+  const body = JSON.stringify({ type: "ActualCost", timeframe: "Custom", timePeriod: { from: `${from}T00:00:00Z`, to: `${to}T23:59:59Z` }, dataset: { granularity: "Monthly", aggregation: { totalCost: { name: "Cost", function: "Sum" } }, grouping: [{ type: "Dimension", name: "ResourceGroupName" }, { type: "Dimension", name: "ResourceType" }] } });
+  const token = await o.tokens.token(AZURE.resource(COST_URL));
+  const init = { method: "POST", headers: { authorization: `Bearer ${token}`, "content-type": "application/json", accept: "application/json" }, body };
+  const r = await (f as (u: string, i: typeof init) => Promise<Response>)(COST_URL, init);
+  o.onRead?.(AZURE.id);
+  const text = await r.text();
+  if (!r.ok) throw errorFor(AZURE, r.status, text);
+  const page = JSON.parse(text) as { properties?: { columns?: { name: string }[]; rows?: unknown[][] } };
+  const cols = (page.properties?.columns ?? []).map((c) => c.name.toLowerCase());
+  const at = (row: unknown[], name: string) => row[cols.indexOf(name)];
+  return (page.properties?.rows ?? []).map((row) => ({
+    month: String(at(row, "billingmonth") ?? at(row, "usagedate") ?? "").slice(0, 7),
+    resourceGroup: String(at(row, "resourcegroupname") ?? "").toLowerCase(),
+    resourceType: String(at(row, "resourcetype") ?? "").toLowerCase(),
+    cost: Number(at(row, "cost") ?? 0),
+    currency: String(at(row, "currency") ?? "")
+  }));
+}

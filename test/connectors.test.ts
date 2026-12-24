@@ -98,7 +98,7 @@ describe("connector readers", () => {
 });
 
 const QUERY_READS: Record<string, RegExp> = {
-  "connectors/azure/index.ts": /RESOURCE_GRAPH_URL = "https:\/\/management\.azure\.com\/providers\/Microsoft\.ResourceGraph\/resources\?api-version=[0-9-]+";[\s\S]*\(RESOURCE_GRAPH_URL, init\)/
+  "connectors/azure/index.ts": /RESOURCE_GRAPH_URL = "https:\/\/management\.azure\.com\/providers\/Microsoft\.ResourceGraph\/resources\?api-version=[0-9-]+";[\s\S]*\(RESOURCE_GRAPH_URL, init\)[\s\S]*costQueryUrl = \(subscriptionId: string\) => `https:\/\/management\.azure\.com\/subscriptions\/\$\{subscriptionId\}\/providers\/Microsoft\.CostManagement\/query\?api-version=[0-9-]+`;[\s\S]*\(COST_URL, init\)/
 };
 
 describe("no writes outside the change route", () => {
