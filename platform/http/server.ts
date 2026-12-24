@@ -9,6 +9,7 @@ import { trimChar } from "../kernel/text.js";
 import { SignInError } from "../connect/tokens.js";
 import { legacyReadFailure } from "../legacy/readErrors.js";
 import { brandReport } from "../documents/brand.js";
+import { exportNames, readTableExport, tableWorkbook } from "../documents/tableexport.js";
 import { randomUUID } from "node:crypto";
 import { overview } from "./overview.js";
 import { executive, executiveWorkbook } from "./executive.js";
@@ -439,6 +440,12 @@ export function createApiServer(o: ServerOptions): Server {
     const s = await scopeOf(req);
     const own = req.method === "GET" ? builtIn[url.pathname] : undefined;
     if (own) return own(s, res, url);
+    if (req.method === "POST" && url.pathname === "/api/export/xlsx") {
+      // Any table on a page, as shown, to Excel. The page already holds the rows; nothing touches a client system.
+      const t = readTableExport(await readBody(req));
+      const b = await s.directory.branding();
+      return sendAnswer(s, res, { file: tableWorkbook(t, (b.textColour ?? b.colour)?.replace("#", "")), type: XLSX, name: exportNames(t.title).file });
+    }
 
     const decision = o.registry.authorise(s.ctx, s.access, s.entitled, req.method ?? "GET", url.pathname);
     if (decision.status === 404) throw new HttpError(404, "There's nothing here.");

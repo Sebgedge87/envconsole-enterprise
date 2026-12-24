@@ -93,6 +93,20 @@ export async function downloadFile(path: string, fallbackName: string, post?: un
   return { url, filename };
 }
 
+/** Saves a table's rows, as shown, as an Excel workbook (built by the console; sent as a file so large tables fit). */
+export async function exportTable(title: string, columns: string[], rows: (string | number | null)[][]): Promise<void> {
+  const headers: Record<string, string> = { "content-type": "application/octet-stream", ...(currentClient ? { "x-client": currentClient } : {}) };
+  const r = await fetch("/api/export/xlsx", { method: "POST", headers, body: JSON.stringify({ title, columns, rows }) });
+  if (!r.ok) { const d = (await r.json().catch(() => ({}))) as { error?: string }; throw new ApiError(r.status, d.error ?? "The download failed."); }
+  const filename = /filename="([^"]+)"/.exec(r.headers.get("content-disposition") ?? "")?.[1] ?? "table.xlsx";
+  const url = URL.createObjectURL(await r.blob());
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = filename;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(url), 10_000);
+}
+
 /** Downloads a file from the API (sent with the client header) and saves it; with `post`, it is asked for by POST with that JSON body. */
 export async function download(path: string, fallbackName: string, post?: unknown): Promise<void> {
   const { url } = await downloadFile(path, fallbackName, post);

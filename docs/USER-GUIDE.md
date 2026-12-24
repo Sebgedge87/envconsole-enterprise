@@ -138,6 +138,8 @@ Reports so far: Health check report (Word or Excel), Health checks for Power BI,
 ## Table views
 On Overview and Licences, choose **Columns**, give the view a name, move columns with the arrows and adjust widths with the sliders. **Save view** applies it. Reopen **Columns** to switch views, update or delete the active view, or restore **Standard layout**. Layouts are personal to this browser. Saved views keep column order and widths only.
 
+Every table has **Download Excel**: it saves the rows as they're shown, filtered and sorted, with the columns in their current order. The workbook is built by the console from what the page already holds; nothing is read again from Microsoft. Text that starts with = + - or @ is saved as text so Excel never runs it.
+
 ## Action dialogs
 Review the target and details before submitting a change. Approvals, role changes, flow switches, environment edits and administration use dialogs. Search, navigation and personal display choices take effect directly.
 

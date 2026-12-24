@@ -7,9 +7,9 @@ import { useTableViews } from "./tableViews.js";
 import { ReadingChart, type SeriesProps } from "./charts.js";
 export { BarChart, DonutChart, MultiLineChart, Sparkline, StackedColumns, type Tone } from "./charts.js";
 import { Choice } from "./choice.js";
-import { ArrowSortDown16Regular, ArrowSortUp16Regular } from "@fluentui/react-icons";
+import { ArrowDownload16Regular, ArrowSortDown16Regular, ArrowSortUp16Regular } from "@fluentui/react-icons";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
-import { api, remember, remembered } from "./api.js";
+import { api, exportTable, remember, remembered } from "./api.js";
 import { useAction, useData } from "./pages.js";
 
 /** One of a client's environments, as the admin API lists it. */
@@ -118,11 +118,18 @@ export interface Column<T> {
   width?: string;
 }
 
+/** A cell value as the Excel export sends it. */
+function exportCell(v: unknown): string | number | null {
+  if (typeof v === "number" || typeof v === "string") return v;
+  if (v === null || v === undefined) return null;
+  return String(v);
+}
+
 /**
  * A table people can filter (by any column's text) and sort (click a header). Numbers line up on
  * the right. The sort and filter are kept while the page is open.
  */
-export function DataTable<T>({ pageSize, rows, columns: source, viewOwner, label, rowKey, initialSort, empty = "Nothing to show.", toolbar }: Readonly<{ rows: T[]; viewOwner?: import("./api.js").Me; columns: Column<T>[]; label: string; rowKey: (row: T) => string; initialSort?: { key: string; desc?: boolean }; empty?: string; toolbar?: ReactNode; pageSize?:number }>) {
+export function DataTable<T>({ pageSize, rows, columns: source, viewOwner, label, rowKey, initialSort, empty = "Nothing to show.", toolbar, noExport }: Readonly<{ rows: T[]; viewOwner?: import("./api.js").Me; columns: Column<T>[]; label: string; rowKey: (row: T) => string; initialSort?: { key: string; desc?: boolean }; empty?: string; toolbar?: ReactNode; pageSize?:number; /** Hide Download Excel, for a page with its own richer download. */ noExport?: boolean }>) {
   const { columns, controls, size } = useTableViews(viewOwner, label, source, rows);
   const [filter, setFilter] = useState("");
   const [sort, setSort] = useState<{ key: string; desc: boolean } | undefined>(initialSort ? { key: initialSort.key, desc: !!initialSort.desc } : undefined);
@@ -140,6 +147,8 @@ export function DataTable<T>({ pageSize, rows, columns: source, viewOwner, label
     }
     return out;
   }, [rows, columns, filter, sort]);
+  const [exporting, setExporting] = useState(false);
+  const [exportError, setExportError] = useState("");
   const [page,setPage]=useState(0);
   const pages=pageSize?Math.ceil(shown.length/pageSize):1;
   const current=Math.max(0,Math.min(page,pages-1));
@@ -156,7 +165,11 @@ export function DataTable<T>({ pageSize, rows, columns: source, viewOwner, label
         <span className="dt-count">{content4()}</span>
         {controls}
         {toolbar}
+        {!noExport && shown.length > 0 && <Button size="small" appearance="subtle" icon={<ArrowDownload16Regular />} disabled={exporting} title="Download these rows, as filtered and sorted, as Excel"
+          onClick={() => { setExporting(true); setExportError(""); exportTable(label, columns.map((c) => c.label || c.key), shown.map((r) => columns.map((c) => exportCell(c.value(r))))).catch((e: Error) => setExportError(e.message)).finally(() => setExporting(false)); }}>
+          {exporting ? "Preparing…" : "Download Excel"}</Button>}
       </div>
+      {exportError && <p className="tile-sub matrix-note" role="alert">{exportError}</p>}
       <div className="scroll">
         <table className="dt-table" style={size ? { minWidth: size, tableLayout: "fixed" } : undefined} aria-label={label}>
           <thead>
