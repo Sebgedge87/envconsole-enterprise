@@ -11,7 +11,7 @@ import type { EventBus } from "../kernel/events.js";
 import type { OrgStore } from "../storage/store.js";
 import { requireClient, type TenantContext } from "../tenancy/context.js";
 import { requestApproval, type Approval, type ApprovalPart } from "./approvals.js";
-import { withEnvironmentLock } from "./lock.js";
+import { LeaseLostError, withEnvironmentLock } from "./lock.js";
 
 /** How risky a kind of change is. */
 export type Risk = "low" | "medium" | "high";
@@ -136,8 +136,9 @@ export async function runChange<I>(
     return { status: "approval-needed", approval };
 }
 
-  const results = await withEnvironmentLock(deps.store, req.target.id, kind.name, async (signal) => {
-    const out: ItemResult[] = [];
+  // Environment ids are unique only within a client, so the lock is per client and environment.
+  const out: ItemResult[] = [];
+  const work = withEnvironmentLock(deps.store, `${clientId}/${req.target.id}`, kind.name, async (signal) => {
     const ticket = ChangeTicket.issue(req.target.id, kind.id);
     try {
       for (const item of req.items) {
@@ -146,20 +147,29 @@ export async function runChange<I>(
           out.push({ item: label, ok: false, error: "Stopped: the environment lock was lost." });
           continue;
         }
+        let o: Awaited<ReturnType<Writer<I>>>;
         try {
-          const o = await writer(item, signal, ticket);
-          out.push({ item: label, ok: true });
-          await writeAudit(deps.store, ctx, { what: `change.${kind.id}`, clientId, environment: req.target.id, ...(reason ? { reason } : {}), result: "ok", detail: { item: label, before: o.before, after: o.after, ...(req.approvalId ? { approvalId: req.approvalId } : {}), ...(deps.approvedBy ? { approvedBy: deps.approvedBy } : {}) } });
+          o = await writer(item, signal, ticket);
         } catch (e) {
           const error = (e as Error).message;
           out.push({ item: label, ok: false, error });
-          await writeAudit(deps.store, ctx, { what: `change.${kind.id}`, clientId, environment: req.target.id, ...(reason ? { reason } : {}), result: "failed", detail: { item: label, error } });
+          await writeAudit(deps.store, ctx, { what: `change.${kind.id}`, clientId, environment: req.target.id, ...(reason ? { reason } : {}), result: "failed", detail: { item: label, error } }).catch(() => undefined);
+          continue;
         }
+        // The item was changed: record it as done whatever happens to the audit write, and keep going.
+        out.push({ item: label, ok: true });
+        await writeAudit(deps.store, ctx, { what: `change.${kind.id}`, clientId, environment: req.target.id, ...(reason ? { reason } : {}), result: "ok", detail: { item: label, before: o.before, after: o.after, ...(req.approvalId ? { approvalId: req.approvalId } : {}), ...(deps.approvedBy ? { approvedBy: deps.approvedBy } : {}) } })
+          .catch(() => { out[out.length - 1] = { item: label, ok: true, error: "Changed, but the audit entry couldn't be saved." }; });
       }
     } finally {
       ChangeTicket.end(ticket);
     }
     return out;
+  });
+  // If the lock is lost part-way, items already changed are still reported (the rest say "Stopped").
+  const results = await work.catch((e: unknown) => {
+    if (e instanceof LeaseLostError) return out;
+    throw e;
   });
   await deps.events?.publish(ctx.orgId, results.every((r) => r.ok) ? "change.applied" : "change.failed", { clientId, environmentId: req.target.id, kind: kind.id, items: results.length, failed: results.filter((r) => !r.ok).length });
   return { status: "applied", results };
@@ -193,11 +203,12 @@ export async function runBatch<I>(
     if (t.items.length > limit) return refuse(`At ${risk} risk, one change can cover at most ${limit} item(s) per environment; ${t.target.name} has ${t.items.length}.`, 400);
     if (!reason && (kind.alwaysReason || risk === "high" || t.target.reasonRequired)) return refuse(`Give a reason for this change (${t.target.name} asks for one).`, 400);
   }
+  const approvers = Math.max(1, ...targets.map((t) => Math.floor(kind.approvers?.(t.target) ?? 1)));
   const parts: ApprovalPart[] = targets.map((t) => ({ environmentId: t.target.id, environmentName: t.target.name, items: t.items }));
   const count = targets.reduce((n, t) => n + t.items.length, 0);
   const names = targets.map((t) => t.target.name);
   const summary = `${kind.name} in ${names.length === 1 ? names[0] : (String(names.length) + " environments (" + names.join(", ") + ")")}: ${count} item${count === 1 ? "" : "s"}, ${targets[0]!.items.slice(0, 2).map(kind.describe).join("; ")}${count > 2 ? " and more" : ""}`;
-  const approval = await requestApproval(deps.store, ctx, { environmentId: targets[0]!.target.id, environmentName: targets[0]!.target.name, kind: kind.id, items: [], summary, ...(reason ? { reason } : {}), parts, batch: true });
+  const approval = await requestApproval(deps.store, ctx, { environmentId: targets[0]!.target.id, environmentName: targets[0]!.target.name, kind: kind.id, items: [], summary, ...(reason ? { reason } : {}), parts, batch: true, ...(approvers > 1 ? { approvalsNeeded: approvers } : {}) });
   await writeAudit(deps.store, ctx, { what: `change.${kind.id}`, clientId, environment: targets[0]!.target.id, ...(reason ? { reason } : {}), result: "ok", detail: { approvalRequested: approval.id, batch: names } });
   return { status: "approval-needed", approval };
 }

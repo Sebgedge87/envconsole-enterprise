@@ -34,7 +34,8 @@ export function createWriter(ticket: ChangeTicket, m: ConnectorManifest, o: { ba
   return {
     async send<T>(method: string, path: string, body?: unknown, headers: Record<string, string> = {}): Promise<T> {
       if (!live.has(ticket)) throw new ConnectorError("refused", "Changes can only be sent while the change route is running them.", m.id);
-      if (/^[a-z][a-z0-9+.-]*:/i.test(path) || path.startsWith("/") || path.includes("..") || path.includes("\\")) throw new ConnectorError("refused", `Refusing an unsafe path: ${path}`, m.id);
+      // fetch reads %2e as a dot, so encoded dot segments are refused as well as plain ones.
+      if (/^[a-z][a-z0-9+.-]*:/i.test(path) || path.startsWith("/") || path.includes("..") || /(^|\/)(\.|%2e){2}(\/|$|\?)/i.test(path) || path.includes("\\") || !new URL(base + path).href.startsWith(new URL(base).href)) throw new ConnectorError("refused", `Refusing an unsafe path: ${path}`, m.id);
       const r = await f(base + path, {
         method,
         headers: { authorization: `Bearer ${await o.tokens.token(m.resource(base))}`, accept: "application/json", ...(body !== undefined ? { "content-type": "application/json; charset=utf-8" } : {}), ...headers },
@@ -56,7 +57,13 @@ export function createWriter(ticket: ChangeTicket, m: ConnectorManifest, o: { ba
         };
         throw new ConnectorError(valueFor(), `${m.name} refused the change (${r.status})${said ? (": " + said) : "."}`, m.id, r.status);
       }
-      return (text ? JSON.parse(text) : undefined) as T;
+      // The change has been made: a reply that isn't JSON (a 202 with plain text, say) is passed back as text, not treated as a failure.
+      if (!text) return undefined as T;
+      try {
+        return JSON.parse(text) as T;
+      } catch {
+        return text as T;
+      }
     }
   };
 }

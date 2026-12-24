@@ -115,7 +115,7 @@ export function createReader(m: ConnectorManifest, o: ReaderOptions): Reader {
   const resource = m.resource(base);
 
   const resolve = (path: string) => {
-    if (/^[a-z][a-z0-9+.-]*:/i.test(path) || path.startsWith("/") || path.startsWith("\\") || /(^|\/)\.\.(\/|$|\?)/.test(path) || path.includes("\\")) {
+    if (/^[a-z][a-z0-9+.-]*:/i.test(path) || path.startsWith("/") || path.startsWith("\\") || /(^|\/)(\.|%2e){2}(\/|$|\?)/i.test(path) || path.includes("\\") || !new URL(base + path).href.startsWith(new URL(base).href)) {
       throw new ConnectorError("refused", `Refusing an unsafe path for ${m.name}: ${path}`, m.id);
     }
     return base + path;

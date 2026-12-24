@@ -351,15 +351,28 @@ export function createApiServer(o: ServerOptions): Server {
     const runner = findRunner(o.runners ?? {}, a.kind);
     if (!runner || !a.parts?.length || !a.clientId) throw new HttpError(409, "This change cannot be applied. Ask for a new request.");
     await claimForApply(s.store, a.id);
-    const asker: TenantContext = checkContext({ orgId: s.base.orgId, principal: a.requester ?? { id: a.requestedBy, kind: "staff" }, clientId: a.clientId });
-    const askerEntitlement = await s.directory.entitlement(a.clientId);
+    // Once claimed, the request always ends applied or failed, never stuck as "used".
+    let asker: TenantContext, askerEntitlement: ClientEntitlement, envs: Environment[];
+    try {
+      asker = checkContext({ orgId: s.base.orgId, principal: a.requester ?? { id: a.requestedBy, kind: "staff" }, clientId: a.clientId });
+      askerEntitlement = await s.directory.entitlement(a.clientId);
+      envs = await s.directory.environments(a.clientId);
+    } catch (e) {
+      const error = safeMessage(e, log);
+      return recordApplied(s.store, a.id, a.parts.map((part) => ({ ...part, status: "failed", error })));
+    }
+    const askerEntitled: Entitled = { org: s.entitled.org, client: askerEntitlement };
+    // The module must still be on for the client when the change is carried out, not only when it was asked for.
+    const kindOn = (permission: string) => {
+      const routes = o.registry.list().flatMap((m) => m.routes.filter((r) => r.changesClientSystem && r.permission === permission).map((r) => ({ m, r })));
+      return !routes.length || routes.some(({ m, r }) => o.registry.featureOn(m.id, r.feature, askerEntitled));
+    };
     let hub: Promise<ConnectorHub> | undefined;
     const systems = () => {
       if (!o.connect) return Promise.reject(new HttpError(503, "Client systems can't be reached from here yet: sign-in isn't set up."));
       hub ??= o.connect(asker, s.store, askerEntitlement);
       return hub;
     };
-    const envs = await s.directory.environments(a.clientId);
     const reason = a.reason ? { reason: a.reason } : {};
     const parts: ApprovalPart[] = [];
     for (const part of a.parts) {
@@ -367,7 +380,7 @@ export function createApiServer(o: ServerOptions): Server {
         const env = envs.find((e) => e.id === part.environmentId);
         if (!env) throw new HttpError(404, "That environment is no longer one of this client's.");
         const r = await runner({ ctx: asker, store: s.store, environment: env, systems, ...reason }, a.kind, part.items);
-        const out = await runChange({ ...(await changeOptions(s)), approvedBy: a.decidedBy ?? s.ctx.principal.id }, asker, r.kind, { target: target(env), items: r.items, ...reason, approvalId: a.id, preApproved: true }, r.writer);
+        const out = await runChange({ ...(await changeOptions(s)), featureOn: kindOn(r.kind.permission), approvedBy: a.decidedBy ?? s.ctx.principal.id }, asker, r.kind, { target: target(env), items: r.items, ...reason, approvalId: a.id, preApproved: true }, r.writer);
         const results = out.status === "applied" ? out.results : [];
         await r.after?.(results);
         parts.push({ ...part, status: results.length && results.every((x) => x.ok) ? "applied" : "failed", results });

@@ -31,7 +31,7 @@ export class SignInError extends Error {
 
 const EARLY_MS = 5 * 60_000;
 
-/** Caches tokens per organisation, client, provider and resource, renewing five minutes before expiry. */
+/** Caches tokens per organisation, client, tenant, provider and resource, renewing five minutes before expiry. */
 export class TokenCache {
   private readonly grants = new Map<string, TokenGrant>();
   private readonly pending = new Map<string, Promise<TokenGrant>>();
@@ -43,7 +43,8 @@ export class TokenCache {
     if (ctx.clientId && ctx.clientId !== client.id) throw new SignInError("The request is for a different client than this connection.");
     return {
       token: async (resource: string) => {
-        const key = `${ctx.orgId}|${client.id}|${provider.id}|${resource}`;
+        // The tenant is part of the key, so fixing a client's tenant never reuses a token for the old one.
+        const key = `${ctx.orgId}|${client.id}|${client.tenantId.toLowerCase()}|${provider.id}|${resource}`;
         const hit = this.grants.get(key);
         if (hit && hit.expiresAt - EARLY_MS > this.now()) return hit.token;
         let p = this.pending.get(key);
