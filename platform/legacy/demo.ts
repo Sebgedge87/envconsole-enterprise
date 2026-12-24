@@ -16,6 +16,7 @@ export function demoTransport():FetchLike {
   const {fn,calls}=demoFetch();
   for(const kind of demoKinds) demoEnvironment("example-"+kind+".example.invalid","Example Manufacturing",kind);
   return async (url,options)=>{
+    if(options.method==="POST" && url.startsWith("https://management.azure.com/providers/Microsoft.ResourceGraph/resources?")) return resourceGraphDemo(fn,(options as {body?:string}).body);
     if(options.method!=="GET") return new Response("Read-only demo",{status:405});
     const u=new URL(url);
     if(u.hostname==="example.sharepoint.com" && u.pathname.endsWith("/_api/web/RoleAssignments"))return Response.json({value:[{Member:{Title:"Example Owners"},RoleDefinitionBindings:[{Name:"Full Control"}]}]});
@@ -360,4 +361,17 @@ function datacheckDemo(u:URL):unknown {
   if(p.endsWith("/contacts") && q.includes("PropertyName='contactid'"))return {value:Array.from({length:20},(_,i)=>({contactid:id(6000+i),statecode:i===4?1:0,fullname:`${DC_FIRST[i%10]} ${DC_LAST[i%5]}`,emailaddress1:`${DC_FIRST[i%10]}@example.com`.toLowerCase()}))};
   if(p.endsWith("/ex_renewals"))return {value:[{_ex_membershipid_value:id(5011)},{_ex_membershipid_value:id(5030)}]};
   return undefined;
+}
+
+/** Answers a Resource Graph inventory query from the demo's per-subscription resources (reads only). */
+async function resourceGraphDemo(fn:FetchLike,body?:string):Promise<Response>{
+  const subs=(JSON.parse(body??"{}") as {subscriptions?:string[]}).subscriptions??[];
+  const data:Record<string,unknown>[]=[];
+  for(const sub of subs){
+    const r=await fn(`https://management.azure.com/subscriptions/${sub}/resources?api-version=2021-04-01`,{method:"GET",headers:{}});
+    if(!r.ok)continue;
+    for(const x of ((await r.json()) as {value?:{id?:string;name?:string;type?:string;location?:string;kind?:string;sku?:{name?:string}}[]}).value??[])
+      data.push({id:x.id,name:x.name,type:x.type,location:x.location,kind:x.kind,sku:x.sku?.name,subscriptionId:sub,resourceGroup:/\/resourceGroups\/([^/]+)/i.exec(x.id??"")?.[1]??""});
+  }
+  return Response.json({totalRecords:data.length,count:data.length,data});
 }

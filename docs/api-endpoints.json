@@ -244,7 +244,7 @@
   {
    "id": "azure",
    "name": "Azure",
-   "endpointCount": 18,
+   "endpointCount": 19,
    "services": {
     "Azure Resource Manager": [
      {
@@ -264,6 +264,13 @@
       "path": "{id}/runs",
       "change": false,
       "from": "legacy/src/core/azure.ts:298"
+     },
+     {
+      "method": "GET",
+      "path": "providers/Microsoft.ResourceGraph/resources",
+      "change": false,
+      "host": "management.azure.com",
+      "from": "connectors/azure/index.ts:20"
      },
      {
       "method": "GET",
@@ -335,7 +342,7 @@
       "method": "GET",
       "path": "subscriptions/{id}/resources",
       "change": false,
-      "from": "modules/azure/index.ts:132"
+      "from": "modules/azure/index.ts:156"
      }
     ],
     "Application Insights": [
@@ -365,10 +372,36 @@
    "startPoints": [
     {
      "kind": "route",
+     "name": "GET /api/azure/estate",
+     "endpoints": [
+      "GET apps/{id}/query",
+      "GET environmentvariabledefinitions",
+      "GET providers/Microsoft.ResourceGraph/resources",
+      "GET runs",
+      "GET serviceendpoints",
+      "GET subscriptions",
+      "GET subscriptions/{id}/providers/Microsoft.Advisor/recommendations",
+      "GET subscriptions/{id}/providers/Microsoft.Authorization/roleAssignments",
+      "GET subscriptions/{id}/providers/Microsoft.EventHub/namespaces",
+      "GET subscriptions/{id}/providers/Microsoft.Insights/components",
+      "GET subscriptions/{id}/providers/Microsoft.KeyVault/vaults",
+      "GET subscriptions/{id}/providers/Microsoft.Logic/workflows",
+      "GET subscriptions/{id}/providers/Microsoft.ServiceBus/namespaces",
+      "GET subscriptions/{id}/providers/Microsoft.Storage/storageAccounts",
+      "GET subscriptions/{id}/providers/Microsoft.Web/sites",
+      "GET subscriptions/{id}/resources",
+      "GET {id}/config/web",
+      "GET {id}/queues",
+      "GET {id}/runs"
+     ]
+    },
+    {
+     "kind": "route",
      "name": "GET /api/azure/client",
      "endpoints": [
       "GET apps/{id}/query",
       "GET environmentvariabledefinitions",
+      "GET providers/Microsoft.ResourceGraph/resources",
       "GET runs",
       "GET serviceendpoints",
       "GET subscriptions",
@@ -393,6 +426,7 @@
      "endpoints": [
       "GET apps/{id}/query",
       "GET environmentvariabledefinitions",
+      "GET providers/Microsoft.ResourceGraph/resources",
       "GET runs",
       "GET serviceendpoints",
       "GET subscriptions",
@@ -417,6 +451,7 @@
      "endpoints": [
       "GET apps/{id}/query",
       "GET environmentvariabledefinitions",
+      "GET providers/Microsoft.ResourceGraph/resources",
       "GET runs",
       "GET serviceendpoints",
       "GET subscriptions",
@@ -441,6 +476,7 @@
      "endpoints": [
       "GET apps/{id}/query",
       "GET environmentvariabledefinitions",
+      "GET providers/Microsoft.ResourceGraph/resources",
       "GET runs",
       "GET serviceendpoints",
       "GET subscriptions",
@@ -465,6 +501,7 @@
      "endpoints": [
       "GET apps/{id}/query",
       "GET environmentvariabledefinitions",
+      "GET providers/Microsoft.ResourceGraph/resources",
       "GET runs",
       "GET serviceendpoints",
       "GET subscriptions",
@@ -489,6 +526,7 @@
      "endpoints": [
       "GET apps/{id}/query",
       "GET environmentvariabledefinitions",
+      "GET providers/Microsoft.ResourceGraph/resources",
       "GET runs",
       "GET serviceendpoints",
       "GET subscriptions",
@@ -513,6 +551,7 @@
      "endpoints": [
       "GET apps/{id}/query",
       "GET environmentvariabledefinitions",
+      "GET providers/Microsoft.ResourceGraph/resources",
       "GET runs",
       "GET serviceendpoints",
       "GET subscriptions",
@@ -1562,7 +1601,7 @@
       "path": "providers/Microsoft.BusinessAppPlatform/scopes/admin",
       "change": false,
       "host": "api.bap.microsoft.com",
-      "from": "connectors/power-automate/index.ts:28"
+      "from": "connectors/power-automate/index.ts:36"
      }
     ],
     "Azure Resource Manager": [
@@ -2908,7 +2947,7 @@
       "path": "providers/Microsoft.BusinessAppPlatform/scopes/admin",
       "change": false,
       "host": "api.bap.microsoft.com",
-      "from": "connectors/power-automate/index.ts:28"
+      "from": "connectors/power-automate/index.ts:36"
      }
     ]
    },
@@ -6393,14 +6432,14 @@
       "path": "providers/Microsoft.BusinessAppPlatform/scopes/admin",
       "change": false,
       "host": "api.bap.microsoft.com",
-      "from": "connectors/power-automate/index.ts:28"
+      "from": "connectors/power-automate/index.ts:36"
      },
      {
       "method": "GET",
       "path": "providers/Microsoft.PowerApps/scopes/admin/environments/{id}",
       "change": false,
       "host": "api.powerapps.com",
-      "from": "connectors/power-automate/index.ts:39"
+      "from": "connectors/power-automate/index.ts:47"
      }
     ]
    },
@@ -6500,7 +6539,7 @@
       "path": "providers/Microsoft.PowerApps/scopes/admin/environments/{id}",
       "change": false,
       "host": "api.powerapps.com",
-      "from": "connectors/power-automate/index.ts:39"
+      "from": "connectors/power-automate/index.ts:47"
      }
     ]
    },
@@ -6801,7 +6840,7 @@
   {
    "id": "connectionreview",
    "name": "Connection read access",
-   "endpointCount": 13,
+   "endpointCount": 14,
    "services": {
     "Business Central": [
      {
@@ -6815,13 +6854,13 @@
       "method": "GET",
       "path": "applications/BusinessCentral/environments",
       "change": false,
-      "from": "modules/tenant/servicehealth/probes.ts:38"
+      "from": "modules/tenant/servicehealth/probes.ts:39"
      },
      {
       "method": "GET",
       "path": "companies",
       "change": false,
-      "from": "modules/tenant/servicehealth/probes.ts:47"
+      "from": "modules/tenant/servicehealth/probes.ts:48"
      }
     ],
     "Microsoft Graph": [
@@ -6850,7 +6889,7 @@
       "method": "GET",
       "path": "query",
       "change": false,
-      "from": "modules/tenant/servicehealth/probes.ts:44"
+      "from": "modules/tenant/servicehealth/probes.ts:45"
      }
     ],
     "Power Platform admin": [
@@ -6862,10 +6901,16 @@
      },
      {
       "method": "GET",
+      "path": "licensing/tenantCapacity",
+      "change": false,
+      "from": "modules/tenant/servicehealth/probes.ts:38"
+     },
+     {
+      "method": "GET",
       "path": "providers/Microsoft.BusinessAppPlatform/scopes/admin",
       "change": false,
       "host": "api.bap.microsoft.com",
-      "from": "connectors/power-automate/index.ts:28"
+      "from": "connectors/power-automate/index.ts:36"
      }
     ],
     "Azure Resource Manager": [
@@ -6873,7 +6918,7 @@
       "method": "GET",
       "path": "resources",
       "change": false,
-      "from": "modules/tenant/servicehealth/probes.ts:45"
+      "from": "modules/tenant/servicehealth/probes.ts:46"
      },
      {
       "method": "GET",
@@ -6888,7 +6933,7 @@
       "method": "GET",
       "path": "web",
       "change": false,
-      "from": "modules/tenant/servicehealth/probes.ts:46"
+      "from": "modules/tenant/servicehealth/probes.ts:47"
      }
     ],
     "Dataverse Web API": [
@@ -6912,6 +6957,7 @@
       "GET apps/{id}",
       "GET companies",
       "GET environments",
+      "GET licensing/tenantCapacity",
       "GET organization",
       "GET providers/Microsoft.BusinessAppPlatform/scopes/admin",
       "GET query",

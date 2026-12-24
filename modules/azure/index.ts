@@ -1,7 +1,8 @@
 import { integrations } from "./integrations.js";
 import { azureSubscriptionId } from "../../platform/kernel/address.js";
 import { clientReport } from "../../platform/legacy/clientReport.js";
-import { AZURE } from "../../connectors/azure/index.js";
+import { AZURE, resourceGraph } from "../../connectors/azure/index.js";
+import { ConnectorError } from "../../platform/connect/contract.js";
 import { DATAVERSE } from "../../connectors/dataverse/index.js";
 import { ARM, AzureReadError, armGet, azureReport, type AzureDeps, type AzureFinding } from "../../legacy/src/core/azure.js";
 import { keyVaultItems } from "../../legacy/src/core/expiring.js";
@@ -17,7 +18,7 @@ export const AZURE_MANIFEST:ModuleManifest = {
   permissions:[{id:access.permission,name:"Read Azure health",description:"Read subscription health, resource inventory, Application Insights telemetry and Key Vault expiry metadata."}],
   features:[{id:access.feature,name:"Subscription review",plan:"essentials",useCases}],
   pages:[{route:"#/azure",title:"Health and expiry",group:"Azure",...access}],
-  routes:["health","inventory","insights","integrations","expiry","client","workbook"].map(op=>({method:"GET" as const,path:"/api/azure/"+op,...access})),
+  routes:["health","inventory","insights","integrations","expiry","client","workbook","estate"].map(op=>({method:"GET" as const,path:"/api/azure/"+op,...access})),
   jobs:[],reports: [
     {id:"azure.client",name:"Azure client health summary",description:"Select the scope on the review page and download a Word summary.",page:"#/azure",formats:["docx"],audience:"client",feature:access.feature},
     {id:"azure.review",name:"Azure subscription review",description:"Export subscription health findings, resource inventory and Key Vault expiry metadata to Excel.",page:"#/azure",formats:["xlsx"],audience:"internal",feature:access.feature}
@@ -69,7 +70,7 @@ const APP_INSIGHTS_ORIGIN = "https://api.applicationinsights.io";
 
 // Both original readers enumerate subscriptions. Supply only the client's directory
 // entry and constrain every subsequent request, including pagination.
-async function scoped(c:RouteCall):Promise<AzureDeps & {subscription:string; envId:string; envName:string}> {
+async function scoped(c:RouteCall):Promise<AzureDeps & {subscription:string; envId:string; envName:string; graph:<T>(query:string)=>Promise<T[]>}> {
   const env = await c.environment(c.query.get("env"));
   // Older entries may hold a portal link; read the subscription ID from it.
   const subscription = azureSubscriptionId(env.address) ?? "";
@@ -83,6 +84,7 @@ async function scoped(c:RouteCall):Promise<AzureDeps & {subscription:string; env
     subscription,
     envId: env.id,
     envName: env.name,
+    graph:<T>(query:string)=>resourceGraph<T>(query,[subscription],reader),
     token:r=>reader.tokens.token(r),
     async fetchImpl(url,init) {
       const u = new URL(url);
@@ -127,7 +129,29 @@ async function optionalDataverse(c: RouteCall) {
   return legacyClient(dvEnv, { hub: await c.systems(), connector: DATAVERSE });
 }
 
-async function readInventory(deps: AzureDeps & { subscription: string }): Promise<AzureResourceRow[]> {
+/** The Resource Graph query for an inventory: every resource with the columns the page shows. */
+const INVENTORY_QUERY = "Resources | project id, name, type, location, resourceGroup, subscriptionId, kind, sku = tostring(sku.name) | order by resourceGroup asc, type asc, name asc";
+
+/** Rows from a Resource Graph inventory query, as the page lists them. Pure. */
+export function inventoryRows(raw: { id?: string; name?: string; type?: string; location?: string; resourceGroup?: string; kind?: string; sku?: string }[]): AzureResourceRow[] {
+  return raw.map((r) => ({
+    id: String(r.id ?? ""), name: String(r.name ?? ""), type: String(r.type ?? ""), location: String(r.location ?? ""),
+    resourceGroup: String(r.resourceGroup ?? resourceGroupOf(String(r.id ?? ""))),
+    ...(r.kind ? { kind: String(r.kind) } : {}), ...(r.sku ? { sku: String(r.sku) } : {})
+  }));
+}
+
+/** Whether a Resource Graph failure should fall back to Resource Manager (refused or not available), rather than fail. */
+const graphRefused = (e: unknown) => e instanceof ConnectorError && ["permission", "not-found", "bad-request", "refused", "consent"].includes(e.kind);
+
+async function readInventory(deps: AzureDeps & { subscription: string; graph?: <T>(q: string) => Promise<T[]> }): Promise<AzureResourceRow[]> {
+  if (deps.graph) {
+    try {
+      return inventoryRows(await deps.graph(INVENTORY_QUERY));
+    } catch (e) {
+      if (!graphRefused(e)) throw e;
+    }
+  }
   const raw = await armGet<{ id?: string; name?: string; type?: string; location?: string; kind?: string; sku?: { name?: string } }>(
     `/subscriptions/${deps.subscription}/resources?api-version=2021-04-01`,
     deps
@@ -213,7 +237,31 @@ async function readHealth(c: RouteCall) {
   return { ...r, score, history };
 }
 
+/**
+ * Every resource across all of the client's Azure subscriptions, in one Resource Graph query: counts
+ * by type and by subscription, and the resources. Reads only (a Resource Graph query).
+ */
+async function readEstate(c: RouteCall) {
+  const id = c.ctx.clientId;
+  if (!id) throw new HttpError(400, "Choose a client.");
+  const subs = (await c.directory.environments(id)).filter((e) => e.kind === "azure").map((e) => ({ id: azureSubscriptionId(e.address) ?? "", name: e.name })).filter((s) => s.id);
+  if (!subs.length) throw new HttpError(400, "This client has no Azure subscriptions with a valid subscription ID.");
+  const hub = await c.systems();
+  let rows: (AzureResourceRow & { subscriptionId?: string })[];
+  try {
+    rows = (await resourceGraph<{ id?: string; name?: string; type?: string; location?: string; resourceGroup?: string; kind?: string; sku?: string; subscriptionId?: string }>(INVENTORY_QUERY, subs.map((s) => s.id), hub.use(AZURE))).map((r) => ({ ...inventoryRows([r])[0]!, subscriptionId: String(r.subscriptionId ?? "").toLowerCase() }));
+  } catch (e) {
+    if (graphRefused(e)) throw new HttpError(502, `Resource Graph couldn't be read: ${(e as Error).message} Check the Reader role on the subscriptions.`);
+    throw e;
+  }
+  const name = new Map(subs.map((s) => [s.id.toLowerCase(), s.name]));
+  const resources = rows.map((r) => ({ ...r, subscription: name.get(r.subscriptionId ?? "") ?? r.subscriptionId ?? "" }));
+  const tally = (key: (r: (typeof resources)[number]) => string) => Object.entries(resources.reduce<Record<string, number>>((m, r) => { const k = key(r); m[k] = (m[k] ?? 0) + 1; return m; }, {})).map(([k, n]) => ({ name: k, count: n })).sort((a, b) => b.count - a.count || a.name.localeCompare(b.name));
+  return { subscriptions: subs.map((s) => s.name), count: resources.length, byType: tally((r) => r.type), bySubscription: tally((r) => r.subscription), resources, readAt: new Date().toISOString() };
+}
+
 const ROUTES:Record<string,RouteHandler> = {
+  "GET /api/azure/estate": readEstate,
   "GET /api/azure/client":async c=>{
     const r=await readHealth(c);
     return clientReport(c,"Azure",r.subscriptions[0]?.name??"Subscription",r.findings,!!r.errors.length,r.score.value);

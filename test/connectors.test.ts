@@ -97,6 +97,10 @@ describe("connector readers", () => {
   });
 });
 
+const QUERY_READS: Record<string, RegExp> = {
+  "connectors/azure/index.ts": /RESOURCE_GRAPH_URL = "https:\/\/management\.azure\.com\/providers\/Microsoft\.ResourceGraph\/resources\?api-version=[0-9-]+";[\s\S]*\(RESOURCE_GRAPH_URL, init\)/
+};
+
 describe("no writes outside the change route", () => {
   const root = resolve(dirname(fileURLToPath(import.meta.url)), "..", "..");
   // Sign-in to Entra ID and the console's own storage aren't client systems; the writer is the change route.
@@ -116,7 +120,14 @@ describe("no writes outside the change route", () => {
     const bad: string[] = [];
     for (const f of files) {
       if (allowed.has(f)) continue;
-      const text = await readFile(join(root, f), "utf8");
+      let text = await readFile(join(root, f), "utf8");
+      // Query reads sent by POST that change nothing (HANDOFF, staged items 3 and 12): allowed only
+      // in these files, and only to their one fixed query address.
+      const queryRead = QUERY_READS[f];
+      if (queryRead) {
+        assert.match(text, queryRead, `${f} must POST only to its fixed query address`);
+        text = text.replace(/method: "POST", headers/g, "method: \"GET\", headers");
+      }
       // A manifest's route declaration ({ method: "POST", path: ... }) isn't a request.
       if (/method\s*:\s*["'`](POST|PATCH|PUT|DELETE)["'`](?!\s*,\s*path\s*:)/i.test(text)) bad.push(f);
       if (/fetch\([^)]*\{[^}]*method\s*:\s*[a-z]/i.test(text) && !/method\s*:\s*["'`]GET["'`]/.test(text)) bad.push(`${f} (method from a variable)`);

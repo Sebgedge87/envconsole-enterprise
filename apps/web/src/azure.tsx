@@ -11,7 +11,31 @@ type AzureFindingRow = {rag:string;resource:string;kind:string;where:string;titl
 type AzureReport = {errors:string[];counts:Record<string,number>;findings:AzureFindingRow[];dataverseHosts?:string[];score?:{value:number|null;label:string};history?:{at:string;v:number}[]};
 type Inventory = {count:number;resources:{id:string;name:string;type:string;location:string;resourceGroup:string;kind?:string;sku?:string}[]};
 type Insights = {components:{name:string;resourceGroup:string;appId:string;exceptions24h?:number;requests24h?:number;failedRequests24h?:number;p95Ms?:number;error?:string}[]};
-type View = "Integrations" | "Health" | "Resources" | "Insights" | "Key Vault";
+type View = "Integrations" | "Health" | "Resources" | "Insights" | "Key Vault" | "Every subscription";
+type Estate = {subscriptions:string[];count:number;byType:{name:string;count:number}[];bySubscription:{name:string;count:number}[];resources:{id:string;name:string;type:string;location:string;resourceGroup:string;subscription:string;sku?:string}[]};
+
+/** Every resource across the client's subscriptions, from one Resource Graph query. */
+function EstateView() {
+  const {data,loading,error,again}=useData<Estate>("/api/azure/estate");
+  return <Section title="Every subscription" flush sub="One Resource Graph query across all of the client's subscriptions. Reads only." actions={<Button onClick={again}>Refresh</Button>}>
+    <State loading={loading} error={error}>
+      {data && <>
+        <div className="flush-pad"><div className="tiles cards" aria-label="Azure estate">
+          <div className="tile"><div className="tile-label">Resources</div><div className="tile-value">{data.count.toLocaleString("en-GB")}</div><div className="tile-sub">in {data.subscriptions.length} subscription{data.subscriptions.length===1?"":"s"}</div></div>
+          <div className="tile"><div className="tile-label">Types</div><div className="tile-value">{data.byType.length}</div><div className="tile-sub">{data.byType.slice(0,2).map(t=>t.name.split("/").pop()).join(", ")}</div></div>
+        </div></div>
+        <DataTable label="Resources by subscription" rows={data.bySubscription} rowKey={r=>r.name} columns={[{key:"name",label:"Subscription",head:true,value:r=>r.name},{key:"count",label:"Resources",numeric:true,value:r=>r.count}]}/>
+        <DataTable label="Every Azure resource" rows={data.resources} rowKey={r=>r.id} pageSize={50} columns={[
+          {key:"name",label:"Name",head:true,value:r=>r.name},
+          {key:"sub",label:"Subscription",value:r=>r.subscription},
+          {key:"group",label:"Resource group",value:r=>r.resourceGroup},
+          {key:"type",label:"Type",mono:true,value:r=>r.type},
+          {key:"location",label:"Location",value:r=>r.location}
+        ]}/>
+      </>}
+    </State>
+  </Section>;
+}
 
 function Review({id,view,dataverse}: Readonly<{id:string;view:View;dataverse:string}>) {
   const action=useAction();
@@ -95,10 +119,12 @@ export function Azure() {
       {id && <>
         <div className="row-form">
           <Choice label="Subscription" value={id} onChange={select} options={subs.map(x=>({value:x.id,label:x.name}))}/>
-          <Choice label="Review" value={view} onChange={(v)=>choose(v as View)} options={["Health","Resources","Insights","Integrations","Key Vault"].map(value=>({value,label:value}))}/>
+          <Choice label="Review" value={view} onChange={(v)=>choose(v as View)} options={["Health","Resources","Insights","Integrations","Key Vault",...(subs.length>1?["Every subscription"]:[])].map(value=>({value,label:value}))}/>
           {view==="Health" && !!dvs.length && <Choice label="Match Dataverse links" value={dataverse} onChange={pickDv} options={[{value:"",label:"None"},...dvs.map(x=>({value:x.id,label:x.name}))]}/>}
         </div>
-        {view==="Integrations"?<Integrations key={id} id={id}/>:<Review key={`${id}:${view}:${dataverse}`} id={id} view={view} dataverse={dataverse}/>}
+        {view==="Every subscription" && <EstateView/>}
+        {view==="Integrations" && <Integrations key={id} id={id}/>}
+        {view!=="Integrations" && view!=="Every subscription" && <Review key={`${id}:${view}:${dataverse}`} id={id} view={view} dataverse={dataverse}/>}
       </>}
     </State>
   </>;

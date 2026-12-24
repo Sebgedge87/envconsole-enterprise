@@ -70,7 +70,7 @@ it("reads Azure resource inventory, matches Dataverse links, records score histo
   const book = await s.call("/api/azure/workbook?env=cloud", "vic");
   assert.equal(book.status, 200);
   assert.equal(book.bytes.subarray(0, 2).toString("utf8"), "PK");
-  assert.ok(ms.sent.every((r) => r.method === "GET"));
+  assert.ok(ms.sent.every((r) => r.method === "GET" || r.url.startsWith("https://management.azure.com/providers/Microsoft.ResourceGraph/resources?")), "reads only: GET, or a Resource Graph query");
 });
 
 it("queries scoped Application Insights telemetry and surfaces Azure alerts in the shared Alerts centre", async (t) => {
