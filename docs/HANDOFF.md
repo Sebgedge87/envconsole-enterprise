@@ -587,6 +587,8 @@ Then three gaps across the app (agreed 21 December):
 
    - **DLP change effect done, 24 December.** On the Environments & DLP flow check: `GET /api/governance/flows?environment&move=connector:group…` adds `whatIf {moves, breaks, fixes}` and `inUse`. Pure `groupOf`, `parseMoves`, `whyBroken` (blocked, or business mixed with non-business), `dlpEffect` in `modules/tenant/governance/index.ts`; test/dlpwhatif.test.ts. Cloud flows only; canvas apps aren't checked (their connections need a per-app call). Item 12 Tenant part finished.
 
+   - **Business Central done, 24 December.** Most of it was already in the BC review (SUPER, disabled users with SUPER, Dev and per-tenant extensions, app updates, version update, storage against capacity). Added `wideAccessFinding` and `WIDE_SETS` in `modules/business-central/index.ts`, appended to the report's findings so it's scored; test/bcwide.test.ts. **Not built:** database size per company and per table (no standard API; it would need a custom API page in the client's tenant), and next-major readiness of extensions (Microsoft doesn't expose it; app updates and the version update window are shown).
+
 After these, carry on with: finishing Linked records (demo data, docs, screenshots, full suite) and Merge records.
 
 13. **Code review of this repo — last** (agreed 21 December), once everything above is done so all new code is covered:

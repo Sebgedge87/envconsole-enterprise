@@ -5,6 +5,7 @@ import { BUSINESS_CENTRAL } from "../../connectors/business-central/index.js";
 import { APP_INSIGHTS } from "../../connectors/app-insights/index.js";
 import { GRAPH, graphReader } from "../../connectors/graph/index.js";
 import { bcReader } from "../../legacy/src/core/bcread.js";
+import type { Finding } from "../../legacy/src/core/health.js";
 import { bcEnvironmentReport, bcEnvironmentsOrChosen, bcFindings, bcScore, bcStorage, compareBc, NO_ADMIN_NOTE } from "../../legacy/src/core/businesscentral.js";
 import { bcMonthlyAudit, bcMonthlyAudits } from "../../legacy/src/core/bcmonthly.js";
 import { getSourceAppInsights, setSourceAppInsights, sourceLoads, usageWorkbook } from "../../legacy/src/core/usage.js";
@@ -48,12 +49,38 @@ async function context(c:RouteCall) {
   return {read,hub,admin,envs,select,store:legacyStore(c.store,c.ctx)};
 }
 
+/** Permission sets that give wide access without being SUPER, with why each matters. */
+export const WIDE_SETS:Record<string,string> = {
+  "D365 FULL ACCESS":"full read and write to every table",
+  "D365 BUS FULL ACCESS":"full read and write to business data",
+  "D365 BUS PREMIUM":"full read and write to business data, including manufacturing and service",
+  "SECURITY":"manage users and permission sets, so can give themselves anything",
+  "D365 SECURITY":"manage users and permission sets, so can give themselves anything",
+  "SUPER (DATA)":"full read and write to all data",
+  "D365 EXTENSION MGT":"install and remove extensions",
+  "D365 RAPIDSTART":"import data in bulk through configuration packages"
+};
+
+/** Enabled users with wide permission sets other than SUPER, as one finding. Pure. */
+export function wideAccessFinding(users:{userName:string;displayName:string;enabled:boolean;permissions:{roleId:string;company:string}[]}[],production:boolean):Finding {
+  const hits = users.filter(u=>u.enabled).map(u=>({u,sets:u.permissions.filter(p=>WIDE_SETS[p.roleId.toUpperCase()])})).filter(x=>x.sets.length);
+  const security = hits.filter(x=>x.sets.some(p=>/SECURITY/.test(p.roleId.toUpperCase())));
+  let rag:Finding["rag"] = "green";
+  if (hits.length>10 || security.length>3) rag = production ? "red" : "amber";
+  else if (hits.length>3 || security.length>1) rag = "amber";
+  return {id:"bc-wide-access",area:"security",title:"Wide permission sets",rag,
+    summary:hits.length ? `${hits.length} enabled ${hits.length===1?"user has":"users have"} permission sets with wide access (not counting SUPER); ${security.length} can manage security.` : "No enabled user has a wide permission set other than SUPER.",
+    criteria:"Red (production): more than 10 users, or more than 3 who can manage security. Amber: more than 3 users, or more than 1 who can manage security. Sets: "+Object.keys(WIDE_SETS).join(", ")+".",
+    evidence:hits.map(({u,sets})=>({label:u.displayName,detail:u.userName,person:true,group:[...new Set(sets.map(p=>`${p.roleId.toUpperCase()} (${p.company || "all companies"}): ${WIDE_SETS[p.roleId.toUpperCase()]}`))].join("; ")})),
+    recommendation:"Give people permission sets for their job, keep the security sets for one or two administrators, and remove extension management and RapidStart once a project ends.",effort:"M"};
+}
+
 async function report(c:RouteCall) {
   const {read,admin,select,store} = await context(c);
   const env = select("environment");
   const [r,storage,history] = await Promise.all([bcEnvironmentReport(read,env,{admin}),
     admin ? bcStorage(read) : undefined,bcMonthlyAudits(store,env.name)]);
-  const findings = bcFindings(r,storage);
+  const findings = [...bcFindings(r,storage),...(r.users.length ? [wideAccessFinding(r.users,env.type.toLowerCase()==="production")] : [])];
   const previous = history.find(h=>h.id<new Date().toISOString().slice(0,7));
   const open = new Set(previous?.open.map(f=>f.id));
   const checks = findings.map(f=>{

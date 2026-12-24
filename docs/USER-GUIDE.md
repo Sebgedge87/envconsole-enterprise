@@ -41,6 +41,8 @@ Choose a source environment below the table. **Apps and updates** shows publishe
 
 **Health** shows the score, evidence, recommendations and estimated effort. Save a monthly review to record a new reading for this month, replacing any earlier reading for the month. Progress compares with the previous saved month. The Excel review contains internal information.
 
+As well as users with SUPER, **Health** has a **Wide permission sets** check: enabled users holding sets that give wide access without being SUPER (D365 FULL ACCESS, D365 BUS FULL ACCESS, D365 BUS PREMIUM, SUPER (DATA), the security sets, extension management and RapidStart). It's amber with more than 3 such users or more than 1 who can manage security, and red in production with more than 10, or more than 3 who can manage security. Database size per company or per table isn't shown: Business Central has no standard API for it (the admin centre's storage per environment is under **Apps and updates**).
+
 **Users** lists all-company and company-specific permissions separately. The Entra match uses the sign-in name. Its date is the last successful sign-in across applications. Use **Compare** to review another environment’s versions, apps, extensions and permission sets. Check coverage warnings before interpreting missing items.
 
 **Usage** reads monthly telemetry. A client manager can enter the Application ID from Application Insights. It needs read access to the resource. Page load times are in milliseconds. A missing sign-in count means telemetry was unavailable.
