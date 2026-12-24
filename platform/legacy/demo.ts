@@ -100,6 +100,8 @@ export function demoTransport():FetchLike {
       if(old[1]==="audits" && u.hostname.startsWith("example-prod."))return Response.json({error:{message:"AggregateQueryRecordLimit exceeded. Cannot perform this operation."}},{status:400});
       return Response.json({value:[{n:({audits:38200,asyncoperations:61250,activitymimeattachments:2310,plugintracelogs:12900} as Record<string,number>)[old[1]!]}]});
     }
+    const scripts=clientScriptDemo(u);
+    if(scripts)return Response.json(scripts);
     const pipes=pipelinesDemo(u);
     if(pipes)return Response.json(pipes,{status:(pipes as {error?:unknown}).error?404:200});
     const mail=mailboxDemo(u);
@@ -299,6 +301,27 @@ function modelDemo(u:URL):unknown {
 }
 
 /** Answers Duplicate records reads in the demo: active accounts and contacts, a few of them repeated. */
+/** Custom scripts and forms for Deprecated client script (only the reads that page makes). */
+function clientScriptDemo(u:URL):unknown {
+  const q=decodeURIComponent(u.search);
+  const g=(n:number)=>"00000000-0000-4000-8000-00000000e"+String(n).padStart(3,"0");
+  const files:[string,string][]=[
+    ["ex_/scripts/account.form.js","function onLoad(executionContext) {\n  var name = Xrm.Page.getAttribute('name').getValue();\n  var url = Xrm.Page.context.getServerUrl();\n  Xrm.Utility.alertDialog('Account ' + name);\n}"],
+    ["ex_/scripts/order.form.js","function onSave(ctx) {\n  var form = ctx.getFormContext();\n  var roles = Xrm.Page.context.getUserRoles();\n  var req = new XMLHttpRequest();\n  req.open('GET', Xrm.Page.context.getClientUrl() + '/XRMServices/2011/OrganizationData.svc/ex_orderSet', false);\n}"],
+    ["ex_/scripts/contact.ribbon.js","function openParent() {\n  Xrm.Utility.openEntityForm('account', parent.Xrm.Page.data.entity.getId());\n}"],
+    ["ex_/scripts/common.js","// Xrm.Page was replaced in 2023\nfunction getCtx(ctx) { return ctx.getFormContext(); }"]
+  ];
+  if(u.pathname.endsWith("/webresourceset")&&q.includes("webresourcetype eq 3"))return {value:files.map(([name],i)=>({webresourceid:g(i+1),name}))};
+  const one=/webresourceset\((00000000-0000-4000-8000-00000000e\d{3})\)/.exec(u.pathname);
+  if(one){const i=Number(one[1]!.slice(-3))-1;return files[i]?{content:Buffer.from(files[i]![1]).toString("base64")}:undefined;}
+  if(u.pathname.endsWith("/systemforms")&&q.includes("formxml")&&q.includes("objecttypecode"))return {value:[
+    {name:"Account",objecttypecode:"account",formxml:'<form><formLibraries><Library name="ex_/scripts/account.form.js"/><Library name="ex_/scripts/common.js"/></formLibraries></form>'},
+    {name:"Order",objecttypecode:"ex_order",formxml:'<form><formLibraries><Library name="ex_/scripts/order.form.js"/></formLibraries></form>'},
+    {name:"Order quick create",objecttypecode:"ex_order",formxml:'<form><formLibraries><Library name="ex_/scripts/order.form.js"/></formLibraries></form>'}
+  ]};
+  return undefined;
+}
+
 /** Pipelines, stages and runs for Deployment pipelines; DEV is the pipelines host. */
 function pipelinesDemo(u:URL):unknown {
   const set=u.pathname.split("/").pop();

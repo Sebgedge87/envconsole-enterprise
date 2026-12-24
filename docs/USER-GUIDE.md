@@ -363,6 +363,18 @@ Shows how much deleting old records would free in one Dataverse environment, the
 
 Deleted records can't be brought back. Export audit logs that auditors need first (Audit explorer), and try this on a sandbox before production.
 
+## Deprecated client script
+Menu: Apps & automation › Deprecated client script.
+
+Every custom JavaScript web resource in one Dataverse environment (Microsoft's own are left out), scanned for client API that Microsoft has deprecated or removed. Comments are ignored, so code that's been commented out isn't flagged.
+
+- **Scripts** lists each file with deprecated calls, how many, how many are already removed (red, they fail today), and the forms that load it. A file no form loads is used from the ribbon, a web resource page, or not at all.
+- **Calls** lists every call with its line, what to use instead, and the line of code.
+- It looks for `Xrm.Page`, `parent.Xrm`, `getServerUrl`, the old `Xrm.Utility` dialogs and form openers, the old user and organisation context calls, `ClientGlobalContext.js.aspx`, the 2011 OData and SOAP endpoints, `crmForm` and `showModalDialog`.
+- **Download Excel** saves both lists. The report is also on the Reports page.
+
+Up to 400 scripts are read. The health check reports the main ones (Xrm.Page, getServerUrl, the 2011 endpoints) as findings; this page has the detail. Reads only.
+
 ## Mailbox health
 Menu: Health & monitoring › Mailbox health.
 

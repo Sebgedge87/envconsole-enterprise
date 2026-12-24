@@ -64,6 +64,7 @@ const ICONS: Record<string, ReactElement> = {
   "#/adminmode": <LockClosed20Regular />,
   "#/mailboxes": <MailArrowForward20Regular />,
   "#/pipelines": <Rocket20Regular />,
+  "#/clientscript": <Braces20Regular />,
   "#/datacheck": <TaskListSquareLtr20Regular />,
   "#/handover": <PersonSwap20Regular />,
   "#/security": <ShieldKeyhole20Regular />,
