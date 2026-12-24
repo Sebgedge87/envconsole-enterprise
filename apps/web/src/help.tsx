@@ -51,6 +51,7 @@ const topics: Record<string, string> = {
   "#/managedenv": "managed-environments",
   "#/codereview": "code-review",
   "#/adminsecurity": "tenant-security",
+  "#/doclocations": "document-locations",
   "#/datacheck": "data-checks",
   "#/handover": "connection-handover",
   "#/security": "security-roles",

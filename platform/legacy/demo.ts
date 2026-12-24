@@ -88,6 +88,8 @@ export function demoTransport():FetchLike {
     }
     // Custom classic (SSRS) reports for the health check's XSLT finding; none in DEV.
     if(u.pathname.endsWith("/reports") && u.searchParams.get("$filter")?.includes("reporttypecode eq 1"))return Response.json({value:u.hostname.includes("-dev.")?[]:[{reportid:id(5001)},{reportid:id(5002)},{reportid:id(5003)}]});
+    const dl=docLocationsDemo(u);
+    if(dl)return dl;
     const ts=tenantSecurityDemo(u);
     if(ts)return Response.json(ts);
     const cr=codeReviewDemo(u);
@@ -314,6 +316,34 @@ function modelDemo(u:URL):unknown {
 }
 
 /** Answers Duplicate records reads in the demo: active accounts and contacts, a few of them repeated. */
+/** SharePoint sites, document locations and folder checks for Document locations. */
+function docLocationsDemo(u:URL):Response|undefined {
+  const p=u.pathname, id=(n:number)=>"00000000-0000-4000-8000-00000000d"+String(n).padStart(3,"0");
+  const loc=(n:number,rel:string,parent:string,record?:{id:string;name:string;table:string})=>({sharepointdocumentlocationid:id(n),name:rel,relativeurl:rel,_parentsiteorlocation_value:parent,statecode:0,
+    _regardingobjectid_value:record?.id??null,"_regardingobjectid_value@Microsoft.Dynamics.CRM.lookuplogicalname":record?.table,"_regardingobjectid_value@OData.Community.Display.V1.FormattedValue":record?.name});
+  if(p.endsWith("/sharepointsites"))return Response.json({value:[
+    {sharepointsiteid:id(1),name:"Example Manufacturing documents",absoluteurl:"https://example.sharepoint.com/sites/crm-documents",statecode:0},
+    {sharepointsiteid:id(2),name:"Old CRM site",absoluteurl:"https://example.sharepoint.com/sites/crm-old",statecode:1}
+  ]});
+  if(p.endsWith("/sharepointdocumentlocations"))return Response.json({value:[
+    loc(10,"account",id(1)),loc(11,"incident",id(1)),
+    loc(20,"Northwind Traders_A1B2",id(10),{id:id(101),name:"Northwind Traders",table:"account"}),
+    loc(21,"Contoso Pharmaceuticals_C3D4",id(10),{id:id(102),name:"Contoso Pharmaceuticals",table:"account"}),
+    loc(22,"Fabrikam_E5F6",id(10),{id:id(103),name:"Fabrikam",table:"account"}),
+    loc(23,"Fabrikam (old)",id(10),{id:id(103),name:"Fabrikam",table:"account"}),
+    loc(24,"CAS-01023 Pump failure",id(11),{id:id(104),name:"CAS-01023 Pump failure",table:"incident"}),
+    loc(25,"CAS-00877 Late delivery",id(11),{id:id(105),name:"CAS-00877 Late delivery",table:"incident"}),
+    loc(26,"Adventure Works",id(99),{id:id(106),name:"Adventure Works",table:"account"})
+  ]});
+  if(u.hostname==="graph.microsoft.com"&&p.startsWith("/v1.0/shares/u!")){
+    const b=p.split("/")[3]!.slice(2).replace(/-/g,"+").replace(/_/g,"/");
+    const url=decodeURI(Buffer.from(b,"base64").toString("utf8"));
+    if(/Contoso|CAS-00877|\(old\)/.test(url))return Response.json({error:{code:"itemNotFound",message:"The resource could not be found."}},{status:404});
+    return Response.json({id:"demo-item"});
+  }
+  return undefined;
+}
+
 /** Directory roles, Conditional Access, MFA registration, flow owners and tenant isolation for Tenant security. */
 function tenantSecurityDemo(u:URL):unknown {
   const p=u.pathname, g=(n:number)=>"00000000-0000-4000-8000-00000000b"+String(n).padStart(3,"0");

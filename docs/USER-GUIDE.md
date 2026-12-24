@@ -416,6 +416,17 @@ Who can see secured columns, and how much is shared record by record, in one Dat
 
 Reads only. Change profiles and sharing in Dataverse.
 
+## Document locations
+Menu: Data › Document locations.
+
+The SharePoint folders Dataverse records point at (the Documents tab), checked in one environment. Reads only.
+
+- **Folders** checks each record's folder through Microsoft Graph and lists the ones with a problem: **Missing** (deleted, moved or renamed in SharePoint, so the Documents tab shows an error), **No address** (its parent site or location record is gone), **No access** (the console needs the Graph permission Sites.Read.All) and **Couldn't check**. Up to 300 record folders are checked in one run.
+- **Records with more than one location** lists records with two or more active folders. Files saved in the second folder are easy to miss; move them into one folder and deactivate the other location.
+- **Sites** lists the SharePoint sites set up for document management, and which are inactive.
+- **Download Excel** saves all three lists.
+- Site storage, versions and sensitivity labels are on **SharePoint › Sites** (Review site).
+
 ## Code review
 Menu: Apps & automation › Code review.
 
