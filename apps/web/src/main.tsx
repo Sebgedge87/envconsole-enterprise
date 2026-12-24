@@ -59,6 +59,7 @@ const ICONS: Record<string, ReactElement> = {
   "#/forget": <PersonDelete20Regular />,
   "#/linked": <Link20Regular />,
   "#/duplicates": <Link20Regular />,
+  "#/merge": <ArrowSwap20Regular />,
   "#/lifecycle": <ArrowCounterclockwise20Regular />,
   "#/storage": <DeleteDismiss20Regular />,
   "#/adminmode": <LockClosed20Regular />,

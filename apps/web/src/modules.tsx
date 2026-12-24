@@ -32,6 +32,7 @@ import { CascadeCheck } from "./cascade.js";
 import { ForgetPage } from "./forget.js";
 import { LinkedPage } from "./linked.js";
 import { DuplicatesPage } from "./duplicates.js";
+import { MergePage } from "./merge.js";
 import { LifecyclePage } from "./lifecycle.js";
 import { StoragePage } from "./storage.js";
 import { AdminModePage } from "./adminmode.js";
@@ -811,6 +812,7 @@ export const MODULE_PAGES: Record<string, { component: (p: PageProps) => ReactNo
   "#/forget": { component: ForgetPage },
   "#/linked": { component: LinkedPage },
   "#/duplicates": { component: DuplicatesPage },
+  "#/merge": { component: MergePage },
   "#/lifecycle": { component: LifecyclePage },
   "#/storage": { component: StoragePage },
   "#/adminmode": { component: AdminModePage },

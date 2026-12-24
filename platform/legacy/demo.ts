@@ -370,6 +370,7 @@ function recordsDemo(u:URL):unknown {
   const by=(k:string)=>new RegExp(`_${k}_value eq ([0-9a-f-]{36})`).exec(q)?.[1];
   if(p.endsWith("/contacts")&&by("parentcustomerid"))return counted(contacts.filter(c=>(c as Record<string,unknown>)._parentcustomerid_value===by("parentcustomerid")));
   if(p.endsWith("/accounts")&&by("parentaccountid"))return counted(accounts.filter(a=>(a as Record<string,unknown>)._parentaccountid_value===by("parentaccountid")));
+  if(p.endsWith("/opportunities")&&by("customerid")===id(2))return counted([{opportunityid:id(32),name:"Leeds site service plan",statecode:0,[`statecode${FV}`]:"Open",modifiedon:ago(20)}]);
   if(p.endsWith("/opportunities")&&by("customerid")===id(1))return counted([{opportunityid:id(30),name:"Conveyor upgrade 2027",statecode:0,[`statecode${FV}`]:"Open",modifiedon:ago(2)},{opportunityid:id(31),name:"Spare parts contract",statecode:1,[`statecode${FV}`]:"Won",modifiedon:ago(90)}]);
   if(p.endsWith("/incidents")&&by("customerid"))return counted(by("customerid")===id(1)||by("customerid")===id(11)?[{incidentid:id(40),title:"Pump failure on line 2",statecode:0,[`statecode${FV}`]:"Active",modifiedon:ago(1)}]:[]);
   if(p.endsWith("/activitypointers")&&by("regardingobjectid"))return counted(by("regardingobjectid")===id(1)?[

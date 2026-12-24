@@ -46,6 +46,7 @@ import { ROLES_HANDLERS, ROLES_MANIFEST, ROLES_RUNNER } from "../modules/dataver
 import { VARIABLES_HANDLERS, VARIABLES_MANIFEST, VARIABLES_RUNNER } from "../modules/dataverse/variables/index.js";
 import { FORGET_HANDLERS, FORGET_MANIFEST, FORGET_RUNNER } from "../modules/dataverse/forget/index.js";
 import { RECORDS_HANDLERS, RECORDS_MANIFEST } from "../modules/dataverse/records/index.js";
+import { MERGE_RUNNER } from "../modules/dataverse/records/merge.js";
 import { STORAGE_HANDLERS, STORAGE_MANIFEST, STORAGE_RUNNER } from "../modules/dataverse/storage/index.js";
 import { ADMINMODE_HANDLERS, ADMINMODE_JOBS, ADMINMODE_MANIFEST, ADMINMODE_RUNNER } from "../modules/dataverse/adminmode/index.js";
 import { MAILBOXES_HANDLERS, MAILBOXES_MANIFEST } from "../modules/dataverse/mailboxes/index.js";
@@ -107,7 +108,7 @@ export const CORE_MODULES: LoadedModule[] = [
   { manifest: COMPONENTS_MANIFEST, handlers: COMPONENTS_HANDLERS, tiles: COMPONENTS_TILES, runners: { "components.": COMPONENTS_RUNNER } },
   { manifest: VARIABLES_MANIFEST, handlers: VARIABLES_HANDLERS, runners: { "variables.": VARIABLES_RUNNER } },
   { manifest: FORGET_MANIFEST, handlers: FORGET_HANDLERS, runners: { "forget.": FORGET_RUNNER } },
-  { manifest: RECORDS_MANIFEST, handlers: RECORDS_HANDLERS },
+  { manifest: RECORDS_MANIFEST, handlers: RECORDS_HANDLERS, runners: { "records.": MERGE_RUNNER } },
   { manifest: STORAGE_MANIFEST, handlers: STORAGE_HANDLERS, runners: { "storage.": STORAGE_RUNNER } },
   { manifest: ADMINMODE_MANIFEST, handlers: ADMINMODE_HANDLERS, jobs: ADMINMODE_JOBS, runners: { "adminmode.": ADMINMODE_RUNNER } },
   { manifest: MAILBOXES_MANIFEST, handlers: MAILBOXES_HANDLERS },

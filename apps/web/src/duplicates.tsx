@@ -16,7 +16,7 @@ interface DupRecord { id: string; name: string; email?: string; phone?: string; 
 interface DupGroup { table: Table; match: Match; value: string; records: DupRecord[] }
 interface Answer { environment: { id: string; name: string }; table: Table; read: number; partial: boolean; groups: DupGroup[] }
 /** One record as the table lists it, with its group. */
-type Row = DupRecord & { group: number; match: Match; value: string; size: number };
+type Row = DupRecord & { group: number; match: Match; value: string; size: number; first: string };
 
 const MATCH: Record<Match, string> = { email: "Same email", phone: "Same phone", name: "Same name" };
 const day = (iso?: string) => (iso ? new Date(iso).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" }) : "");
@@ -32,7 +32,7 @@ export function DuplicatesPage({ me, client }: Readonly<PageProps>) {
   if (!client) return <NeedClient me={me} />;
   const a = dups.data;
   const groups = (a?.groups ?? []).filter((g) => match === "all" || g.match === match);
-  const rows: Row[] = groups.flatMap((g, i) => g.records.map((r) => ({ ...r, group: i + 1, match: g.match, value: g.value, size: g.records.length })));
+  const rows: Row[] = groups.flatMap((g, i) => g.records.map((r) => ({ ...r, group: i + 1, match: g.match, value: g.value, size: g.records.length, first: g.records[0]!.id })));
   const count = (m: Match) => (a?.groups ?? []).filter((g) => g.match === m).length;
   return (
     <section>
@@ -57,7 +57,10 @@ export function DuplicatesPage({ me, client }: Readonly<PageProps>) {
               { key: "email", label: "Email", value: (r) => r.email ?? "" },
               { key: "phone", label: "Phone", value: (r) => r.phone ?? "" },
               { key: "modified", label: "Changed", value: (r) => r.modified ?? "", render: (r) => <span style={{ whiteSpace: "nowrap" }}>{day(r.modified)}</span> },
-              { key: "links", label: "", value: () => "", render: (r) => <Button size="small" as="a" href={`#/linked?table=${table}&id=${r.id}`}>Its links</Button> }
+              { key: "links", label: "", value: () => "", render: (r) => <span className="row-form">
+                <Button size="small" as="a" href={`#/linked?table=${table}&id=${r.id}`}>Its links</Button>
+                {r.first !== r.id && <Button size="small" as="a" href={`#/merge?table=${table}&kept=${r.first}&merged=${r.id}`} aria-label={`Merge ${r.name} into the first record of group ${r.group}`}>Merge</Button>}
+              </span> }
             ]} /> : <p className="tile-sub">No possible duplicates{match === "all" ? "" : ` with ${MATCH[match as Match].toLowerCase()}`}.</p>}
           </Section>}
         </State>

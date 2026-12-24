@@ -40,6 +40,7 @@ const topics: Record<string, string> = {
   "#/forget": "right-to-be-forgotten",
   "#/linked": "linked-records",
   "#/duplicates": "duplicate-records",
+  "#/merge": "merge-records",
   "#/lifecycle": "backups-copies",
   "#/storage": "free-up-storage",
   "#/adminmode": "administration-mode",

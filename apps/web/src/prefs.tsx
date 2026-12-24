@@ -210,6 +210,7 @@ const SYNONYMS: Record<string, string> = {
   "#/storage": "free up storage clean up delete audit logs system jobs attachments trace logs bulk delete capacity",
   "#/lifecycle": "backup backups restore copy sandbox refresh environment lifecycle",
   "#/duplicates": "duplicate duplicates same name email phone merge dedupe account contact",
+  "#/merge": "merge combine dedupe duplicate account contact keep",
   "#/datamodel": "erd entity relationship diagram data model explorer dictionary tables apps columns mermaid schema",
   "#/forget": "gdpr erase erasure anonymise anonymize delete personal data pii subject access dsar",
   "#/cascade": "bulk delete cascade restrict",

@@ -17,6 +17,7 @@ import type { ModuleManifest } from "../../../platform/kernel/manifest.js";
 import { DATAVERSE, dataverseReader } from "../../../connectors/dataverse/index.js";
 import { guidOf } from "../forget/index.js";
 import { duplicatesWorkbook, readDuplicates } from "./duplicates.js";
+import { MERGE_HANDLERS } from "./merge.js";
 
 const F = "records";
 const XLSX = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
@@ -46,16 +47,22 @@ export const RECORDS_MANIFEST: ModuleManifest = {
   version: "1.0.0",
   name: "Linked records",
   dependsOn: [],
-  permissions: [{ id: "records.read", name: "See linked records", description: "See every record linked to an account or contact. Reads only." }],
+  permissions: [
+    { id: "records.read", name: "See linked records", description: "See every record linked to an account or contact, likely duplicates, and what a merge would do. Reads only." },
+    { id: "records.change", name: "Merge records", description: "Merge one account or contact into another through the change route. Always needs a reason and approval." }
+  ],
   features: [{ id: F, name: "Linked records", plan: "essentials", useCases: ["records"] }],
   routes: [
     { method: "GET", path: "/api/records/find", permission: "records.read", feature: F },
     { method: "GET", path: "/api/records/linked", permission: "records.read", feature: F },
-    { method: "GET", path: "/api/records/duplicates", permission: "records.read", feature: F }
+    { method: "GET", path: "/api/records/duplicates", permission: "records.read", feature: F },
+    { method: "GET", path: "/api/records/merge/check", permission: "records.read", feature: F },
+    { method: "POST", path: "/api/records/merge", permission: "records.change", feature: F, changesClientSystem: true }
   ],
   pages: [
     { route: "#/linked", title: "Linked records", group: "Data", permission: "records.read", feature: F },
-    { route: "#/duplicates", title: "Duplicate records", group: "Data", permission: "records.read", feature: F }
+    { route: "#/duplicates", title: "Duplicate records", group: "Data", permission: "records.read", feature: F },
+    { route: "#/merge", title: "Merge records", group: "Data", permission: "records.read", feature: F }
   ],
   jobs: [],
   reports: [{ id: "records.linked", name: "Linked records", audience: "internal", formats: ["xlsx"], feature: F, description: "Everything linked to one account or contact. Choose the record on the page.", page: "#/linked" },
@@ -329,6 +336,7 @@ export function linkedWorkbook(a: LinkedAnswer): Buffer {
 
 /** The module's route handlers. */
 export const RECORDS_HANDLERS: Record<string, RouteHandler> = {
+  ...MERGE_HANDLERS,
   // Accounts or contacts matching a name, email or number, or the one a GUID or record link names.
   "GET /api/records/find": async (c) => {
     const table = tableOf(c.query.get("table"));

@@ -347,6 +347,19 @@ Active accounts or contacts in one Dataverse environment that share an email add
 
 Reads only. Nothing is merged here.
 
+
+## Merge records
+Menu: Data › Merge records.
+
+Merge one account or contact into another. Choose the environment and **Accounts** or **Contacts**, paste the id or Dataverse link of the record to **Keep** and of the one to **Merge into it**, and choose **Check**. **Merge** on Duplicate records fills both in, keeping the first record of the group; the swap button changes which one is kept.
+
+The check reads only. It shows:
+- anything that stops the merge, such as an inactive record or the same record twice, and warnings, such as the merged record being the kept record's parent or the two having different owners;
+- **What differs**: each column with a different value. Empty columns on the kept record are ticked, so their values are copied from the merged record; untick any you don't want. Lookups can't be copied here;
+- **What Dataverse moves**: how many records link to the merged record, by relationship. Merge points them at the kept record.
+
+**Ask to merge** needs the Merge records permission and a reason, and always waits for approval on Approvals. Once approved, the console checks both records again, takes the ticked values as they are then, and calls Dataverse's Merge action once. The merged record is deactivated, not deleted; the audit log records both names and the values copied. A merge can't be undone from the console.
+
 ## Tenant security
 Menu: Tenant › Tenant security.
 
