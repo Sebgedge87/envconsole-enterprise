@@ -3,6 +3,8 @@
  * lookups), the records that point at it (one-to-many relationships), many-to-many links and
  * activities (regarding it, or sent to or from it).
  *
+ * Duplicate records (duplicates.ts) finds active accounts and contacts that share a name, email or phone.
+ *
  * Reads only, with GET. Merge records will join this module and reuse these reads: merging moves the
  * merged record's "linked here" records to the master.
  */
@@ -14,6 +16,7 @@ import { HttpError } from "../../../platform/http/server.js";
 import type { ModuleManifest } from "../../../platform/kernel/manifest.js";
 import { DATAVERSE, dataverseReader } from "../../../connectors/dataverse/index.js";
 import { guidOf } from "../forget/index.js";
+import { duplicatesWorkbook, readDuplicates } from "./duplicates.js";
 
 const F = "records";
 const XLSX = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
@@ -47,11 +50,16 @@ export const RECORDS_MANIFEST: ModuleManifest = {
   features: [{ id: F, name: "Linked records", plan: "essentials", useCases: ["records"] }],
   routes: [
     { method: "GET", path: "/api/records/find", permission: "records.read", feature: F },
-    { method: "GET", path: "/api/records/linked", permission: "records.read", feature: F }
+    { method: "GET", path: "/api/records/linked", permission: "records.read", feature: F },
+    { method: "GET", path: "/api/records/duplicates", permission: "records.read", feature: F }
   ],
-  pages: [{ route: "#/linked", title: "Linked records", group: "Data", permission: "records.read", feature: F }],
+  pages: [
+    { route: "#/linked", title: "Linked records", group: "Data", permission: "records.read", feature: F },
+    { route: "#/duplicates", title: "Duplicate records", group: "Data", permission: "records.read", feature: F }
+  ],
   jobs: [],
-  reports: [{ id: "records.linked", name: "Linked records", audience: "internal", formats: ["xlsx"], feature: F, description: "Everything linked to one account or contact. Choose the record on the page.", page: "#/linked" }],
+  reports: [{ id: "records.linked", name: "Linked records", audience: "internal", formats: ["xlsx"], feature: F, description: "Everything linked to one account or contact. Choose the record on the page.", page: "#/linked" },
+    { id: "records.duplicates", name: "Duplicate accounts", audience: "both", formats: ["xlsx"], feature: F, description: "Active accounts that share a name, email address or phone number.", page: "#/duplicates", route: "/api/records/duplicates", ask: { environment: "environment" } }],
   mcpTools: [],
   useCases: ["records"]
 };
@@ -348,6 +356,14 @@ export const RECORDS_HANDLERS: Record<string, RouteHandler> = {
         ...(r.address1_city ? { city: String(r.address1_city) } : {})
       }))
     };
+  },
+  // Active accounts or contacts that share a name, email address or phone number.
+  "GET /api/records/duplicates": async (c) => {
+    const table = tableOf(c.query.get("table") ?? "account");
+    const e = await env(c, c.query.get("environment"));
+    const answer = await readDuplicates(await reader(c, e), e, table, (id) => recordUrl(e.address, table, id));
+    if (c.query.get("format") === "xlsx") return { file: duplicatesWorkbook(answer, (await c.directory.branding()).textColour?.replace("#", "")), type: XLSX, name: `duplicate-${table}s-${e.name}.xlsx` };
+    return answer;
   },
   "GET /api/records/linked": async (c) => {
     const table = tableOf(c.query.get("table"));

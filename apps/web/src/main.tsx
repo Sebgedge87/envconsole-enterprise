@@ -58,6 +58,7 @@ const ICONS: Record<string, ReactElement> = {
   "#/cascade": <DeleteDismiss20Regular />,
   "#/forget": <PersonDelete20Regular />,
   "#/linked": <Link20Regular />,
+  "#/duplicates": <Link20Regular />,
   "#/datacheck": <TaskListSquareLtr20Regular />,
   "#/handover": <PersonSwap20Regular />,
   "#/security": <ShieldKeyhole20Regular />,

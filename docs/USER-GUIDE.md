@@ -329,6 +329,19 @@ For the record you see:
 
 Tables you have no permission to read show "Couldn't read" rather than stopping the page. System tables are left out. It only reads the environment.
 
+
+## Duplicate records
+Menu: Data › Duplicate records.
+
+Active accounts or contacts in one Dataverse environment that share an email address, a phone number or a name. Choose the environment and **Accounts** or **Contacts**; filter by **Same email**, **Same phone** or **Same name**.
+
+- Email addresses are compared without capitals or spaces. Phone numbers are compared by their last ten digits, so 01632 960001 and +44 1632 960001 match. Names are compared without capitals or punctuation; for accounts, endings such as Ltd, Limited and plc are ignored.
+- Each group is one shared value. A group already found by email isn't listed again for phone or name, so the strongest match shows.
+- **Its links** opens the record in Linked records, so you can see what each copy holds before deciding which to keep. The link icon opens it in Dataverse.
+- Up to 20,000 active records are compared, the most recently changed first; the page says when there were more.
+- **Download Excel** saves every group. The report is also on the Reports page and in the client report pack.
+
+Reads only. Nothing is merged here.
 ## Data model
 Check a list of tables against an environment. Type or paste one table per line (logical name, schema name or display name), or choose **Import Excel or CSV…** and pick the sheet and the column that holds the table names. The console reads the file and keeps nothing; only the table names are checked.
 

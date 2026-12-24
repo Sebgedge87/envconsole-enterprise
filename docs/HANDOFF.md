@@ -549,6 +549,7 @@ Then three gaps across the app (agreed 21 December):
    - **Administration mode.** Turn it on (optionally stopping background jobs) and off for deployments, with an alert if an environment is left in it.
    - **Mailbox and email health.** Every mailbox's approval and test status, server-side sync errors and email server profiles. Reads only.
    - **Deployment pipelines.** Power Platform Pipelines and their run history, and starting an approved deployment (the console starts Microsoft's pipeline; it never imports solutions itself).
+   - **Duplicates: done, 24 December.** `modules/dataverse/records/duplicates.ts`, `GET /api/records/duplicates?environment&table=account|contact[&format=xlsx]`, page `#/duplicates` (Data › Duplicate records), report `records.duplicates`. Reads active records only (id, name, emails, phones, modifiedon), up to 20,000; groups by email, then phone (last ten digits), then name (company endings dropped for accounts). Demo answers in `duplicatesDemo`.
 10. **More functions** (agreed 21 December):
    - **Deprecated client script.** Scan JavaScript web resources for deprecated client API (`Xrm.Page`, `getServerUrl`, old `ClientGlobalContext` use and similar), listed by form and file, with the replacement for each. Reads only; a health finding as well as a page.
    - **Column security and sharing.** Field security profiles and who they cover, plus records shared directly with people or teams (principalobjectaccess counts by table) as an access and storage risk. Reads only.

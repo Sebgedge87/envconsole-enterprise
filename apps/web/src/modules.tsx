@@ -31,6 +31,7 @@ import { DataModel } from "./datamodel.js";
 import { CascadeCheck } from "./cascade.js";
 import { ForgetPage } from "./forget.js";
 import { LinkedPage } from "./linked.js";
+import { DuplicatesPage } from "./duplicates.js";
 import { DataCheckPage } from "./datacheck.js";
 import { ConnectionHandover } from "./handover.js";
 import { SecurityRoles } from "./security.js";
@@ -793,6 +794,7 @@ export const MODULE_PAGES: Record<string, { component: (p: PageProps) => ReactNo
   "#/cascade": { component: CascadeCheck },
   "#/forget": { component: ForgetPage },
   "#/linked": { component: LinkedPage },
+  "#/duplicates": { component: DuplicatesPage },
   "#/datacheck": { component: DataCheckPage },
   "#/handover": { component: ConnectionHandover },
   "#/security": { component: SecurityRoles },

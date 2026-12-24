@@ -84,6 +84,8 @@ export function demoTransport():FetchLike {
     if(dm)return Response.json(dm);
     const dc=datacheckDemo(u);
     if(dc)return Response.json(dc);
+    const dup=duplicatesDemo(u);
+    if(dup)return Response.json(dup);
     const forget=forgetDemo(u);
     if(forget)return Response.json(forget);
     const roles=rolesDemo(u);
@@ -260,6 +262,27 @@ function modelDemo(u:URL):unknown {
   if(m[2]?.endsWith("PicklistAttributeMetadata") && !m[2].includes("MultiSelect"))return {value:logical==="ex_order"?[{LogicalName:"ex_stage",OptionSet:{Options:[[1,"Draft"],[2,"Confirmed"],[3,"Shipped"],[4,"Invoiced"]].map(([v,l])=>({Value:v,Label:lab(l as string)}))}}]:custom?[]:[{LogicalName:"ex_region",OptionSet:{Options:[[100000000,"North"],[100000001,"South"],[100000002,"Midlands"]].map(([v,l])=>({Value:v,Label:lab(l as string)}))}}]};
   if(m[2]?.endsWith("StringAttributeMetadata"))return {value:[{LogicalName:custom||logical==="account"?"name":logical==="contact"?"fullname":"title",MaxLength:160},...(logical==="ex_order"?[{LogicalName:"ex_ordernumber",MaxLength:20}]:[]),...(logical==="ex_product"?[{LogicalName:"ex_sku",MaxLength:40}]:[])]};
   if(m[2]?.includes("/Attributes/Microsoft.Dynamics.CRM."))return {value:[]};
+  return undefined;
+}
+
+/** Answers Duplicate records reads in the demo: active accounts and contacts, a few of them repeated. */
+function duplicatesDemo(u:URL):unknown {
+  if(!/\.crm11\.dynamics\.com$/.test(u.hostname))return undefined;
+  const p=decodeURIComponent(u.pathname), q=decodeURIComponent(u.search);
+  if(!q.includes("statecode eq 0") || !q.includes("modifiedon desc"))return undefined;
+  const at=(d:number)=>new Date(Date.now()-d*86400000).toISOString();
+  const gid=(n:number)=>"00000000-0000-4000-8000-"+String(n).padStart(12,"0");
+  if(p.endsWith("/accounts"))return {value:[
+    ["Example Manufacturing Ltd","info@example.com","01632 960001"],["Example Manufacturing","info@example.com","+44 1632 960001"],
+    ["Example Logistics Limited","orders@example.net","01632 960100"],["Example Logistics","logistics@example.net","01632 960100"],
+    ["Example Retail","hello@example.org","01632 960200"],["Example Retail plc","","01632 960299"],
+    ["Northwind Example","contact@example.co.uk","01632 960300"],["Contoso Example","sales@example.com","01632 960400"]
+  ].map(([name,email,phone],i)=>({accountid:gid(9100+i),name,emailaddress1:email||null,telephone1:phone,modifiedon:at(i*3)}))};
+  if(p.endsWith("/contacts"))return {value:[
+    ["Sam Example","sam@example.com","07700 900001",""],["Sam Example","sam.example@example.com","07700 900001",""],
+    ["Alex Example","alex@example.com","","07700 900010"],["Alex Example","alex@example.com","07700 900099",""],
+    ["Jo Example","jo@example.org","07700 900020",""],["Chris Example","chris@example.net","07700 900030",""]
+  ].map(([fullname,email,phone,mobile],i)=>({contactid:gid(9200+i),fullname,emailaddress1:email,telephone1:phone||null,mobilephone:mobile||null,modifiedon:at(i*2)}))};
   return undefined;
 }
 
