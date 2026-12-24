@@ -54,6 +54,34 @@ export class ApiError extends Error {
   }
 }
 
+const pageOf = () => (typeof location === "undefined" ? "" : (location.hash || "#/").split("?")[0]!);
+let lastRead: { page: string; at: string } | undefined;
+const readListeners = new Set<() => void>();
+
+/** Records that the page read from Microsoft at `at` (the server says so on each answer that did). */
+export function noteRead(at: string): void {
+  const page = pageOf();
+  if (lastRead?.page === page && lastRead.at >= at) return;
+  lastRead = { page, at };
+  for (const f of readListeners) f();
+}
+
+/** When this page last read from Microsoft, or undefined when it hasn't. */
+export function readAtForPage(): string | undefined {
+  return lastRead?.page === pageOf() ? lastRead.at : undefined;
+}
+
+/** Calls `f` whenever the page reads from Microsoft; returns the way to stop. */
+export function onRead(f: () => void): () => void {
+  readListeners.add(f);
+  return () => { readListeners.delete(f); };
+}
+
+/** Asks every reader on the page to read again (the Refresh beside "Read 10:42 today"). */
+export function refreshPage(): void {
+  window.dispatchEvent(new Event("console:refresh"));
+}
+
 /** Calls the API and returns its JSON answer. `client` sends the call for another client than the chosen one. */
 export async function api<T>(path: string, init: { method?: string; body?: unknown; client?: string } = {}): Promise<T> {
   // A file (an Excel workbook to import) is sent as it is; anything else as JSON.
@@ -64,6 +92,8 @@ export async function api<T>(path: string, init: { method?: string; body?: unkno
     headers: { ...((init.client ?? currentClient) ? { "x-client": (init.client ?? currentClient)! } : {}), ...(init.body !== undefined ? { "content-type": type } : {}) },
     ...(init.body !== undefined ? { body: file ? (init.body as Blob) : JSON.stringify(init.body) } : {})
   });
+  const readAt = r.ok && (init.method ?? "GET") === "GET" ? r.headers.get("x-read-from-microsoft") : null;
+  if (readAt) noteRead(readAt);
   const text = await r.text();
   let data: unknown = undefined;
   try {

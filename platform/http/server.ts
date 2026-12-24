@@ -458,6 +458,8 @@ export function createApiServer(o: ServerOptions): Server {
     const hubs: ConnectorHub[] = [];
     const meterAfter = () => s.clientId && hubs.length ? recordCalls(s.store, s.clientId, { module: o.registry.route(req.method ?? "GET", url.pathname)?.module.id ?? "platform", key: `${req.method} ${url.pathname}` }, hubs) : Promise.resolve();
     const answer = await handler(await routeCall(s, req, url, hubs)).finally(meterAfter);
+    // Tells the page when it read from Microsoft, for its "Read 10:42 today" line.
+    if (hubs.some((h) => [...h.calls()].some(([, n]) => n > 0))) res.setHeader("x-read-from-microsoft", new Date().toISOString());
     await auditAccess(s, req, url);
     return sendAnswer(s, res, answer);
   };

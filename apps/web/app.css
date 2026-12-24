@@ -834,3 +834,4 @@ p.tone-warn { color: var(--text); border-left: 3px solid var(--amber); padding-l
 .setup-guide ul { margin: 4px 0; padding-left: 18px; }
 
 .cal-row { display: contents; }
+.read-at { display: flex; align-items: center; gap: 4px; flex-wrap: wrap; margin: -4px 0 12px; font-size: 12px; color: var(--text2); }

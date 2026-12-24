@@ -5,12 +5,12 @@ import { ActionDialog, useReview } from "./dialog.js";
 /** Home and the admin pages. Each reads and writes through the admin module's API routes. */
 import { accentColours, brandThemes } from "./brandtheme.js";
 import { Button, Checkbox, Field, FluentProvider, Input, MessageBar, MessageBarBody, Radio, RadioGroup, Spinner, Switch, Table, TableBody, TableCell, TableHeader, TableHeaderCell, TableRow, Textarea } from "@fluentui/react-components";
-import { Add20Regular, ArrowDownload20Regular, ArrowUpload20Regular, Edit20Regular, CheckmarkCircle20Regular, Delete20Regular } from "@fluentui/react-icons";
+import { Add20Regular, ArrowClockwise16Regular, ArrowDownload20Regular, ArrowUpload20Regular, Edit20Regular, CheckmarkCircle20Regular, Delete20Regular } from "@fluentui/react-icons";
 import { useCallback, useEffect, useState, type FormEvent, type ReactNode } from "react";
 import { Choice } from "./choice.js";
 import { DataTable, Section } from "./kit.js";
 import { PALETTES, PinButton, setPref, usePrefs } from "./prefs.js";
-import { api, currentClientId, download, type Branding, type Me } from "./api.js";
+import { api, currentClientId, download, onRead, readAtForPage, refreshPage, type Branding, type Me } from "./api.js";
 import { contrast, onBrand, textOnLight } from "../../../platform/branding/colour.js";
 
 /** What every page gets. */
@@ -46,6 +46,11 @@ export function useData<T>(path: string | null): { data: T | undefined; error: s
       live = false;
     };
   }, [path, n, client]);
+  useEffect(() => {
+    const again = () => setN((x) => x + 1);
+    window.addEventListener("console:refresh", again);
+    return () => window.removeEventListener("console:refresh", again);
+  }, []);
   return { data, error, loading, again: useCallback(() => setN((x) => x + 1), []) };
 }
 
@@ -89,8 +94,38 @@ export function Head({ title, lede, crumb = "Settings" }: Readonly<{ title: stri
         {route !== "#/" && <PinButton route={route} title={title} />}
       </div>
       <p className="lede">{lede}</p>
+      <ReadAt />
     </>
   );
+}
+
+/** "Read 10:42 today", with Refresh, once the page has read from Microsoft; nothing before. */
+export function ReadAt() {
+  const [at, setAt] = useState(readAtForPage());
+  useEffect(() => onRead(() => setAt(readAtForPage())), []);
+  useEffect(() => {
+    const reset = () => setAt(readAtForPage());
+    window.addEventListener("hashchange", reset);
+    return () => window.removeEventListener("hashchange", reset);
+  }, []);
+  if (!at) return null;
+  return (
+    <p className="read-at" role="status">
+      Read from Microsoft {readWhen(at)}
+      <Button size="small" appearance="subtle" icon={<ArrowClockwise16Regular />} onClick={refreshPage}>Refresh</Button>
+    </p>
+  );
+}
+
+/** "10:42 today", "10:42 yesterday" or "23 Dec, 10:42". Pure. */
+export function readWhen(iso: string, now = new Date()): string {
+  const d = new Date(iso);
+  const time = d.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" });
+  const day = (x: Date) => `${x.getFullYear()}-${x.getMonth()}-${x.getDate()}`;
+  const yesterday = new Date(now.getTime() - 86_400_000);
+  if (day(d) === day(now)) return `${time} today`;
+  if (day(d) === day(yesterday)) return `${time} yesterday`;
+  return `${d.toLocaleDateString("en-GB", { day: "numeric", month: "short" })}, ${time}`;
 }
 
 export function State({ loading, error, empty, children }: Readonly<{ loading: boolean; error: string; empty?: string | false; children: ReactNode }>) {

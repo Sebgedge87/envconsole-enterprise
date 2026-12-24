@@ -64,6 +64,14 @@ describe("data model from apps", () => {
     return r.json as AppModel & { diagram: string };
   };
 
+  it("tells the page when it read from Microsoft, and not when it only read the console's own storage", async () => {
+    const read = await s.call("/api/datamodel/apps?environment=prod", "vic");
+    assert.match(read.headers.get("x-read-from-microsoft") ?? "", /^\d{4}-\d\d-\d\dT/);
+    const own = await s.call("/api/datamodel/apps/model", "vic", { method: "POST", body: { environment: "prod" } });
+    assert.equal(own.status, 400, "nothing chosen: refused before any read");
+    assert.equal(own.headers.get("x-read-from-microsoft"), null);
+  });
+
   it("lists the apps with how many tables each uses, and the solutions", async () => {
     const r = await s.call("/api/datamodel/apps?environment=prod", "vic");
     assert.equal(r.status, 200, JSON.stringify(r.json));
