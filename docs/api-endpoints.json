@@ -5002,7 +5002,7 @@
   {
    "id": "supportview",
    "name": "Support view",
-   "endpointCount": 19,
+   "endpointCount": 32,
    "services": {
     "Microsoft Graph": [
      {
@@ -5013,6 +5013,18 @@
      }
     ],
     "Dataverse Web API": [
+     {
+      "method": "GET",
+      "path": "appmodulecomponents",
+      "change": false,
+      "from": "modules/dataverse/datamodel/explorer.ts:151"
+     },
+     {
+      "method": "GET",
+      "path": "appmodules",
+      "change": false,
+      "from": "modules/dataverse/datamodel/explorer.ts:150"
+     },
      {
       "method": "GET",
       "path": "asyncoperations",
@@ -5033,6 +5045,36 @@
      },
      {
       "method": "GET",
+      "path": "EntityDefinitions()/Attributes/Microsoft.Dynamics.CRM.MultiSelectPicklistAttributeMetadata",
+      "change": false,
+      "from": "modules/dataverse/datamodel/explorer.ts:216"
+     },
+     {
+      "method": "GET",
+      "path": "EntityDefinitions()/Attributes/Microsoft.Dynamics.CRM.PicklistAttributeMetadata",
+      "change": false,
+      "from": "modules/dataverse/datamodel/explorer.ts:216"
+     },
+     {
+      "method": "GET",
+      "path": "EntityDefinitions()/Attributes/Microsoft.Dynamics.CRM.StateAttributeMetadata",
+      "change": false,
+      "from": "modules/dataverse/datamodel/explorer.ts:216"
+     },
+     {
+      "method": "GET",
+      "path": "EntityDefinitions()/Attributes/Microsoft.Dynamics.CRM.StatusAttributeMetadata",
+      "change": false,
+      "from": "modules/dataverse/datamodel/explorer.ts:216"
+     },
+     {
+      "method": "GET",
+      "path": "EntityDefinitions()/Attributes/Microsoft.Dynamics.CRM.StringAttributeMetadata",
+      "change": false,
+      "from": "modules/dataverse/datamodel/explorer.ts:216"
+     },
+     {
+      "method": "GET",
       "path": "flowruns",
       "change": false,
       "from": "legacy/src/core/runs.ts:78"
@@ -5042,6 +5084,36 @@
       "path": "GlobalOptionSetDefinitions",
       "change": false,
       "from": "legacy/src/core/compare.ts:162"
+     },
+     {
+      "method": "GET",
+      "path": "Microsoft.Dynamics.CRM.MultiSelectPicklistAttributeMetadata",
+      "change": false,
+      "from": "modules/dataverse/datamodel/explorer.ts:220"
+     },
+     {
+      "method": "GET",
+      "path": "Microsoft.Dynamics.CRM.PicklistAttributeMetadata",
+      "change": false,
+      "from": "modules/dataverse/datamodel/explorer.ts:219"
+     },
+     {
+      "method": "GET",
+      "path": "Microsoft.Dynamics.CRM.StateAttributeMetadata",
+      "change": false,
+      "from": "modules/dataverse/datamodel/explorer.ts:221"
+     },
+     {
+      "method": "GET",
+      "path": "Microsoft.Dynamics.CRM.StatusAttributeMetadata",
+      "change": false,
+      "from": "modules/dataverse/datamodel/explorer.ts:222"
+     },
+     {
+      "method": "GET",
+      "path": "Microsoft.Dynamics.CRM.StringAttributeMetadata",
+      "change": false,
+      "from": "modules/dataverse/datamodel/explorer.ts:218"
      },
      {
       "method": "GET",
@@ -5066,6 +5138,12 @@
       "path": "RetrieveCurrentOrganization()",
       "change": false,
       "from": "legacy/src/core/runs.ts:64"
+     },
+     {
+      "method": "GET",
+      "path": "RetrieveTotalRecordCount()",
+      "change": false,
+      "from": "modules/dataverse/capacity/counts.ts:16"
      },
      {
       "method": "GET",
@@ -5155,8 +5233,21 @@
      "endpoints": [
       "GET EntityDefinitions",
       "GET EntityDefinitions()",
+      "GET EntityDefinitions()/Attributes/Microsoft.Dynamics.CRM.MultiSelectPicklistAttributeMetadata",
+      "GET EntityDefinitions()/Attributes/Microsoft.Dynamics.CRM.PicklistAttributeMetadata",
+      "GET EntityDefinitions()/Attributes/Microsoft.Dynamics.CRM.StateAttributeMetadata",
+      "GET EntityDefinitions()/Attributes/Microsoft.Dynamics.CRM.StatusAttributeMetadata",
+      "GET EntityDefinitions()/Attributes/Microsoft.Dynamics.CRM.StringAttributeMetadata",
       "GET GlobalOptionSetDefinitions",
+      "GET Microsoft.Dynamics.CRM.MultiSelectPicklistAttributeMetadata",
+      "GET Microsoft.Dynamics.CRM.PicklistAttributeMetadata",
+      "GET Microsoft.Dynamics.CRM.StateAttributeMetadata",
+      "GET Microsoft.Dynamics.CRM.StatusAttributeMetadata",
+      "GET Microsoft.Dynamics.CRM.StringAttributeMetadata",
       "GET RetrieveCurrentOrganization()",
+      "GET RetrieveTotalRecordCount()",
+      "GET appmodulecomponents",
+      "GET appmodules",
       "GET asyncoperations",
       "GET flowruns",
       "GET msdyn_solutioncomponentsummaries",
@@ -5174,8 +5265,21 @@
      "endpoints": [
       "GET EntityDefinitions",
       "GET EntityDefinitions()",
+      "GET EntityDefinitions()/Attributes/Microsoft.Dynamics.CRM.MultiSelectPicklistAttributeMetadata",
+      "GET EntityDefinitions()/Attributes/Microsoft.Dynamics.CRM.PicklistAttributeMetadata",
+      "GET EntityDefinitions()/Attributes/Microsoft.Dynamics.CRM.StateAttributeMetadata",
+      "GET EntityDefinitions()/Attributes/Microsoft.Dynamics.CRM.StatusAttributeMetadata",
+      "GET EntityDefinitions()/Attributes/Microsoft.Dynamics.CRM.StringAttributeMetadata",
       "GET GlobalOptionSetDefinitions",
+      "GET Microsoft.Dynamics.CRM.MultiSelectPicklistAttributeMetadata",
+      "GET Microsoft.Dynamics.CRM.PicklistAttributeMetadata",
+      "GET Microsoft.Dynamics.CRM.StateAttributeMetadata",
+      "GET Microsoft.Dynamics.CRM.StatusAttributeMetadata",
+      "GET Microsoft.Dynamics.CRM.StringAttributeMetadata",
       "GET RetrieveCurrentOrganization()",
+      "GET RetrieveTotalRecordCount()",
+      "GET appmodulecomponents",
+      "GET appmodules",
       "GET asyncoperations",
       "GET flowruns",
       "GET msdyn_solutioncomponentsummaries",

@@ -10,14 +10,22 @@ import { roadmap } from "./roadmap.js";
  * before, and which components keep failing. Day, week, month and custom reports download as Excel
  * or a zip with the same data as JSON.
  *
+ * With each snapshot the data model of the environment's apps is kept too (model.ts): tables by app,
+ * record counts, relationships and solution versions, what changed, and the model for the Data Model
+ * Explorer. The report gains it as sheets and, in the zip, as the Explorer's JSON.
+ *
  * The logic is the original console's legacy/src/core/cmdb.ts, unchanged, through the bridge. Read
  * only towards the client: discovery reads the environment with GET and keeps the snapshot in the
  * console's own storage. The approved list is the console's own setting, kept for client admins.
  */
 import {
-  buildDiscoveryReport, compareDiscoveries, discover, discoveryWorkbook, discoveryZip, flagsFor, getApproved, getDiscovery,
-  isApproved, listDiscoveries, saveDiscovery, setApproved, type ApprovedList, type DiscoverySnapshot, type Period
+  buildDiscoveryReport, compareDiscoveries, discover, discoveryTables, flagsFor, getApproved, getDiscovery,
+  isApproved, listDiscoveries, saveDiscovery, setApproved, type ApprovedList, type ConfigChange, type DiscoveryReport, type DiscoverySnapshot, type Period
 } from "../../../legacy/src/core/cmdb.js";
+import { tablesWorkbook, type CsvTable } from "../../../legacy/src/core/sheetexport.js";
+import { zipStore } from "../../../legacy/src/core/docx.js";
+import { explorerJson, type AppModel } from "../datamodel/explorer.js";
+import { keepModel, modelHandlers, reportModels } from "./model.js";
 import type { Store as LegacyStore } from "../../../legacy/src/core/store.js";
 import { sinceDate, untilDate } from "../../../legacy/src/core/util.js";
 import { legacyClient, legacyEnv, legacyStore } from "../../../platform/legacy/bridge.js";
@@ -28,6 +36,9 @@ import { can } from "../../../platform/identity/permissions.js";
 import type { ModuleManifest } from "../../../platform/kernel/manifest.js";
 import type { JobWork } from "../../../platform/jobs/schedules.js";
 import { DATAVERSE } from "../../../connectors/dataverse/index.js";
+import type { ConnectorHub } from "../../../platform/connect/hub.js";
+import type { Environment } from "../../../platform/directory/directory.js";
+import type { OrgStore } from "../../../platform/storage/store.js";
 
 const F = "supportview";
 const XLSX = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
@@ -52,14 +63,17 @@ export const SUPPORTVIEW_MANIFEST: ModuleManifest = {
     { method: "GET", path: "/api/supportview/state", permission: "supportview.read", feature: F },
     { method: "POST", path: "/api/supportview/discover", permission: "supportview.run", feature: F, changesClientSystem: false },
     { method: "PUT", path: "/api/supportview/approved", permission: "client.manage", feature: F, changesClientSystem: false },
-    { method: "GET", path: "/api/supportview/report", permission: "supportview.read", feature: F }
+    { method: "GET", path: "/api/supportview/report", permission: "supportview.read", feature: F },
+    { method: "GET", path: "/api/supportview/model", permission: "supportview.read", feature: F },
+    { method: "GET", path: "/api/supportview/model/download", permission: "supportview.read", feature: F },
+    { method: "PUT", path: "/api/supportview/model-scope", permission: "client.manage", feature: F, changesClientSystem: false }
   ],
   pages: [
     {route:"#/digest",title:"Weekly digest",group:"Health & monitoring",permission:"supportview.read",feature:F},
     {route:"#/releasewave",title:"Release wave impact",group:"Change & release",permission:"supportview.read",feature:F},
     {route:"#/roadmap",title:"Roadmap",group:"Change & release",permission:"supportview.read",feature:F},
     { route: "#/supportview", title: "Support view", group: "Health & monitoring", permission: "supportview.read", feature: F }],
-  jobs: [{ id: "supportview.daily", schedule: "daily", name: "Support view: daily discovery", description: "Takes a discovery snapshot of each Dataverse environment: solutions, components, who changed them, the data model and failures over the last day. Reads only.", permission: "supportview.read", feature: F }],
+  jobs: [{ id: "supportview.daily", schedule: "daily", name: "Support view: daily discovery", description: "Takes a discovery snapshot of each Dataverse environment: solutions, components, who changed them, the data model of its apps (tables, relationships, record counts and solution versions) and failures over the last day. Reads only.", permission: "supportview.read", feature: F }],
   reports: [
     {id:"supportview.digest",name:"Weekly digest",audience:"both",formats:["docx"],feature:F,page:"#/digest",description:"Select a saved week and audience."},
     {id:"supportview.wave",name:"Release wave impact",audience:"internal",formats:["docx","xlsx"],feature:F,page:"#/releasewave",description:"Match release plans against a saved discovery snapshot."},
@@ -126,10 +140,17 @@ export async function discoverNow(c: RouteCall) {
   const hub = await c.systems();
   const store = legacyStore(c.store, c.ctx);
   const snap = await discover(legacyClient(e, { hub, connector: DATAVERSE }), legacyEnv(e), { days });
-  await saveDiscovery(store, snap);
+  await saveWithModel(hub, c.store, store, e, snap);
   await writeAudit(c.store, c.ctx, { what: "supportview.discovered", clientId: c.ctx.clientId, environment: e.id, result: "ok", detail: { solutions: snap.solutions.length, components: snap.components.length, failures: snap.incidents.length } });
   const [, previous] = await listDiscoveries(store, snap.env.url, 2);
   return snapshotSummary(store, snap, previous, await getApproved(store, snap.env.url));
+}
+
+/** Saves a snapshot with its data model. A model that can't be read is noted in the snapshot's errors. */
+async function saveWithModel(hub: ConnectorHub, orgStore: OrgStore, store: LegacyStore, e: Environment, snap: DiscoverySnapshot): Promise<void> {
+  const m = await keepModel(hub, orgStore, e, snap.id, new Date(snap.capturedAt));
+  if (m.error) snap.errors.appModel = m.error;
+  await saveDiscovery(store, snap);
 }
 
 /** Saves the environment's approved list: solutions, publishers and the expected configuration ("latest", an ID, or "" for none). */
@@ -184,8 +205,49 @@ export async function report(c: RouteCall): Promise<{ file: Buffer; type: string
   let r;
   try { r = buildDiscoveryReport(snaps, period as Period, approved, expected, range); } catch (err) { throw new HttpError(404, (err as Error).message); }
   const base = `configuration-${e.id.replace(/[^A-Za-z0-9_-]+/g, "-")}-${period === "custom" ? r.from.slice(0, 10) + "-to" : period}-${r.to.slice(0, 10)}`;
-  if (c.query.get("format") === "zip") return { file: discoveryZip(r, expected), type: "application/zip", name: `${base}.zip` };
-  return { file: discoveryWorkbook(r, expected), type: XLSX, name: `${base}.xlsx` };
+  const models = await reportModels(c.store, e, r.from, r.to);
+  const workbook = tablesWorkbook([...discoveryTables(r, expected), ...modelTables(r, models.latest, models.changes)], `Configuration discovery: ${r.env}`);
+  if (c.query.get("format") === "zip") return { file: reportZip(r, workbook, models.latest, models.changes), type: "application/zip", name: `${base}.zip` };
+  return { file: workbook, type: XLSX, name: `${base}.xlsx` };
+}
+
+/** A CSV cell, quoted, with a leading = + - @ made harmless (as the legacy report does). */
+const cell = (v: unknown) => {
+  const t = String(v ?? "");
+  return `"${(/^[=+\-@]/.test(t) ? "'" + t : t).replace(/"/g, '""')}"`;
+};
+const csv = (rows: unknown[][]) => rows.map((x) => x.map(cell).join(",")).join("\r\n");
+
+/** The report's data model sheets: tables by app with counts and solutions, and what changed in the period. Pure. */
+export function modelTables(r: DiscoveryReport, m: AppModel | undefined, changes: ConfigChange[]): CsvTable[] {
+  if (!m) return [];
+  const sub = `${r.env} · model of ${m.capturedAt.slice(0, 10)}`;
+  return [
+    { title: "Data model (apps)", subtitle: sub, csv: csv([["Table", "Logical name", "Custom", "Records", "Apps", "Solutions", "Columns kept"],
+      ...m.tables.map((t) => [t.displayName, t.logicalName, t.custom ? "Yes" : "No", t.records ?? "", t.apps.join(", "), t.solutions.join(", "), t.columns.length])]) },
+    { title: "Data model changes", subtitle: sub, csv: csv([["First seen", "Change", "Type", "Name", "Detail"], ...changes.map((x) => [x.observed, x.change, x.type, x.name, x.detail])]) }
+  ];
+}
+
+/** The report zip: the legacy pack's files, with the workbook that has the data model, and the model for the Data Model Explorer. */
+function reportZip(r: DiscoveryReport, workbook: Buffer, m: AppModel | undefined, changes: ConfigChange[]): Buffer {
+  const readme = [
+    `Configuration discovery for ${r.env}, ${r.period === "custom" ? `from ${r.from}` : r.period} to ${r.to}.`,
+    "report.xlsx: summary, needs attention, changes, incident patterns, solutions, components, data model, and the data model of the apps with its changes.",
+    "inventory.json: the latest discovery snapshot (solutions, components and their solutions, data model, failures).",
+    "changes.json, needs-attention.json, incident-patterns.json: the same as the workbook's sheets.",
+    ...(m ? ["data-model-explorer.json: the apps' data model to import into the Data Model Explorer.", "data-model-changes.json: what changed in the apps' data model over the period."] : ["There is no data model of the apps for this period yet: it is kept with discovery snapshots from now on."]),
+    "Discovery evidence is not an approved configuration baseline. Solution membership is not technical dependency."
+  ].join("\r\n");
+  return zipStore([
+    ["report.xlsx", workbook],
+    ["inventory.json", JSON.stringify(r.latest, null, 2)],
+    ["changes.json", JSON.stringify(r.changes, null, 2)],
+    ["needs-attention.json", JSON.stringify(r.flags, null, 2)],
+    ["incident-patterns.json", JSON.stringify(r.patterns, null, 2)],
+    ...(m ? [["data-model-explorer.json", JSON.stringify(explorerJson(m), null, 2)], ["data-model-changes.json", JSON.stringify(changes, null, 2)]] as [string, string][] : []),
+    ["README.txt", readme]
+  ]);
 }
 
 /** The daily job: a discovery snapshot of each Dataverse environment. One failing doesn't stop the others. */
@@ -199,7 +261,7 @@ export const SUPPORTVIEW_JOBS: Record<string, JobWork> = {
     for (const e of envs) {
       try {
         const snap = await discover(legacyClient(e, { hub, connector: DATAVERSE }), legacyEnv(e), { days: 1 });
-        await saveDiscovery(legacyStore(store, ctx), snap);
+        await saveWithModel(hub, store, legacyStore(store, ctx), e, snap);
         lines.push(`${e.name}: ${snap.components.length} components, ${snap.incidents.reduce((t, i) => t + i.failures, 0)} failures`);
       } catch (err) {
         failed.push(`${e.name}: ${(err as Error).message.split("\n")[0]}`);
@@ -214,6 +276,7 @@ export const SUPPORTVIEW_JOBS: Record<string, JobWork> = {
 export const SUPPORTVIEW_HANDLERS: Record<string, RouteHandler> = {
   ...updates,
   ...roadmap,
+  ...modelHandlers,
   "GET /api/supportview/state": (c) => readState(c),
   "POST /api/supportview/discover": (c) => discoverNow(c),
   "PUT /api/supportview/approved": (c) => saveApproved(c),

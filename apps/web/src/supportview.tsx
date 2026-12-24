@@ -11,6 +11,7 @@ import { useState } from "react";
 import { api, download } from "./api.js";
 import { DataTable, Section, useEnvironment, type Column } from "./kit.js";
 import { ScheduleNote } from "./schedules.js";
+import { SupportModel } from "./supportmodel.js";
 import { Head, NeedClient, State, useAction, useData, type PageProps } from "./pages.js";
 
 const CRUMB = "Dataverse & Power Platform";
@@ -116,7 +117,7 @@ function Reports({ envId }: Readonly<{ envId: string }>) {
     return get("custom", format, `${start.toISOString()}..${end.toISOString()}`);
   };
   return (
-    <Section title="Reports" sub="Changes over the period, what needs attention, incident patterns, and the solutions, components and data model. The zip adds the same data as JSON for other tools. Nothing is written to the environment.">
+    <Section title="Reports" sub="Changes over the period, what needs attention, incident patterns, the solutions, components and data model, and the apps' data model with its changes. The zip adds the same data as JSON for other tools, and the apps' model for the Data Model Explorer. Nothing is written to the environment.">
       <div className="report-rows">
         {([["day", "Last day"], ["week", "Last week"], ["month", "Last month"]] as const).map(([p, t]) => (
           <div className="report-row" key={p}>
@@ -201,6 +202,7 @@ export function SupportView({ me, client }: Readonly<PageProps>) {
                 {tab === "changes" && <DataTable rows={l.changes} columns={CHANGE_COLUMNS} viewOwner={me} label="Discovery changes" rowKey={(c) => `${c.area}:${c.change}:${c.type}:${c.name}:${c.detail}`} empty={l.previousAt ? "No changes since the previous snapshot." : "This is the starting point."} />}
                 {tab === "incidents" && <DataTable rows={patterns} columns={PATTERN_COLUMNS} viewOwner={me} label="Incident patterns" rowKey={(p) => `${p.kind}:${p.name}`} initialSort={{ key: "failures", desc: true }} empty="No failures recorded." />}
               </Section>
+              <SupportModel key={`${d.id}:${l.id}`} me={me} envId={d.id} />
               <Section title="Approved list" flush={!editing}
                 sub={<>Microsoft's solutions are always approved. {plural(a.solutions.length, "solution")} and {plural(a.publishers.length, "publisher")} approved{a.approvedBy ? ` by ${a.approvedBy} on ${when(a.approvedAt)}` : ""}. Expected configuration: {l.expectedAt ? `the snapshot of ${when(l.expectedAt)}` : "not set"}. Discovery shows what is there; the expected configuration is what you agree should be there.{d.canApprove ? "" : " A client admin can change this."}</>}
                 actions={d.canApprove && !editing ? <Button size="small" icon={<Edit20Regular />} onClick={() => setEditing(true)}>Change</Button> : undefined}>

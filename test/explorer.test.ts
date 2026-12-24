@@ -7,7 +7,8 @@ import assert from "node:assert/strict";
 import { after, before, describe, it } from "node:test";
 import { DATAMODEL_HANDLERS, DATAMODEL_MANIFEST } from "../modules/dataverse/datamodel/index.js";
 import { appModelChanges, explorerJson, type AppModel } from "../modules/dataverse/datamodel/explorer.js";
-import { fakeMicrosoft, moduleServer } from "./modulekit.js";
+import { SUPPORTVIEW_HANDLERS, SUPPORTVIEW_JOBS, SUPPORTVIEW_MANIFEST } from "../modules/dataverse/supportview/index.js";
+import { fakeMicrosoft, moduleServer, type FakeRoute } from "./modulekit.js";
 
 const lab = (l: string) => ({ UserLocalizedLabel: { Label: l } });
 const ID = { account: "11111111-0000-4000-8000-000000000001", contact: "11111111-0000-4000-8000-000000000002", ex_order: "11111111-0000-4000-8000-000000000003", ex_line: "11111111-0000-4000-8000-000000000004" };
@@ -21,8 +22,8 @@ const attr = (name: string, type: string, custom = false, extra: Record<string, 
 const lookupOrderToAccount = { SchemaName: "ex_account_order", ReferencedEntity: "account", ReferencingEntity: "ex_order", ReferencingAttribute: "ex_accountid", IsCustomRelationship: true, CascadeConfiguration: { Delete: "Restrict" } };
 const lookupLineToOrder = { SchemaName: "ex_order_line", ReferencedEntity: "ex_order", ReferencingEntity: "ex_line", ReferencingAttribute: "ex_orderid", IsCustomRelationship: true, CascadeConfiguration: { Delete: "Cascade" } };
 
-describe("data model from apps", () => {
-  const ms = fakeMicrosoft([
+const counts = { EntityRecordCountCollection: { Keys: ["account", "ex_order", "contact", "ex_line"], Values: [1200, 56000, 900, 3] } };
+const ROUTES: FakeRoute[] = [
     ["GET", /appmodules\?/, 200, { value: [
       { appmoduleid: "a0000000-0000-4000-8000-000000000001", appmoduleidunique: "b0000000-0000-4000-8000-000000000001", name: "Order management", uniquename: "ex_OrderApp", ismanaged: false },
       { appmoduleid: "a0000000-0000-4000-8000-000000000002", appmoduleidunique: "b0000000-0000-4000-8000-000000000002", name: "Sales Hub", uniquename: "msdynce_saleshub", ismanaged: true }] }],
@@ -32,7 +33,7 @@ describe("data model from apps", () => {
       { objectid: ID.account, _appmoduleidunique_value: "b0000000-0000-4000-8000-000000000002" },
       { objectid: ID.contact, _appmoduleidunique_value: "b0000000-0000-4000-8000-000000000002" }] }],
     ["GET", /EntityDefinitions\?\$select=MetadataId/, 200, { value: [def("account", "Account", false), def("contact", "Contact", false), def("ex_order", "Order", true), def("ex_line", "Order line", true)] }],
-    ["GET", /RetrieveTotalRecordCount/, 200, { EntityRecordCountCollection: { Keys: ["account", "ex_order", "contact", "ex_line"], Values: [1200, 56000, 900, 3] } }],
+    ["GET", /RetrieveTotalRecordCount/, 200, counts],
     ["GET", /solutions\?\$select=solutionid&\$filter=uniquename eq 'ExampleLines'/, 200, { value: [{ solutionid: "c0000000-0000-4000-8000-000000000009" }] }],
     ["GET", /solutioncomponents\?\$select=objectid&\$filter=componenttype eq 1 and _solutionid_value/, 200, { value: [{ objectid: ID.ex_line }] }],
     ["GET", /solutioncomponents\?\$select=objectid&\$filter=componenttype eq 1 and \(/, 200, { value: [
@@ -50,7 +51,10 @@ describe("data model from apps", () => {
       Keys: [{ LogicalName: "ex_ordernumber", DisplayName: lab("Order number"), KeyAttributes: ["name"] }] }],
     ["GET", /EntityDefinitions\(LogicalName='ex_line'\)\?/, 200, { Attributes: [attr("ex_lineid", "Uniqueidentifier"), attr("ex_orderid", "Lookup", true)], ManyToOneRelationships: [lookupLineToOrder], ManyToManyRelationships: [], Keys: [] }],
     ["GET", /EntityDefinitions\(LogicalName='(account|contact)'\)\?/, 200, { Attributes: [attr("name", "String"), attr("telephone1", "String"), attr("ownerid", "Owner")], ManyToOneRelationships: [], ManyToManyRelationships: [], Keys: [] }]
-  ]);
+];
+
+describe("data model from apps", () => {
+  const ms = fakeMicrosoft(ROUTES);
   let s: Awaited<ReturnType<typeof moduleServer>>;
   before(async () => { s = await moduleServer([{ manifest: DATAMODEL_MANIFEST, handlers: DATAMODEL_HANDLERS }], ms); });
   after(() => s.close());
@@ -159,5 +163,64 @@ describe("data model from apps", () => {
       "Changed Solution version ExampleCore: 1.4.0.2 → 1.5.0.0",
       "Removed Column ex_order.ex_total: ex_total"
     ], "account grew by 100 rows, which isn't fast");
+  });
+});
+
+describe("support view keeps a data model with each snapshot", () => {
+  const ms = fakeMicrosoft([...ROUTES, ["GET", /./, 200, { value: [] }]]);
+  let s: Awaited<ReturnType<typeof moduleServer>>;
+  before(async () => { s = await moduleServer([{ manifest: SUPPORTVIEW_MANIFEST, handlers: SUPPORTVIEW_HANDLERS, jobs: SUPPORTVIEW_JOBS }], ms); });
+  after(() => s.close());
+  const discover = async () => {
+    const r = await s.call("/api/supportview/discover", "con", { method: "POST", body: { environment: "prod" } });
+    assert.equal(r.status, 200, JSON.stringify(r.json));
+    assert.equal(r.json.errors.appModel, undefined, JSON.stringify(r.json.errors));
+  };
+
+  it("keeps every app's model with a snapshot, and shows it with no changes the first time", async () => {
+    assert.equal((await s.call("/api/supportview/model?env=prod", "vic")).json.model, null);
+    await discover();
+    const r = await s.call("/api/supportview/model?env=prod", "vic");
+    assert.equal(r.status, 200, JSON.stringify(r.json));
+    assert.deepEqual(r.json.model.tables.map((t: { logicalName: string }) => t.logicalName), ["account", "contact", "ex_order"], "every app when none are chosen");
+    assert.deepEqual(r.json.model.apps.map((a: { uniqueName: string }) => a.uniqueName), ["ex_OrderApp", "msdynce_saleshub"]);
+    const order = r.json.model.tables.find((t: { logicalName: string }) => t.logicalName === "ex_order");
+    assert.deepEqual([order.records, order.columns], [56000, 5], "key columns only: custom, lookups, the primary name and required ones");
+    assert.deepEqual([r.json.changes, r.json.against, r.json.scope, r.json.canEdit], [[], null, null, false]);
+  });
+
+  it("lets only a client admin choose the apps, and shows what changed since the snapshot before", async () => {
+    assert.equal((await s.call("/api/supportview/model-scope?env=prod", "con", { method: "PUT", body: { apps: ["ex_OrderApp"] } })).status, 403);
+    assert.equal((await s.call("/api/supportview/model-scope?env=prod", "alex", { method: "PUT", body: { apps: ["bad name"] } })).status, 400);
+    const saved = await s.call("/api/supportview/model-scope?env=prod", "alex", { method: "PUT", body: { apps: ["ex_OrderApp"] } });
+    assert.deepEqual(saved.json, { apps: ["ex_OrderApp"] });
+    counts.EntityRecordCountCollection.Values = [1200, 90000, 900, 3];
+    await discover();
+    const r = await s.call("/api/supportview/model?env=prod", "alex");
+    assert.equal(r.json.snapshots.length, 2);
+    assert.equal(r.json.against.id, r.json.snapshots[1].id);
+    assert.deepEqual(r.json.changes.map((c: { change: string; type: string; name: string }) => `${c.change} ${c.type} ${c.name}`).sort(),
+      ["Changed Record count ex_order", "Removed Table contact", "Removed Table in app account"]);
+    assert.deepEqual([r.json.scope, r.json.canEdit], [["ex_OrderApp"], true]);
+    const old = await s.call(`/api/supportview/model?env=prod&id=${r.json.snapshots[1].id}`, "vic");
+    assert.equal(old.json.model.tables.length, 3, "each snapshot keeps its own version");
+    assert.deepEqual(old.json.changes, [], "nothing before the first");
+  });
+
+  it("downloads any snapshot's model for the Data Model Explorer, and the report zip carries it", async () => {
+    const list = (await s.call("/api/supportview/model?env=prod", "vic")).json.snapshots as { id: string }[];
+    const j = await s.call(`/api/supportview/model/download?env=prod&id=${list[1]!.id}&format=explorer`, "vic");
+    assert.equal(j.status, 200);
+    const model = JSON.parse(j.bytes.toString("utf8"));
+    assert.ok(Array.isArray(model.tables) && model.publisher);
+    assert.equal(model.tables.length, 3);
+    assert.equal((await s.call(`/api/supportview/model/download?env=prod&id=${list[0]!.id}&format=xlsx`, "vic")).status, 200);
+    assert.equal((await s.call(`/api/supportview/model/download?env=prod&id=${list[0]!.id}&format=pdf`, "vic")).status, 400);
+    assert.equal((await s.call("/api/supportview/model/download?env=prod&id=nope", "vic")).status, 404);
+    const z = await s.call("/api/supportview/report?env=prod&period=week&format=zip", "vic");
+    assert.equal(z.status, 200);
+    const text = z.bytes.toString("latin1");
+    assert.ok(text.includes("data-model-explorer.json") && text.includes("data-model-changes.json"));
+    assert.ok(ms.sent.every((x) => x.method === "GET"), "reads only");
   });
 });

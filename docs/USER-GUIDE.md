@@ -286,7 +286,16 @@ The page shows the latest snapshot's figures and three views:
 - **Changes:** what was added, removed or changed since the snapshot before, with who and when.
 - **Incident patterns:** failures per component over the last month, and whether they happen every time, keep coming back or happened once.
 
-The **Approved list** says which solutions and publishers are allowed in the environment (Microsoft's always are), and which snapshot is the expected configuration. A client admin can change it, and each change is kept in the audit log. **Reports** download the last day, week or month, or chosen dates, as Excel, or as a zip that adds the same data as JSON for other tools.
+The **Approved list** says which solutions and publishers are allowed in the environment (Microsoft's always are), and which snapshot is the expected configuration. A client admin can change it, and each change is kept in the audit log. **Reports** download the last day, week or month, or chosen dates, as Excel, or as a zip that adds the same data as JSON for other tools. Both include the apps' data model and what changed in it over the period, and the zip adds `data-model-explorer.json` for the Data Model Explorer.
+
+### Data model
+Each snapshot also keeps the data model of the environment's model-driven apps: which tables each app uses, their record counts, the solutions they're in (with versions), the relationships between them, and the key columns (custom ones, lookups, the primary name and required ones). For every column, use **Data model › From apps**.
+- **Tables by app** lists the tables with their records, apps and solutions.
+- **Changes** lists what changed since the snapshot before: tables, columns and relationships added or removed, a column's type or required level changed, apps added or removed, tables joining or leaving an app, new solution versions, and tables growing fast (at least a fifth more rows and at least 1,000 more).
+- Pick any **Snapshot**, and what it's **compared with**, to see an older version or the changes between any two.
+- **Download for Data Model Explorer**, **Excel** and **Diagram** download the snapshot shown.
+
+A client admin can choose which apps are modelled (**Choose apps**); the next snapshot uses the choice. Every app is modelled until then.
 
 ## Dependency impact
 Pick an environment and a solution. The page checks each of the solution's components with Dataverse's own dependency checks and shows:
