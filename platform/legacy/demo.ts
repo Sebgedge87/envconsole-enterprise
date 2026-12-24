@@ -57,6 +57,11 @@ export function demoTransport():FetchLike {
       {capacityType:"Log",capacityUnits:"MB",totalCapacity:2048,consumption:{actual:2909}},
       {capacityType:"PowerAutomatePerProcess",capacityUnits:"Unit",totalCapacity:5,consumption:{actual:4}}
     ]});
+    // Backups for Backups & copies: a few system backups and one manual one.
+    if(u.hostname==="api.bap.microsoft.com" && /\/environments\/[^/]+\/backups$/.test(u.pathname)){
+      const at=(d:number,h=2)=>new Date(Date.UTC(new Date().getUTCFullYear(),new Date().getUTCMonth(),new Date().getUTCDate()-d,h)).toISOString();
+      return Response.json({value:[0,1,2,3,4,5,6].map(d=>({backupPointDateTime:at(d),backupExpiryDateTime:at(d-28)})).concat([{backupPointDateTime:at(9,16),backupExpiryDateTime:at(9-28,16),label:"Before the November release",notes:"Taken before importing Sales 2.4",createdBy:{displayName:"Sam Example"}} as never])});
+    }
     if(u.hostname==="api.bap.microsoft.com" && /\/environments\/[^/]+\/recommendations$/.test(u.pathname))return Response.json({value:[{id:"demo-rec-1",properties:{title:"Enable Solution Checker enforcement in Managed Environments",category:"Governance",severity:"Medium",status:"Active",description:"Set Solution Checker mode to Block for production deployments."}}]});
     if(u.hostname==="api.bap.microsoft.com" && /\/environments\/[^/]+\/storage\/tables$/.test(u.pathname))return Response.json({value:[
       {tableName:"AsyncOperationBase",databaseSizeInMb:412.5,fileSizeInMb:0,logSizeInMb:18.2,measuredOn:new Date().toISOString()},
@@ -103,6 +108,9 @@ export function demoTransport():FetchLike {
         const count=[38,22,9][index-1]??0;
         return Response.json({value:Array.from({length:count},(_,i)=>({userPrincipalName:"user"+(i+1)+"@example.com",displayName:"Example user "+(i+1),accountEnabled:true}))});
       }
+      // The admin API lists the demo environments at the addresses the console knows them by.
+      if (u.hostname==="api.bap.microsoft.com" && /\/scopes\/admin\/environments$/.test(u.pathname) && response.ok)
+        return new Response((await response.text()).replace(/example-(dev|uat|prod)\.example\.invalid/g,"example-$1.crm11.dynamics.com"),{status:200,headers:{"content-type":"application/json"}});
       return response;
     }
     finally { calls.length=0; }

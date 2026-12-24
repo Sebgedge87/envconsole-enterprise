@@ -32,6 +32,7 @@ import { CascadeCheck } from "./cascade.js";
 import { ForgetPage } from "./forget.js";
 import { LinkedPage } from "./linked.js";
 import { DuplicatesPage } from "./duplicates.js";
+import { LifecyclePage } from "./lifecycle.js";
 import { DataCheckPage } from "./datacheck.js";
 import { ConnectionHandover } from "./handover.js";
 import { SecurityRoles } from "./security.js";
@@ -630,6 +631,8 @@ function RoleEditor({ me, client, env, picker, loading, error }: Pick<PageProps,
 interface ApprovalRow {
   id: string;
   selfApproved?: boolean;
+  approvalsNeeded?: number;
+  approvals?: { by: string; at: string }[];
   kind: string;
   summary: string;
   reason?: string;
@@ -722,6 +725,7 @@ function Approvals({ me, client }: Readonly<PageProps>) {
             { key: "asked", label: "Asked", width: "170px", value: (a) => a.requestedAt, render: (a) => when(a.requestedAt) },
             { key: "status", label: "Status", value: (a) => STATUS_WORDS[a.status] ?? a.status, render: (a) => {
               const content2 = () => {
+                if (a.status === "pending" && a.approvalsNeeded) return <div className="tile-sub">Needs {a.approvalsNeeded} approvers, other than the person who asked; {a.approvals?.length ? `approved so far by ${a.approvals.map((x) => x.by).join(", ")}` : "none yet"}.</div>;
                 if (a.decidedBy) return <div className="tile-sub">{a.selfApproved ? "self-approved" : `by ${a.decidedBy}`}{a.decidedAt ? `, ${when(a.decidedAt)}` : ""}</div>;
                 return null;
               };
@@ -734,7 +738,7 @@ function Approvals({ me, client }: Readonly<PageProps>) {
               render: (a) =>
                 {
                 if (a.status !== "pending") return null;
-                if (a.requestedBy === me.principal.id && me.selfApprove && data?.canDecide) return <div className="decide">
+                if (a.requestedBy === me.principal.id && me.selfApprove && data?.canDecide && !a.approvalsNeeded) return <div className="decide">
                     <Button size="small" appearance="primary" disabled={busy}
                       onClick={() => review.open({ title: "Approve and apply", action: "Approve and apply", field: "Note",
                         detail: <><p>{a.summary}</p><p>{a.reason}</p><p>Only you use this console, so you approve your own changes. It's kept in the audit log as self-approved.</p><strong>This change is carried out immediately.</strong></>,
@@ -748,7 +752,7 @@ function Approvals({ me, client }: Readonly<PageProps>) {
                     {["Approve", "Turn down"].map((label) => (
                       <Button key={label} size="small" appearance={label === "Approve" ? "primary" : "secondary"} disabled={busy}
                         onClick={() => review.open({ title: label + " request", action: label, field: "Note",
-                          detail: <><p>{a.summary}</p><p>{a.reason}</p>{label === "Approve" && <strong>Approval carries out this change immediately.</strong>}</>,
+                          detail: <><p>{a.summary}</p><p>{a.reason}</p>{label === "Approve" && <strong>{a.approvalsNeeded && (a.approvals?.length ?? 0) + 1 < a.approvalsNeeded ? `This needs ${a.approvalsNeeded} approvers: it's carried out once the last one approves.` : "Approval carries out this change immediately."}</strong>}</>,
                           submit: (text) => decide(a.id, label === "Approve", text) })}>{label}</Button>
                     ))}
                   </div>;
@@ -795,6 +799,7 @@ export const MODULE_PAGES: Record<string, { component: (p: PageProps) => ReactNo
   "#/forget": { component: ForgetPage },
   "#/linked": { component: LinkedPage },
   "#/duplicates": { component: DuplicatesPage },
+  "#/lifecycle": { component: LifecyclePage },
   "#/datacheck": { component: DataCheckPage },
   "#/handover": { component: ConnectionHandover },
   "#/security": { component: SecurityRoles },

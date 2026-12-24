@@ -33,6 +33,11 @@ export interface ChangeKind<I> {
   alwaysApproval?: boolean;
   /** Its own item limit, in place of the risk level's (a whole environment at once). */
   maxItems?: number;
+  /**
+   * How many different people must approve it for this environment (one when absent). Above one, it
+   * always waits for approval, and the person who asked is never one of them, even on a local install.
+   */
+  approvers?: (target: ChangeTarget) => number;
   /** One line describing one item, for previews, approvals and the audit log. */
   describe(item: I): string;
 }
@@ -123,9 +128,10 @@ export async function runChange<I>(
   if (req.items.length > limit) return refuse(`At ${risk} risk, one change can cover at most ${limit} item(s); this has ${req.items.length}.`, 400);
   if (!reason && (kind.alwaysReason || risk === "high" || req.target.reasonRequired)) return refuse("Give a reason for this change.", 400);
 
-  if (!req.preApproved && (kind.alwaysApproval || needsApproval(risk, req.target))) {
+  const approvers = Math.max(1, Math.floor(kind.approvers?.(req.target) ?? 1));
+  if (!req.preApproved && (kind.alwaysApproval || approvers > 1 || needsApproval(risk, req.target))) {
       const summary = `${kind.name} in ${req.target.name}: ${req.items.slice(0, 3).map(kind.describe).join("; ")}${req.items.length > 3 ? (" and " + (req.items.length - 3) + " more") : ""}`;
-    const approval = await requestApproval(deps.store, ctx, { environmentId: req.target.id, environmentName: req.target.name, kind: kind.id, items: req.items, summary, ...(reason ? { reason } : {}) });
+    const approval = await requestApproval(deps.store, ctx, { environmentId: req.target.id, environmentName: req.target.name, kind: kind.id, items: req.items, summary, ...(reason ? { reason } : {}), ...(approvers > 1 ? { approvalsNeeded: approvers } : {}) });
     await writeAudit(deps.store, ctx, { what: `change.${kind.id}`, clientId, environment: req.target.id, ...(reason ? { reason } : {}), result: "ok", detail: { approvalRequested: approval.id } });
     return { status: "approval-needed", approval };
 }

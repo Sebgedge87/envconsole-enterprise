@@ -199,6 +199,8 @@ Anyone who can see the client can open this page and see all its requests. Only 
 
 **On a local install** (the console on your own PC) only you use it, so you approve your own changes: your waiting request shows **Approve and apply**. A reason is still needed where the environment asks for one, and the audit log records the change as self-approved. On the hosted console, someone else always approves.
 
+**Two approvers.** Restoring a production environment from a backup needs two different people to approve it, neither of them the person who asked. The first approval leaves it waiting, and Status shows who has approved so far; it's carried out when the second person approves. This applies on a local install too, so a single-person install can't restore over production: do that in the Power Platform admin centre.
+
 A request is needed for:
 - managed role changes and undo, and high-risk privileges in any environment;
 - medium-risk changes in production;
@@ -342,6 +344,19 @@ Active accounts or contacts in one Dataverse environment that share an email add
 - **Download Excel** saves every group. The report is also on the Reports page and in the client report pack.
 
 Reads only. Nothing is merged here.
+
+## Backups & copies
+Menu: Change & release › Backups & copies.
+
+An environment's backups, and three changes: take a manual backup, restore from a backup, and copy an environment into a sandbox. Choose the environment first.
+
+- **Backups** lists system backups (taken by Microsoft) and manual ones (with a label, who took it and any notes), newest first, with the date each is kept until.
+- **Take a manual backup** asks for a label, for example "Before the December release". Nothing in the environment changes. In production it waits for approval; elsewhere it starts straight away.
+- **Restore** on a backup overwrites the environment with that backup. Everything changed since then is lost. It always needs a reason and always waits for approval; in production it needs two approvers other than you (see [Approvals](#approvals)).
+- **Copy into a sandbox** overwrites another non-production environment with either the settings and customisations, or everything including data. It always needs a reason and approval. Copies never go into production; restore production from a backup instead.
+
+The console asks Microsoft to start the restore or copy; Microsoft carries it out, and the Power Platform admin centre shows its progress. Every request, approval and result is in the audit log. Try these against a sandbox before using them on production. Creating environments isn't offered yet.
+
 ## Data model
 Check a list of tables against an environment. Type or paste one table per line (logical name, schema name or display name), or choose **Import Excel or CSV…** and pick the sheet and the column that holds the table names. The console reads the file and keeps nothing; only the table names are checked.
 

@@ -276,8 +276,9 @@ export const ADMIN_HANDLERS: Record<string, RouteHandler> = {
     const mine = (await listApprovals(store, clientId)).some((a) => a.id === id);
     if (!mine) throw new HttpError(404, "There's no such request for this client.");
     const decided = await decideApproval(store, ctx, id, b.approve, str(b, "note", false), { selfApprove });
-    await writeAudit(store, ctx, { what: b.approve ? "approval.approved" : "approval.rejected", clientId, environment: decided.environmentId, result: "ok", detail: { id, kind: decided.kind, ...(decided.selfApproved ? { selfApproved: true } : {}) } });
-    return b.approve ? apply(decided) : decided;
+    await writeAudit(store, ctx, { what: b.approve ? "approval.approved" : "approval.rejected", clientId, environment: decided.environmentId, result: "ok", detail: { id, kind: decided.kind, ...(decided.selfApproved ? { selfApproved: true } : {}), ...(decided.approvalsNeeded ? { approvals: `${decided.approvals?.length ?? 0} of ${decided.approvalsNeeded}` } : {}) } });
+    // A change needing two approvers waits, still pending, until the second.
+    return b.approve && decided.status === "approved" ? apply(decided) : decided;
   },
   // Scheduled jobs for the current client: what runs, when, and how the last run went.
   "GET /api/admin/schedules": async ({ schedules, access, ctx }) => ({ jobs: await schedules.list(), canManage: can(ctx, access, "client.manage") }),

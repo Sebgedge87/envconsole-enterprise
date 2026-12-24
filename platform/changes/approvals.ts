@@ -50,6 +50,10 @@ export interface Approval {
   batch?: boolean;
   appliedAt?: string;
   cancelledAt?: string;
+  /** Different people who must approve it (two to restore over production); one when absent. */
+  approvalsNeeded?: number;
+  /** The approvals given so far, when more than one is needed. */
+  approvals?: { by: string; at: string; note?: string }[];
 }
 
 /** An approval can't be decided or used, with why. */
@@ -71,7 +75,7 @@ const COLLECTION = "approvals";
 export async function requestApproval(
   store: OrgStore,
   ctx: TenantContext,
-  r: { environmentId: string; kind: string; items: unknown[]; summary: string; reason?: string; environmentName?: string; parts?: ApprovalPart[]; batch?: boolean },
+  r: { environmentId: string; kind: string; items: unknown[]; summary: string; reason?: string; environmentName?: string; parts?: ApprovalPart[]; batch?: boolean; approvalsNeeded?: number },
   now = new Date()
 ): Promise<Approval> {
   const parts = r.parts ?? [{ environmentId: r.environmentId, ...(r.environmentName ? { environmentName: r.environmentName } : {}), items: r.items }];
@@ -88,7 +92,8 @@ export async function requestApproval(
     status: "pending",
     requester: ctx.principal,
     parts,
-    ...(r.batch ? { batch: true } : {})
+    ...(r.batch ? { batch: true } : {}),
+    ...(r.approvalsNeeded && r.approvalsNeeded > 1 ? { approvalsNeeded: r.approvalsNeeded, approvals: [] } : {})
   };
   await store.putRecord(COLLECTION, a.id, a);
   return a;
@@ -123,6 +128,17 @@ export function decideApproval(store: OrgStore, ctx: TenantContext, id: string, 
   return transition(store, id, (a) => {
     if (a.status !== "pending") throw new ApprovalError(`This request is already ${a.status}.`);
     const own = a.requestedBy === ctx.principal.id;
+    const needed = a.approvalsNeeded ?? 1;
+    if (needed > 1) {
+      // Two (or more) different people, neither of them the person who asked, whatever the install.
+      if (own) throw new ApprovalError(`This change needs ${needed} other people to approve it; you asked for it.`);
+      const given = a.approvals ?? [];
+      if (given.some((g) => g.by === ctx.principal.id)) throw new ApprovalError("You've already approved this; someone else has to give the next approval.");
+      if (!approve) return { ...a, status: "rejected", decidedBy: ctx.principal.id, decidedAt: now.toISOString(), ...(note ? { note: note.slice(0, 500) } : {}) };
+      const approvals = [...given, { by: ctx.principal.id, at: now.toISOString(), ...(note ? { note: note.slice(0, 500) } : {}) }];
+      if (approvals.length < needed) return { ...a, approvals };
+      return { ...a, approvals, status: "approved", decidedBy: ctx.principal.id, decidedAt: now.toISOString(), ...(note ? { note: note.slice(0, 500) } : {}) };
+    }
     if (own && !opts.selfApprove) throw new ApprovalError("Someone else has to approve your own request.");
     return { ...a, status: approve ? "approved" : "rejected", decidedBy: ctx.principal.id, decidedAt: now.toISOString(), ...(note ? { note: note.slice(0, 500) } : {}), ...(own ? { selfApproved: true } : {}) };
   });
