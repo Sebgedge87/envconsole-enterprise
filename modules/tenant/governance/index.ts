@@ -60,7 +60,7 @@ async function flows(c:RouteCall) {
     dv.getAll<{name:string;clientdata?:string;statecode:number}>("workflows?$select=name,clientdata,statecode&$filter=category eq 5 and type eq 1")]);
   const connectors = new Map(refs.map(x=>[x.logicalName.toLowerCase(),x.connector]));
   const key = (id:string)=>id.toLowerCase().split("/").pop()!.replace(/^shared_/,"");
-  const matches = [];
+  const used:{flow:string;active:boolean;connectors:Set<string>}[] = [];
   let unresolved = 0;
   for (const row of rows) {
     let entries;
@@ -70,20 +70,63 @@ async function flows(c:RouteCall) {
       direct = JSON.parse(row.clientdata ?? "").properties?.connectionReferences ?? {};
     } catch { unresolved++; continue; }
     if (!entries.length) unresolved++;
+    const set = new Set<string>();
     for (const entry of entries) {
       const raw = direct[entry.key];
       const api = raw?.api?.name ?? raw?.id;
       const connector = (entry.referenceLogicalName && connectors.get(entry.referenceLogicalName)) ||
         (typeof api==="string" && /^(?:.*\/apis\/)?shared_[a-z0-9_-]+$/i.test(api) ? key(api) : undefined);
       if (!connector) { unresolved++; continue; }
-      for (const policy of policies) {
-        const has = (group:keyof typeof policy.connectors)=>policy.connectors[group].some(x=>key(x.id || x.name)===key(connector));
-        const blocked = has("blocked") || (policy.defaultGroup==="blocked" && !has("business") && !has("nonBusiness"));
-        if (blocked) matches.push({flow:row.name,active:row.statecode===1,connector,policy:policy.name});
-      }
+      set.add(key(connector));
     }
+    used.push({flow:row.name,active:row.statecode===1,connectors:set});
   }
-  return {matches,unresolved,flows:rows.length,policies:policies.length};
+  const matches = [];
+  for (const u of used) for (const connector of u.connectors) for (const policy of policies) {
+    if (groupOf(policy,connector)==="blocked") matches.push({flow:u.flow,active:u.active,connector,policy:policy.name});
+  }
+  const moves = parseMoves(c.query.getAll("move"));
+  const whatIf = moves.length ? dlpEffect(used,policies,moves) : undefined;
+  return {matches,unresolved,flows:rows.length,policies:policies.length,inUse:[...new Set(used.flatMap(u=>[...u.connectors]))].sort((a,b)=>a.localeCompare(b)),...(whatIf ? {whatIf} : {})};
+}
+
+type Group = "business"|"nonBusiness"|"blocked";
+type PolicyLike = {name:string;defaultGroup:string;connectors:Record<Group,{id?:string;name:string}[]>};
+const short = (id:string)=>id.toLowerCase().split("/").pop()!.replace(/^shared_/,"");
+
+/** The group a connector falls in under a policy, after any proposed moves. Pure. */
+export function groupOf(policy:PolicyLike,connector:string,moves:{connector:string;group:Group}[] = []):Group {
+  const k = short(connector);
+  const moved = moves.find(m=>short(m.connector)===k);
+  if (moved) return moved.group;
+  for (const g of ["blocked","business","nonBusiness"] as const) if (policy.connectors[g].some(x=>short(x.id || x.name)===k)) return g;
+  return (policy.defaultGroup as Group) ?? "nonBusiness";
+}
+
+/** Proposed moves from `move=connector:group` query values; unknown groups are dropped. Pure. */
+export function parseMoves(values:string[]):{connector:string;group:Group}[] {
+  return values.map(v=>{ const i = v.lastIndexOf(":"); return {connector:v.slice(0,i).trim(),group:v.slice(i+1).trim() as Group}; })
+    .filter(m=>m.connector && ["business","nonBusiness","blocked"].includes(m.group)).slice(0,50);
+}
+
+/** Why a flow breaks under a policy: a blocked connector, or business and non-business connectors together. Pure. */
+export function whyBroken(policy:PolicyLike,connectors:Iterable<string>,moves:{connector:string;group:Group}[] = []):string|undefined {
+  const groups = [...connectors].map(c=>({c,g:groupOf(policy,c,moves)}));
+  const blocked = groups.filter(x=>x.g==="blocked").map(x=>x.c);
+  if (blocked.length) return `Uses blocked ${blocked.length===1 ? "connector" : "connectors"} ${blocked.join(", ")}`;
+  if (groups.some(x=>x.g==="business") && groups.some(x=>x.g==="nonBusiness")) return `Mixes business (${groups.filter(x=>x.g==="business").map(x=>x.c).join(", ")}) and non-business (${groups.filter(x=>x.g==="nonBusiness").map(x=>x.c).join(", ")}) connectors`;
+  return undefined;
+}
+
+/** The flows a proposed change would newly break (and any it would fix), per policy. Pure. */
+export function dlpEffect(used:{flow:string;active:boolean;connectors:Set<string>}[],policies:PolicyLike[],moves:{connector:string;group:Group}[]) {
+  const breaks:{flow:string;active:boolean;policy:string;reason:string}[] = [], fixes:{flow:string;policy:string}[] = [];
+  for (const u of used) for (const p of policies) {
+    const before = whyBroken(p,u.connectors), after = whyBroken(p,u.connectors,moves);
+    if (after && !before) breaks.push({flow:u.flow,active:u.active,policy:p.name,reason:after});
+    if (before && !after) fixes.push({flow:u.flow,policy:p.name});
+  }
+  return {moves,breaks,fixes};
 }
 
 /** Preserve the original report's independent environment and policy read errors. */

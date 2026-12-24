@@ -847,6 +847,8 @@ In **Tenant**, open **Environments & DLP**. A Power Platform or Dynamics 365 adm
 
 Choose **Check flows** on a tracked environment to compare solution flow connection references with blocked connectors in applicable policies. Direct connections are checked when their connector API is identifiable. Unresolved references require manual review. Owner and last use show Unknown when Microsoft omits them. The results cover connector blocks, not all policy rules. **Export to Excel** rereads environments, policies and findings.
 
+**What a DLP change would break.** Under the flow check, choose a connector the environment's flows use and the group to move it to (Blocked, Non-business or Business), then **Add**. Add as many moves as you like. The console works out, for each policy that covers the environment, which flows would newly stop (a blocked connector, or business and non-business connectors in one flow) and which flows blocked today would work again. Nothing is changed in the policy; make the change in the Power Platform admin centre once you're happy. Connectors no policy lists fall in the policy's default group. An environment no policy covers says so.
+
 ## App registrations and guests
 
 Under **Tenant**, review application secrets and certificates with expiry dates. The page relates application IDs to application users in tracked Dataverse environments. A match shows where the app has an account. It does not prove a specific credential is in use. Choose an application to review its credentials in Microsoft’s portal.

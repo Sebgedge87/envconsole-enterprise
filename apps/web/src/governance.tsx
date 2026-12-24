@@ -4,13 +4,44 @@ import { api, download } from "./api.js";
 import { useReview } from "./dialog.js";
 import { Head, NeedClient, State, useAction, useData, type PageProps } from "./pages.js";
 import { DataTable, Section } from "./kit.js";
+import { Choice } from "./choice.js";
 
 type Environment = {id:string;name:string;url?:string;type:string;region:string;state?:string;expiresAt?:string;createdBy?:string;owner?:string;lastUsed?:string;
   policies:string[];inConsole:boolean;localId?:string;managed:boolean;securityGroup:boolean};
 type Policy = {id:string;name:string;scope:string;environments:string[];defaultGroup:string;connectors:Record<string,{name:string}[]>};
 type Report = {environments:Environment[];policies:Policy[];canAdd:boolean;environmentsError?:string;policiesError?:string;
   findings:{title:string;rag:string;recommendation:string;environments:string[]}[]};
-type Matches = {flows:number;unresolved:number;policies:number;matches:{flow:string;active:boolean;connector:string;policy:string}[]};
+type Move = {connector:string;group:string};
+type Matches = {flows:number;unresolved:number;policies:number;inUse?:string[];matches:{flow:string;active:boolean;connector:string;policy:string}[];
+  whatIf?:{moves:Move[];breaks:{flow:string;active:boolean;policy:string;reason:string}[];fixes:{flow:string;policy:string}[]}};
+const GROUPS = [{value:"blocked",label:"Blocked"},{value:"nonBusiness",label:"Non-business"},{value:"business",label:"Business"}];
+
+function WhatIf({env,inUse}: Readonly<{env:Environment;inUse:string[]}>) {
+  const [connector,setConnector] = useState(inUse[0] ?? "");
+  const [group,setGroup] = useState("blocked");
+  const [moves,setMoves] = useState<Move[]>([]);
+  const path = moves.length ? "/api/governance/flows?environment="+encodeURIComponent(env.localId!)+moves.map(m=>"&move="+encodeURIComponent(m.connector+":"+m.group)).join("") : null;
+  const {data,error,loading} = useData<Matches>(path);
+  const label = (g:string)=>GROUPS.find(x=>x.value===g)?.label ?? g;
+  return <Section title="What a DLP change would break" sub="Move connectors between groups in the policies that cover this environment and see which flows would stop. Nothing is changed in the policy.">
+    {inUse.length ? <div style={{display:"flex",flexWrap:"wrap",gap:8,alignItems:"end"}}>
+      <Choice label="Connector" list value={connector} options={inUse.map(c=>({value:c,label:c}))} onChange={setConnector}/>
+      <Choice label="Move to" value={group} options={GROUPS} onChange={setGroup}/>
+      <Button appearance="primary" disabled={!connector} onClick={()=>setMoves([...moves.filter(m=>m.connector!==connector),{connector,group}])}>Add</Button>
+      {moves.length ? <Button onClick={()=>setMoves([])}>Clear</Button> : null}
+    </div> : <p>No connectors could be read from this environment's flows.</p>}
+    {moves.length ? <p>Proposed: {moves.map(m=>`${m.connector} to ${label(m.group)}`).join("; ")}.</p> : null}
+    <State loading={loading} error={error}>
+      {data?.whatIf && <>
+        <p><strong>{data.whatIf.breaks.length ? `${data.whatIf.breaks.length} ${data.whatIf.breaks.length===1 ? "flow" : "flows"} would stop.` : "No flows would stop."}</strong>{data.whatIf.fixes.length ? ` ${data.whatIf.fixes.length} blocked today would work.` : ""}</p>
+        {data.whatIf.breaks.length ? <DataTable label="Flows that would stop" rows={data.whatIf.breaks} rowKey={r=>r.flow+r.policy} columns={[
+          {key:"flow",label:"Flow",head:true,value:r=>r.flow,render:r=><><strong>{r.flow}</strong><div className="tile-sub">{r.active?"On":"Off"}</div></>},
+          {key:"policy",label:"Policy",value:r=>r.policy},{key:"reason",label:"Why",value:r=>r.reason}
+        ]}/> : null}
+      </>}
+    </State>
+  </Section>;
+}
 
 function FlowCheck({env}: Readonly<{env:Environment}>) {
   const {data,error,loading} = useData<Matches>("/api/governance/flows?environment="+encodeURIComponent(env.localId!));
@@ -21,7 +52,8 @@ function FlowCheck({env}: Readonly<{env:Environment}>) {
           empty="No matches among resolved references." columns={[
             {key:"flow",label:"Flow",value:r=>r.flow},{key:"active",label:"State",value:r=>r.active?"On":"Off"},
             {key:"connector",label:"Connector",value:r=>r.connector},{key:"policy",label:"Policy",value:r=>r.policy}
-          ]}/></>}
+          ]}/>
+        {data.policies ? <WhatIf env={env} inUse={data.inUse ?? []}/> : <p>No data policy covers this environment, so a policy change can't stop its flows. Add it to a policy first.</p>}</>}
     </State>
   </Section>;
 }
