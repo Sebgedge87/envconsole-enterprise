@@ -130,10 +130,18 @@ Menu: Shared › Reports.
 
 Every report you can make for the chosen client, gathered from the pages you may open. Filter with **For your team** or **For the client**.
 
+**Client report pack.** The card at the top makes one zip for a month. Choose the month (last month to start with), who it's for (**The client**, which holds only reports marked for clients, or **Your team**, which holds every report) and the environments, then **Download the pack**. The zip holds:
+
+1. **Executive summary and contents** (Word): the health score and its trend, the areas that need attention with their breakdown, an "at a glance" table of the overview figures, the list of files in the pack, and the reports left out and why.
+2. Every report you may make that has something to report on, numbered in order. Reports made per environment are made once for each environment you chose.
+3. **Left out and why**: reports made on their own page, reports with nothing to report on yet (run their check first), and any that couldn't be made, each with the reason.
+
+The pack only uses what the reports already use: it never runs a check, and making it never changes a client's systems. It can take a few minutes. The pack is also in **Report delivery**, so it can be made monthly for the month before.
+
 - Reports with a **Download** button are made on demand. Choose the environment, month, period or format where asked, then choose **Download**. If a report has nothing to be made from yet (for example **Expiring & broken**, the **Health check report**, the **Monthly service** reports or **Configuration discovery**), it says so and offers **Run and download**: choose the environments where asked, and the console runs the check (progress shows at the bottom of the screen and carries on if you change page), then downloads the report. Only people allowed to run the check see this.
 - Reports that need choices made on their page (the **Data dictionary**, the **Delete & update check** and the role reports) open their page when you choose the card.
 
-Reports so far: Health check report (Word or Excel), Health checks for Power BI, Capacity, What changed, Configuration discovery, Expiring & broken, Usage & performance, Data dictionary, Delete & update check, Role change record and Security roles workbook. Making a report reads the client's systems only where the report says so (Capacity, Usage & performance); it never changes them.
+Reports so far: Health check report (Word or Excel), Health checks for Power BI, Capacity, What changed, Configuration discovery, Expiring & broken, Usage & performance, Data dictionary, Delete & update check, Role change record, Security roles workbook, Background jobs, Run history, Solutions, Apps & features, Quotas & limits, Customer Insights – Journeys, Updates & hotfixes, Versions & changelog, and the records made on Connection handover, User settings, Data checks, Linked records, Environment compare and Solution compare. Making a report reads the client's systems only where the report says so (Capacity, Usage & performance); it never changes them.
 
 ## Table views
 On Overview and Licences, choose **Columns**, give the view a name, move columns with the arrows and adjust widths with the sliders. **Save view** applies it. Reopen **Columns** to switch views, update or delete the active view, or restore **Standard layout**. Layouts are personal to this browser. Saved views keep column order and widths only.

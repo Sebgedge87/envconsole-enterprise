@@ -193,13 +193,51 @@ function ReportCard({ r, environments, me }: Readonly<{ me: PageProps["me"]; r: 
   </Section>;
 }
 
+/** The client report pack: month, audience and environments, then one zip. */
+function PackCard({ r, environments }: Readonly<{ r: Report; environments: Environment[] }>) {
+  const envs = environments.filter((e) => e.kind === "dataverse").sort((a, b) => Number(b.production) - Number(a.production) || a.name.localeCompare(b.name));
+  const [month, setMonth] = useState(lastMonth());
+  const [audience, setAudience] = useState("client");
+  const [chosen, setChosen] = useState<Set<string>>(new Set(envs.map((e) => e.id)));
+  const dl = useAction();
+  const path = () => {
+    const q = new URLSearchParams({ format: "zip", month, audience });
+    if (chosen.size && chosen.size < envs.length) q.set("environments", [...chosen].join(","));
+    return `${r.route}?${q}`;
+  };
+  return <Section title={r.name} sub={r.description}>
+    <div className="report-form">
+      <Field label="Month"><Input type="month" value={month} max={thisMonth()} onChange={(_, d) => setMonth(d.value)} /></Field>
+      <Field label="For"><Choice label="For" value={audience} onChange={setAudience} options={[{ value: "client", label: "The client" }, { value: "internal", label: "Your team" }]} /></Field>
+      {envs.length > 1 && <EnvPills envs={envs} chosen={chosen} onChange={setChosen} label="Environments" />}
+      <p className="tile-sub">{audience === "client" ? "Reports marked for clients only." : "Every report, including those for your team only."} Reports that need a check run first are listed as left out, not run. This can take a few minutes.</p>
+      <div className="row-form">
+        <Button appearance="primary" icon={<ArrowDownload20Regular />} disabled={dl.busy || !chosen.size || !month}
+          onClick={() => dl.run(() => download(path(), `report-pack-${month}.zip`), "Downloaded.")}>
+          {dl.busy ? "Making the pack…" : "Download the pack"}
+        </Button>
+      </div>
+      {dl.note}
+    </div>
+  </Section>;
+}
+
+/** Last month as YYYY-MM, the pack's usual month. */
+function lastMonth(): string {
+  const d = new Date();
+  d.setDate(1);
+  d.setMonth(d.getMonth() - 1);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
+}
+
 /** The Reports page. */
 export function Reports({ client, me }: Readonly<PageProps>) {
   const { data, error, loading, again } = useData<{ reports: Report[]; environments: Environment[] }>(client ? "/api/overview/reports" : null);
   const [search,setSearch]=useState("");
   const [who, setWho] = useState("all");
   // Reports made here first, then those made on their own page.
-  const shown = (data?.reports ?? []).filter((r) => who === "all" || r.audience === who || r.audience === "both")
+  const pack = data?.reports.find((r) => r.id === "platform.pack");
+  const shown = (data?.reports ?? []).filter((r) => r.id !== "platform.pack").filter((r) => who === "all" || r.audience === who || r.audience === "both")
     .filter(r=>[r.name,r.module,r.description,...r.formats.map(f=>FORMAT[f]??f)].join(" ").toLowerCase().includes(search.trim().toLowerCase()))
     .sort((a, b) => Number(!a.route) - Number(!b.route));
   return <section>
@@ -210,6 +248,7 @@ export function Reports({ client, me }: Readonly<PageProps>) {
           <Field label="Find a report"><Input type="search" placeholder="Name, module or format" value={search} onChange={(_,d)=>setSearch(d.value)}/></Field>
           <Button onClick={again}>Refresh</Button>
         </div>
+        {pack && <PackCard r={pack} environments={data.environments} />}
         <Choice label="Reports to show" value={who} onChange={setWho} options={[
           { value: "all", label: "All reports" }, { value: "internal", label: "For your team" }, { value: "client", label: "For the client" }
         ]} />

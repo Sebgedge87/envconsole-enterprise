@@ -25,6 +25,9 @@ import type { ModuleManifest } from "../../../platform/kernel/manifest.js";
 import type { TileWork } from "../../../platform/kernel/tiles.js";
 import type { OrgStore } from "../../../platform/storage/store.js";
 import type { JourneysCheck } from "../journeys/index.js";
+import { tablesWorkbook } from "../../../platform/documents/tableexport.js";
+const XLSX = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
+
 
 const F = "quotas";
 
@@ -41,12 +44,13 @@ export const QUOTAS_MANIFEST: ModuleManifest = {
   features: [{ id: F, name: "Quotas & limits", plan: "essentials", useCases: ["capacity", "monitoring"] }],
   routes: [
     { method: "GET", path: "/api/quotas/latest", permission: "quotas.read", feature: F },
+    { method: "GET", path: "/api/quotas/workbook", permission: "quotas.read", feature: F },
     { method: "POST", path: "/api/quotas/check", permission: "quotas.run", feature: F, changesClientSystem: false }
   ],
   pages: [{ route: "#/quotas", title: "Quotas & limits", group: "Health & monitoring", permission: "quotas.read", feature: F }],
   jobs: [{ id: "quotas.daily", schedule: "daily", name: "Quotas & limits: daily check", description: "Reads every limit, keeps the result for the trend and passes anything over 80% to Alerts. Reads only.", permission: "quotas.read", feature: F }],
   tiles: [{ id: "worst", name: "Quotas & limits", route: "#/quotas", permission: "quotas.read", feature: F }],
-  reports: [],
+  reports: [{ id: "quotas.workbook", name: "Quotas & limits", audience: "both", formats: ["xlsx"], feature: F, description: "Every limit the client is near: storage, capacity, licences, Business Central, Journeys and throttling, from the latest check.", page: "#/quotas", route: "/api/quotas/workbook", run: { route: "/api/quotas/check" } }],
   mcpTools: [],
   useCases: ["capacity", "monitoring"]
 };
@@ -249,8 +253,24 @@ export const QUOTAS_TILES: Record<string, TileWork> = {
   }
 };
 
+/** The last quotas check as a workbook: every limit, then what couldn't be read. */
+export function quotasWorkbook(c: QuotasCheck, brand?: string): Buffer {
+  const level = { red: "Over or nearly", amber: "Getting close", ok: "Fine" };
+  return tablesWorkbook("Quotas & limits", [
+    { sheet: "Limits", title: `Quotas & limits, checked ${c.at.slice(0, 10)}`, columns: ["Area", "Limit", "Used", "Allowed", "Unit", "Share used %", "Level", "Note"],
+      rows: c.quotas.map((q) => [q.area, q.name, q.used, q.limit ?? null, q.unit, q.pct === undefined ? null : Math.round(q.pct), level[q.level], q.note ?? ""]) },
+    { sheet: "Not read", title: "Sources that couldn't be read", columns: ["Source", "Reason"], rows: c.errors.map((e) => [e.source, e.error]) }
+  ], brand);
+}
+
 /** The module's route handlers. */
 export const QUOTAS_HANDLERS: Record<string, RouteHandler> = {
+  "GET /api/quotas/workbook": async (c) => {
+    if (!c.ctx.clientId) throw new HttpError(400, "Choose a client first.");
+    const check = await latest(c.store, c.ctx.clientId);
+    if (!check) throw new HttpError(404, "There's no quotas check yet. Run one on Quotas & limits.");
+    return { file: quotasWorkbook(check, (await c.directory.branding()).textColour?.replace("#", "")), type: XLSX, name: "quotas-and-limits.xlsx" };
+  },
   "GET /api/quotas/latest": async (c) => {
     if (!c.ctx.clientId) throw new HttpError(400, "Choose a client first.");
     return { check: (await latest(c.store, c.ctx.clientId)) ?? null, trend: await trend(c.store, c.ctx.clientId), canCheck: can(c.ctx, c.access, "quotas.run") };

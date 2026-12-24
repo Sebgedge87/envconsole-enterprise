@@ -24,6 +24,9 @@ import { can } from "../../../platform/identity/permissions.js";
 import type { JobWork } from "../../../platform/jobs/schedules.js";
 import type { OrgStore } from "../../../platform/storage/store.js";
 import { readEnvironment, isMicrosoft, type HistoryRow } from "./index.js";
+import { tablesWorkbook } from "../../../platform/documents/tableexport.js";
+const XLSX = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
+
 
 const BC_APP = "/admin/v2.24/applications/BusinessCentral/environments";
 const DAY = 86_400_000;
@@ -53,6 +56,19 @@ export interface UpdatesAnswer {
   /** Message Center posts that plan a change or need action, for the client's products. */
   messages: (McMessage & { isNew?: boolean })[];
   errors: { source: string; error: string }[];
+}
+
+/** The last updates check as a workbook: Microsoft solution updates, Business Central, Message Center. */
+export function updatesWorkbook(u: UpdatesAnswer, brand?: string): Buffer {
+  const yes = (b?: boolean) => (b ? "New" : "");
+  return tablesWorkbook("Updates & hotfixes", [
+    { sheet: "Microsoft solutions", title: `Microsoft solution updates, checked ${u.at.slice(0, 10)}`, columns: ["Environment", "Solution", "Version", "When", "Result", "Error", "Since last check"],
+      rows: u.microsoft.map((m) => [m.env, m.solution, m.version, m.at.slice(0, 10), m.ok === false ? "Failed" : "Done", m.error ?? "", yes(m.isNew)]) },
+    { sheet: "Business Central", title: "Business Central updates", columns: ["Environment", "Version", "Update to", "Scheduled", "Latest date", "App updates", "Since last check"],
+      rows: u.businessCentral.map((b) => [b.env, b.version, b.update?.targetVersion ?? "", b.update?.date?.slice(0, 10) ?? "", b.update?.latestDate?.slice(0, 10) ?? "", b.appUpdates.length, yes(b.isNew)]) },
+    { sheet: "Message Center", title: "Message Center posts to plan for", columns: ["Id", "Title", "Services", "Act by", "Major change", "Updated", "Since last check"],
+      rows: u.messages.map((m) => [m.id, m.title, m.services.join(", "), m.actBy ?? "", m.isMajorChange ? "Yes" : "", m.updated, yes(m.isNew)]) }
+  ], brand);
 }
 
 /** The latest Microsoft update per solution per environment, newest first. Pure. */
@@ -184,6 +200,12 @@ export const UPDATES_JOBS: Record<string, JobWork> = {
 
 /** The Updates & hotfixes routes. */
 export const UPDATES_HANDLERS: Record<string, RouteHandler> = {
+  "GET /api/versions/updates/workbook": async (c) => {
+    if (!c.ctx.clientId) throw new HttpError(400, "Choose a client first.");
+    const check = await latest(c.store, c.ctx.clientId);
+    if (!check) throw new HttpError(404, "There's no updates check yet. Run one on Updates & hotfixes.");
+    return { file: updatesWorkbook(check, (await c.directory.branding()).textColour?.replace("#", "")), type: XLSX, name: "updates-and-hotfixes.xlsx" };
+  },
   "GET /api/versions/updates": async (c) => {
     if (!c.ctx.clientId) throw new HttpError(400, "Choose a client first.");
     return { check: (await latest(c.store, c.ctx.clientId)) ?? null, canCheck: can(c.ctx, c.access, "versions.run") };

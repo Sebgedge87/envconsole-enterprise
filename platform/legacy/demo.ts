@@ -94,7 +94,7 @@ export function demoTransport():FetchLike {
       const response=await fn(u,options);
       if (u.hostname==="graph.microsoft.com" && u.pathname==="/v1.0/subscribedSkus") {
         const {value}=await response.json() as {value:{consumedUnits:number}[]};
-        return Response.json({value:value.map((sku,index)=>({...sku,skuId:"00000000-0000-4000-8000-"+String(index+1).padStart(12)}))});
+        return Response.json({value:value.map((sku,index)=>({...sku,skuId:"00000000-0000-4000-8000-"+String(index+1).padStart(12,"0")}))});
       }
       if (u.hostname==="graph.microsoft.com" && u.pathname==="/v1.0/users" && u.searchParams.get("$filter")?.includes("assignedLicenses/any")) {
         const index=Number(u.searchParams.get("$filter")?.match(/(\d{12})/)?.[1]);

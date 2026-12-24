@@ -47,7 +47,7 @@ export const JOBS_MANIFEST: ModuleManifest = {
   pages: [{ route: "#/jobs", title: "Background jobs", group: "Health & monitoring", permission: "jobs.read", feature: F }],
   tiles: [{ id: "failures", name: "Failed background jobs", route: "#/jobs", permission: "jobs.read", feature: F }],
   jobs: [],
-  reports: [],
+  reports: [{ id: "jobs.csv", name: "Background jobs", audience: "internal", formats: ["csv"], feature: F, description: "System jobs that failed, are stuck or ran long in the last week, with the reason in plain words.", page: "#/jobs", route: "/api/jobs/csv", ask: { environment: "environment" } }],
   mcpTools: [],
   useCases: ["jobs"]
 };

@@ -51,7 +51,7 @@ export const RECORDS_MANIFEST: ModuleManifest = {
   ],
   pages: [{ route: "#/linked", title: "Linked records", group: "Data", permission: "records.read", feature: F }],
   jobs: [],
-  reports: [],
+  reports: [{ id: "records.linked", name: "Linked records", audience: "internal", formats: ["xlsx"], feature: F, description: "Everything linked to one account or contact. Choose the record on the page.", page: "#/linked" }],
   mcpTools: [],
   useCases: ["records"]
 };

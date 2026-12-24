@@ -33,6 +33,7 @@ export const VERSIONS_MANIFEST: ModuleManifest = {
     { method: "GET", path: "/api/versions/history", permission: "versions.read", feature: F },
     { method: "GET", path: "/api/versions/workbook", permission: "versions.read", feature: F },
     { method: "GET", path: "/api/versions/updates", permission: "versions.read", feature: F },
+    { method: "GET", path: "/api/versions/updates/workbook", permission: "versions.read", feature: F },
     { method: "POST", path: "/api/versions/updates/check", permission: "versions.run", changesClientSystem: false, feature: F }
   ],
   pages: [
@@ -40,7 +41,8 @@ export const VERSIONS_MANIFEST: ModuleManifest = {
     { route: "#/updates", title: "Updates & hotfixes", group: "Change & release", permission: "versions.read", feature: F }
   ],
   jobs: [{ id: "updates.weekly", schedule: "daily", name: "Updates & hotfixes: weekly check", description: "On Mondays, reads Microsoft's solution updates, Business Central updates and Message Center, marks what's new and passes what's due to Alerts. Reads only.", permission: "versions.read", feature: F }],
-  reports: [{ id: "versions.workbook", name: "Versions & changelog", audience: "internal", formats: ["xlsx"], feature: F, description: "Solution history, versions across environments and last good versions, from Dataverse.", page: "#/versions", route: "/api/versions/workbook" }],
+  reports: [{ id: "versions.workbook", name: "Versions & changelog", audience: "internal", formats: ["xlsx"], feature: F, description: "Solution history, versions across environments and last good versions, from Dataverse.", page: "#/versions", route: "/api/versions/workbook" },
+    { id: "updates.workbook", name: "Updates & hotfixes", audience: "both", formats: ["xlsx"], feature: F, description: "Microsoft solution updates, Business Central updates and Message Center posts to plan for, from the latest check.", page: "#/updates", route: "/api/versions/updates/workbook", run: { route: "/api/versions/updates/check" } }],
   mcpTools: [],
   useCases: ["drift", "release"]
 };

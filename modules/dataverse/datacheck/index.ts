@@ -49,7 +49,7 @@ export const DATACHECK_MANIFEST: ModuleManifest = {
   ],
   pages: [{ route: "#/datacheck", title: "Data checks", group: "Data", permission: "datacheck.read", feature: F }],
   jobs: [],
-  reports: [],
+  reports: [{ id: "datacheck.run", name: "Data check results", audience: "both", formats: ["xlsx", "html"], feature: F, description: "A data check's results or a comparison of two runs. Run the check on the page.", page: "#/datacheck" }],
   mcpTools: [],
   useCases: ["datacheck"]
 };

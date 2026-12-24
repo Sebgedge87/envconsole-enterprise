@@ -41,7 +41,7 @@ export const SOLUTIONCOMPARE_MANIFEST: ModuleManifest = {
   ],
   pages: [{ route: "#/solutioncompare", title: "Solution compare", group: "Change & release", permission: "solutioncompare.read", feature: CMP }],
   jobs: [],
-  reports: [],
+  reports: [{ id: "solutioncompare.csv", name: "Solution compare", audience: "internal", formats: ["csv"], feature: CMP, description: "One solution's components compared between two environments. Choose them on the page.", page: "#/solutioncompare" }],
   mcpTools: [],
   useCases: ["compare"]
 };

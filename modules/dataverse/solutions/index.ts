@@ -31,7 +31,7 @@ export const SOLUTIONS_MANIFEST: ModuleManifest = {
   ],
   pages: [{ route: "#/solutions", title: "Solutions", group: "Change & release", permission: "solutions.read", feature: SOL }],
   jobs: [],
-  reports: [],
+  reports: [{ id: "solutions.csv", name: "Solutions", audience: "internal", formats: ["csv"], feature: SOL, description: "Every solution in every environment, with its version, publisher and whether it is managed.", page: "#/solutions", route: "/api/solutions/csv" }],
   mcpTools: [],
   useCases: ["solutions"]
 };
@@ -50,7 +50,7 @@ export const APPS_MANIFEST: ModuleManifest = {
   ],
   pages: [{ route: "#/appsfeatures", title: "Apps & features", group: "Apps & automation", permission: "appsfeatures.read", feature: APPS }],
   jobs: [],
-  reports: [],
+  reports: [{ id: "appsfeatures.csv", name: "Apps & features", audience: "both", formats: ["csv"], feature: APPS, description: "Microsoft apps installed and product features turned on, per environment.", page: "#/appsfeatures", route: "/api/appsfeatures/csv" }],
   mcpTools: [],
   useCases: ["appsfeatures"]
 };

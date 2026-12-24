@@ -18,6 +18,9 @@ import type { JobWork } from "../../../platform/jobs/schedules.js";
 import type { ModuleManifest } from "../../../platform/kernel/manifest.js";
 import type { TileWork } from "../../../platform/kernel/tiles.js";
 import type { OrgStore } from "../../../platform/storage/store.js";
+import { tablesWorkbook } from "../../../platform/documents/tableexport.js";
+const XLSX = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
+
 
 const F = "journeys";
 
@@ -34,12 +37,13 @@ export const JOURNEYS_MANIFEST: ModuleManifest = {
   features: [{ id: F, name: "Customer Insights – Journeys", plan: "essentials", useCases: ["monitoring"] }],
   routes: [
     { method: "GET", path: "/api/journeys/latest", permission: "journeys.read", feature: F },
+    { method: "GET", path: "/api/journeys/workbook", permission: "journeys.read", feature: F },
     { method: "POST", path: "/api/journeys/check", permission: "journeys.run", feature: F, changesClientSystem: false }
   ],
   pages: [{ route: "#/journeys", title: "Customer Insights – Journeys", group: "Apps & automation", permission: "journeys.read", feature: F }],
   jobs: [{ id: "journeys.daily", schedule: "daily", name: "Customer Insights – Journeys: daily check", description: "Checks journeys, messages, segments, consent and sending domains in every environment and keeps the result. Reads only.", permission: "journeys.read", feature: F }],
   tiles: [{ id: "status", name: "Customer Insights – Journeys", route: "#/journeys", permission: "journeys.read", feature: F }],
-  reports: [],
+  reports: [{ id: "journeys.workbook", name: "Customer Insights – Journeys", audience: "both", formats: ["xlsx"], feature: F, description: "Journeys, segments, consent and sending problems per environment, from the latest check.", page: "#/journeys", route: "/api/journeys/workbook", run: { route: "/api/journeys/check" } }],
   mcpTools: [],
   useCases: ["monitoring"]
 };
@@ -299,8 +303,25 @@ export const JOURNEYS_TILES: Record<string, TileWork> = {
   }
 };
 
+/** The last Journeys check as a workbook: findings, then each environment's parts. */
+export function journeysWorkbook(c: JourneysCheck, brand?: string): Buffer {
+  const level = { red: "Needs action", amber: "Worth a look" };
+  return tablesWorkbook("Customer Insights – Journeys", [
+    { sheet: "Findings", title: `Customer Insights – Journeys, checked ${c.at.slice(0, 10)}`, columns: ["Environment", "Level", "Area", "Finding"],
+      rows: c.environments.flatMap((e) => e.findings.map((f) => [e.env, level[f.level], f.name, f.message])) },
+    { sheet: "Environments", title: "Environments checked", columns: ["Environment", "Installed", "Areas read", "Findings", "Couldn't read"],
+      rows: c.environments.map((e) => [e.env, e.installed ? "Yes" : "No", e.parts.length, e.findings.length, e.error ?? ""]) }
+  ], brand);
+}
+
 /** The module's route handlers. */
 export const JOURNEYS_HANDLERS: Record<string, RouteHandler> = {
+  "GET /api/journeys/workbook": async (c) => {
+    if (!c.ctx.clientId) throw new HttpError(400, "Choose a client first.");
+    const check = await latest(c.store, c.ctx.clientId);
+    if (!check) throw new HttpError(404, "There's no Customer Insights – Journeys check yet. Run one on its page.");
+    return { file: journeysWorkbook(check, (await c.directory.branding()).textColour?.replace("#", "")), type: XLSX, name: "customer-insights-journeys.xlsx" };
+  },
   "GET /api/journeys/latest": async (c) => {
     if (!c.ctx.clientId) throw new HttpError(400, "Choose a client first.");
     return { check: (await latest(c.store, c.ctx.clientId)) ?? null, canCheck: can(c.ctx, c.access, "journeys.run") };

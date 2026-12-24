@@ -46,17 +46,33 @@ export function exportNames(title: string): { sheet: string; file: string } {
 /** Text starting with = + - @ is written as text, so Excel never runs it as a formula. */
 const cell = (v: string | number | null): XCell => (typeof v === "string" && /^[=+\-@]/.test(v) ? { v: `'${v}`, s: "text" } : v);
 
-/** The workbook: a title row, the headings, then the rows, with the heading frozen and a filter on. */
-export function tableWorkbook(t: TableExport, brand?: string): Buffer {
-  const { sheet } = exportNames(t.title);
+/** One sheet of a table: a title row, the headings, then the rows, with the heading frozen and a filter on. */
+function tableSheet(t: TableExport, name?: string) {
   const last = colName(t.columns.length - 1);
-  return buildXlsx([{
-    name: sheet,
-    rows: [[{ v: t.title, s: "title" }], t.columns.map((c) => ({ v: c, s: "head" })), ...t.rows.map((r) => r.map(cell))],
+  return {
+    name: name ?? exportNames(t.title).sheet,
+    rows: [[{ v: t.title, s: "title" as const }], t.columns.map((c) => ({ v: c, s: "head" as const })), ...t.rows.map((r) => r.map(cell))],
     freezeRow: 3,
-    filter: `A2:${last}${t.rows.length + 2}`,
+    filter: `A2:${last}${Math.max(t.rows.length, 1) + 2}`,
     widths: t.columns.map((c, i) => Math.min(60, Math.max(10, c.length + 2, ...t.rows.slice(0, 200).map((r) => String(r[i] ?? "").length + 1))))
-  }], { title: t.title, ...(brand ? { brand } : {}) });
+  };
+}
+
+/** The workbook for one table. */
+export function tableWorkbook(t: TableExport, brand?: string): Buffer {
+  return buildXlsx([tableSheet(t)], { title: t.title, ...(brand ? { brand } : {}) });
+}
+
+/** A workbook of several tables, one sheet each (sheet names made unique). Used by pages whose kept result is a few plain tables. */
+export function tablesWorkbook(title: string, tables: (TableExport & { sheet: string })[], brand?: string): Buffer {
+  const used = new Set<string>();
+  const sheets = tables.map((t) => {
+    let name = exportNames(t.sheet).sheet;
+    for (let n = 2; used.has(name.toLowerCase()); n++) name = `${exportNames(t.sheet).sheet.slice(0, 27)} (${n})`;
+    used.add(name.toLowerCase());
+    return tableSheet(t, name);
+  });
+  return buildXlsx(sheets, { title, ...(brand ? { brand } : {}) });
 }
 
 function colName(i: number): string {

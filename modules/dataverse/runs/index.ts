@@ -37,7 +37,7 @@ export const RUNS_MANIFEST: ModuleManifest = {
   pages: [{ route: "#/runs", title: "Run history", group: "Health & monitoring", permission: "runs.read", feature: F }],
   tiles: [{ id: "failures", name: "Run history failures", route: "#/runs", permission: "runs.read", feature: F }],
   jobs: [],
-  reports: [],
+  reports: [{ id: "runs.workbook", name: "Run history", audience: "both", formats: ["xlsx"], feature: F, description: "Cloud flow runs and plug-in errors in the last week for every environment, with the error behind each failure.", page: "#/runs", route: "/api/runs/workbook" }],
   mcpTools: [],
   useCases: ["runs"]
 };

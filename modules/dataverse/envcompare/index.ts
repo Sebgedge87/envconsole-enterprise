@@ -31,7 +31,7 @@ export const ENVCOMPARE_MANIFEST: ModuleManifest = {
   ],
   pages: [{ route: "#/envcompare", title: "Environment compare", group: "Change & release", permission: "envcompare.read", feature: F }],
   jobs: [],
-  reports: [],
+  reports: [{ id: "envcompare.csv", name: "Environment compare", audience: "internal", formats: ["csv"], feature: F, description: "What differs between two environments. Choose the two on the page.", page: "#/envcompare" }],
   mcpTools: [],
   useCases: ["envcompare", "drift"]
 };

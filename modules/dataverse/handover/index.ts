@@ -54,7 +54,7 @@ export const HANDOVER_MANIFEST: ModuleManifest = {
   ],
   pages: [{ route: "#/handover", title: "Connection handover", group: "Apps & automation", permission: "handover.read", feature: F }],
   jobs: [],
-  reports: [],
+  reports: [{ id: "handover.record", name: "Connection handover record", audience: "both", formats: ["xlsx"], feature: F, description: "What was handed over from one owner to another, kept as a record. Made on the page after a handover.", page: "#/handover" }],
   mcpTools: [],
   useCases: ["handover"]
 };

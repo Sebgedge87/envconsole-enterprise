@@ -52,7 +52,7 @@ export const USERSETTINGS_MANIFEST: ModuleManifest = {
   ],
   pages: [{ route: "#/usersettings", title: "User settings", group: "Access & security", permission: "usersettings.read", feature: F }],
   jobs: [],
-  reports: [],
+  reports: [{ id: "usersettings.record", name: "User settings record", audience: "internal", formats: ["xlsx"], feature: F, description: "The settings applied to users, kept as a record. Made on the page after a change.", page: "#/usersettings" }],
   mcpTools: [],
   useCases: ["usersettings"]
 };

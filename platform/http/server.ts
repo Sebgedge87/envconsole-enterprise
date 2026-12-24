@@ -10,6 +10,7 @@ import { SignInError } from "../connect/tokens.js";
 import { legacyReadFailure } from "../legacy/readErrors.js";
 import { brandReport } from "../documents/brand.js";
 import { exportNames, readTableExport, tableWorkbook } from "../documents/tableexport.js";
+import { buildPack, PACK_REPORT, type PackAudience } from "../legacy/pack.js";
 import { randomUUID } from "node:crypto";
 import { overview } from "./overview.js";
 import { executive, executiveWorkbook } from "./executive.js";
@@ -289,7 +290,32 @@ export function createApiServer(o: ServerOptions): Server {
     "/api/overview/reports": async (s, res) => {
       const clientId = readableClient(s);
       const environments = (await s.directory.environments(clientId)).map((e) => ({ id: e.id, name: e.name, kind: e.kind, production: e.production }));
-      return send(res, 200, { reports: o.registry.reports({ ...s.ctx, clientId }, s.access, s.entitled), environments });
+      return send(res, 200, { reports: [...o.registry.reports({ ...s.ctx, clientId }, s.access, s.entitled), { ...PACK_REPORT, module: "platform" }], environments });
+    },
+    // The client report pack: an executive summary, then every report with something to report on. Reads only.
+    "/api/reports/pack": async (s, res, url) => {
+      const clientId = readableClient(s);
+      const month = url.searchParams.get("month") ?? "";
+      if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(month)) throw new HttpError(400, "Choose a month.");
+      const audience: PackAudience = url.searchParams.get("audience") === "internal" ? "internal" : "client";
+      const all = await s.directory.environments(clientId);
+      const wanted = (url.searchParams.get("environments") ?? "").split(",").filter(Boolean);
+      if (wanted.some((id) => !all.some((e) => e.id === id))) throw new HttpError(404, "That environment isn't one of this client's.");
+      // Reports made per environment are Dataverse ones, as on the Reports page.
+      const environments = all.filter((e) => e.kind === "dataverse" && (!wanted.length || wanted.includes(e.id))).map((e) => ({ id: e.id, name: e.name }));
+      const ctx = { ...s.ctx, clientId };
+      const hubs: ConnectorHub[] = [];
+      const { zip } = await buildPack({
+        reports: o.registry.reports(ctx, s.access, s.entitled),
+        choice: { month, audience, environments },
+        clientName: (await clientName(s, clientId)) ?? clientId,
+        preparedBy: (await s.directory.branding()).productName,
+        tiles: await readTiles(o.registry, o.tiles ?? {}, ctx, s.access, s.entitled, s.store, all),
+        make: (path) => readRoute(s, path, hubs),
+        today: new Date().toISOString().slice(0, 10)
+      }).finally(() => (hubs.length ? recordCalls(s.store, clientId, { module: "platform", key: "GET /api/reports/pack" }, hubs) : Promise.resolve()));
+      await writeAudit(s.store, s.ctx, { what: "reports.pack", clientId, result: "ok", detail: { month, audience, environments: environments.length } });
+      return sendAnswer(s, res, { file: zip, type: "application/zip", name: `report-pack-${month}.zip`, brand: false });
     },
     // The function list with its routes, and the API calls each made to this client's systems (counts only).
     "/api/overview/apicalls": async (s, res, url) => {
@@ -354,7 +380,7 @@ export function createApiServer(o: ServerOptions): Server {
   };
 
   /** What a module's handler is given: the request, and the platform's services scoped to this person and client. */
-  const routeCall = async (s: Scope, req: IncomingMessage, url: URL, hubs: ConnectorHub[]): Promise<RouteCall> => {
+  const routeCall = async (s: Scope, req: IncomingMessage | undefined, url: URL, hubs: ConnectorHub[]): Promise<RouteCall> => {
     const needClient = () => {
       if (!s.clientId) throw new HttpError(400, "Choose a client first.");
       return s.clientId;
@@ -368,7 +394,7 @@ export function createApiServer(o: ServerOptions): Server {
     return {
       ctx: s.ctx, store: s.store, directory: s.directory, access: s.access, entitled: s.entitled,
       query: url.searchParams,
-      body: await readBody(req),
+      body: req ? await readBody(req) : undefined,
       overview: async () => {
         const id = readableClient(s);
         return readTiles(o.registry, o.tiles ?? {}, { ...s.ctx, clientId: id }, s.access, s.entitled, s.store, await s.directory.environments(id));
@@ -416,6 +442,29 @@ export function createApiServer(o: ServerOptions): Server {
     if (accessSeen.size > 5000) accessSeen.clear();
     accessSeen.set(ak, nowMs);
     await writeAudit(s.store, s.ctx, { what: "console.access", ...(s.clientId ? { clientId: s.clientId } : {}), result: "ok", detail: { area, path: url.pathname, method: req.method ?? "GET", hosted: !!o.hosted } });
+  };
+
+  /**
+   * Makes a report through its own GET route, in this process, for the same person and client: the same
+   * permission and feature checks as a request, and the file branded as a download would be.
+   */
+  const readRoute = async (s: Scope, path: string, hubs: ConnectorHub[]): Promise<{ data: Buffer; name: string }> => {
+    const url = new URL(path, "http://localhost");
+    const decision = o.registry.authorise(s.ctx, s.access, s.entitled, "GET", url.pathname);
+    const handler = o.handlers[`GET ${url.pathname}`];
+    if (decision.status === 404 || !handler) throw new HttpError(404, "There's nothing here.");
+    if (decision.status === 403) throw new HttpError(403, decision.reason ?? "Not allowed.");
+    const answer = await handler(await routeCall(s, undefined, url, hubs));
+    if (!answer || typeof answer !== "object" || !("file" in answer)) throw new HttpError(409, "It gave no file.");
+    const f = answer as { file: string | Buffer; type: string; name?: string; status?: number; brand?: false };
+    if ((f.status ?? 200) !== 200) throw new HttpError(f.status!, "It gave no file.");
+    let file = f.file;
+    if (f.brand !== false) {
+      const b = await s.directory.branding();
+      const cl = s.clientId ? (await s.dir0.clients()).find((x) => x.id === s.clientId) : undefined;
+      file = brandReport(file, f.type, { productName: b.productName, colour: b.textColour ?? b.colour, ...(b.logo ? { logo: b.logo } : {}), ...(cl ? { clientName: cl.name } : {}), ...(cl?.logo ? { clientLogo: cl.logo } : {}) });
+    }
+    return { data: Buffer.isBuffer(file) ? file : Buffer.from(file), name: f.name ?? "report" };
   };
 
   /** Sends a handler's answer: JSON, or a file (Word and HTML reports branded, the name carrying the client). */
