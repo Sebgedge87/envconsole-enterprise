@@ -46,6 +46,7 @@ import { ROLES_HANDLERS, ROLES_MANIFEST, ROLES_RUNNER } from "../modules/dataver
 import { VARIABLES_HANDLERS, VARIABLES_MANIFEST, VARIABLES_RUNNER } from "../modules/dataverse/variables/index.js";
 import { FORGET_HANDLERS, FORGET_MANIFEST, FORGET_RUNNER } from "../modules/dataverse/forget/index.js";
 import { RECORDS_HANDLERS, RECORDS_MANIFEST } from "../modules/dataverse/records/index.js";
+import { STORAGE_HANDLERS, STORAGE_MANIFEST, STORAGE_RUNNER } from "../modules/dataverse/storage/index.js";
 import { LIFECYCLE_HANDLERS, LIFECYCLE_MANIFEST, LIFECYCLE_RUNNER } from "../modules/dataverse/lifecycle/index.js";
 import { DATACHECK_HANDLERS, DATACHECK_MANIFEST } from "../modules/dataverse/datacheck/index.js";
 import type { ChangeRunner } from "../platform/changes/runners.js";
@@ -96,6 +97,7 @@ export const CORE_MODULES: LoadedModule[] = [
   { manifest: VARIABLES_MANIFEST, handlers: VARIABLES_HANDLERS, runners: { "variables.": VARIABLES_RUNNER } },
   { manifest: FORGET_MANIFEST, handlers: FORGET_HANDLERS, runners: { "forget.": FORGET_RUNNER } },
   { manifest: RECORDS_MANIFEST, handlers: RECORDS_HANDLERS },
+  { manifest: STORAGE_MANIFEST, handlers: STORAGE_HANDLERS, runners: { "storage.": STORAGE_RUNNER } },
   { manifest: LIFECYCLE_MANIFEST, handlers: LIFECYCLE_HANDLERS, runners: { "lifecycle.": LIFECYCLE_RUNNER } },
   { manifest: DATACHECK_MANIFEST, handlers: DATACHECK_HANDLERS },
   { manifest: ROLES_MANIFEST, handlers: ROLES_HANDLERS, runners: { "roles.": ROLES_RUNNER } },

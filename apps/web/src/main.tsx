@@ -60,6 +60,7 @@ const ICONS: Record<string, ReactElement> = {
   "#/linked": <Link20Regular />,
   "#/duplicates": <Link20Regular />,
   "#/lifecycle": <ArrowCounterclockwise20Regular />,
+  "#/storage": <DeleteDismiss20Regular />,
   "#/datacheck": <TaskListSquareLtr20Regular />,
   "#/handover": <PersonSwap20Regular />,
   "#/security": <ShieldKeyhole20Regular />,

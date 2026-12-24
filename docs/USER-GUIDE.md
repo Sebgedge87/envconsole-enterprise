@@ -345,6 +345,24 @@ Active accounts or contacts in one Dataverse environment that share an email add
 
 Reads only. Nothing is merged here.
 
+## Free up storage
+Menu: Tenant › Free up storage.
+
+Shows how much deleting old records would free in one Dataverse environment, then asks for it through approval. Choose the environment and a date at least 30 days ago; everything created before the date is counted.
+
+| Clean-up | What goes | Storage |
+|---|---|---|
+| Audit logs | Every audit log entry before the date | Log |
+| Finished system jobs | System jobs that succeeded, failed or were cancelled; waiting and running jobs stay | Database |
+| Email attachments | Attachments on emails; the emails stay | File |
+| Plug-in trace logs | Trace logs before the date | Database |
+
+- **Records before the date** is counted live. Above 50,000 Dataverse won't count, so the page says "over 50,000".
+- **Expected saving** is that share of the table's size as Microsoft last measured it, so it's an estimate. The Capacity page shows the real change a day or two after the delete.
+- Tick what to delete and choose **Delete chosen**. A reason is always needed and it always waits for approval. Audit logs are deleted at once; the others run as Dataverse bulk delete jobs, which show on Background jobs.
+
+Deleted records can't be brought back. Export audit logs that auditors need first (Audit explorer), and try this on a sandbox before production.
+
 ## Backups & copies
 Menu: Change & release › Backups & copies.
 

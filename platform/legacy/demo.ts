@@ -66,7 +66,10 @@ export function demoTransport():FetchLike {
     if(u.hostname==="api.bap.microsoft.com" && /\/environments\/[^/]+\/storage\/tables$/.test(u.pathname))return Response.json({value:[
       {tableName:"AsyncOperationBase",databaseSizeInMb:412.5,fileSizeInMb:0,logSizeInMb:18.2,measuredOn:new Date().toISOString()},
       {tableName:"AnnotationBase",databaseSizeInMb:35.0,fileSizeInMb:620.4,logSizeInMb:0,measuredOn:new Date().toISOString()},
-      {tableName:"AccountBase",databaseSizeInMb:148.0,fileSizeInMb:12.5,logSizeInMb:4.1,measuredOn:new Date().toISOString()}
+      {tableName:"AccountBase",databaseSizeInMb:148.0,fileSizeInMb:12.5,logSizeInMb:4.1,measuredOn:new Date().toISOString()},
+      {tableName:"AuditBase",databaseSizeInMb:0,fileSizeInMb:0,logSizeInMb:2140.0,measuredOn:new Date().toISOString()},
+      {tableName:"PluginTraceLogBase",databaseSizeInMb:96.3,fileSizeInMb:0,logSizeInMb:0,measuredOn:new Date().toISOString()},
+      {tableName:"ActivityMimeAttachmentBase",databaseSizeInMb:3.2,fileSizeInMb:1480.0,logSizeInMb:0,measuredOn:new Date().toISOString()}
     ]});
     if(u.pathname.includes("/synapselinkprofiles"))return Response.json({value:[
       {synapselinkprofileid:"00000000-0000-4000-8000-000000001001",name:"Finance Lakehouse (Demo)",uniquename:"fin_lake_demo",profilestate:1,profiletype:0,destinationsyncstate:2,profileupdatedtime:new Date(Date.now()-1800000).toISOString(),statecode:0}
@@ -89,6 +92,14 @@ export function demoTransport():FetchLike {
     if(dm)return Response.json(dm);
     const dc=datacheckDemo(u);
     if(dc)return Response.json(dc);
+    // Free up storage: counts of old records (audit logs over the aggregate limit, as in a busy production).
+    if(u.pathname.includes("RetrieveTotalRecordCount") && decodeURIComponent(u.search).includes("'audit'"))
+      return Response.json({EntityRecordCountCollection:{Keys:["asyncoperation","audit","activitymimeattachment","plugintracelog"],Values:[245000,96000,5400,18200]}});
+    const old=/\/(audits|asyncoperations|activitymimeattachments|plugintracelogs)$/.exec(u.pathname);
+    if(old && u.searchParams.get("fetchXml")?.includes('aggregate="true"')){
+      if(old[1]==="audits" && u.hostname.startsWith("example-prod."))return Response.json({error:{message:"AggregateQueryRecordLimit exceeded. Cannot perform this operation."}},{status:400});
+      return Response.json({value:[{n:({audits:38200,asyncoperations:61250,activitymimeattachments:2310,plugintracelogs:12900} as Record<string,number>)[old[1]!]}]});
+    }
     const dup=duplicatesDemo(u);
     if(dup)return Response.json(dup);
     const forget=forgetDemo(u);
