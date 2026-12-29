@@ -65,14 +65,24 @@ export async function costByResourceGroup(subscriptionId: string, from: string, 
   const body = JSON.stringify({ type: "ActualCost", timeframe: "Custom", timePeriod: { from: `${from}T00:00:00Z`, to: `${to}T23:59:59Z` }, dataset: { granularity: "Monthly", aggregation: { totalCost: { name: "Cost", function: "Sum" } }, grouping: [{ type: "Dimension", name: "ResourceGroupName" }, { type: "Dimension", name: "ResourceType" }] } });
   const token = await o.tokens.token(AZURE.resource(COST_URL));
   const init = { method: "POST", headers: { authorization: `Bearer ${token}`, "content-type": "application/json", accept: "application/json" }, body };
-  const r = await (f as (u: string, i: typeof init) => Promise<Response>)(COST_URL, init);
-  o.onRead?.(AZURE.id);
-  const text = await r.text();
-  if (!r.ok) throw errorFor(AZURE, r.status, text);
-  const page = JSON.parse(text) as { properties?: { columns?: { name: string }[]; rows?: unknown[][] } };
-  const cols = (page.properties?.columns ?? []).map((c) => c.name.toLowerCase());
+  // Later pages repeat the same query with Microsoft's skip token; only the token is taken from nextLink, never its address.
+  const all: unknown[][] = [];
+  let cols: string[] = [];
+  let skip = "";
+  for (let n = 0; n < 50; n++) {
+    const r = await (f as (u: string, i: typeof init) => Promise<Response>)(COST_URL + skip, init);
+    o.onRead?.(AZURE.id);
+    const text = await r.text();
+    if (!r.ok) throw errorFor(AZURE, r.status, text);
+    const page = JSON.parse(text) as { properties?: { columns?: { name: string }[]; rows?: unknown[][]; nextLink?: string | null } };
+    if (!cols.length) cols = (page.properties?.columns ?? []).map((c) => c.name.toLowerCase());
+    all.push(...(page.properties?.rows ?? []));
+    const token = page.properties?.nextLink ? new URL(page.properties.nextLink).searchParams.get("$skiptoken") : null;
+    if (!token) break;
+    skip = `&$skiptoken=${encodeURIComponent(token)}`;
+  }
   const at = (row: unknown[], name: string) => row[cols.indexOf(name)];
-  return (page.properties?.rows ?? []).map((row) => ({
+  return all.map((row) => ({
     month: String(at(row, "billingmonth") ?? at(row, "usagedate") ?? "").slice(0, 7),
     resourceGroup: String(at(row, "resourcegroupname") ?? "").toLowerCase(),
     resourceType: String(at(row, "resourcetype") ?? "").toLowerCase(),

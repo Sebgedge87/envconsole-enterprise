@@ -78,6 +78,7 @@ export interface Account { id: string; name: string; upn: string; enabled: boole
 /** The rating and advice for an account. Pure. */
 export function rate(a: Pick<Account, "mfaRegistered" | "ca" | "caAllApps" | "enabled">): { level: Account["level"]; advice: string } {
   if (!a.enabled) return { level: "good", advice: "Disabled." };
+  if (a.mfaRegistered === null) return { level: "amber", advice: a.ca.length ? "MFA registration couldn't be read for this account. Check it in Entra ID." : "MFA registration couldn't be read for this account, and no Conditional Access policy requires MFA. Check it in Entra ID." };
   const mfa = a.mfaRegistered === true, ca = a.ca.length > 0;
   if (mfa && ca && a.caAllApps) return { level: "good", advice: "" };
   if (!mfa && !ca) return { level: "red", advice: "No MFA registered and no Conditional Access requiring it. Register MFA and add the account to a policy that requires it." };
@@ -85,6 +86,9 @@ export function rate(a: Pick<Account, "mfaRegistered" | "ca" | "caAllApps" | "en
   if (!mfa) return { level: "amber", advice: "Conditional Access requires MFA but none is registered, so sign-in will ask to register. Register a method now." };
   return { level: "amber", advice: "Conditional Access requires MFA for some apps only. Cover all cloud apps." };
 }
+
+/** The most MFA registration rows read; past it, an account not read shows as unknown. */
+const MFA_CAP = 20000;
 
 const SERVICE = /svc|service|integration|automation|flow|system|sync|noreply|api/i;
 
@@ -111,10 +115,14 @@ async function owners(dv: Reader): Promise<Map<string, { name: string; upn: stri
 export async function readSecurity(hub: ConnectorHub, envs: Environment[]) {
   const graph = graphReader(hub.use(GRAPH));
   const notes: string[] = [];
+  type Member = { id: string; displayName?: string; userPrincipalName?: string; accountEnabled?: boolean; "@odata.type"?: string };
   const [roles, policies, regs, org] = await Promise.all([
-    graph.all<{ roleTemplateId?: string; members?: { id: string; displayName?: string; userPrincipalName?: string; accountEnabled?: boolean; "@odata.type"?: string }[] }>("directoryRoles?$select=roleTemplateId,displayName&$expand=members", 200),
+    // Members are read per role and paged: $expand=members stops at 20.
+    graph.all<{ id: string; roleTemplateId?: string }>("directoryRoles?$select=id,roleTemplateId", 200).then((list) => Promise.all(list
+      .filter((r) => PRIVILEGED[(r.roleTemplateId ?? "").toLowerCase()] && /^[0-9a-f-]{36}$/i.test(r.id))
+      .map(async (r) => ({ ...r, members: await graph.all<Member>(`directoryRoles/${r.id}/members?$select=id,displayName,userPrincipalName,accountEnabled`, 5000) })))),
     graph.all<CaPolicy>("identity/conditionalAccess/policies", 500).catch((e: Error) => { notes.push(`Conditional Access policies couldn't be read (needs Policy.Read.All): ${e.message.slice(0, 120)}`); return null; }),
-    graph.all<{ id: string; isMfaRegistered?: boolean; methodsRegistered?: string[] }>("reports/authenticationMethods/userRegistrationDetails?$select=id,isMfaRegistered,methodsRegistered", 20000).catch((e: Error) => { notes.push(`MFA registration couldn't be read (needs AuditLog.Read.All and Entra ID P1): ${e.message.slice(0, 120)}`); return null; }),
+    graph.all<{ id: string; isMfaRegistered?: boolean; methodsRegistered?: string[] }>("reports/authenticationMethods/userRegistrationDetails?$select=id,isMfaRegistered,methodsRegistered", MFA_CAP).catch((e: Error) => { notes.push(`MFA registration couldn't be read (needs AuditLog.Read.All and Entra ID P1): ${e.message.slice(0, 120)}`); return null; }),
     graph.get<{ value?: { id: string }[] }>("organization?$select=id").then((r) => r.value?.[0]?.id ?? "").catch(() => "")
   ]);
   const people = new Map<string, { name: string; upn: string; enabled: boolean; roles: string[]; why: string[]; flows: number }>();
@@ -138,16 +146,27 @@ export async function readSecurity(hub: ConnectorHub, envs: Environment[]) {
     people.set(id, p);
   }
   const reg = new Map((regs ?? []).map((r) => [r.id.toLowerCase(), r]));
+  const regsCapped = (regs?.length ?? 0) >= MFA_CAP;
+  if (regsCapped) notes.push(`MFA registration was read for the first ${MFA_CAP.toLocaleString("en-GB")} accounts; accounts past that show as unknown.`);
+  if (people.size > 300) notes.push(`Only the first 300 of ${people.size} admins and flow owners are checked.`);
   const ids = [...people.keys()].slice(0, 300);
-  const groups = new Map<string, string[]>();
+  const groups = new Map<string, string[] | null>();
   if (policies?.some((p) => p.conditions?.users?.includeGroups?.length || p.conditions?.users?.excludeGroups?.length)) {
-    for (const id of ids.slice(0, 100)) groups.set(id, (await graph.all<{ id: string }>(`users/${id}/transitiveMemberOf/microsoft.graph.group?$select=id`, 500).catch(() => [])).map((g) => g.id));
+    // Every account checked needs its groups, or a policy that excludes a group would look like it covers them.
+    for (let i = 0; i < ids.length; i += 10) {
+      await Promise.all(ids.slice(i, i + 10).map(async (id) => groups.set(id, await graph.all<{ id: string }>(`users/${id}/transitiveMemberOf/microsoft.graph.group?$select=id`, 2000).then((g) => g.map((x) => x.id)).catch(() => null))));
+    }
   }
   const accounts: Account[] = ids.map((id) => {
     const p = people.get(id)!;
     const r = reg.get(id);
-    const cov = policies ? caCoverage({ id, roles: p.roles, groups: groups.get(id) ?? [] }, policies) : { policies: [], allApps: false };
-    const base = { id, name: p.name, upn: p.upn, enabled: p.enabled, why: p.why, flows: p.flows, mfaRegistered: regs ? r?.isMfaRegistered ?? false : null, methods: r?.methodsRegistered ?? [], ca: cov.policies, caAllApps: cov.allApps, looksLikeService: SERVICE.test(`${p.name} ${p.upn}`) };
+    const memberOf = groups.get(id);
+    // Groups that couldn't be read leave coverage unknown, so nothing is claimed for that account.
+    const cov = policies && memberOf !== null ? caCoverage({ id, roles: p.roles, groups: memberOf ?? [] }, policies) : { policies: [], allApps: false };
+    let mfaRegistered: boolean | null = null;
+    if (regs && r) mfaRegistered = r.isMfaRegistered ?? false;
+    else if (regs && !regsCapped) mfaRegistered = false;
+    const base = { id, name: p.name, upn: p.upn, enabled: p.enabled, why: p.why, flows: p.flows, mfaRegistered, methods: r?.methodsRegistered ?? [], ca: cov.policies, caAllApps: cov.allApps, looksLikeService: SERVICE.test(`${p.name} ${p.upn}`) };
     return { ...base, ...rate(base) };
   }).sort((a, b) => ["red", "amber", "good"].indexOf(a.level) - ["red", "amber", "good"].indexOf(b.level) || b.why.length - a.why.length || a.name.localeCompare(b.name));
   let isolation: { on: boolean | null; allowed: number; detail: string } = { on: null, allowed: 0, detail: "" };

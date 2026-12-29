@@ -18,11 +18,14 @@ it("works out Conditional Access coverage and the rating", () => {
   assert.equal(rate({ mfaRegistered: false, ca: [], caAllApps: false, enabled: true }).level, "red");
   assert.equal(rate({ mfaRegistered: true, ca: [], caAllApps: false, enabled: true }).level, "amber");
   assert.equal(rate({ mfaRegistered: true, ca: ["x"], caAllApps: true, enabled: true }).level, "good");
+  assert.equal(rate({ mfaRegistered: null, ca: [], caAllApps: false, enabled: true }).level, "amber", "unknown isn't shown as no MFA");
 });
 
 it("checks admins and flow owners, reading only", async () => {
   const ms = fakeMicrosoft([
-    ["GET", /graph\.microsoft\.com\/v1\.0\/directoryRoles/, 200, { value: [{ roleTemplateId: GA, members: [{ id: SAM, displayName: "Sam Example", userPrincipalName: "sam@example.com", accountEnabled: true }] }] }],
+    // 25 Global Administrators: more than the 20 that $expand=members would give.
+    ["GET", /directoryRoles\/cccccccc-0000-4000-8000-000000000001\/members/, 200, { value: [{ id: SAM, displayName: "Sam Example", userPrincipalName: "sam@example.com", accountEnabled: true }, ...Array.from({ length: 24 }, (_, i) => ({ id: `bbbbbbbb-0000-4000-8000-${String(i).padStart(12, "0")}`, displayName: `Admin ${i}`, userPrincipalName: `admin${i}@example.com`, accountEnabled: true }))] }],
+    ["GET", /v1\.0\/directoryRoles\?/, 200, { value: [{ id: "cccccccc-0000-4000-8000-000000000001", roleTemplateId: GA }] }],
     ["GET", /conditionalAccess\/policies/, 200, { value: policies }],
     ["GET", /userRegistrationDetails/, 200, { value: [{ id: SAM, isMfaRegistered: true, methodsRegistered: ["microsoftAuthenticatorPush"] }, { id: SVC, isMfaRegistered: false }] }],
     ["GET", /v1\.0\/organization/, 200, { value: [{ id: "tttttttt-0000-4000-8000-000000000001" }] }],
@@ -36,6 +39,7 @@ it("checks admins and flow owners, reading only", async () => {
     assert.equal(r.status, 200, JSON.stringify(r.json));
     const by = Object.fromEntries(r.json.accounts.map((a: { upn: string }) => [a.upn, a]));
     assert.equal(by["sam@example.com"].level, "good");
+    assert.ok(by["admin23@example.com"], "every member of the role is read, not only the first 20");
     assert.equal(by["svc-flows@example.com"].level, "red");
     assert.equal(by["svc-flows@example.com"].flows, 2);
     assert.equal(by["svc-flows@example.com"].looksLikeService, true);

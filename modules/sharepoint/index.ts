@@ -6,7 +6,7 @@ import { createHash } from "node:crypto";
 import { GRAPH } from "../../connectors/graph/index.js";
 import { SHAREPOINT } from "../../connectors/sharepoint/index.js";
 import { spReader } from "../../legacy/src/core/spread.js";
-import { spFolderChildren, spSites, spSiteReport, spTenant, spFindings, spTenantFindings, spScore, spOwners, spGuests, spItemAccess,
+import { spFolderChildren, spSites, spSiteReport, spTenant, spFindings, spTenantFindings, spScore, spOwners, spItemAccess,
   sharingName, humanBytes } from "../../legacy/src/core/sharepoint.js";
 import { capacityGrowth, type CapacityReading } from "../../legacy/src/core/capacity.js";
 import { buildXlsx } from "../../platform/documents/xlsx.js";
@@ -62,6 +62,27 @@ async function registeredSiteEnv(c: RouteCall, siteUrl: string) {
   );
 }
 
+type Detail = {name:string;where:string[];email?:string;login?:string;driveId?:string;path?:string};
+/**
+ * The site's guests, one row per guest (by email or sign-in, as spGuests groups them), each with its own
+ * identity. Two guests with the same display name stay separate, so a removal names the right one. Pure.
+ */
+export function guestRows(r:{groups:{role:string;people:{name:string;email?:string;login?:string;guest?:boolean}[]}[];outside:{name:string;email?:string;library:string;path:string}[]},driveByName:Map<string,string>):{name:string;where:string;email?:string;login?:string;driveId?:string;path?:string}[] {
+  const out = new Map<string,Detail>();
+  const add = (key:string,d:Omit<Detail,"where">,where:string) => {
+    const k = key.toLowerCase();
+    const e = out.get(k) ?? {...d,where:[]};
+    if (!e.where.includes(where)) e.where.push(where);
+    out.set(k,e);
+  };
+  for (const g of r.groups) for (const p of g.people) if (p.guest) add(p.email || p.login || p.name,{name:p.name,...(p.email?{email:p.email}:{}),...(p.login?{login:p.login}:{})},g.role);
+  for (const o of r.outside) {
+    const driveId = driveByName.get(o.library.toLowerCase());
+    add(o.email || o.name,{name:o.name,...(o.email?{email:o.email}:{}),...(driveId?{driveId}:{}),path:o.path},`${o.library}/${o.path}`);
+  }
+  return [...out.values()].map(({where,...d})=>({...d,where:where.join(", ")})).sort((a,b)=>a.name.localeCompare(b.name));
+}
+
 async function review(c:RouteCall) {
   const {read,site} = await selected(c);
   const tenant = await spTenant(read);
@@ -87,13 +108,11 @@ async function review(c:RouteCall) {
   if(score?.value!=null) await c.store.putRecord(scores,date,{at:date,v:score.value});
   const history=(await c.store.listRecords<{at:string;v:number}>(scores,10000)).map(x=>x.data).slice(-90);
   const driveByName = new Map(r.libraries.map(l=>[l.name.toLowerCase(),l.id]));
-  const guestDetail = new Map<string,{email?:string;login?:string;driveId?:string;path?:string}>();
-  for (const g of r.groups) for (const p of g.people) if (p.guest) guestDetail.set(p.name.toLowerCase(), { email: p.email, login: p.login });
-  for (const o of r.outside) if (!guestDetail.has(o.name.toLowerCase())) guestDetail.set(o.name.toLowerCase(), { email: o.email, driveId: driveByName.get(o.library.toLowerCase()), path: o.path });
+  const guests = guestRows(r, driveByName);
   const env = await registeredSiteEnv(c, site.url);
   return {site,errors,checks,score,history,tenantChecks:spTenantFindings(tenant),
     sharing:sharingName(tenant.settings?.sharing ?? ""),settings:r.settings,owners:spOwners(r),
-    guests:spGuests(r).map(g=>({...g,...(guestDetail.get(g.name.toLowerCase()) ?? {})})),
+    guests,
     groups:r.groups,links:r.links.map(l=>({...l,driveId:driveByName.get(l.library.toLowerCase())})),
     checked:r.sharingChecked,more:r.sharingMore,libraries:r.libraries,perMonthMb,daysLeft,
     storage:r.storage?humanBytes(r.storage.used):undefined,limit:r.storage?.limit?humanBytes(r.storage.limit):undefined,

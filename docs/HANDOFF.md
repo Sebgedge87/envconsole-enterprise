@@ -634,6 +634,11 @@ After these, carry on with: finishing Linked records (demo data, docs, screensho
   - local mode trusts anything on the PC that can reach 127.0.0.1 (another Windows user on a shared or Remote Desktop host, for example). Fix: a random key per start, given to the browser in the launch address and kept in an HttpOnly, SameSite=Strict cookie. Until then, run local mode only on a PC with one user;
   - on macOS and Linux the key that seals saved Microsoft sign-ins sits in the same data folder; use the OS keychain (Keychain or libsecret). Windows uses DPAPI already. Signing out doesn't revoke the token with Microsoft;
   - the sign-in callback page can show an unexpected error's text; it should show a reference instead.
+- **Repo review, read modules (item 13, part 4a).** `/code-review` at high effort on the tenant, Azure, Business Central and SharePoint modules. Fixed, with tests in `test/readreview.test.ts` and `test/adminsecurity.test.ts`:
+  - Azure cost reads every page of the Cost Management query (the skip token is taken from Microsoft's next link; the address stays the fixed one), so totals are no longer cut short;
+  - Tenant security reads each privileged role's members page by page (`$expand=members` stopped at 20), shows MFA as unknown, not missing, for accounts past the 20,000-row registration read, and reads group membership for every account checked, so a Conditional Access exclusion group is never missed. Accounts whose groups can't be read show no coverage rather than coverage they may not have;
+  - SharePoint keeps one row per guest, by email or sign-in, with that guest's own identity, so two guests with the same display name can't be mixed up when removing one.
+  Next: the web app review (part 4b).
 
 13. **Code review of this repo — last** (agreed 21 December), once everything above is done so all new code is covered:
    - `/code-review` at high effort, area by area: platform, then each group of modules, then the web app;
