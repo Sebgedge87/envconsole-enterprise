@@ -650,3 +650,18 @@ After these, carry on with: finishing Linked records (demo data, docs, screensho
    - each confirmed bug fixed with a test, one commit per area; anything left listed here.
 
 Then the final step: api-endpoints, deck, and the Windows zip (rebuilt after the review fixes).
+
+## Staged for Thursday 31 December, 4am
+A scheduled task in this session starts these at 4am UK time, in this order, one commit each:
+1. The sign-in callback page shows a reference, not the error's own text (`apps/local/signin.ts`).
+2. Signing out also ends the session with Microsoft.
+3. The Word release wave report gets the Roadmap timeline.
+4. The daily What changed records are merged into Versions & changelog.
+5. New updates from Updates & hotfixes are added to What changed.
+6. Dependency impact gets a diagram (the `ModelDiagram` approach in `apps/web/src/datamodel.tsx`).
+7. `docs/admin-console-user-guide.docx` is rebuilt from USER-GUIDE.md with fresh Help screenshots.
+8. The remaining BAP and PowerApps calls move to `api.powerplatform.com`, with the old call kept as a fallback.
+9. Installable app, then hosted Entra sign-in (task 62). The `pwsh`/`az` token fallbacks are retired only once that is done.
+
+Items 8 and 9 are planned with the owner before building. Still left for later, on purpose: a key for each local install, the Mac/Linux keychain, undoing a handover to a team owner, refreshing groups at apply time, and tying a ticket to one environment address.
+Checked on 29 December and already done (only not ticked off): the Reports page built from module manifests, the Data model diagram, the executive dashboard, custom health rules, branded reports and report delivery.
