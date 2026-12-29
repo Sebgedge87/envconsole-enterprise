@@ -132,6 +132,8 @@ Menu: Shared › Reports.
 
 Every report you can make for the chosen client, gathered from the pages you may open. Filter with **For your team** or **For the client**.
 
+**Once a day.** A report that reads Microsoft is made once a day. Downloading it again the same day gives today's copy, and a note says when it was made. Choose **Refresh** on that note, then **Yes, read again**, to read Microsoft again and replace today's copy. Reports made from kept results (such as a saved health check) are always current. Live pages, alerts, administration mode checks and the checks before a change always read fresh.
+
 **Client report pack.** The card at the top makes one zip for a month. Choose the month (last month to start with), who it's for (**The client**, which holds only reports marked for clients, or **Your team**, which holds every report) and the environments, then **Download the pack**. The zip holds:
 
 1. **Executive summary and contents** (Word): the health score and its trend, the areas that need attention with their breakdown, an "at a glance" table of the overview figures, the list of files in the pack, and the reports left out and why.
@@ -727,6 +729,8 @@ The layers table lists direct customisations sitting on top of managed solutions
 For a focused health run, open **Run health check** and select only plug-ins and integrations, auditing or unmanaged layers. Each shortcut replaces the current selection. Review the checks before choosing **Run**.
 
 Under **Power Platform → Health & monitoring**, open **Health check** and choose an environment. Choose **Run health check** to see the checks available for this build and plan. Expand an area to read its checks or use the separate checkbox to select the group. Searching expands matches and limits group selection to matching checks. **Select all** and **Clear all** apply to the whole list. All are selected initially. Choose **None** to start over, tick an area or individual checks, or use **Find a check**. While searching, the area checkbox applies to matching checks only. Choose **Run** to read Dataverse without changing it.
+
+**Once a day.** Each environment gets one full health check a day (UK time). Running it again the same day shows a message with the time it last ran; you can open today's results, run only the checks that weren't green (to confirm a fix), or choose **Run again** and give a reason, which goes in the audit log. A stopped run doesn't count.
 
 **Environments** starts with the current environment. Select several or choose **All environments** to run the same checks in each, one at a time. Search narrows the buttons and preserves your selection. Review the names before choosing **Run**. After the server accepts a multi-environment run you can close this tab. The server must stay running. Each review counts towards the hourly run limit.
 

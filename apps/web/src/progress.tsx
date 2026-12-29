@@ -3,7 +3,7 @@ import { useEffect, useState, useSyncExternalStore } from "react";
 import { Dismiss16Regular } from "@fluentui/react-icons";
 
 type Task = { id?: string; title: string; detail?: string; done?: number; total?: number; started: number; hidden?: boolean; route?: string };
-type Notice = { id: string; intent: "success" | "error" | "info"; text: string; url?: string; filename?: string; route?: string };
+type Notice = { id: string; intent: "success" | "error" | "info"; text: string; url?: string; filename?: string; route?: string; action?: { label: string; confirm?: string; run: () => void } };
 
 let pending: Task[] = [];
 let notices: Notice[] = [];
@@ -95,6 +95,26 @@ export function notifyDownloadError(label: string, message: string) {
   emit();
 }
 
+/** Says a download was today's kept copy, with a Refresh that asks first and then reads Microsoft again. */
+export function notifyCopy(text: string, refresh: () => void) {
+  const id = String(Date.now()) + "-" + crypto.getRandomValues(new Uint32Array(1))[0]!.toString(36).slice(0, 4);
+  notices = [...notices, { id, intent: "info" as const, text, action: { label: "Refresh", confirm: "Read Microsoft again and replace today's copy?", run: refresh } }].slice(-5);
+  emit();
+}
+
+/** The first press of a notice's button asks; the second carries it out. */
+function pressAction(id: string) {
+  const n = notices.find((x) => x.id === id);
+  if (!n?.action) return;
+  if (n.action.confirm) {
+    notices = notices.map((x) => (x.id === id ? { ...x, text: n.action!.confirm!, action: { label: "Yes, read again", run: n.action!.run } } : x));
+    emit();
+    return;
+  }
+  n.action.run();
+  dismissNotice(id);
+}
+
 function dismissNotice(id: string) {
   const target = notices.find((n) => n.id === id);
   if (target?.url) URL.revokeObjectURL(target.url);
@@ -177,7 +197,12 @@ export function ReadyDownloads() {
 export function Toasts() {
   const items = useSyncExternalStore(subscribe, () => notices);
   useEffect(() => {
-    const timers = items.filter((n) => n.intent !== "error" && !n.url).map((n) => setTimeout(() => dismissNotice(n.id), 15000));
+    const on = (e: Event) => { const d = (e as CustomEvent<{ text: string; refresh: () => void }>).detail; notifyCopy(d.text, d.refresh); };
+    window.addEventListener("pcx-report-copy", on);
+    return () => window.removeEventListener("pcx-report-copy", on);
+  }, []);
+  useEffect(() => {
+    const timers = items.filter((n) => n.intent !== "error" && !n.url && !n.action).map((n) => setTimeout(() => dismissNotice(n.id), 15000));
     return () => timers.forEach(clearTimeout);
   }, [items]);
   if (!items.length) return null;
@@ -188,6 +213,7 @@ export function Toasts() {
         <MessageBarActions containerAction={<Button size="small" appearance="transparent" aria-label="Dismiss" icon={<Dismiss16Regular />} onClick={() => dismissNotice(n.id)} />}>
           {n.route && n.route !== location.hash && <Button size="small" appearance="primary" onClick={() => { location.hash = n.route!; dismissNotice(n.id); }}>Open</Button>}
           {n.url && n.filename && <Button size="small" appearance="primary" onClick={() => triggerSave(n.url!, n.filename!)}>Download again</Button>}
+          {n.action && <Button size="small" appearance="primary" onClick={() => pressAction(n.id)}>{n.action.label}</Button>}
         </MessageBarActions>
       </MessageBar>
     ))}

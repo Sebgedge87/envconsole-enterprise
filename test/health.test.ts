@@ -9,7 +9,9 @@ import { fakeMicrosoft, moduleServer } from "./modulekit.js";
 const health = { manifest: HEALTH_MANIFEST, handlers: HEALTH_HANDLERS };
 const path = "/api/health/run?environment=dev";
 const history = "/api/health/history?environment=dev";
-const post = { method: "POST", body: {} };
+// These tests run the same environment several times in one day, so each run gives a reason.
+const again = { again: true, reason: "Test run" };
+const post = { method: "POST", body: { ...again } };
 
 it("weights only measured areas, caps security reds and requires at least half coverage", () => {
   const rows: CheckResult[] = [
@@ -77,7 +79,7 @@ it("stops between reads and excludes incomplete runs from comparisons", async (t
   } });
   t.after(s.close);
   const token = "a".repeat(36);
-  const pending = s.call(path, "con", { method: "POST", body: { token } });
+  const pending = s.call(path, "con", { method: "POST", body: { token, ...again } });
   await started;
   try {
     const job = (await s.call(history + "&progress=1")).json.active;
@@ -284,7 +286,7 @@ it("rates every check (35 rewritten, the rest through the original code), exclud
   assert.ok(ms.sent.every((r) => r.method === "GET"));
   assert.equal(ms.sent.filter((r) => r.url.includes("flowruns?")).length, 1);
   const select = async (n: number) => (await s.call(path, "con", { method: "POST",
-    body: { checks: run.checks.slice(0, n).map((c: CheckResult) => c.id) } })).json;
+    body: { checks: run.checks.slice(0, n).map((c: CheckResult) => c.id), ...again } })).json;
   assert.equal((await select(34)).coverage.score, null);
   assert.equal(typeof (await select(35)).coverage.score, "number");
   await s.store.putState("plan", JSON.stringify({ plan: "essentials" }));
@@ -320,7 +322,7 @@ it("runs only selected sources and prevents partial reviews from replacing overv
   const ms = fakeMicrosoft([["GET", /.*/, 200, { value: [] }]]);
   const s = await moduleServer([health], ms);
   t.after(s.close);
-  const choose = (checks: string[]) => s.call(path, "con", { method: "POST", body: { checks } });
+  const choose = (checks: string[]) => s.call(path, "con", { method: "POST", body: { checks, ...again } });
   assert.equal((await s.call(history, "con")).json.available.length, 69);
   assert.equal((await choose([])).status, 400);
   assert.equal((await choose(["unknown"])).status, 400);
@@ -384,7 +386,7 @@ it("keeps schema reads bounded and excludes incomplete results and system owners
   const s = await moduleServer([health], ms);
   t.after(s.close);
   const checks = [31, 52, 55, 56].map((i) => legacyIds.get("c" + i));
-  const run = (await s.call(path, "con", { method: "POST", body: { checks } })).json;
+  const run = (await s.call(path, "con", { method: "POST", body: { checks, ...again } })).json;
   assert.deepEqual(checks.map((id) => run.checks.find((c: CheckResult) => c.id === id).rating), ["not-run", "amber", "not-run", "red"]);
   assert.equal(ms.sent.filter((r) => r.url.includes("IsCustomEntity")).length, 1);
   assert.equal(ms.sent.filter((r) => r.url.includes("/Attributes")).length, 6);

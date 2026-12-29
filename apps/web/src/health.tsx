@@ -4,7 +4,7 @@ import { HealthDownload } from "./health-download.js";
 import { ActionDialog, useReview } from "./dialog.js";
 import { Button, Checkbox, Field, Input } from "@fluentui/react-components";
 import { useEffect, useRef, useState } from "react";
-import { api, download } from "./api.js";
+import { ApiError, api, download } from "./api.js";
 import { ArrowDownload20Regular } from "@fluentui/react-icons";
 import { DataTable, EnvMatrix, type Env, LineChart, Section, useEnvironment } from "./kit.js";
 import { Head, NeedClient, State, useAction, useData, type PageProps } from "./pages.js";
@@ -290,6 +290,18 @@ function Results({ id, name, envs, me, onInspect }: Readonly<{ me: PageProps["me
     prevBatchRunning.current = batchRunning;
   }, [batchRunning, again]);
   const result = data?.runs.find((r) => r.id === selected) ?? data?.runs[0];
+  // A health check runs once a day per environment. If it already ran, say so and offer to run again with a reason.
+  const post = async (path: string, body: Record<string, unknown>, after: () => void) => {
+    try {
+      await api(path, { method: "POST", body });
+    } catch (e) {
+      if (e instanceof ApiError && e.status === 409 && /today/.test(e.message)) review.open({
+        title: "Already checked today", detail: e.message, action: "Run again", field: "Reason", required: true,
+        submit: async (reason) => { void api(path, { method: "POST", body: { ...body, again: true, reason } }).catch(() => undefined).finally(after); setTimeout(after, 800); }
+      });
+      throw e;
+    }
+  };
   const valueFor = () => {
     if (batchRunning) return (batch.stop?"Stopping · ":"")+finished+" of "+batch.items.length+" environments finished"+(current?" · "+current.envName:"");
     const valueFor2 = () => {
@@ -311,14 +323,14 @@ function Results({ id, name, envs, me, onInspect }: Readonly<{ me: PageProps["me
           if (targets.length > 1 || targets[0]?.id !== id) {
             void start.run(async () => {
               stop.clear();
-              await api("/api/health/batch", { method: "POST", body: { environments: targets.map((t) => t.id), checks } });
-              batchData.again();
-              watchUntilDone("health-batch", "#/health", async () => {
+              const watch = () => { batchData.again(); watchUntilDone("health-batch", "#/health", async () => {
                 const b = (await api<{ batch: HealthBatch | null }>("/api/health/batch")).batch;
                 if (!b || b.status === "running") return { done: false };
                 const failed = b.items.filter((i) => i.status === "error").length;
                 return { done: true, error: failed > 0, text: `Health check finished for ${b.items.length} environment${b.items.length === 1 ? "" : "s"}${failed ? (" · " + failed + " failed") : ""}.` };
-              });
+              }); };
+              await post("/api/health/batch", { environments: targets.map((t) => t.id), checks }, watch);
+              watch();
             }, "Multi-environment run queued on the server. You can close this tab and remaining environments will still finish.");
             return;
           }
@@ -326,7 +338,7 @@ function Results({ id, name, envs, me, onInspect }: Readonly<{ me: PageProps["me
             stop.clear();
             select("");
             try {
-              await api("/api/health/run" + query, { method: "POST", body: { checks } });
+              await post("/api/health/run" + query, { checks }, again);
               if (!location.hash.startsWith("#/health")) notify("Health check finished.", "success", "#/health");
             } catch (e) {
               if (!location.hash.startsWith("#/health")) notify(`Health check failed: ${e instanceof Error ? e.message : "it stopped"}`, "error", "#/health");

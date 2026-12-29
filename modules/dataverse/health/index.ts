@@ -141,6 +141,31 @@ export interface HealthBatch {
 }
 
 const limiter = new RunLimiter();
+
+/** The day a time falls on in the UK, as yyyy-mm-dd. Pure. */
+export const ukDay = (d: Date) => new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/London" }).format(d);
+
+/**
+ * Whether a health run may go ahead today. One complete run per environment per day; after that only the
+ * checks that weren't green can be run again (to confirm a fix), unless someone runs it again with a reason. Pure.
+ */
+export function sameDay(runs: Pick<Run, "at" | "incomplete" | "findings">[], ids: string[], now: Date): { ok: true } | { ok: false; at: string } {
+  const today = runs.find((r) => !r.incomplete && ukDay(new Date(r.at)) === ukDay(now));
+  if (!today) return { ok: true };
+  const open = new Set(today.findings.filter((f) => f.rating !== "green").map((f) => f.id));
+  return ids.length && ids.every((id) => open.has(id)) ? { ok: true } : { ok: false, at: today.at };
+}
+
+/** The reason for running again on the same day, or an error. */
+function againReason(body: unknown): string | undefined {
+  const b = (body ?? {}) as { again?: unknown; reason?: unknown };
+  if (b.again !== true) return undefined;
+  const reason = typeof b.reason === "string" ? b.reason.trim() : "";
+  if (reason.length < 3) throw new HttpError(400, "Give a reason for running the health check again today.");
+  return reason.slice(0, 500);
+}
+
+const RAN_TODAY = (name: string, at: string) => `${name} was checked today at ${new Date(at).toLocaleTimeString("en-GB", { timeZone: "Europe/London", hour: "2-digit", minute: "2-digit" })}. Open today's results, run only the checks that weren't green, or run it again with a reason.`;
 const active = new Map<string, { id: string; token?: string; stop: boolean; done: number; steps: number }>();
 const activeBatches = new Map<string, HealthBatch>();
 
@@ -617,7 +642,17 @@ export const HEALTH_HANDLERS: Record<string, RouteHandler> = {
     const ids = body.checks === undefined ? available.map((check) => check.id) : body.checks;
     if (!Array.isArray(ids) || !ids.length || ids.some((id) => !available.some((check) => check.id === id)))
       throw new HttpError(400, "Choose at least one available check.");
+    const reason = againReason(c.body);
+    if (!reason) {
+      const done: string[] = [];
+      for (const e of targets) {
+        const day = sameDay((await c.store.listRecords<Run>(`client/${c.ctx.clientId}/health/dataverse/${e.id}`, 10)).map((r) => r.data), ids as string[], new Date());
+        if (!day.ok) done.push(e.name);
+      }
+      if (done.length) throw new HttpError(409, `Already checked today: ${done.join(", ")}. Leave ${done.length === 1 ? "it" : "them"} out, run only the checks that weren't green, or run again with a reason.`);
+    }
     limiter.take(c.ctx.orgId, c.ctx.principal.id, false);
+    if (reason) await writeAudit(c.store, c.ctx, { what: "health.run-again", clientId: c.ctx.clientId, result: "ok", detail: { reason, environments: targets.map((t) => t.id) } });
     const batch: HealthBatch = {
       id: randomUUID(),
       startedAt: new Date().toISOString(),
@@ -679,7 +714,13 @@ export const HEALTH_HANDLERS: Record<string, RouteHandler> = {
     const ids = requested === undefined ? available.map((check) => check.id) : requested;
     if (!Array.isArray(ids) || !ids.length || ids.some((id) => !available.some((check) => check.id === id)))
       throw new HttpError(400, "Choose at least one available check.");
+    const reason = againReason(c.body);
+    if (!reason) {
+      const day = sameDay((await c.store.listRecords<Run>(collection, 10)).map((r) => r.data), ids as string[], new Date());
+      if (!day.ok) throw new HttpError(409, RAN_TODAY(env.name, day.at));
+    }
     limiter.take(c.ctx.orgId, c.ctx.principal.id, false);
+    if (reason) await writeAudit(c.store, c.ctx, { what: "health.run-again", ...(c.ctx.clientId ? { clientId: c.ctx.clientId } : {}), environment: env.id, result: "ok", detail: { reason } });
     const token = (c.body as { token?: unknown } | undefined)?.token;
     const hub = await c.systems();
     return executeHealthRun({

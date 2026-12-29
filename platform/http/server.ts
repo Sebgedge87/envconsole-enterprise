@@ -11,7 +11,7 @@ import { legacyReadFailure } from "../legacy/readErrors.js";
 import { brandReport } from "../documents/brand.js";
 import { exportNames, readTableExport, tableWorkbook } from "../documents/tableexport.js";
 import { buildPack, PACK_REPORT, type PackAudience } from "../legacy/pack.js";
-import { randomUUID } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import { overview } from "./overview.js";
 import { executive, executiveWorkbook } from "./executive.js";
 import { readTiles, type TileAnswer, type TileWork } from "../kernel/tiles.js";
@@ -170,6 +170,18 @@ export function securityHeaders(hosted: boolean): Record<string, string> {
     "cross-origin-opener-policy": "same-origin",
     ...(hosted ? { "strict-transport-security": "max-age=31536000; includeSubDomains" } : {})
   };
+}
+
+/** The day a time falls on in the UK, as yyyy-mm-dd. Pure. */
+export const ukDay = (d: Date) => new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/London" }).format(d);
+
+/** A report file kept for the day, so a second download that day doesn't read Microsoft again. */
+interface ReportCopy { day: string; at: string; type: string; name?: string; file: string; text: boolean }
+
+/** Where today's copy of a report download is kept: per client, path and query (without `refresh`). Pure. */
+export function reportCopyKey(clientId: string, url: URL): string {
+  const q = [...url.searchParams].filter(([k]) => k !== "refresh").sort(([a, x], [b, y]) => a.localeCompare(b) || x.localeCompare(y));
+  return `client/${clientId}/report-copies/${createHash("sha256").update(url.pathname + "?" + new URLSearchParams(q).toString()).digest("hex").slice(0, 40)}`;
 }
 
 function readBody(req: IncomingMessage): Promise<unknown> {
@@ -501,6 +513,11 @@ export function createApiServer(o: ServerOptions): Server {
     return send(res, f.status ?? 200, f.file, f.type, outName ? attachment(outName) : {});
   };
 
+  // The paths that give report files: from the manifests, and any seen giving a file since start-up.
+  const fileRoutes = new Set<string>();
+  let reportPaths: Set<string> | undefined;
+  const reportRoutes = () => (reportPaths ??= new Set(o.registry.list().flatMap((m) => m.reports.map((r) => r.route).filter((r): r is string => !!r)).map((r) => r.split("?")[0]!)));
+
   const api = async (req: IncomingMessage, res: ServerResponse, url: URL) => {
     // A change sent from another site's page is refused (the browser always sends Origin on those).
     const origin = req.headers.origin;
@@ -526,12 +543,34 @@ export function createApiServer(o: ServerOptions): Server {
       throw new HttpError(403, decision.reason ?? "Not allowed.");
     }
     const handler = o.handlers[`${req.method} ${url.pathname}`] as RouteHandler;
+    // Reports are made once a day: a second download the same day gets today's copy, unless asked to read again.
+    const fileish = fileRoutes.has(url.pathname) || url.searchParams.has("format") || reportRoutes().has(url.pathname);
+    const copyKey = req.method === "GET" && s.clientId ? reportCopyKey(s.clientId, url) : undefined;
+    if (copyKey && fileish && url.searchParams.get("refresh") !== "1") {
+      const kept = await s.store.getState(copyKey).catch(() => undefined);
+      const copy = kept ? (JSON.parse(kept) as ReportCopy) : undefined;
+      if (copy && copy.day === ukDay(new Date())) {
+        res.setHeader("x-report-copy", copy.at);
+        await auditAccess(s, req, url);
+        return sendAnswer(s, res, { file: copy.text ? copy.file : Buffer.from(copy.file, "base64"), type: copy.type, ...(copy.name ? { name: copy.name } : {}) });
+      }
+    }
     // Every client-system call this request makes is counted for the API call meter.
     const hubs: ConnectorHub[] = [];
     const meterAfter = () => s.clientId && hubs.length ? recordCalls(s.store, s.clientId, { module: o.registry.route(req.method ?? "GET", url.pathname)?.module.id ?? "platform", key: `${req.method} ${url.pathname}` }, hubs) : Promise.resolve();
     const answer = await handler(await routeCall(s, req, url, hubs)).finally(meterAfter);
     // Tells the page when it read from Microsoft, for its "Read 10:42 today" line.
-    if (hubs.some((h) => [...h.calls()].some(([, n]) => n > 0))) res.setHeader("x-read-from-microsoft", new Date().toISOString());
+    const readMicrosoft = hubs.some((h) => [...h.calls()].some(([, n]) => n > 0));
+    if (readMicrosoft) res.setHeader("x-read-from-microsoft", new Date().toISOString());
+    // Only files that read Microsoft are kept: one made from kept data (a saved health run) is always current.
+    if (copyKey && readMicrosoft && answer && typeof answer === "object" && "file" in answer && "type" in answer && ((answer as { status?: number }).status ?? 200) === 200) {
+      const f = answer as { file: string | Buffer; type: string; name?: string };
+      fileRoutes.add(url.pathname);
+      const now = new Date();
+      const copy: ReportCopy = { day: ukDay(now), at: now.toISOString(), type: f.type, ...(f.name ? { name: f.name } : {}), text: typeof f.file === "string", file: typeof f.file === "string" ? f.file : f.file.toString("base64") };
+      // A file too large for one stored value simply isn't kept.
+      await s.store.putState(copyKey, JSON.stringify(copy)).catch(() => undefined);
+    }
     await auditAccess(s, req, url);
     return sendAnswer(s, res, answer);
   };

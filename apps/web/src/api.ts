@@ -120,6 +120,12 @@ export async function downloadFile(path: string, fallbackName: string, post?: un
   a.href = url;
   a.download = filename;
   a.click();
+  // A report made earlier today: say so, and offer to read Microsoft again.
+  const copyAt = r.headers.get("x-report-copy");
+  if (copyAt && post === undefined) {
+    const time = new Date(copyAt).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" });
+    window.dispatchEvent(new CustomEvent("pcx-report-copy", { detail: { text: `${filename} is today's copy, made at ${time}.`, refresh: () => void downloadFile(path + (path.includes("?") ? "&" : "?") + "refresh=1", fallbackName, undefined, client) } }));
+  }
   return { url, filename };
 }
 
