@@ -297,7 +297,14 @@ function Results({ id, name, envs, me, onInspect }: Readonly<{ me: PageProps["me
     } catch (e) {
       if (e instanceof ApiError && e.status === 409 && /today/.test(e.message)) review.open({
         title: "Already checked today", detail: e.message, action: "Run again", field: "Reason", required: true,
-        submit: async (reason) => { void api(path, { method: "POST", body: { ...body, again: true, reason } }).catch(() => undefined).finally(after); setTimeout(after, 800); }
+        // The dialog closes at once; the run's progress and any refusal (limit, permission) show under the Run button.
+        submit: async (reason) => {
+          void start.run(async () => {
+            const pending = api(path, { method: "POST", body: { ...body, again: true, reason } });
+            const early = setTimeout(after, 800);
+            try { await pending; } finally { clearTimeout(early); after(); }
+          }, "");
+        }
       });
       throw e;
     }

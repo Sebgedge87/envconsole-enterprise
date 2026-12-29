@@ -56,6 +56,8 @@ export function useEnvironment(client: string): { env: Env | undefined; list: En
   // The go-to search (Ctrl+K) can choose an environment too.
   useEffect(() => {
     const on = () => setId(remembered(key) ?? "");
+    // A different client: use the environment last chosen for that client.
+    on();
     addEventListener("ece-env", on);
     return () => removeEventListener("ece-env", on);
   }, [key]);

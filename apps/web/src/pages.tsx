@@ -6,7 +6,7 @@ import { ActionDialog, useReview } from "./dialog.js";
 import { accentColours, brandThemes } from "./brandtheme.js";
 import { Button, Checkbox, Field, FluentProvider, Input, MessageBar, MessageBarBody, Radio, RadioGroup, Spinner, Switch, Table, TableBody, TableCell, TableHeader, TableHeaderCell, TableRow, Textarea } from "@fluentui/react-components";
 import { Add20Regular, ArrowClockwise16Regular, ArrowDownload20Regular, ArrowUpload20Regular, Edit20Regular, CheckmarkCircle20Regular, Delete20Regular } from "@fluentui/react-icons";
-import { useCallback, useEffect, useState, type FormEvent, type ReactNode } from "react";
+import { useCallback, useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { Choice } from "./choice.js";
 import { DataTable, Section } from "./kit.js";
 import { PALETTES, PinButton, setPref, usePrefs } from "./prefs.js";
@@ -31,7 +31,10 @@ export function useData<T>(path: string | null): { data: T | undefined; error: s
     "Loading "+route.slice(5).replace(/[/-]/g," "));
   // Read again when the chosen client changes, even if the address doesn't name it.
   const client = currentClientId();
+  // The client the shown data was read for: after a switch, the last client's answer is never shown.
+  const shownFor = useRef(client);
   useEffect(() => {
+    if (shownFor.current !== client) { shownFor.current = client; setData(undefined); }
     if (!path) {
       setLoading(false);
       return;
