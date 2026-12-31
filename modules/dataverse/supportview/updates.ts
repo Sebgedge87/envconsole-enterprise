@@ -5,6 +5,7 @@ import { collectDigest, DEFAULT_DIGEST_SOURCES, DIGEST_ROLES, digestMessage, cli
 import { DEPARTMENTS, departmentDigest, readMessageCenter, saveMessageCenter, loadMessageCenter, linkPlans } from "../../../legacy/src/core/messagecenter.js";
 import { messageDocx, messageMarkdown } from "../../../legacy/src/core/monthlymessage.js";
 import { fetchRoadmap, parseRoadmap } from "./aiatwork.js";
+import { featureItems, messageItems, timelineSection } from "./roadmap.js";
 import { saveReleasePlans, loadReleasePlans, releaseImpact, snapshotProducts, impactWorkbook } from "../../../legacy/src/core/releaseplans.js";
 import { releaseReport, releaseReportDocx } from "../../../legacy/src/core/releasereport.js";
 import { HttpError, type RouteCall, type RouteHandler } from "../../../platform/http/server.js";
@@ -112,7 +113,14 @@ export const updates:Record<string,RouteHandler>={
     if(format) {
       if(!snap || !meta) throw new HttpError(409,"Load release plans and take a discovery snapshot first.");
       if(format==="xlsx") return {file:impactWorkbook([{env:env.name,impacts}]),name:"release-wave.xlsx",type:"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"};
-      if(format==="docx") return word(releaseReportDocx(releaseReport({env:env.name,impacts,today,days,meta,snapshotAt:snap.capturedAt,products,mc})),"release-wave");
+      if(format==="docx") {
+        const rep=releaseReport({env:env.name,impacts,today,days,meta,snapshotAt:snap.capturedAt,products,mc});
+        // The Roadmap page's timeline for this environment, after the summary.
+        const until=new Date(Date.parse(today+"T00:00:00Z")+days*86_400_000).toISOString().slice(0,10);
+        const all=(await loadMessageCenter(store))?.messages??[];
+        rep.sections.splice(1,0,timelineSection([...featureItems([{env:env.name,impacts}]),...messageItems(all,today,until)]));
+        return word(releaseReportDocx(rep),"release-wave");
+      }
       throw new HttpError(400,"Choose Word or Excel.");
     }
     return {meta,impacts,mc,products,snapshotAt:snap?.capturedAt,missing:Object.keys(snap?.errors??{}),canRun:can(c.ctx,c.access,"supportview.run")};

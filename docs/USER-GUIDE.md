@@ -61,7 +61,7 @@ Microsoft replaced its release planner and the twice-yearly release waves with t
 
 Open **Change and release → Release wave impact** and select a Dataverse environment. Take a discovery snapshot in **Support view** first. With run permission, choose **Fetch from Microsoft** to read the roadmap's public feed, or export the roadmap from its site as CSV and import the file. Only Dynamics 365 and Power Platform items are kept. An old release planner download (Excel or CSV with Product name and Feature name) still imports. Importing replaces the list for this client.
 
-Choose a look-ahead period. The results match Microsoft products and components in the snapshot. Check the snapshot date and any missing data. Related Message Center posts appear when the saved notice mentions the feature. The automatic-only filter affects the table. Word and Excel include all matches for the environment and period. The combined Excel export requires complete discovery for every Dataverse environment.
+Choose a look-ahead period. The results match Microsoft products and components in the snapshot. Check the snapshot date and any missing data. Related Message Center posts appear when the saved notice mentions the feature. The automatic-only filter affects the table. Word and Excel include all matches for the environment and period. The Word report also has a **Timeline** after the summary: the same month-by-month view as the Roadmap page, with this environment's features and Microsoft's planned changes and retirements from Message Center for the period. The combined Excel export requires complete discovery for every Dataverse environment.
 
 ## Roadmap
 

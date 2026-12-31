@@ -110,6 +110,20 @@ export function timeline(items: RoadmapItem[]): RoadmapItem[] {
 const KIND = { feature: "Feature", retirement: "Retirement", change: "Change" };
 const monthName = (m: string) => (m === "now" ? "Now" : new Date(`${m}-01T00:00:00Z`).toLocaleDateString("en-GB", { month: "long", year: "numeric", timeZone: "UTC" }));
 
+/** The timeline as a report section: one row per item, month by month, as on the Roadmap page. Pure. */
+export function timelineSection(items: RoadmapItem[]): { heading: string; text: string[]; table?: { header: string[]; rows: string[][] } } {
+  const rows = timeline(items).map((i) => [
+    monthName(i.month), i.date && i.month !== "now" ? new Date(`${i.date.slice(0, 10)}T00:00:00Z`).toLocaleDateString("en-GB", { day: "numeric", month: "short", timeZone: "UTC" }) : "",
+    KIND[i.kind] + (i.automatic ? " (turns on by itself)" : ""), i.product, i.title, i.stage ?? ""
+  ]);
+  if (!rows.length) return { heading: "Timeline", text: ["Nothing is planned in this period."] };
+  return {
+    heading: "Timeline",
+    text: ["Everything in this report and Microsoft's planned changes and retirements from Message Center, month by month. The same timeline is on the Roadmap page."],
+    table: { header: ["Month", "Day", "Kind", "Product", "What", "Stage"], rows }
+  };
+}
+
 /** The timeline as a workbook. */
 export function roadmapWorkbook(a: RoadmapAnswer): Buffer {
   const H = (s: string): XCell => ({ v: s, s: "head" });

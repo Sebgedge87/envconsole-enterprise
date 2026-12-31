@@ -34,6 +34,11 @@ it("builds saved editions, links client posts to release impacts and gates impor
   for(const path of [wave+"&all=1&format=xlsx",wave+"&format=xlsx",wave+"&format=docx",digest+"&format=docx",digest+"&env=dev&format=docx"])
     assert.equal((await s.call(path,"vic")).bytes.subarray(0,2).toString(),"PK",path);
   assert.equal((await s.call(digest+"&format=md","vic")).status,200);
+  // The Word report carries the Roadmap timeline, with the feature on it.
+  const { zipFiles } = await import("../platform/documents/zip.js");
+  const xml=zipFiles((await s.call(wave+"&format=docx","vic")).bytes,(n)=>n==="word/document.xml")[0]!.data.toString();
+  assert.match(xml,/Timeline/);
+  assert.ok(xml.includes(feature),"the timeline lists the feature");
   assert.equal(ms.sent.length,1);
   assert.equal(ms.sent[0]!.method,"GET");
 });
