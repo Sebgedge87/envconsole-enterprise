@@ -52,6 +52,14 @@ it("reads every Dataverse environment with GET only and makes a workbook", async
   ]);
   const s = await moduleServer(CORE_MODULES, ms);
   t.after(s.close);
+  // A What changed day kept for PROD, and an empty one, which isn't listed.
+  const { legacyStore } = await import("../platform/legacy/bridge.js");
+  const { dayCollection } = await import("../legacy/src/core/changes.js");
+  const legacy = legacyStore(s.store, { orgId: "org-a", clientId: "acme", principal: { id: "alex", kind: "staff" } });
+  const day = iso(2).slice(0, 10), quiet = iso(3).slice(0, 10);
+  const rec = (id: string, total: number) => ({ id, env: { name: "PROD", url: "https://acme.crm11.dynamics.com" }, capturedAt: id, counts: { added: total, changed: 0, removed: 0, total }, byArea: { Solutions: total }, changes: [], more: 0, errors: [] });
+  await legacy.putRecord(dayCollection("https://acme.crm11.dynamics.com", day.slice(0, 7)), day, rec(day, 3));
+  await legacy.putRecord(dayCollection("https://acme.crm11.dynamics.com", quiet.slice(0, 7)), quiet, rec(quiet, 0));
   assert.equal((await s.call("/api/versions/history?days=0", "vic")).status, 400);
   const r = await s.call("/api/versions/history?days=90", "vic");
   assert.equal(r.status, 200, JSON.stringify(r.json));
@@ -59,6 +67,7 @@ it("reads every Dataverse environment with GET only and makes a workbook", async
   assert.equal(r.json.history.length, 2, "the 400-day-old import is outside the period");
   assert.deepEqual(r.json.installed.prod.map((x: { solution: string }) => x.solution), ["Core"], "Microsoft's own are left out");
   assert.equal(r.json.lastGood[0].previous.version, "0.9", "last good versions use the whole history read");
+  assert.deepEqual(r.json.daily.map((d: { day: string; env: string; total: number; areas: string }) => [d.day, d.env, d.total, d.areas]), [[day, "PROD", 3, "Solutions 3"]], "What changed's days are in the changelog; quiet days aren't");
   const wb = await s.call("/api/versions/workbook?days=90", "vic");
   assert.equal(wb.bytes.subarray(0, 2).toString(), "PK");
   assert.ok(ms.sent.every((x) => x.method === "GET"));

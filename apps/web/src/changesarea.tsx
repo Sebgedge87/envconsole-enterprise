@@ -80,7 +80,11 @@ function Calendar({ month, days, chosen, onChoose }: Readonly<{ month: string; d
 /** The What changed page. */
 export function WhatChanged({ me, client }: Readonly<PageProps>) {
   const { env, picker, loading, error } = useEnvironment(client);
-  const [month, setMonth] = useState(thisMonth());
+  // A link can open a month: #/whatchanged?month=YYYY-MM (Versions & changelog's daily pictures).
+  const [month, setMonth] = useState(() => {
+    const m = new URLSearchParams(location.hash.split("?")[1] ?? "").get("month");
+    return m && /^\d{4}-(0[1-9]|1[0-2])$/.test(m) ? m : thisMonth();
+  });
   const [chosen, setChosen] = useState<string>();
   const run = useAction();
   const file = useAction();

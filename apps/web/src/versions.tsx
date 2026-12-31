@@ -13,7 +13,8 @@ import { Head, NeedClient, State, useAction, useData, type PageProps } from "./p
 interface History { id: string; envId: string; env: string; solution: string; version: string; operation: string; kind?: string; managed?: boolean; publisher?: string; start: string; end?: string; ok?: boolean; error?: string }
 interface Installed { solution: string; name: string; version: string; managed: boolean; publisher: string }
 interface LastGood { envId: string; env: string; solution: string; latest: { version: string; at: string; ok?: boolean }; inPlace?: { version: string; at: string }; previous?: { version: string; at: string }; failedSince: number; previousIn: string[] }
-interface Answer { at: string; environments: { id: string; name: string; production: boolean }[]; history: History[]; installed: Record<string, Installed[]>; lastGood: LastGood[]; errors: Record<string, string> }
+interface Daily { id: string; envId: string; env: string; day: string; added: number; changed: number; removed: number; total: number; areas: string; errors: number }
+interface Answer { at: string; environments: { id: string; name: string; production: boolean }[]; history: History[]; installed: Record<string, Installed[]>; lastGood: LastGood[]; errors: Record<string, string>; daily?: Daily[] }
 
 const DAYS = [{ value: "30", label: "30 days" }, { value: "90", label: "90 days" }, { value: "365", label: "A year" }];
 const day = (d?: string) => (d ? new Date(d).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" }) : "");
@@ -87,6 +88,18 @@ export function VersionsPage({ me, client }: Readonly<PageProps>) {
               { key: "operation", label: "What", value: (h) => `${h.operation}${h.kind ? ` (${h.kind})` : ""}` },
               { key: "result", label: "Result", value: (h) => (h.ok === false ? 0 : 1), render: (h) => <><Result ok={h.ok} />{h.error && <div className="tile-sub">{h.error}</div>}</> },
               { key: "publisher", label: "Publisher", value: (h) => h.publisher ?? "" }
+            ]} />
+        </Section>
+        <Section title="Daily picture" sub={`What changed's daily comparison of each environment, for the days with changes in the last ${days} days. Open What changed for the detail of a day.`} flush>
+          <DataTable viewOwner={me} label="Daily picture" rows={a.daily ?? []} rowKey={(d) => d.id} pageSize={25} initialSort={{ key: "day", desc: true }} empty="No daily pictures with changes in this period. What changed records one a day for each environment."
+            columns={[
+              { key: "day", label: "Day", value: (d) => d.day, render: (d) => <a href={`#/whatchanged?month=${d.day.slice(0, 7)}`}>{day(d.day)}</a> },
+              { key: "env", label: "Environment", value: (d) => d.env },
+              { key: "total", label: "Changes", value: (d) => d.total },
+              { key: "added", label: "Added", value: (d) => d.added },
+              { key: "changed", label: "Changed", value: (d) => d.changed },
+              { key: "removed", label: "Removed", value: (d) => d.removed },
+              { key: "areas", label: "Areas", head: true, value: (d) => d.areas, render: (d) => <>{d.areas}{d.errors > 0 && <div className="tile-sub">{d.errors} part{d.errors === 1 ? "" : "s"} couldn't be read</div>}</> }
             ]} />
         </Section>
         <Section title="Going back to a last good version">

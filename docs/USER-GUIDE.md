@@ -263,7 +263,7 @@ Pick the environment you're deploying to and **Check**. The console looks for co
 ## Versions & changelog
 In **Change & release → Versions & changelog**, see every solution import, upgrade, update and uninstall in each Dataverse environment, from Dataverse's own solution history. It only reads.
 
-Choose how far back the history goes (30 days, 90 days or a year). **Download Excel** saves all three tables.
+Choose how far back the history goes (30 days, 90 days or a year). **Download Excel** saves all four tables.
 
 - **Last good versions**: for each of your solutions in each environment:
   - the latest import and whether it worked;
@@ -274,6 +274,7 @@ Choose how far back the history goes (30 days, 90 days or a year). **Download Ex
   Solutions whose latest import failed come first. Microsoft's own solutions are left out (they're updates; see **Updates & hotfixes**).
 - **Versions by environment**: your solutions as rows and environments as columns, with the ones that differ marked.
 - **History**: every operation, newest first, with its result and any error. Filter by solution.
+- **Daily picture**: each day **What changed** found changes in an environment, with how many were added, changed and removed, and in which areas. Select the day to open that month in What changed. Days with no changes aren't listed. These come from the console's own records, so nothing extra is read from Microsoft.
 
 **Going back** isn't done by the console. Export the last good version from an environment that has it and import it in Power Platform. Dataverse won't import a lower version of a managed solution over a higher one, so raise the version number when exporting, or uninstall and reinstall (which deletes the solution's data). Take a backup of production first.
 

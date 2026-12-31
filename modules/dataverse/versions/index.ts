@@ -14,6 +14,10 @@ import type { Environment } from "../../../platform/directory/directory.js";
 import { buildXlsx, type XCell } from "../../../platform/documents/xlsx.js";
 import { HttpError, type RouteCall, type RouteHandler } from "../../../platform/http/server.js";
 import type { ModuleManifest } from "../../../platform/kernel/manifest.js";
+import { monthDays, type DayRecord } from "../../../legacy/src/core/changes.js";
+import { legacyEnv, legacyStore } from "../../../platform/legacy/bridge.js";
+import type { OrgStore } from "../../../platform/storage/store.js";
+import type { TenantContext } from "../../../platform/tenancy/context.js";
 
 const F = "versions";
 const XLSX = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
@@ -176,6 +180,30 @@ export interface VersionsAnswer {
   installed: Record<string, Installed[]>;
   lastGood: LastGood[];
   errors: Record<string, string>;
+  /** What changed's daily pictures in the period, newest first (kept by the console; no Microsoft read). */
+  daily?: DailyRow[];
+}
+
+/** One day's What changed picture of one environment, for the changelog. */
+export interface DailyRow { id: string; envId: string; env: string; day: string; added: number; changed: number; removed: number; total: number; areas: string; errors: number }
+
+/** A kept What changed day as a changelog row: the busiest areas first. Pure. */
+export function dailyRow(r: DayRecord, env: Pick<Environment, "id" | "name">): DailyRow {
+  const areas = Object.entries(r.byArea ?? {}).filter(([, n]) => n > 0).sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).map(([a, n]) => `${a} ${n}`).join(", ");
+  return { id: `${env.id}|${r.id}`, envId: env.id, env: env.name, day: r.id, ...r.counts, areas, errors: r.errors?.length ?? 0 };
+}
+
+/** The What changed days kept for each Dataverse environment in the last `days` days, newest first. */
+export async function dailyPictures(store: OrgStore, ctx: TenantContext, envs: Environment[], days: number, now = new Date()): Promise<DailyRow[]> {
+  const since = new Date(now.getTime() - days * 86_400_000).toISOString().slice(0, 10);
+  const months: string[] = [];
+  for (let d = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1)); d.toISOString().slice(0, 7) >= since.slice(0, 7); d.setUTCMonth(d.getUTCMonth() - 1)) months.push(d.toISOString().slice(0, 7));
+  const legacy = legacyStore(store, ctx);
+  const rows: DailyRow[] = [];
+  for (const e of envs.filter((x) => x.kind === "dataverse"))
+    for (const m of months)
+      for (const r of await monthDays(legacy, legacyEnv(e).url, m)) if (r.id >= since && r.counts.total > 0) rows.push(dailyRow(r, e));
+  return rows.sort((a, b) => b.day.localeCompare(a.day) || a.env.localeCompare(b.env));
 }
 
 /** Reads every Dataverse environment of the client (in parallel, GET only). */
@@ -226,7 +254,10 @@ export function versionsWorkbook(a: VersionsAnswer): Buffer {
       rows: [["Solution", ...a.environments.map((e) => e.name)].map(H), ...sols.map((s) => [s, ...a.environments.map((e) => ver(e.id, s))])] },
     { name: "History", freezeRow: 1, widths: [12, 16, 30, 14, 12, 12, 10, 24, 60],
       rows: [["Date", "Environment", "Solution", "Version", "Operation", "Kind", "Result", "Publisher", "Error"].map(H),
-        ...a.history.map((h) => [dayOf(h.start), h.env, h.solution, h.version, h.operation, h.kind ?? "", resultOf(h.ok), h.publisher ?? "", h.error ?? ""])] }
+        ...a.history.map((h) => [dayOf(h.start), h.env, h.solution, h.version, h.operation, h.kind ?? "", resultOf(h.ok), h.publisher ?? "", h.error ?? ""])] },
+    { name: "Daily picture", freezeRow: 1, widths: [12, 16, 10, 10, 10, 10, 60],
+      rows: [["Date", "Environment", "Added", "Changed", "Removed", "Total", "Areas"].map(H),
+        ...(a.daily ?? []).map((d) => [d.day, d.env, d.added, d.changed, d.removed, d.total, d.areas])] }
   ], { title: "Versions & changelog" });
 }
 
@@ -240,11 +271,13 @@ const daysOf = (c: RouteCall) => {
 export const VERSIONS_HANDLERS: Record<string, RouteHandler> = {
   "GET /api/versions/history": async (c) => {
     if (!c.ctx.clientId) throw new HttpError(400, "Choose a client first.");
-    return readAll(await c.systems(), await c.directory.environments(c.ctx.clientId), daysOf(c));
+    const envs = await c.directory.environments(c.ctx.clientId);
+    return { ...(await readAll(await c.systems(), envs, daysOf(c))), daily: await dailyPictures(c.store, c.ctx, envs, daysOf(c)) };
   },
   "GET /api/versions/workbook": async (c) => {
     if (!c.ctx.clientId) throw new HttpError(400, "Choose a client first.");
-    const a = await readAll(await c.systems(), await c.directory.environments(c.ctx.clientId), daysOf(c));
+    const envs = await c.directory.environments(c.ctx.clientId);
+    const a = { ...(await readAll(await c.systems(), envs, daysOf(c))), daily: await dailyPictures(c.store, c.ctx, envs, daysOf(c)) };
     return { file: versionsWorkbook(a), type: XLSX, name: "versions-and-changelog.xlsx" };
   }
 };
