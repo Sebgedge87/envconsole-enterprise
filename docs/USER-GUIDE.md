@@ -324,6 +324,8 @@ Pick an environment and a solution. The page checks each of the solution's compo
 - **What it uses from Microsoft apps:** the Dynamics 365 apps and features the target environment must have.
 - **What would stop it being removed:** components outside the solution that use something in it. Change or remove those first.
 
+The **Impact diagram** draws this: the solutions it needs on the left, each line saying how many of their components it uses; the solution in the middle; and on the right the solutions whose components use it, which stop it being removed. Select a solution to pick out its line. On a phone, the diagram scrolls sideways inside its box.
+
 Under **One component**, choose any component of the solution to see what uses it and what it uses, drawn as three columns with the same links in tables underneath. Use it before deleting or changing a column, form or flow. A large solution takes a minute, as each component is checked in turn. It only reads the environment.
 
 ## Linked records

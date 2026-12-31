@@ -8,6 +8,7 @@ import { useState } from "react";
 import { DataTable, Section, useEnvironment, type Column } from "./kit.js";
 import { Labelled } from "./dataversearea.js";
 import { Head, NeedClient, State, useData, type PageProps } from "./pages.js";
+import { ModelDiagram, type ModelTable, type Rel } from "./datamodel.js";
 
 const CRUMB = "Dataverse & Power Platform";
 
@@ -95,6 +96,38 @@ function OneComponent({ me, env, report }: Readonly<{ me: PageProps["me"]; env: 
   );
 }
 
+/**
+ * The solution as a diagram: the solutions it needs on the left, it in the middle, and the solutions whose
+ * components would stop it being removed on the right. Each line says how many components. Uses the Data
+ * model page's layered layout. Click a solution to pick out its lines.
+ */
+function SolutionMap({ r, own, msft }: Readonly<{ r: Report; own: NeedGroup[]; msft: NeedGroup[] }>) {
+  const [focus, setFocus] = useState("");
+  const me = `this:${r.solution.uniqueName}`;
+  const nodes: ModelTable[] = [{ requested: me, found: true, logicalName: me, displayName: r.solution.uniqueName, sub: `This solution, ${r.solution.version}`, custom: true }];
+  const links: Rel[] = [];
+  const many = (n: number) => plural(n, "component");
+  for (const g of [...own, ...msft]) {
+    const id = `needs:${g.solution}`;
+    nodes.push({ requested: id, found: true, logicalName: id, displayName: g.name ?? g.solution, sub: g.microsoft ? "Microsoft app" : g.solution, custom: !g.microsoft });
+    links.push({ schemaName: `${id}>${me}`, type: "1:N", from: id, to: me, via: many(g.links.length), custom: false, withinList: true });
+  }
+  const blockers = new Map<string, number>();
+  for (const l of r.blocksRemoval) blockers.set(l.dependent.solution ?? "", (blockers.get(l.dependent.solution ?? "") ?? 0) + 1);
+  for (const [sol, n] of [...blockers].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))) {
+    const id = `blocks:${sol}`;
+    nodes.push({ requested: id, found: true, logicalName: id, displayName: sol || "Not in a solution", sub: "Uses it: stops removal", custom: false });
+    links.push({ schemaName: `${me}>${id}`, type: "1:N", from: me, to: id, via: `${n} use${n === 1 ? "s" : ""} it`, custom: false, withinList: true });
+  }
+  if (nodes.length === 1) return <p className="tile-sub">It needs nothing from another solution, and nothing outside it uses it.</p>;
+  return (
+    <>
+      <ModelDiagram tables={nodes} rels={links} focus={focus} onFocus={setFocus} label="solutions" gap={130} />
+      <p className="tile-sub">Left: solutions it needs, with how many of their components; import them first. Right: solutions with components that use it, which stop it being removed. Select one to pick out its line.</p>
+    </>
+  );
+}
+
 /** One group of needed components, folded unless open. */
 function NeedGroupView({ me, g, open }: Readonly<{ me: PageProps["me"]; g: NeedGroup; open: boolean }>) {
   return (
@@ -140,6 +173,7 @@ export function DependencyImpact({ me, client }: Readonly<PageProps>) {
                   <div className="tile"><div className="tile-label">Uses from Microsoft apps</div><div className="tile-value">{count(msft)}</div><div className="tile-sub">from {plural(msft.length, "app")}</div></div>
                   <div className="tile"><div className="tile-label">Stops it being removed</div><div className="tile-value">{r.removalError ? "?" : r.blocksRemoval.length}</div><div className="tile-sub">{r.removalError ? "couldn't check" : "outside components"}</div></div>
                 </div>
+                <Section title="Impact diagram"><SolutionMap r={r} own={own} msft={msft} /></Section>
                 <Section title={own.length ? `Needs ${plural(count(own), "component")} from ${plural(own.length, "of your other solutions", "of your other solutions")}` : "Needs nothing from your other solutions"}
                   sub={own.length ? "Import these solutions first (at least the version in this environment), or this one fails to import." : "As far as its components go, it doesn't depend on any other solution of yours or another publisher's."}>
                   {own.map((g) => <NeedGroupView key={g.solution} me={me} g={g} open={own.length <= 3} />)}

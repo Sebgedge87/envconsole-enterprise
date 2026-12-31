@@ -17,7 +17,7 @@ import { FromApps } from "./datamodelapps.js";
 const CRUMB = "Dataverse & Power Platform";
 
 /** One table in the check, as the page shows it. */
-export interface ModelTable { requested: string; found: boolean; logicalName?: string; schemaName?: string; displayName?: string; collectionName?: string; custom?: boolean; managed?: boolean; ownership?: string; isActivity?: boolean; primaryId?: string; primaryName?: string; suggestions?: string[] }
+export interface ModelTable { requested: string; found: boolean; logicalName?: string; schemaName?: string; displayName?: string; collectionName?: string; custom?: boolean; managed?: boolean; ownership?: string; isActivity?: boolean; primaryId?: string; primaryName?: string; suggestions?: string[]; /** The diagram's second line, when not the logical name (the Dependency impact diagram). */ sub?: string }
 /** One relationship, as the page shows it. */
 export interface Rel { schemaName: string; type: "1:N" | "N:N"; from: string; to: string; via: string; cascade?: { delete?: string; assign?: string; share?: string; reparent?: string }; custom: boolean; managed?: boolean; withinList: boolean }
 interface Model { tables: ModelTable[]; relationships: Rel[]; missing: string[]; env: string }
@@ -64,7 +64,7 @@ function parseCsv(text: string): string[][] {
 }
 
 /** How the tables connect: parents on the left, children to the right, many-to-many dashed. Click a table to pick out its links. */
-export function ModelDiagram({ tables, rels, focus, onFocus }: Readonly<{ tables: ModelTable[]; rels: Rel[]; focus: string; onFocus: (t: string) => void }>) {
+export function ModelDiagram({ tables, rels, focus, onFocus, label: what = "tables", gap = 96 }: Readonly<{ tables: ModelTable[]; rels: Rel[]; focus: string; onFocus: (t: string) => void; label?: string; /** Space between columns, for longer line labels. */ gap?: number }>) {
   const ids = tables.map((t) => t.logicalName!);
   const level = new Map(ids.map((id) => [id, 0]));
   const oneMany = rels.filter((r) => r.type === "1:N");
@@ -83,7 +83,7 @@ export function ModelDiagram({ tables, rels, focus, onFocus }: Readonly<{ tables
     } else col.sort((a, b) => a.localeCompare(b));
     col.forEach((id, i) => row.set(id, i));
   });
-  const W = 176, H = 44, GX = 96, GY = 16, P = 12;
+  const W = 176, H = 44, GX = gap, GY = 16, P = 12;
   const pos = new Map<string, { x: number; y: number }>();
   cols.forEach((col, ci) => col.forEach((id, i) => pos.set(id, { x: P + ci * (W + GX), y: P + i * (H + GY) })));
   const width = P * 2 + cols.length * W + (cols.length - 1) * GX;
@@ -93,7 +93,7 @@ export function ModelDiagram({ tables, rels, focus, onFocus }: Readonly<{ tables
   const showLabels = rels.length <= 40;
   return (
     <div className="model-scroll">
-      <svg className="model-diagram" width={width} height={height} viewBox={`0 0 ${width} ${height}`} role="img" aria-label={`Diagram of ${tables.length} tables and ${rels.length} relationships between them`}>
+      <svg className="model-diagram" width={width} height={height} viewBox={`0 0 ${width} ${height}`} role="img" aria-label={`Diagram of ${tables.length} ${what} and ${rels.length} links between them`}>
         <defs><marker id="dm-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" className="dm-arrowhead" /></marker></defs>
         {rels.map((r) => {
           const a = pos.get(r.from), b = pos.get(r.to);
@@ -122,11 +122,11 @@ export function ModelDiagram({ tables, rels, focus, onFocus }: Readonly<{ tables
           const on = !focus || focus === t.logicalName || rels.some((r) => (r.from === focus && r.to === t.logicalName) || (r.to === focus && r.from === t.logicalName));
           return (
             <g key={t.logicalName} className={`dm-node${t.custom ? " custom" : ""}${focus === t.logicalName ? " chosen" : ""}${on ? "" : " faded"}`} transform={`translate(${p.x},${p.y})`}
-              tabIndex={0} role="button" aria-pressed={focus === t.logicalName} aria-label={`${t.displayName} (${t.logicalName})`}
+              tabIndex={0} role="button" aria-pressed={focus === t.logicalName} aria-label={`${t.displayName} (${t.sub ?? t.logicalName})`}
               onClick={() => onFocus(focus === t.logicalName ? "" : t.logicalName!)} onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); onFocus(focus === t.logicalName ? "" : t.logicalName!); } }}>
               <rect width={W} height={H} rx={8} />
               <text x={10} y={18} className="dm-name">{cut(t.displayName ?? t.logicalName!, 22)}</text>
-              <text x={10} y={34} className="dm-logical">{cut(t.logicalName!, 26)}</text>
+              <text x={10} y={34} className="dm-logical">{cut(t.sub ?? t.logicalName!, 26)}</text>
             </g>
           );
         })}
