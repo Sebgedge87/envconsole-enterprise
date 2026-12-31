@@ -179,3 +179,15 @@ export function remember(key: string, value: string): void {
     // Private windows can refuse; the shell works without it.
   }
 }
+
+/** Forgets the Microsoft sign-in on this PC, then opens Microsoft's sign-out page in a new tab so the Microsoft session ends too. */
+export async function signOutOfMicrosoft(): Promise<void> {
+  const r = await api<{ microsoftSignOut?: string }>("/api/signin/sign-out", { method: "POST", body: {} });
+  if (r.microsoftSignOut?.startsWith("https://login.microsoftonline.com/")) {
+    const a = document.createElement("a");
+    a.href = r.microsoftSignOut;
+    a.target = "_blank";
+    a.rel = "noopener noreferrer";
+    a.click();
+  }
+}

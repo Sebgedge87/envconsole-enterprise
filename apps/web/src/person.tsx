@@ -5,7 +5,7 @@
 import { Button, Dialog, DialogActions, DialogBody, DialogContent, DialogSurface, DialogTitle, Menu, MenuDivider, MenuGroup, MenuGroupHeader, MenuItem, MenuItemLink, MenuItemRadio, MenuList, MenuPopover, MenuTrigger, Tooltip } from "@fluentui/react-components";
 import { Settings20Regular, QuestionCircle20Regular, Person20Regular, SignOut20Regular, ChevronDown16Regular, Key20Regular } from "@fluentui/react-icons";
 import { useState } from "react";
-import { api, type Me } from "./api.js";
+import { signOutOfMicrosoft, type Me } from "./api.js";
 import { SignInDialog, canSignIn } from "./clientAccess.js";
 import { THEME_OPTIONS, setPref, usePrefs, type ThemeChoice } from "./prefs.js";
 
@@ -46,7 +46,7 @@ export function PersonMenu({ me, on, canSignOut, clientName, clientKey, reload }
     setBusy(true);
     setError("");
     try {
-      await api("/api/signin/sign-out", { method: "POST", body: {} });
+      await signOutOfMicrosoft();
       location.reload();
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));

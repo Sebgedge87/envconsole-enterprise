@@ -26,6 +26,7 @@ describe("local mode: Sign in with Microsoft finds your clients", () => {
       const form = new URLSearchParams(init?.body ?? "");
       posts.push({ url, form });
       if (form.get("grant_type") === "authorization_code") {
+        if (form.get("code") === "boom") throw new Error("internal-detail-xyz");
         if (createHash("sha256").update(form.get("code_verifier") ?? "").digest("base64url") !== challenge) return json({ error: "invalid_grant", error_description: "AADSTS501481: bad verifier" }, 400);
         return json({ access_token: "a0", refresh_token: "refresh-one", id_token: idToken({ tid: HOME, preferred_username: "sam@example.com", name: "Sam Example" }), expires_in: 3600 });
       }
@@ -174,11 +175,23 @@ describe("local mode: Sign in with Microsoft finds your clients", () => {
     assert.ok(reads.every((x) => x.startsWith("GET ")), "only reads reach Microsoft's services");
   });
 
+  it("shows a reference, not the error itself, when finishing a sign-in fails unexpectedly", async () => {
+    const start = await call("/api/signin/start", "POST", {});
+    const state = new URL(start.json.url).searchParams.get("state")!;
+    const back = await fetch(`${url}/?code=boom&state=${state}`);
+    assert.equal(back.status, 500);
+    const page = await back.text();
+    assert.doesNotMatch(page, /internal-detail-xyz/);
+    assert.match(page, /reference SI-[0-9A-F]{8}/);
+  });
+
   it("refuses bad input and signs out", async () => {
     assert.equal((await call("/api/signin/add", "POST", { clients: [] })).status, 400);
     assert.equal((await call("/api/signin/add", "POST", { clients: [{ tenantId: OTHER, name: "X", environments: [{ url: "https://evil.example.com", name: "E" }] }] })).status, 400);
     assert.equal((await call("/api/signin/app", "PUT", { appClientId: "nope" })).status, 400);
-    assert.equal((await call("/api/signin/sign-out", "POST", {})).status, 200);
+    const out = await call("/api/signin/sign-out", "POST", {});
+    assert.equal(out.status, 200);
+    assert.equal(out.json.microsoftSignOut, "https://login.microsoftonline.com/organizations/oauth2/v2.0/logout", "the page is told how to end the Microsoft session too");
     assert.equal((await call("/api/signin/status")).json.signedIn, false);
     assert.match((await call("/api/licences/summary", "GET", undefined, "fabrikam")).json.error, /haven't signed in/);
   });

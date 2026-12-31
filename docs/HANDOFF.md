@@ -665,3 +665,7 @@ A scheduled task in this session starts these at 4am UK time, in this order, one
 
 Items 8 and 9 are planned with the owner before building. Still left for later, on purpose: a key for each local install, the Mac/Linux keychain, undoing a handover to a team owner, refreshing groups at apply time, and tying a ticket to one environment address.
 Checked on 29 December and already done (only not ticked off): the Reports page built from module manifests, the Data model diagram, the executive dashboard, custom health rules, branded reports and report delivery.
+
+## Thursday 31 December: staged items
+- **1. Sign-in callback error.** `apps/local/signin.ts`: an error that isn't a `SignInError` or `ConnectionError` gives a 500 page with a reference (`SI-` and 8 hex digits) and is logged as `[sign-in SI-…]`. Microsoft's own `error_description` is still shown. Test in `test/signin.test.ts`.
+- **2. Sign-out ends the Microsoft session.** `POST /api/signin/sign-out` also returns `microsoftSignOut` (`MICROSOFT_SIGN_OUT`, the organisations `/oauth2/v2.0/logout` address, with no post-logout redirect because the Power Platform CLI app has none registered for us). The page opens it in a new tab (`signOutOfMicrosoft` in `apps/web/src/api.ts`, used by the person menu and Settings › Clients). Microsoft has no revoke endpoint for public clients; an admin can use "Revoke sessions" in Entra.

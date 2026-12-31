@@ -123,6 +123,9 @@ export interface FoundTenantView extends FoundTenant {
  * Sign-in for local mode: the routes, the page Microsoft sends the browser back to, and the `connect`
  * that reads client systems with the person's own sign-in.
  */
+/** Microsoft's sign-out page: ends the person's Microsoft session in this browser. Public client apps can't revoke a refresh token, so this is the way to end it there. */
+export const MICROSOFT_SIGN_OUT = "https://login.microsoftonline.com/organizations/oauth2/v2.0/logout";
+
 export function localSignIn(o: { backend: Backend; orgId: string; principal: Principal; protector: Protector; port: () => number; fetch?: Post; readFetch?: FetchLike; now?: () => number }) {
   const pending = new Map<string, PendingSignIn>();
   const cache = new TokenCache(o.now);
@@ -178,7 +181,8 @@ export function localSignIn(o: { backend: Backend; orgId: string; principal: Pri
     "POST /api/signin/sign-out": async ({ ctx, store }) => {
       await signOut(store, ctx, o.principal.id);
       cache.clear();
-      return { signedIn: false };
+      // Forgetting the sign-in here doesn't end it with Microsoft; the page opens this address to do that.
+      return { signedIn: false, microsoftSignOut: MICROSOFT_SIGN_OUT };
     },
     "PUT /api/signin/app": async ({ store, body }) => {
       const id = String((body as { appClientId?: unknown } | undefined)?.appClientId ?? "").trim();
@@ -306,7 +310,11 @@ export function localSignIn(o: { backend: Backend; orgId: string; principal: Pri
       cache.clear();
       return answer(200, "Signed in", `You're signed in${r.account ? (" as " + r.account) : ""}. If this tab stays open, close it and return to the console.`);
     } catch (e) {
-      return answer(400, "Sign-in didn't finish", (e as Error).message);
+      // The console's own sign-in messages are shown; anything else gets a reference, and the detail goes to the log.
+      if (e instanceof SignInError || e instanceof ConnectionError) return answer(400, "Sign-in didn't finish", e.message);
+      const ref = "SI-" + randomBytes(4).toString("hex").toUpperCase();
+      console.error(`[sign-in ${ref}]`, e);
+      return answer(500, "Sign-in didn't finish", `Something went wrong finishing the sign-in. Start it again from the console. If it keeps happening, quote reference ${ref}.`);
     }
   };
 

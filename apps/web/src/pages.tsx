@@ -10,7 +10,7 @@ import { useCallback, useEffect, useRef, useState, type FormEvent, type ReactNod
 import { Choice } from "./choice.js";
 import { DataTable, Section } from "./kit.js";
 import { PALETTES, PinButton, setPref, usePrefs } from "./prefs.js";
-import { api, currentClientId, download, onRead, readAtForPage, refreshPage, type Branding, type Me } from "./api.js";
+import { api, currentClientId, download, onRead, readAtForPage, refreshPage, signOutOfMicrosoft, type Branding, type Me } from "./api.js";
 import { contrast, onBrand, textOnLight } from "../../../platform/branding/colour.js";
 
 /** What every page gets. */
@@ -761,7 +761,7 @@ function FindClients({ reload, onAdded }: Readonly<{ reload: () => void; onAdded
             <Button disabled={a.busy || found.loading} onClick={found.again}>
               Find clients again
             </Button>
-            <Button appearance="subtle" disabled={a.busy} onClick={() => review.open({ title: "Sign out", detail: "Disconnect your Microsoft sign-in on this PC?", action: "Sign out", submit: async () => (await a.run(() => api("/api/signin/sign-out", { method: "POST", body: {} }), "Signed out.")) && st.again() })}>
+            <Button appearance="subtle" disabled={a.busy} onClick={() => review.open({ title: "Sign out", detail: "Disconnect your Microsoft sign-in on this PC? Microsoft's sign-out page then opens in a new tab to end your Microsoft session as well.", action: "Sign out", submit: async () => (await a.run(signOutOfMicrosoft, "Signed out.")) && st.again() })}>
               Sign out
             </Button>
           </div>

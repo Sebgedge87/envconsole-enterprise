@@ -712,6 +712,10 @@ In **Clients**, discovered tenants, saved clients and saved environments appear 
 ## Appearance
 Use **Light** or **Dark** directly in the header. Your name is at the top right. Click it to switch between **System**, **Light** and **Dark** from any page, open **Your settings** or **Help**, sign out of Microsoft, or see which version is running. Before you sign in to Microsoft it shows "Local user".
 
+**Signing out** forgets your Microsoft sign-in on this PC, then opens Microsoft's sign-out page in a new tab to end your Microsoft session in this browser too. Microsoft doesn't let an app like this cancel a sign-in it has handed out, so a copy of the sign-in taken from this PC before you signed out would keep working until it expires (normally within 90 days of last use). To cut it off at once, an administrator can revoke your sessions in the Microsoft Entra admin centre.
+
+If a sign-in fails for a reason the console doesn't recognise, the page shows a reference such as SI-1A2B3C4D instead of the technical detail. The detail is in the console's log under the same reference.
+
 Under **Your settings**, choose a colour palette independently of System, Light or Dark. It changes buttons, links and highlights straight away. Choose **Organisation** to follow the shared branding again. Personal colours stay in this browser. Tables have alternating row backgrounds.
 
 ## Dataverse health check
