@@ -663,7 +663,7 @@ A scheduled task in this session starts these at 4am UK time, in this order, one
 8. The remaining BAP and PowerApps calls move to `api.powerplatform.com`, with the old call kept as a fallback.
 9. Installable app, then hosted Entra sign-in (task 62). The `pwsh`/`az` token fallbacks are retired only once that is done.
 
-Items 8 and 9 are planned with the owner before building. Still left for later, on purpose: a key for each local install, the Mac/Linux keychain, undoing a handover to a team owner, refreshing groups at apply time, and tying a ticket to one environment address.
+Items 1 to 7 were built on 31 December (see "Thursday 31 December: staged items" below). Items 8 and 9 are planned only: see "Plan for items 8 and 9". Still left for later, on purpose: a key for each local install, the Mac/Linux keychain, undoing a handover to a team owner, refreshing groups at apply time, and tying a ticket to one environment address.
 Checked on 29 December and already done (only not ticked off): the Reports page built from module manifests, the Data model diagram, the executive dashboard, custom health rules, branded reports and report delivery.
 
 ## Thursday 31 December: staged items
@@ -674,3 +674,68 @@ Checked on 29 December and already done (only not ticked off): the Reports page 
 - **5. New Microsoft updates into What changed.** `checkUpdates` (`modules/dataverse/versions/updates.ts`) passes the Microsoft solution updates `markNew` marked new to `noteMicrosoftUpdates` (`modules/dataverse/whatchanged/index.ts`). That keeps each in `client/<id>/whatchanged/updates/<env>/<YYYY-MM>`, keyed by solution and version, so it's kept once. `readMonth` merges them in with `withUpdates`, making a day for one with no daily picture; the daily picture's own records aren't touched, so `ranToday` still lets the daily run happen. Message Center posts and Business Central updates aren't added: posts aren't tied to an environment, and What changed is Dataverse only. Tests in `test/updates.test.ts`.
 - **6. Dependency impact diagram.** `SolutionMap` in `apps/web/src/dependencies.tsx` draws the solution's needs and removal blockers through `ModelDiagram` (`apps/web/src/datamodel.tsx`), which now takes `label`, `gap` (column spacing for longer line labels) and a `sub` line per node. Needed solutions are grouped from `needs`; blockers are `blocksRemoval` grouped by the outside component's solution. Checked by screenshot at 1280 light and 390 dark with sample answers (the demo has no dependency data); no sideways page scroll.
 - **7. Word user guide.** `npm run user-guide-docx` (`scripts/user-guide-docx.mjs`) rebuilds `docs/admin-console-user-guide.docx` from `docs/USER-GUIDE.md` with the console's own Word writer, putting each Help screenshot (`apps/web/help/<section-id>.jpg`) under its section. Run `npm run help-shots` first to retake the screenshots from the demo. This build: 97 sections, 70 screenshots, 81 pages; it passed the Office schema check and was rendered to PDF to look at. The contents field fills in when Word updates fields.
+
+## Plan for items 8 and 9 (plan only, agreed 31 December)
+The owner chose to plan these and build nothing that changes how the console reaches Microsoft or how people sign in. Nothing below is built yet.
+
+### Item 8: moving the remaining admin API calls to `api.powerplatform.com`
+Where things stand. `connectors/power-automate/index.ts` was checked on 24 December against Microsoft's own Power Platform Terraform provider. Only tenant licensing and capacity allowances (`powerPlatformReader`) are on `api.powerplatform.com` today. The calls still on the old hosts:
+
+| Old call (host, path) | Used by | Plan |
+|---|---|---|
+| `api.bap.microsoft.com` `…/scopes/admin/environments` (list, with capacity) | capacity, health, lifecycle, managedenv, adminmode, connectionreview, expiring, governance | Move when the Power Platform API lists environments with the same fields (capacity, states, the Dataverse address). Check the Terraform provider and Microsoft's API reference first. Keep the old call as the fallback. |
+| `api.bap.microsoft.com` `…/environments/{id}/storage/tables` | capacity, storage | Stay on the old host. There's no Power Platform API equivalent known on 24 December. |
+| `api.bap.microsoft.com` `…/environments/{name}/recommendations` (Advisor) | health | Stay on the old host until Microsoft publishes an equivalent. |
+| `api.bap.microsoft.com` `PATCH …/environments/{id}` (administration mode) | adminmode (change route) | Stay on the old host. It's a change, so it only moves with its own change-route test and the owner's agreement. |
+| `api.bap.microsoft.com` `{ppPath}/backups`, `restore`, `copyEnvironment` | lifecycle (change route for the POSTs) | Reads can move with the environment list. The POSTs stay until a tested equivalent exists, as above. |
+| `api.bap.microsoft.com` `PowerPlatform.Governance/v1/tenants/{org}/tenantIsolationPolicy` | adminsecurity | Check for a Power Platform API tenant-isolation read. If there is one, move it with the fallback. |
+| `api.bap.microsoft.com` `PowerPlatform.Governance/policies` (DLP) | governance | Check the Power Platform API policy reads. Move them with the fallback if the fields match. |
+| `api.powerapps.com` `…/scopes/admin/environments/{id}/connections` | expiring, handover | Stay on the old host. The Power Platform API's connections call lists only the signed-in person's own connections, not every connection in an environment. |
+| `api.flow.microsoft.com` `ProcessSimple/environments/{id}/flows…` | investigate (record runs) | Stay for now. Check whether the Power Platform API's Power Automate reads give the run history the console uses before moving. |
+| `service.powerapps.com` (token audience) | sign-in | This is the token audience for `api.bap` and `api.powerapps`. It goes when the last of those calls goes. |
+
+Every path and api-version above must be checked against Microsoft's current reference and the Terraform provider before it's built. They weren't re-checked on 31 December (this session's network doesn't reach learn.microsoft.com).
+
+Fallback pattern (one helper, `platform/connect/fallback.ts`):
+- `readEither(primary, fallback, path, map)`: try the Power Platform API read. On 404, 405 or 501, or a body that doesn't have the expected shape, use the old call and map both to the same type.
+- 401 and 403 aren't a fallback reason. They show the usual permission message, so a missing role isn't hidden.
+- Record which one answered, per call, in the API call meter (`platform/connect/meter`). The Functions page then shows when the old call is still in use, and it can be removed once the meter shows none for a month.
+- GET only, as now. A move doesn't add a `QUERY_READS` exception.
+
+Tests to add:
+- In the connector test: the new host answers, the old one is not called; the new host returns 404, the old one is called and the result is the same; the new host returns 403, the old one isn't tried and the error says which role is missing.
+- In `test/connectors.test.ts`: the hosts list still allows only the four hosts, and every call is GET outside the change route.
+- Each moved module's existing test runs twice: once with only the new host faked, once with only the old.
+- `npm run api-endpoints` re-run, so `docs/api-endpoints.json` and the Functions page show the new host.
+
+Order: environment list (it's in eight modules), then tenant isolation and DLP policies, then backups reads. Each is one commit.
+
+### Item 9a: installable app
+Two ways, with a recommendation.
+
+**Installable browser app (recommended first).**
+- `apps/web/manifest.webmanifest`: name "Admin Console", `start_url` `/`, `display` `standalone`, theme colours from the Fluent theme, icons at 192 and 512 px plus a maskable one (from the existing AC mark; no brand guideline artwork).
+- `apps/web/sw.js`: caches only the built shell (`index.html`, the JS and CSS bundles, icons and Help screenshots), by build hash. It **never caches `/api/*`** or any response with `Cache-Control: no-store`. Those go straight to the network, and offline they fail with the normal error. A new build replaces the cache on the next start.
+- `index.html` links the manifest and registers the worker. The install button is under Your settings, shown when the browser offers `beforeinstallprompt` (Edge and Chrome). Elsewhere, there's a line on how to install from the browser menu.
+- `127.0.0.1` counts as a secure context, so this works for `npm run local` with no certificate. On a hosted site it needs HTTPS, which App Service has already.
+- Limits: it's still the browser, so nothing changes about sign-in, keys or files. It doesn't fix the two local-key leftovers. Test: the built shell includes the manifest and worker; the worker's fetch handler passes `/api/` requests through (a unit test on its route function).
+
+**Desktop app with Electron (later, only if wanted).**
+- Electron would start the existing Node server inside the app and open it in a window, so the pages don't change.
+- `safeStorage` keeps the sign-in key in the Mac keychain, the Linux secret service, or Windows DPAPI. That closes "Keychain storage on Mac and Linux".
+- A secret made at each start, passed only to the window, would replace the local key the browser uses to reach the server. That closes "A separate key for each local install".
+- Costs: a download of roughly 100 to 150 MB, an Electron update to ship each month for security fixes, code signing for Windows (SmartScreen) and Mac (notarisation), and a second way to run the console to test.
+- Recommendation: build the installable browser app now. Close the Mac/Linux keychain leftover without Electron, through the system tools from Node (`security` on Mac, `secret-tool` on Linux), the same way DPAPI is reached through PowerShell in `legacy/src/core/secure.ts`. Choose Electron only if the owner wants a packaged desktop app for other reasons, such as tray icons or starting with the computer.
+
+### Item 9b: hosted Entra sign-in (task 62), and retiring the token fallbacks
+What exists: `docs/HOSTED.md` (App Service Authentication, with the console verifying the token itself). Its staging checks haven't been done.
+
+Order of work:
+1. **App registration** in the partner's tenant: a web app with the App Service redirect address and ID tokens on. Delegated `openid`, `profile`, `offline_access`, and the client resources the console reads (Dataverse `user_impersonation`, Graph read scopes as in each connector's `tenantPermissions`, `https://api.powerplatform.com/.default`, and `https://service.powerapps.com/.default` while item 8 isn't finished). Group claims as group IDs (security groups only), with the overage claim handled.
+2. **Session:** App Service's own cookie. The console reads `X-MS-CLIENT-PRINCIPAL` only after checking the token's issuer, audience, tenant and expiry itself (already the design in HOSTED.md). No second cookie of the console's own.
+3. **Groups from tokens:** map Entra groups to console roles in Administration. Groups are read again from the token at **apply** time, not taken from the stored request. That closes "Groups that change between approval and apply" (needs a test: someone removed from the approvers group can't apply).
+4. **Client tokens:** on-behalf-of for each client tenant the partner is a guest in, or GDAP where the partner has it. Tokens are kept per person in the token cache, never shared.
+5. **Staging checks** from HOSTED.md: staff and guest sign-in, an unassigned person refused, role removal, session expiry, logout, client isolation, a second-person approval, and a restore in isolated staging.
+6. **Retire `pwsh` and `az`.** Only after steps 1 to 5 pass in staging, and only for the hosted console. Remove the `pwsh`/`powershell` and `az` token routes in `legacy/src/core/auth.ts` and `legacy/src/core/azureidentity.ts`, with their settings and the guide's mentions. The local console keeps the browser sign-in it already uses (`apps/local/signin.ts`). Test: no code path starts `pwsh` or `az` for a token (a spawn guard in the test setup).
+
+Still open, as before: undoing a handover to a team owner, and tying a ticket to one environment address. Neither is part of items 8 and 9.
