@@ -10,7 +10,7 @@
  * the bridge. Read only towards the client: recording a day or a snapshot reads the environment with
  * GET and writes only to the console's own storage (and the audit log).
  */
-import { changesWorkbook, dailyChanges, monthChanges, monthDays, type DayRecord, type MonthChanges } from "../../../legacy/src/core/changes.js";
+import { changesWorkbook, dailyChanges, monthChanges, monthDays, type DayChange, type DayRecord, type MonthChanges } from "../../../legacy/src/core/changes.js";
 import { captureSnapshot, SnapshotRepository, snapshotTimeline, type TimelinePoint } from "../../../legacy/src/core/baselines.js";
 import { legacyClient, legacyEnv, legacyStore } from "../../../platform/legacy/bridge.js";
 import { writeAudit } from "../../../platform/audit/audit.js";
@@ -20,6 +20,7 @@ import type { ModuleManifest } from "../../../platform/kernel/manifest.js";
 import type { TileWork } from "../../../platform/kernel/tiles.js";
 import type { JobWork } from "../../../platform/jobs/schedules.js";
 import { DATAVERSE } from "../../../connectors/dataverse/index.js";
+import type { OrgStore } from "../../../platform/storage/store.js";
 
 const F = "whatchanged";
 const MONTH = /^\d{4}-(0[1-9]|1[0-2])$/;
@@ -65,11 +66,57 @@ function monthOf(c: RouteCall): string {
   return m;
 }
 
-/** One environment's days in a month, with the month rolled up. */
+/** A Microsoft update the updates check found new, kept for What changed. */
+export interface NotedUpdate { solution: string; version: string; at: string; kind?: string; ok?: boolean; error?: string; foundAt: string }
+
+const updatesCollection = (clientId: string, envId: string, month: string) => `client/${clientId}/whatchanged/updates/${envId.replace(/[^A-Za-z0-9._-]/g, "-")}/${month}`;
+const updateId = (u: { solution: string; version: string }) => `${u.solution}_${u.version}`.replace(/[^A-Za-z0-9._-]/g, "-").slice(0, 200);
+
+/**
+ * Keeps new Microsoft updates for What changed, on the day Microsoft applied each one. Keyed by solution
+ * and version, so the same update is kept once however many checks see it. Only the console's own storage
+ * is written; the daily picture's own records are left alone, so the daily run still happens that day.
+ */
+export async function noteMicrosoftUpdates(store: OrgStore, clientId: string, updates: { envId: string; solution: string; version: string; at: string; kind?: string; ok?: boolean; error?: string }[], foundAt: string): Promise<number> {
+  let added = 0;
+  for (const u of updates) {
+    if (!u.at) continue;
+    const col = updatesCollection(clientId, u.envId, u.at.slice(0, 7)), id = updateId(u);
+    if (await store.getRecord(col, id)) continue;
+    const kept: NotedUpdate = { solution: u.solution, version: u.version, at: u.at, foundAt, ...(u.kind ? { kind: u.kind } : {}), ...(u.ok === undefined ? {} : { ok: u.ok }), ...(u.error ? { error: u.error } : {}) };
+    await store.putRecord(col, id, kept);
+    added++;
+  }
+  return added;
+}
+
+/** A kept Microsoft update as one of a day's changes. Pure. */
+export function updateChange(u: NotedUpdate): DayChange {
+  const result = u.ok === false ? `, failed${u.error ? `: ${u.error}` : ""}` : "";
+  return { area: "Solution", change: "Changed", type: "Microsoft update", name: u.solution, detail: `Microsoft updated it to ${u.version}${u.kind ? ` (${u.kind})` : ""}${result}`, after: u.version, modifiedBy: "Microsoft", modifiedOn: u.at };
+}
+
+/** Adds the kept Microsoft updates to a month's days, making a day for one with no daily picture. Pure. */
+export function withUpdates(days: DayRecord[], updates: NotedUpdate[], env: { name: string; url: string }): DayRecord[] {
+  const by = new Map(days.map((d) => [d.id, { ...d, counts: { ...d.counts }, byArea: { ...d.byArea }, changes: [...d.changes] }]));
+  for (const u of [...updates].sort((a, b) => a.at.localeCompare(b.at))) {
+    const id = u.at.slice(0, 10);
+    const day = by.get(id) ?? { id, env, capturedAt: u.foundAt, counts: { added: 0, changed: 0, removed: 0, total: 0 }, byArea: {}, changes: [], more: 0, errors: [] };
+    day.changes.push(updateChange(u));
+    day.counts.changed++; day.counts.total++;
+    day.byArea.Solution = (day.byArea.Solution ?? 0) + 1;
+    by.set(id, day);
+  }
+  return [...by.values()].sort((a, b) => a.id.localeCompare(b.id));
+}
+
+/** One environment's days in a month, with the month rolled up (Microsoft's updates included). */
 export async function readMonth(c: RouteCall): Promise<{ id: string; name: string; month: string; days: DayRecord[]; summary: MonthChanges }> {
   const e = await dataverse(c, c.query.get("env"));
   const month = monthOf(c);
-  const days = await monthDays(legacyStore(c.store, c.ctx), legacyEnv(e).url, month);
+  const env = legacyEnv(e);
+  const kept = (await c.store.listRecords<NotedUpdate>(updatesCollection(c.ctx.clientId!, e.id, month))).map((r) => r.data);
+  const days = withUpdates(await monthDays(legacyStore(c.store, c.ctx), env.url, month), kept, { name: env.label || env.name, url: env.url });
   return { id: e.id, name: e.name, month, days, summary: monthChanges(month, days) };
 }
 

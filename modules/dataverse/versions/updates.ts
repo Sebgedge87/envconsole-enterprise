@@ -25,6 +25,7 @@ import type { JobWork } from "../../../platform/jobs/schedules.js";
 import type { OrgStore } from "../../../platform/storage/store.js";
 import { readEnvironment, isMicrosoft, type HistoryRow } from "./index.js";
 import { tablesWorkbook } from "../../../platform/documents/tableexport.js";
+import { noteMicrosoftUpdates } from "../whatchanged/index.js";
 const XLSX = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
 
 
@@ -181,8 +182,11 @@ async function latest(store: OrgStore, clientId: string): Promise<UpdatesAnswer 
 
 /** Reads everything, marks what's new since the last check, keeps it and passes what's due to Alerts. */
 export async function checkUpdates(hub: ConnectorHub, store: OrgStore, clientId: string, envs: Environment[], addOns: string[] | undefined, now = new Date()): Promise<UpdatesAnswer> {
-  const u = markNew(await readUpdates(hub, envs, addOns, now), await latest(store, clientId));
+  const prev = await latest(store, clientId);
+  const u = markNew(await readUpdates(hub, envs, addOns, now), prev);
   await store.putState(key(clientId), JSON.stringify(u));
+  // New Microsoft updates also go into What changed, on the day each was applied (kept once each).
+  if (prev) await noteMicrosoftUpdates(store, clientId, u.microsoft.filter((m) => m.isNew), u.at);
   await store.putRecord(`client/${clientId}/alerts/external`, "updates", updateAlerts(u, now));
   return u;
 }

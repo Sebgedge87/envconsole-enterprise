@@ -61,5 +61,33 @@ it("checks with GET only, keeps the result and passes what's due to Alerts", asy
   assert.equal(kept.json.check.at, c.at);
   const alerts = await s.call("/api/alerts/list", "vic");
   assert.ok(JSON.stringify(alerts.json).includes("Microsoft update failed"), JSON.stringify(alerts.json).slice(0, 300));
+  // The first check marks nothing new, so nothing goes into What changed. Forget PROD's update and check
+  // twice: it's new to the next check, and What changed keeps it once.
+  const day = iso(-2).slice(0, 10), month = day.slice(0, 7);
+  const shown = async () => (await s.call(`/api/whatchanged/month?env=prod&month=${month}`, "vic")).json.days.flatMap((d: { id: string; changes: { type: string; name: string; detail: string }[] }) => d.changes.filter((x) => x.type === "Microsoft update").map((x) => `${d.id}|${x.name}|${x.detail}`));
+  assert.deepEqual(await shown(), []);
+  const forget = async () => {
+    const k = await s.store.getState("client/acme/updates/latest");
+    const v = JSON.parse(k!) as UpdatesAnswer;
+    await s.store.putState("client/acme/updates/latest", JSON.stringify({ ...v, microsoft: v.microsoft.filter((m) => m.envId !== "prod") }));
+  };
+  for (let i = 0; i < 2; i++) {
+    await forget();
+    const again = await s.call("/api/versions/updates/check", "con", { method: "POST", body: {} });
+    assert.equal(again.json.check.microsoft.find((m: { envId: string }) => m.envId === "prod").isNew, true);
+  }
+  assert.deepEqual(await shown(), [`${day}|msdynce_Sales|Microsoft updated it to 9.2.2, failed: Missing dependency`], "kept once, on the day it was applied");
   assert.ok(ms.sent.every((x) => x.method === "GET"));
+});
+
+it("adds kept Microsoft updates to a month's days, making a day when there's no picture", async () => {
+  const { withUpdates } = await import("../modules/dataverse/whatchanged/index.js");
+  const env = { name: "PROD", url: "https://acme.crm11.dynamics.com" };
+  const pic = { id: "2026-12-02", env, capturedAt: "2026-12-02T04:00:00Z", counts: { added: 1, changed: 0, removed: 0, total: 1 }, byArea: { Component: 1 }, changes: [], more: 0, errors: [] };
+  const days = withUpdates([pic], [
+    { solution: "msdynce_Sales", version: "9.2.2", at: "2026-12-02T10:00:00Z", ok: true, foundAt: "2026-12-07T06:00:00Z" },
+    { solution: "msdyn_Service", version: "9.3.1", at: "2026-12-05T10:00:00Z", foundAt: "2026-12-07T06:00:00Z" }
+  ], env);
+  assert.deepEqual(days.map((d) => [d.id, d.counts.total, d.byArea.Solution ?? 0]), [["2026-12-02", 2, 1], ["2026-12-05", 1, 1]]);
+  assert.equal(pic.counts.total, 1, "the kept picture isn't changed");
 });

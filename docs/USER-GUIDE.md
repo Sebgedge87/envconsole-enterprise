@@ -294,6 +294,8 @@ Choose **Check now** to read everything (it needs the check permission, which co
 ## What changed
 The console takes a picture of a Dataverse environment and compares it with the one before: solutions, components, the data model, settings and apps, and processes turned on or off. Pick an environment; the month shows as a calendar, with the number of changes on each day. Click a day to see its changes: what was added, changed or removed, which solution or publisher it belongs to, and who changed it, where known. Under the calendar, the month is rolled up, with who and which solutions changed most. **Take today's picture now** records today, and **Download Excel** saves the month. A picture is also taken every day by the schedule (see [Schedules](#schedules)); the line at the top of the page says when it last ran and when it runs next. The first picture is only a starting point, so changes show from the second one on.
 
+**Microsoft's updates** show here too. When a check on **Updates & hotfixes** (or the weekly one) finds a Microsoft solution update that wasn't there at the check before, it is added to What changed on the day Microsoft applied it, as a changed solution by "Microsoft", with the new version and whether it worked. Each update is added once. The first check only sets the starting point, so updates show from the second check on.
+
 **Snapshots** are a lighter capture of the solutions and custom processes (on or off), kept as a timeline of the last 30. Take one before and after a release, then click a snapshot to see what changed since the one before. Both only read the environment; the pictures are kept by the console.
 
 
