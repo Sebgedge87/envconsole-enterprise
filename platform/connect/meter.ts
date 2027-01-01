@@ -24,6 +24,8 @@ export interface FunctionCalls {
   hosts: Record<string, number>;
   /** Calls answered "too many requests" (429), by host. Absent when there were none. */
   throttled?: Record<string, number>;
+  /** Reads the older admin API answered because the Power Platform API didn't offer them, by "METHOD endpoint" of the new call. Absent when there were none. */
+  fallbacks?: Record<string, number>;
 }
 
 /** One day for one client: function key → its calls. */
@@ -61,6 +63,8 @@ export interface Metered {
   calls(): ReadonlyMap<string, number>;
   /** Calls answered "too many requests" (429), keyed like calls(). */
   throttles?(): ReadonlyMap<string, number>;
+  /** Reads answered by the older API (`readEither`), keyed like calls() by the new call. */
+  fallbacks?(): ReadonlyMap<string, number>;
 }
 
 const day = (d: Date) => d.toISOString().slice(0, 10);
@@ -79,6 +83,8 @@ export async function recordCalls(store: OrgStore, clientId: string, fn: { modul
   try {
     const merged = new Map<string, number>();
     for (const h of hubs) for (const [k, n] of h.calls()) merged.set(k, (merged.get(k) ?? 0) + n);
+    const fellBack = new Map<string, number>();
+    for (const h of hubs) for (const [k, n] of h.fallbacks?.() ?? []) { const [, method, endpoint] = k.split(" "); fellBack.set(`${method} ${endpoint}`, (fellBack.get(`${method} ${endpoint}`) ?? 0) + n); }
     const total = [...merged.values()].reduce((a, b) => a + b, 0);
     if (!total) return;
     const date = day(now);
@@ -97,6 +103,7 @@ export async function recordCalls(store: OrgStore, clientId: string, fn: { modul
         const host = k.split(" ")[0]!;
         (f.throttled ??= {})[host] = (f.throttled[host] ?? 0) + n;
       }
+      for (const [k, n] of fellBack) (f.fallbacks ??= {})[k] = (f.fallbacks[k] ?? 0) + n;
       return JSON.stringify(all);
     });
     // Forget the day that just fell out of the window.
@@ -113,4 +120,25 @@ export async function readCalls(store: OrgStore, clientId: string, days: number,
     if (raw) out.push({ date, functions: JSON.parse(raw) as DayCalls });
   }
   return out;
+}
+
+/** Microsoft's older Power Platform APIs, which the console leaves for `api.powerplatform.com` as Microsoft offers the same reads there. */
+export const OLD_POWER_PLATFORM_HOSTS = ["api.bap.microsoft.com", "api.powerapps.com", "api.flow.microsoft.com"] as const;
+
+/** One function's calls to the older Power Platform APIs over a period. */
+export interface LegacyCalls { key: string; module: string; byHost: Record<string, number>; total: number; fallbacks: number }
+
+/** Calls per function to the older Power Platform APIs, and reads the older API answered in place of the new one, most first. Pure. */
+export function legacyHostCalls(days: { functions: DayCalls }[]): LegacyCalls[] {
+  const out = new Map<string, LegacyCalls>();
+  for (const d of days) for (const [key, f] of Object.entries(d.functions)) {
+    const old = OLD_POWER_PLATFORM_HOSTS.filter((h) => f.hosts[h]);
+    const fell = Object.values(f.fallbacks ?? {}).reduce((a, b) => a + b, 0);
+    if (!old.length && !fell) continue;
+    const row = out.get(key) ?? { key, module: f.module, byHost: {}, total: 0, fallbacks: 0 };
+    for (const h of old) { row.byHost[h] = (row.byHost[h] ?? 0) + f.hosts[h]!; row.total += f.hosts[h]!; }
+    row.fallbacks += fell;
+    out.set(key, row);
+  }
+  return [...out.values()].sort((a, b) => b.total - a.total || b.fallbacks - a.fallbacks || a.key.localeCompare(b.key));
 }

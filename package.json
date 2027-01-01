@@ -11,6 +11,7 @@
     "build": "tsc -p tsconfig.json && tsc -p tsconfig.web.json && node scripts/build-web.mjs",
     "typecheck": "tsc --noEmit -p tsconfig.json && tsc -p tsconfig.web.json",
     "parity": "npm run build --silent && node scripts/parity.mjs",
+    "pp-api-check": "node scripts/pp-api-check.mjs",
     "test": "npm run build && node --import ./dist/legacy/test/setup.js --test \"dist/test/**/*.test.js\" \"dist/legacy/test/**/*.test.js\"",
     "hosted": "node dist/apps/hosted/main.js",
     "demo": "npm run build && node dist/apps/local/demo.js",

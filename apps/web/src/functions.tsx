@@ -16,7 +16,9 @@ import { Head, NeedClient, State, useAction, useData, type PageProps } from "./p
 type Calls = { module: string; runs: number; calls: number; max: number; endpoints: Record<string, number>; hosts: Record<string, number> };
 type Fn = { module: string; name: string; pages: { route: string; title: string; group?: string }[]; routes: { method: string; path: string; changes?: boolean }[]; jobs: { id: string; name?: string }[] };
 type Env = { id: string; name: string; kind: string; production: boolean; host: string };
-type Data = { functions: Fn[]; days: { date: string; functions: Record<string, Calls> }[]; environments: Env[] };
+type Legacy = { key: string; module: string; byHost: Record<string, number>; total: number; fallbacks: number };
+type Data = { functions: Fn[]; days: { date: string; functions: Record<string, Calls> }[]; environments: Env[]; legacy?: Legacy[] };
+const OLD_HOSTS: [string, string][] = [["api.bap.microsoft.com", "BAP"], ["api.powerapps.com", "Apps"], ["api.flow.microsoft.com", "Flow"]];
 
 type Row = { fn: Fn; title: string; about: string; route?: string; changes: boolean; runs: number; calls: number; max: number; endpoints: Record<string, number>; byEnv: Record<string, number>; jobs: number };
 type EpRow = { title: string; method: string; endpoint: string; calls: number };
@@ -130,6 +132,15 @@ export function FunctionsPage({ me, client }: Readonly<PageProps>) {
           { key: "calls", label: "Calls", value: (r) => r.calls, numeric: true, render: (r) => n(r.calls) }
         ]} />
       </Section>}
+      <Section title="Older Power Platform APIs" sub="Calls in this period to Microsoft's older admin APIs: BAP (api.bap.microsoft.com), Apps (api.powerapps.com) and Flow (api.flow.microsoft.com). Each read moves to api.powerplatform.com once Microsoft offers the same data there. Fallbacks are reads the older API answered because the new one didn't." flush>
+        <DataTable rows={data?.legacy ?? []} label="Older Power Platform APIs" rowKey={(r) => r.key} pageSize={25} initialSort={{ key: "total", desc: true }} empty="No calls to the older Power Platform APIs in this period."
+          columns={[
+            { key: "fn", label: "Function", head: true, value: (r) => rows.find((x) => x.fn.module === r.module)?.title ?? r.module },
+            { key: "hosts", label: "Older APIs", value: (r) => OLD_HOSTS.filter(([h]) => r.byHost[h]).map(([h, label]) => `${label} ${n(r.byHost[h]!)}`).join(", ") || "None" },
+            { key: "total", label: "Total", value: (r) => r.total, numeric: true, render: (r) => n(r.total) },
+            { key: "fallbacks", label: "Fallbacks", value: (r) => r.fallbacks, numeric: true, render: (r) => n(r.fallbacks) }
+          ]} />
+      </Section>
     </State>
   </section>;
 }

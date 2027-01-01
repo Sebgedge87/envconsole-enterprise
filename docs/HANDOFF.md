@@ -663,7 +663,7 @@ A scheduled task in this session starts these at 4am UK time, in this order, one
 8. The remaining BAP and PowerApps calls move to `api.powerplatform.com`, with the old call kept as a fallback.
 9. Installable app, then hosted Entra sign-in (task 62). The `pwsh`/`az` token fallbacks are retired only once that is done.
 
-Items 1 to 7 were built on 31 December (see "Thursday 31 December: staged items" below). Items 8 and 9 are planned only: see "Plan for items 8 and 9". Still left for later, on purpose: a key for each local install, the Mac/Linux keychain, undoing a handover to a team owner, refreshing groups at apply time, and tying a ticket to one environment address.
+Items 1 to 7 were built on 31 December (see "Thursday 31 December: staged items" below). Item 9a (installable app) is built, and item 8 has its groundwork built with nothing moved yet: see "Plan for items 8 and 9". Still left for later, on purpose: a key for each local install, the Mac/Linux keychain, undoing a handover to a team owner, refreshing groups at apply time, and tying a ticket to one environment address.
 Checked on 29 December and already done (only not ticked off): the Reports page built from module manifests, the Data model diagram, the executive dashboard, custom health rules, branded reports and report delivery.
 
 ## Thursday 31 December: staged items
@@ -709,6 +709,17 @@ Tests to add:
 - `npm run api-endpoints` re-run, so `docs/api-endpoints.json` and the Functions page show the new host.
 
 Order: environment list (it's in eight modules), then tenant isolation and DLP policies, then backups reads. Each is one commit.
+
+**Status on 1 January 2027: groundwork built, nothing moved.** The provider was checked again at commit `2f60a6e` (28 December 2026), with a local clone, since learn.microsoft.com still can't be reached from the build session. It still reads the environment list and each environment (api-version 2023-06-01), tenant isolation (`PowerPlatform.Governance/v1`) and DLP policies (`PowerPlatform.Governance/v2`) from `api.bap.microsoft.com`, and admin apps from `api.powerapps.com`. On `api.powerplatform.com` it uses only `licensing/tenantCapacity` and `licensing/billingPolicies`, `connectivity/connections` (the signed-in person's own), environment groups and rule sets, `appmanagement` application packages and analytics exports. The console already reads `licensing/tenantCapacity` there. So no read moves yet; the owner chose groundwork only rather than guessing at addresses Microsoft hasn't published.
+
+What was built:
+- `platform/connect/fallback.ts`: `readEither(primary, fallback, { noted })`. Each side is `{ reader, path, map }`, with `map` giving `undefined` for the wrong shape. It falls back on 404, 405, 410 or 501 or the wrong shape; 401, 403, 429, timeouts and other 5xx are thrown as they are. When the fallback answers, `noted` gets the new call's meter key.
+- `ConnectorHub.noteFallback` and `fallbacks()`, and `FunctionCalls.fallbacks` in the meter (by endpoint of the new call). `legacyHostCalls(days)` sums each function's calls to `OLD_POWER_PLATFORM_HOSTS` and its fallbacks; `/api/overview/apicalls` sends it as `legacy`.
+- The Functions page's **Older Power Platform APIs** section shows it per function for the chosen period.
+- `npm run pp-api-check` (optionally `-- <provider clone>`): lists what the provider reads from `api.powerplatform.com` next to the console's Power Platform admin calls from `docs/api-endpoints.json`, by resource. Read only.
+- Tests: `test/fallback.test.ts`.
+
+Each later move: one commit per resource, using `readEither` with the old call as the fallback, with tests for the new host answering, a 404 falling back, and a 403 not falling back. A fallback is removed once the Functions page shows none for a month. Check again with `npm run pp-api-check` about every three months, or when Microsoft announces changes to the admin API. This is a manual check, not a scheduled task.
 
 ### Item 9a: installable app
 **Done 1 January 2027 (owner agreed the browser app; no Electron).** Files: `apps/web/manifest.webmanifest`, `apps/web/sw.js` (network first for page files only; `/api/`, `/.auth/`, other sites and non-GET are never touched; the build stamps a cache version), `apps/web/icons/` (drawn by `scripts/pwa-icons.mjs`), `apps/web/src/install.ts` (registers the worker on https or this computer, keeps the install offer) and the "Install as an app" section in Your settings (`apps/web/src/installapp.tsx`). `platform/http/server.ts` serves `.webmanifest` as `application/manifest+json`, and `sw.js` with `service-worker-allowed: /`. Tests: `test/pwa.test.ts`. Checked in Chromium against the demo: no installability errors, the cache holds the 8 shell files and nothing under `/api/`, the app opens offline, and Your settings has no sideways scroll at 1280 light and 390 dark. The Mac/Linux keychain is still a separate item (through `security` and `secret-tool`).

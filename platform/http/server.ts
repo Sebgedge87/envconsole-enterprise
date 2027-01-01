@@ -23,7 +23,7 @@ import { ChangeRefused, runBatch, runChange, type ChangeKind, type ChangeResult,
 import { findRunner, type ChangeRunner } from "../changes/runners.js";
 import { ConnectorError } from "../connect/contract.js";
 import type { ConnectorHub } from "../connect/hub.js";
-import { readCalls, recordCalls } from "../connect/meter.js";
+import { legacyHostCalls, readCalls, recordCalls } from "../connect/meter.js";
 import { callsWorkbook } from "../connect/meterreport.js";
 import type { Environment } from "../directory/directory.js";
 import type { ClientEntitlement } from "../entitlements/entitlements.js";
@@ -349,7 +349,7 @@ export function createApiServer(o: ServerOptions): Server {
       const envs = await s.directory.environments(clientId);
       const environments = envs.map((e) => ({ id: e.id, name: e.name, kind: e.kind, production: e.production, host: hostOf(e.address) }));
       const daysRead = await readCalls(s.store, clientId, days);
-      if (url.searchParams.get("format") !== "xlsx") return send(res, 200, { functions, days: daysRead, environments });
+      if (url.searchParams.get("format") !== "xlsx") return send(res, 200, { functions, days: daysRead, environments, legacy: legacyHostCalls(daysRead) });
       const chosen = envs.find((e) => e.id === url.searchParams.get("environment"));
       const host = chosen ? hostOf(chosen.address) : undefined;
       const name = await clientName(s, clientId);

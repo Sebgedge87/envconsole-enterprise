@@ -24,6 +24,7 @@ export class ConnectorHub implements Metered {
     return r;
   };
   private readonly throttled = new Map<string, number>();
+  private readonly fellBack = new Map<string, number>();
 
   constructor(
     private readonly ctx: TenantContext,
@@ -71,6 +72,16 @@ export class ConnectorHub implements Metered {
   /** Calls answered "too many requests" (429) so far, by host, method and endpoint. */
   throttles(): ReadonlyMap<string, number> {
     return this.throttled;
+  }
+
+  /** Notes that a read was answered by the older API, keyed like calls() by the new call (pass as `readEither`'s `noted`). */
+  readonly noteFallback = (key: string): void => {
+    this.fellBack.set(key, (this.fellBack.get(key) ?? 0) + 1);
+  };
+
+  /** Reads the older API answered because the Power Platform API didn't offer them, keyed like calls(). */
+  fallbacks(): ReadonlyMap<string, number> {
+    return this.fellBack;
   }
 
   /** Reads so far, by connector. */
