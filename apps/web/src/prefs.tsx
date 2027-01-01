@@ -10,6 +10,7 @@ import { api, remember, remembered, type Me, type MenuPage } from "./api.js";
 import { Choice } from "./choice.js";
 import { Section } from "./kit.js";
 import { helpSummary, helpText, searchHelp } from "./help.js";
+import { InstallApp } from "./installapp.js";
 
 /** Light, dark, or the same as Windows. */
 export type ThemeChoice = "system" | "light" | "slate" | "sepia" | "dark";
@@ -135,6 +136,7 @@ export function YourSettings({ me }: Readonly<{ me: Me }>) {
           ))}
         </fieldset>
       </Section>
+      <InstallApp />
       <Section title="Pinned pages" sub="Pinned pages sit at the top of the menu. Pin a page with the pin by its title, or from Ctrl+K.">
         {p.pinned.length === 0 ? (
           <p className="empty">Nothing pinned yet.</p>

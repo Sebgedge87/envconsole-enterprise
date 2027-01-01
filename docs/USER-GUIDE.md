@@ -723,6 +723,8 @@ If a sign-in fails for a reason the console doesn't recognise, the page shows a 
 
 Under **Your settings**, choose a colour palette independently of System, Light or Dark. It changes buttons, links and highlights straight away. Choose **Organisation** to follow the shared branding again. Personal colours stay in this browser. Tables have alternating row backgrounds.
 
+**Install as an app.** In Edge or Chrome, the console can be installed as an app: it opens in a window of its own, with its own icon in the Start menu and taskbar. Open **Your settings** and choose **Install** under **Install as an app**. If the button isn't there, use the browser's menu instead (Edge: … › **Apps** › **Install this site as an app**). It's the same console: sign-in, clients and settings don't change, and the console must be running (`npm run local`, or the hosted site) for the app to show anything. The app keeps only its own page files on your computer, so it can open when the console can't be reached. It never keeps client data. To remove it, use the … menu at the top of the app's window, then **Uninstall**.
+
 ## Dataverse health check
 
 **Solution Checker** reads existing Microsoft jobs. Switch between the latest run per solution or rule set and all runs. Select a name for severity totals and individual findings. Where Microsoft provided a Learn or Docs link, the rule opens its guidance. No new job starts.

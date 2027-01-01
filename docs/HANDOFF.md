@@ -711,7 +711,9 @@ Tests to add:
 Order: environment list (it's in eight modules), then tenant isolation and DLP policies, then backups reads. Each is one commit.
 
 ### Item 9a: installable app
-Two ways, with a recommendation.
+**Done 1 January 2027 (owner agreed the browser app; no Electron).** Files: `apps/web/manifest.webmanifest`, `apps/web/sw.js` (network first for page files only; `/api/`, `/.auth/`, other sites and non-GET are never touched; the build stamps a cache version), `apps/web/icons/` (drawn by `scripts/pwa-icons.mjs`), `apps/web/src/install.ts` (registers the worker on https or this computer, keeps the install offer) and the "Install as an app" section in Your settings (`apps/web/src/installapp.tsx`). `platform/http/server.ts` serves `.webmanifest` as `application/manifest+json`, and `sw.js` with `service-worker-allowed: /`. Tests: `test/pwa.test.ts`. Checked in Chromium against the demo: no installability errors, the cache holds the 8 shell files and nothing under `/api/`, the app opens offline, and Your settings has no sideways scroll at 1280 light and 390 dark. The Mac/Linux keychain is still a separate item (through `security` and `secret-tool`).
+
+Two ways, with a recommendation (as planned).
 
 **Installable browser app (recommended first).**
 - `apps/web/manifest.webmanifest`: name "Admin Console", `start_url` `/`, `display` `standalone`, theme colours from the Fluent theme, icons at 192 and 512 px plus a maskable one (from the existing AC mark; no brand guideline artwork).

@@ -1,6 +1,6 @@
 // Bundles the web shell (React + Fluent UI) into dist/web with its page and styles.
 import { build } from "esbuild";
-import { copyFile, cp, mkdir, readFile } from "node:fs/promises";
+import { copyFile, cp, mkdir, readFile, writeFile } from "node:fs/promises";
 import { execFileSync } from "node:child_process";
 
 // Shown in the person menu, so it's easy to tell which copy is running.
@@ -26,3 +26,7 @@ await copyFile("apps/web/index.html", "dist/web/index.html");
 await copyFile("apps/web/app.css", "dist/web/app.css");
 // Help screenshots (made from the fictional demo by scripts/help-shots.mjs), when there are any.
 await cp("apps/web/help", "dist/web/help", { recursive: true }).catch(() => {});
+// The installable app: manifest, icons and the service worker, stamped with this build's version.
+await copyFile("apps/web/manifest.webmanifest", "dist/web/manifest.webmanifest");
+await cp("apps/web/icons", "dist/web/icons", { recursive: true });
+await writeFile("dist/web/sw.js", (await readFile("apps/web/sw.js", "utf8")).replace("__SW_VERSION__", `${pkg.version}-${commit}-${Date.now().toString(36)}`));

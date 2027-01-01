@@ -218,7 +218,7 @@ function readBody(req: IncomingMessage): Promise<unknown> {
   });
 }
 
-const TYPES: Record<string, string> = { ".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8", ".svg": "image/svg+xml", ".png": "image/png", ".jpg": "image/jpeg", ".json": "application/json", ".ico": "image/x-icon" };
+const TYPES: Record<string, string> = { ".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8", ".svg": "image/svg+xml", ".png": "image/png", ".jpg": "image/jpeg", ".json": "application/json", ".ico": "image/x-icon", ".webmanifest": "application/manifest+json" };
 
 /** One request's view: who is asking, what they can see and do, and the client they chose. */
 interface Scope {
@@ -586,7 +586,9 @@ export function createApiServer(o: ServerOptions): Server {
     const full = normalize(join(o.staticDir, rel));
     if (!full.startsWith(normalize(o.staticDir) + sep)) throw new HttpError(404, "There's nothing here.");
     try {
-      return send(res, 200, await readFile(full), TYPES[extname(full)] ?? "application/octet-stream");
+      // The installable app's worker may control the whole console.
+      const extra: Record<string, string> = rel === "sw.js" ? { "service-worker-allowed": "/" } : {};
+      return send(res, 200, await readFile(full), TYPES[extname(full)] ?? "application/octet-stream", extra);
     } catch {
       // Unknown paths get the shell, which routes on the client.
       if (!extname(full)) return send(res, 200, await readFile(join(o.staticDir, "index.html")), TYPES[".html"]);
